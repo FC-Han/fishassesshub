@@ -580,7 +580,10 @@ def _do_run(adapter, data, opts: argparse.Namespace) -> dict[str, Any]:
     try:
         env = adapter.preflight()
     except AdapterError as exc:
-        return {"status": "failed", "model_id": adapter.model_id,
+        # 环境没就绪（E_ENV_*）和模型跑挂是两件事：前者让人去装东西，后者让人去查模型。
+        # 原来都记 failed、退出码一律 5，脚本里分不出来该往哪个方向修。
+        status = "environment" if str(exc.code).startswith("E_ENV") else "failed"
+        return {"status": status, "model_id": adapter.model_id,
                 "error": f"[{exc.code}] {exc.message}", "detail": exc.detail}
 
     # 输入校验的问题全部收下：有阻断就不再往下跑，但把 warn 也带进报告
@@ -777,7 +780,10 @@ def main() -> int:
         log(f"      未产出结果：{exec_block.get('reason') or exec_block.get('error')}")
         _write(out_dir, b, buckets, exec_block, exec_block.get("environment"), args,
                {"selection": sel_note})
-        return 5 if exec_block.get("status") == "failed" else 4
+        status = exec_block.get("status")
+        if status == "environment":
+            return 2
+        return 5 if status == "failed" else 4
     log(f"      完成，用时 {exec_block['artifact']['duration_s']}s，"
         f"追踪号 {exec_block['artifact']['trace_id']}"
         + ("（复用历史运行）" if exec_block["artifact"].get("reused") else ""))

@@ -273,7 +273,8 @@ python web/server.py --open
 | 症状 | 原因 | 处理 |
 |---|---|---|
 | 退出码 2，`E_ENV_NO_R` | 找不到 Rscript | 设 `FISHASSESS_RSCRIPT`，或把 R 加进 PATH |
-| 退出码 2，`there is no package called 'spict'` | 包没装进私有库，或装进了系统库 | 重跑 `tools/install_r_deps.R`；若报 `E_ENV_LIB_ESCAPE`，说明系统库有同名包，按提示移除 |
+| 退出码 2，`E_ENV_NO_PKG：R 已找到但 jsonlite / foreach / mvtnorm 不可用` | `.rlib` 是空的（还没跑过安装脚本） | `Rscript tools/install_r_deps.R` |
+| 退出码 2，`E_ENV_LIB_ESCAPE` | 包是从系统库解析到的，不是私有库 | 说明系统装了同名包，按提示移除或换 `FISHASSESS_R_LIBS` |
 | 装 `spict` 时编译失败 | Rtools 缺失或版本与 R 不匹配 | 装 Rtools45，确认 `g++ --version` 有输出 |
 | `E_ENV_NO_ASPIC` | 没有 `aspic7.exe` | 装 ASPIC 安装包，或设 `ASPIC_EXE` |
 | 退出码 3，数据不合格 | 列名认不出 / 年份重复 / 负渔获 | 看报告第 1 段，它会指出具体哪一行哪一列 |
