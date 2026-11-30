@@ -1,0 +1,179 @@
+# 数据条件 → 候选模型矩阵（选型用）
+#
+# 用途：给定「手里有什么数据」，反查能跑哪些模型、缺什么。
+# 纪律：
+#   - requires 只写「不给就跑不了」的输入；
+#   - confidence 必须诚实：
+#       high   = 官方文档明确 + 本项目已核对（或有 model.yaml 实跑依据）
+#       medium = 文献级常识，尚未逐条对官方文档原文
+#       low    = 仅登记，未核对
+#   - evidence 指向依据。指不到具体文档章节的，不要写 high。
+#   - 本矩阵不判断「哪个模型更准」。选型是数据条件 + 假设检验 + 专家判断三件事。
+version: "0.1.0"
+
+inputs:
+  - id: catch_series
+    label: 逐年渔获量
+    note: 至少覆盖连续年份；只有几年零散数据不算
+  - id: abundance_index
+    label: 相对丰度指数
+    note: CPUE 或科研调查指数；需要能代表生物量趋势
+  - id: length_composition
+    label: 体长组成
+    note: 有代表性样本的体长频数，最好多年
+  - id: age_composition
+    label: 年龄组成
+    note: 需要年龄鉴定，成本高
+  - id: growth_params
+    label: 生长参数
+    note: Linf、K（体长型模型必需）
+  - id: natural_mortality
+    label: 自然死亡系数 M
+    note: 或可用于估算 M 的生命史参数
+  - id: maturity_selectivity
+    label: 成熟/选择性参数
+    note: L50/L95 或 a50/a95
+  - id: prior_resilience
+    label: 种群恢复力先验
+    note: 高/中/低三档，决定 CMSY 的 r 先验范围
+  - id: tagging_data
+    label: 标记重捕数据
+    note: 高度洄游种常用
+  - id: environmental_covariate
+    label: 环境协变量
+    note: 温度、生产力等时间序列
+
+outputs:
+  - id: stock_status
+    label: 资源状态（B/Bmsy 或耗竭率）
+  - id: fishing_pressure
+    label: 捕捞压力（F/Fmsy）
+  - id: reference_points
+    label: 参考点（MSY/Bmsy/Fmsy）
+  - id: growth_mortality
+    label: 生长与死亡参数（Linf/K/Z/M）
+  - id: mse_performance
+    label: 管理策略表现（而非状态估计）
+
+models:
+  - model_id: spict
+    requires: [catch_series, abundance_index]
+    optional: [environmental_covariate]
+    outputs: [stock_status, fishing_pressure, reference_points]
+    min_years_catch: 20
+    confidence: high
+    evidence: "models/spict/model.yaml#data_requirements；本项目已实跑官方示例并逐条机检 7 条验收清单"
+    caveats:
+      - "渔获是区间观测、指数是时点观测，压成一个 year 列会静默偏移时间轴"
+      - "官方示例本身存在方向性回顾偏差（Mohn's rho B/Bmsy=-0.37），收敛不等于可信"
+      - "需要至少能看出趋势对比的指数，指数平直时 Bmsy 与 K 不可识别"
+
+  - model_id: jabba
+    requires: [catch_series, abundance_index]
+    optional: [length_composition, prior_resilience]
+    outputs: [stock_status, fishing_pressure, reference_points]
+    min_years_catch: 15
+    confidence: medium
+    evidence: "Winker et al. 2018 方法描述；官方仓库示例尚未逐条核对"
+    caveats:
+      - "贝叶斯实现依赖 JAGS，环境准备比 SPiCT 重"
+      - "同数据可与 SPiCT 交叉验证，但两者假设相近，一致不代表正确"
+
+  - model_id: lbspr
+    requires: [length_composition, growth_params, natural_mortality, maturity_selectivity]
+    optional: []
+    outputs: [stock_status, reference_points]
+    min_years_catch: 1
+    confidence: high
+    evidence: "Hordyk et al. 2015；CRAN 包文档的输入要求"
+    caveats:
+      - "输出是 SPR（产卵潜力比），不是绝对生物量；别当成 B/Bmsy 用"
+      - "对 Linf/K/M 与选择性参数敏感，这些值常常是猜的"
+      - "体长样本若无代表性（选择性采样），结论直接失效"
+
+  - model_id: lbb
+    requires: [length_composition, growth_params, natural_mortality]
+    optional: [maturity_selectivity]
+    outputs: [stock_status]
+    min_years_catch: 1
+    confidence: medium
+    evidence: "Froese 2006 方法；具体实现文档待核"
+    caveats:
+      - "只给相对生物量（B/Bmsy 近似），不给 F 的绝对量"
+      - "与 LBSPR 假设不同（LBB 基于长度-生物量关系），不要混用结论"
+
+  - model_id: cmsypp
+    requires: [catch_series, prior_resilience]
+    optional: [abundance_index]
+    outputs: [stock_status, fishing_pressure, reference_points]
+    min_years_catch: 20
+    confidence: medium
+    evidence: "Froese et al. 2017 / CMSY++ 2021 用户指南；指南原文与 DOI 待核"
+    caveats:
+      - "结论高度依赖 resilience 先验给定的 r 范围，必须把先验写进配置并报告"
+      - "有指数时优先用 CMSY++（带指数）而不是纯 CMSY"
+      - "神经网络权重文件与代码是两类资产，许可证要分开核"
+
+  - model_id: ss3
+    requires: [catch_series, age_composition, growth_params, natural_mortality]
+    optional: [length_composition, abundance_index, tagging_data]
+    outputs: [stock_status, fishing_pressure, reference_points]
+    min_years_catch: 20
+    confidence: medium
+    evidence: "SS3 User Manual（nmfs-ost.github.io/ss3-doc）；本项目未适配"
+    caveats:
+      - "成本在配置文件（data/control/starter 三件套），不在数学"
+      - "结果提取不要手写 parser，用 r4ss"
+      - "诊断要用 ss3diags，不要自己发明回顾性算法"
+
+  - model_id: sam
+    requires: [catch_series, age_composition, abundance_index]
+    optional: [length_composition, tagging_data]
+    outputs: [stock_status, fishing_pressure, reference_points]
+    min_years_catch: 20
+    confidence: medium
+    evidence: "DTU stockassessment 包文档；官方入口待最终核实"
+    caveats:
+      - "包名是 stockassessment，不在 CRAN，走 r-universe"
+      - "SAM ≠ SAMtool，选型时最容易搞混的一对"
+
+  - model_id: dcac
+    requires: [catch_series, natural_mortality]
+    optional: [growth_params, abundance_index]
+    outputs: [stock_status, reference_points]
+    min_years_catch: 10
+    confidence: low
+    evidence: "DLMtool 文档中的 DCAC 方法；未逐条核对"
+    caveats:
+      - "数据贫乏方法的输出不确定性极大，区间比点估计更重要"
+      - "DLMtool 里大量对象是管理程序（MP），不是评估模型"
+
+  - model_id: amak
+    requires: [catch_series, abundance_index, age_composition]
+    optional: [length_composition]
+    outputs: [stock_status, fishing_pressure, reference_points]
+    min_years_catch: 15
+    confidence: low
+    evidence: "afsc-assessments/AMAK 仓库与 NOAA 评估报告；未适配"
+    caveats:
+      - "偏 NOAA 北太平洋场景，配置习惯与 SS3 不同"
+
+  - model_id: multifan_cl
+    requires: [catch_series, length_composition, tagging_data]
+    optional: [age_composition]
+    outputs: [stock_status, fishing_pressure, reference_points]
+    min_years_catch: 10
+    confidence: low
+    evidence: "SPC 官方站；未适配"
+    caveats:
+      - "2025 年才转 BSD 开源，仓库活跃度低，适配成本预计最高"
+
+  - model_id: tropfishr
+    requires: [length_composition]
+    optional: [growth_params]
+    outputs: [growth_mortality]
+    min_years_catch: 0
+    confidence: high
+    evidence: "CRAN 包文档；role 为 estimation_module，不是评估模型"
+    caveats:
+      - "它估 Linf/K/M/Z，是 LBSPR/LBB 的输入来源，本身不给资源状态结论"

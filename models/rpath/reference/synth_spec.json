@@ -1,0 +1,111 @@
+{
+  "ecosystem": "synthetic_ecopath_demo",
+  "area_km2": 1000,
+  "groups": [
+    {
+      "name": "Piscivore",
+      "type": 0,
+      "B": 1.2,
+      "PB": 0.3,
+      "QB": 2.0,
+      "unassim": 0.2,
+      "biomass_accumulation": 0.0,
+      "EE": null
+    },
+    {
+      "name": "Planktivore",
+      "type": 0,
+      "B": 6.0,
+      "PB": 0.9,
+      "QB": 4.5,
+      "unassim": 0.2,
+      "biomass_accumulation": 0.0,
+      "EE": null
+    },
+    {
+      "name": "Benthivore",
+      "type": 0,
+      "B": 4.0,
+      "PB": 0.7,
+      "QB": 3.0,
+      "unassim": 0.2,
+      "biomass_accumulation": 0.0,
+      "EE": null
+    },
+    {
+      "name": "Zooplankton",
+      "type": 0,
+      "B": 8.0,
+      "PB": 25.0,
+      "QB": 90.0,
+      "unassim": 0.2,
+      "biomass_accumulation": 0.0,
+      "EE": null
+    },
+    {
+      "name": "Benthos",
+      "type": 0,
+      "B": 10.0,
+      "PB": 3.0,
+      "QB": 12.0,
+      "unassim": 0.2,
+      "biomass_accumulation": 0.0,
+      "EE": null
+    },
+    {
+      "name": "Phytoplankton",
+      "type": 1,
+      "B": 15.0,
+      "PB": 50.0,
+      "unassim": 0.2,
+      "biomass_accumulation": 0.0,
+      "EE": null
+    },
+    {
+      "name": "Detritus",
+      "type": 2,
+      "B": 30.0,
+      "det_input": 0.0,
+      "EE": null
+    }
+  ],
+  "fleets": [
+    "Fishery"
+  ],
+  "landings": {
+    "Fishery": {
+      "Piscivore": 0.144,
+      "Planktivore": 0.6,
+      "Benthivore": 0.2,
+      "Benthos": 0.8
+    }
+  },
+  "discards": {
+    "Fishery": {}
+  },
+  "diet": {
+    "Piscivore": {
+      "Planktivore": 0.55,
+      "Benthivore": 0.25,
+      "Zooplankton": 0.05,
+      "Benthos": 0.15
+    },
+    "Planktivore": {
+      "Zooplankton": 0.7,
+      "Benthos": 0.3
+    },
+    "Benthivore": {
+      "Benthos": 0.6,
+      "Zooplankton": 0.2,
+      "Detritus": 0.2
+    },
+    "Zooplankton": {
+      "Phytoplankton": 0.9,
+      "Detritus": 0.1
+    },
+    "Benthos": {
+      "Detritus": 0.7,
+      "Phytoplankton": 0.3
+    }
+  }
+}

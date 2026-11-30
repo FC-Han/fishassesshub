@@ -1,0 +1,128 @@
+model_id: rpath
+plan_version: "0.1.0"
+
+# 参考示例：Rpath 包内置的 Western Bering Sea 模型
+# （inst/extdata/xml/Western_Bering_Sea.eiixml，Aydin et al. 2002，经 EwE 6.7 导入后导出）。
+# 关键点：比对基准不是 Rpath 自己的输出，而是同一压缩包里的
+# "Western Bering Sea-Basic estimates.csv" —— EwE 这个独立 C# 实现对该模型的平衡结果。
+# 两个实现、同一组输入，这才叫「复现」，而不是「自己跟自己对」。
+reference_example:
+  name: "Rpath::extdata/xml/Western_Bering_Sea.eiixml（36 组，3 渔具）"
+  dataset: "Rpath 包内置；同目录 western_bering.zip 内含 EwE 导出的 Basic estimates CSV"
+  script: "models/rpath/reference/rpath_ewe_compare.R"
+  expected:
+    - metric: n_compared
+      value: 33
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "个功能群（36 组中 3 组为 multistanza 占位行，无 EwE 对应值）"
+    - metric: max_biomass_rel_dev
+      value: 3.82604651151889e-08
+      tolerance_abs: null
+      tolerance_rel: 1.0e-6
+      unit: "相对偏差（|Rpath B − EwE B| / EwE B），判据 1e-6"
+    - metric: max_ee_abs_dev
+      value: 2.09999944944976e-07
+      tolerance_abs: 1.0e-6
+      tolerance_rel: null
+      unit: "绝对偏差（EE），判据 1e-6"
+
+environment:
+  os: "Windows x86_64-w64-mingw32 (UCRT)"
+  r_version: "4.6.1 (2026-06-24 ucrt)"
+  package_version: "1.2.0"
+  commit: "tarball-sha256:0e4862b2c5345df33a54963cb5a370df7f1c949a6f25479a821933a46c267700"
+  locked_at: "2026-11-28T11:25:00+08:00"
+  lockfile: "无独立锁定文件：codeload 的 main 分支 tarball（sha256 0e4862b2…）→ R CMD INSTALL 到 .rlib；依赖 CRAN 二进制 ggrepel / janitor / data.table / xml2 / ggplot2。git 直连 github.com 在本机被阻断，故没有可引用的 commit。"
+
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: "官方 Western Bering Sea 模型能从 .eiixml 读入、算完 multistanza、平衡并返回 Rpath 对象。"
+    method: "Rscript models/rpath/reference/rpath_ewe_compare.R <out.json>"
+    pass_criteria: "退出码 0；rpath() 返回 36 组；无 not balanced 提示"
+    status: pass
+    gating: true
+    evidence: "models/rpath/validation/evidence/ewe_compare.json"
+    notes: "实测 36 组全部平衡。首次运行时踩到编码问题：EwE 导出 CSV 的组名含 Å/Ø/æ，不指定 latin1 会变成 <U+00C5>，join 之后整列 NA——症状是「没有一组可比」，而不是报错。已在脚本里固定 fileEncoding='latin1'。"
+
+  - check_id: ewe_implementation_agreement
+    benchmark: software_repro
+    category: official_example
+    description: "Rpath 的平衡结果与 EwE 自身的 Basic estimates 逐组一致。"
+    method: "逐组比对 B 与 EE，计算相对/绝对偏差，取最大值"
+    pass_criteria: "33 个可比组的 max|ΔB|/B ≤ 1e-6 且 max|ΔEE| ≤ 1e-6"
+    status: pass
+    gating: true
+    evidence: "models/rpath/validation/evidence/ewe_compare.json"
+    notes: "实测 max|ΔB|/B = 3.83e-8（中位 1.73e-8），max|ΔEE| = 2.10e-7。与上游 vignette 宣称的 1e-7 量级一致。**这条是「Rpath 算的就是 Ecopath」的唯一证据**：只验「能跑通」的话，一个把所有 EE 填 0.5 的实现也能过。"
+
+  - check_id: synthetic_roundtrip
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "自建 7 功能群合成模型：先按构造算出期望 EE，再让求解器从「B/P/B/Q/B + 食物矩阵 + 渔获」反解，两者必须一致。"
+    method: "python models/rpath/reference/make_synth_spec.py → Rscript models/rpath/reference/rpath_run.R"
+    pass_criteria: "6 个活体组的 |EE_solved − EE_expected| ≤ 1e-10，且模型判 balanced"
+    status: pass
+    gating: true
+    evidence: "models/rpath/validation/evidence/synth_result.json"
+    notes: >
+      实测 6 组最大偏差 4.4e-16（Piscivore 5.6e-17、Planktivore 4.4e-16、Benthivore 2.2e-16、
+      Zooplankton 1.4e-17、Benthos 4.4e-16、Phytoplankton 0）。
+      局限必须说清：反解用的方程与求解器是同一套代数，所以这检验的是**实现**（求解器真的解了那个方程组），
+      不是**概念**（模型设定对不对）。与 SPiCT 那轮「生成与估计同源」同性质，不能当 L2 的替代。
+      这一步还抓到过一个真 bug：生成器里 `qb = {n: v for n, t, v, p, q in GROUPS}` 把 B 当成了 Q/B，
+      于是 6 组里 5 组的「期望值」全错，而求解器一直是对的——先怀疑生成器，这条经验记在这里。
+
+  - check_id: mass_balance_residual
+    benchmark: not_applicable
+    category: diagnostics
+    description: "用输出重算质量平衡残差：生产 = 被捕食 + 渔获 + 生物量积累，逐组必须为零。"
+    method: "rpath_run.R 用 fit 的 B/PB/QB/EE 与 diet 矩阵独立重算残差，写 max_abs_residual"
+    pass_criteria: "max|residual| ≤ 1e-8（合成模型与 WBS 模型都要满足）"
+    status: pass
+    gating: true
+    evidence: "models/rpath/validation/evidence/synth_result.json"
+    notes: "实测合成模型 1.14e-13。这是唯一不依赖求解器内部量的自检：它只用输出，重新做一遍加减法。"
+
+  - check_id: input_leverage_quantified
+    benchmark: simulated_truth
+    category: diagnostics
+    description: "单因素扰动实验，量化「EE 对输入有多敏感」，作为 known_limitations 的数值依据。"
+    method: "python models/rpath/reference/rpath_sensitivity.py（base + 3 个变体 + 碎屑语义变体）"
+    pass_criteria: "每个变体仍 balanced 且 max|residual| ≤ 1e-8；记录 max|ΔEE| 与该变体改了什么"
+    status: pass
+    gating: true
+    evidence: "models/rpath/validation/evidence/sensitivity.json"
+    notes: "实测：Benthos 的 P/B −33% → 其 EE 0.549→0.823（Δ=0.274）；Phytoplankton 的 B +50% → 其 EE 0.912→0.608（Δ=0.304）；Planktivore 换 20% 饵料 → Benthos 的 EE 0.549→0.369（Δ=0.180）。三个变体都仍判 balanced——敏感性不会以警告形式出现，这正是要写进台账的原因。"
+
+  - check_id: interval_semantics_declared
+    benchmark: not_applicable
+    category: output_completeness
+    description: "产物必须声明「本模型没有任何区间」，并且不得出现「置信/覆盖率/显著」这类措辞。"
+    method: "core/limitations.py 的 IntervalPolicy(semantics='none') + 产物措辞扫描"
+    pass_criteria: "产物中不出现 policy.forbidden 里的任何词（否定语境除外）；quantities 里不存在区间字段"
+    status: pass
+    gating: true
+    evidence: "core/limitations.py#INTERVAL_POLICIES['rpath']；models/rpath/model.yaml#L02"
+    notes: "与 ss3 的 semantics='none' 不同：ss3 是「结论量没有配对标准误」，仍有参考点的 delta 法标准误；rpath 是「整个模型不产出区间」，连参数都没有标准误。"
+
+  - check_id: forward_interval_calibration
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "L2 门槛：已知真值下的偏差与区间覆盖率。"
+    method: "不适用——见 model.yaml 的 l2_exemption"
+    pass_criteria: "不适用（本模型不存在覆盖率这个量）"
+    status: pending
+    gating: false
+    evidence: "models/rpath/model.yaml#l2_exemption"
+    notes: "Ecopath 没有似然、没有抽样分布，EE 是线性方程组的解，覆盖率这个量在本模型里不存在。列在这里是为了让「L2 为什么没做」是可查的，而不是靠不写来回避。"
+
+# L1 = 软件复现成立：官方示例能跑、与 EwE 这个独立实现逐组对齐到 1e-7、
+# 合成模型往返一致、质量平衡残差可重算、区间语义已声明。
+# 为什么不是 L2：Ecopath 没有似然，「参数估计的抽样分布」这个概念不存在，
+# 覆盖率的分母为零（model.yaml#l2_exemption）。
+# 为什么 agent_ready 仍为 false：不是因为验证等级，而是因为它还没接进 assess.py 的
+# 选型通道——agent 目前拿不到它，写 true 等于声称一条不存在的通路。
+overall_status: l1_software_repro

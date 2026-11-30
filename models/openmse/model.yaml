@@ -1,0 +1,139 @@
+model_id: openmse
+name: "openMSE (MSEtool + DLMtool + SAMtool)"
+name_zh: "openMSE（MSE 框架：操作模型 + 管理策略库）"
+role: mse_toolkit
+family: mse
+engine: "R（MSEtool 3.7.6 + DLMtool 6.0.7）"
+batch: 1
+source_status: verified
+# 台账 verdict=review_required：元包本身 GPL-3，但家族成员各有 DESCRIPTION，
+# DLMtool 还内嵌第三方方法（DBSRA 等），条款要逐项核。
+license_status: review_required
+documentation_status: complete
+# 2026-11-30 本机实跑：官方 Example_Chile_hake.xlsx → XL2OM → OM，
+# 4 个 MP × 8 次实现 × 10 年投影，5.5 秒出 MSE 对象。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 两个硬理由：许可 review_required；且本轮的 FMSYref 参照策略本身不自洽
+# （F/FMSY=1.315、SB/SBMSY=0.605），说明读进来的 OM 与它的参考点对不上，
+# 这时拿 MP 排序做推荐等于推荐噪声。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/Blue-Matter/openMSE"
+  docs: "https://openmse.openmse.com"
+  website: "https://openmse.com"
+  license_evidence: "library/licenses.yaml#openmse"
+
+version_pin:
+  package_version: "MSEtool 3.7.6 / DLMtool 6.0.7"
+  commit: "file-sha256:6e38b1ed0beb282f1a74da68351e4c4cf6ed7c2e7f304478e1b4bc54988b0af2"
+  accessed_on: "2026-11-30"
+
+implements_model: null
+contains_methods:
+  - "MSEtool：操作模型（OM）对象、观测/实施过程、投影引擎、runMSE()"
+  - "DLMtool：110 个管理策略（MP，如 FMSYref / AvC / DCAC / matlenlim）"
+  - "SAMtool：状态空间评估方法（SCA / SP / DDSS / RCM），本轮未碰"
+  - "OMtool：从真实评估工程（SS3/WHAM/ASAP…）搭 OM 的转换器，本轮未碰"
+
+notes: >
+  关键边界不变：DLMtool 里是管理程序（MP），不是资源状态模型；SAMtool 里才有评估方法。
+  一个包同时装两类东西，是本库最易出错处，靠 role 与 contains_methods 拆开。
+  ｜ 2026-11-30 把上一轮的卡点解决了：runMSE 在 DLMtool 6.0.7 里已不导出、搬到
+  MSEtool 3.7.6，形参也从 (Data, MPs, proyears, nsim, interval) 改成 (OM, MPs, ...)，
+  投影年/迭代数改在 OM 槽上设。上一轮「没有现成 OM」的判断只对了一半——
+  确实没有现成 OM 对象，但官方给了 OMexample(dir) 导出 xlsx 模板 + XL2OM(xlsx) 读回来的路，
+  不需要自己 new("OM", Stock=, Fleet=, Obs=)。实测：110 个 MP 可用，
+  4 个 MP × 8 次实现 × 10 年投影 5.5 秒。
+  ｜ **最重要的实测结果是它不对劲**：FMSYref（「已知真值 F_MSY」的参照策略，
+  正常情况下应把 SB/SBMSY 稳定在 1 附近）跑出来末年 SB/SBMSY=0.605、F/FMSY=1.315。
+  参照策略自己都跑偏，说明 XL2OM 读进来的 OM 与它的参考点不自洽；
+  最可能的原因是官方 xlsx 里有若干列在当前 MSEtool 版本已不是合法槽
+  （M2/Mexp/Mgrad/Period/Amplitude/Kgrad/Linfgrad 与 SelYears 一族），
+  被静默忽略，于是 OM 不是表里写的那个。在这种情况下比较 MP 的优劣是在比较噪声。
+  ｜ 还有一条陷阱值得记：只 attach MSEtool 时，MP 名字找不到，runMSE 不报错退出，
+  只 warning 后返回一个 Hist 对象——看起来像「跑完了但没结果」。必须 library(DLMtool)。
+
+data_requirements:
+  required:
+    - "一个 OM：可以是 xlsx 模板（XL2OM）、life-history（LH2OM），或从真实评估工程转换"
+    - "至少一个 MP（DLMtool 提供 110 个）"
+    - "nsim 与 proyears：MSE 的结论是分布，不是点"
+  optional:
+    - "观测误差与实施误差设定（Obs/Imp 槽）"
+    - "MPA 与空间结构（nareas > 1）"
+
+execution:
+  adapter: ""
+  entrypoint: "Rscript models/openmse/reference/run_openmse_example.R <out_dir>"
+  status: "tested"
+  evidence:
+    script: "models/openmse/reference/run_openmse_example.R"
+    artifact: "models/openmse/validation/evidence/openmse_report.json"
+    checked_on: "2026-11-30"
+
+# 运行前置：R 4.6.1 + MSEtool 3.7.6 + DLMtool 6.0.7 + openxlsx（XL2OM 读表必需）+ jsonlite。
+# openxlsx 是本轮新装的（OMinit/XL2OM 硬依赖，缺了只报一句 "Package openxlsx needed"）。
+
+failure_modes:
+  - code: E_OPENMSE_MP_NOT_FOUND
+    symptom: "runMSE 不报错，只 warning 'object AvC not found'，返回 Hist 对象而不是 MSE"
+    action: "MP 定义在 DLMtool，必须 library(DLMtool)；脚本里显式判 is(mse,'MSE') 不是就 stop"
+  - code: E_OPENMSE_NO_OM
+    symptom: "'You must specify an operating model'——直接把 Data 对象传进 runMSE"
+    action: "先用 XL2OM / LH2OM / OMtool 造 OM 对象；Data 类不是 OM"
+  - code: E_OPENMSE_OMINIT_OVERWRITES
+    symptom: "OMinit(name=已有xlsx, overwrite=TRUE) 把示例表覆盖成空模板，之后解析出空 OM"
+    action: "OMinit 是「造空模板」不是「读表」；读表用 XL2OM"
+  - code: E_OPENMSE_NO_OPENXLSX
+    symptom: "'Package openxlsx needed for this function to work'"
+    action: "install.packages('openxlsx')"
+  - code: E_OPENMSE_SLOT_MISMATCH
+    symptom: "XL2OM warning 'M2 Mexp Mgrad ... are not valid slots in object class Stock'"
+    action: "示例表比包版本新，这些列会被静默忽略；必须读出 warning 并写进结论，不能当没发生"
+
+known_limitations:
+  - limitation_id: L01
+    statement: >
+      **参照策略自己跑偏**，这是本轮最重要的结果。FMSYref 按定义就是「用真值 F_MSY」，
+      正常应把 SB/SBMSY 稳定在 1 附近；实测末年 SB/SBMSY=0.605、F/FMSY=1.315，
+      即实际捕捞强度比 F_MSY 还高 31%，种群仍在往下走。
+      连参照策略都不自洽，说明 OM 与它的参考点对不上——最可能的原因是官方 xlsx 里
+      M2/Mexp/Period/Amplitude/Kgrad/Linfgrad、SelYears 一族被 XL2OM 静默丢弃，
+      读进来的不是表里那个 OM。在这种情况下**任何 MP 排序都不能用**。
+    affects: ["mp_ranking", "management_advice", "all_performance_numbers"]
+    evidence: "models/openmse/validation/evidence/openmse_report.json#performance[mp=FMSYref]"
+
+  - limitation_id: L02
+    statement: >
+      nsim=8。MSE 的结论本质是分布（「100 次实现里 SB 跌破 0.1 B0 的概率」），
+      n=8 时 P(<0.1)=0.25 其实就是「8 次里坏了 2 次」，一个实现翻过来就跳 12.5 个百分点。
+      本轮只证明引擎能转，不产出任何概率结论。
+    affects: ["risk_estimates", "mp_ranking"]
+    evidence: "models/openmse/validation/evidence/openmse_report.json#config.nsim"
+
+  - limitation_id: L03
+    statement: >
+      **失败可能以「看起来成功」的形式出现**：MP 名找不到时 runMSE 不抛错，
+      只 warning 然后返回一个 Hist 对象。上游如果不判类，会把 Hist 当 MSE 用，
+      然后读不到任何性能指标——而调用本身没有任何错误。脚本里因此显式
+      stop() if (!is(mse,"MSE"))，这条纪律比结果本身重要。
+    affects: ["diagnosability", "all_outputs"]
+    evidence: "models/openmse/reference/run_openmse_example.R 第 4 条注释"
+
+  - limitation_id: L04
+    statement: >
+      只跑了 MSEtool+DLMtool 的引擎与策略库。**SAMtool（评估方法）与 OMtool
+      （从真实评估工程搭 OM）都没碰**，而 OMtool 恰恰是「用自己数据的 OM 做 MSE」
+      这条正路的入口。所以「openmse 已跑通」严格说只覆盖「用包内示例表建 OM 跑 4 个 MP」。
+    affects: ["completeness_claims", "real_stock_use"]
+    evidence: "models/openmse/model.yaml#contains_methods"
+
+  - limitation_id: L05
+    statement: >
+      许可仍是 review_required：元包 GPL-3，但 DLMtool 内嵌了 DBSRA 等第三方方法的实现，
+      条款要逐项核（见 dbsra 条目：两条实现不可互换）。所以在许可核清之前，
+      即使数值全对也不能部署进产品链路。
+    affects: ["agent_readiness", "redistribution"]
+    evidence: "library/licenses.yaml#openmse"

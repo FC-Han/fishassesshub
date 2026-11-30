@@ -1,0 +1,247 @@
+{
+  "generated_at": "2026-11-30T09:19:45+0800",
+  "tropfishr_version": "1.6.6",
+  "ga_version": "3.2.5",
+  "datasets": {
+    "synLFQ4": {
+      "n_samples": 25,
+      "span": "2006-01-01..2008-01-01",
+      "true": {
+        "Linf": 80,
+        "K": 0.5,
+        "C": 0.75,
+        "ts": 0.5,
+        "t_anchor": 0.25,
+        "M": 0.5,
+        "F": 0.5
+      }
+    },
+    "synLFQ5": {
+      "n_samples": 25,
+      "true": {
+        "Linf": 80,
+        "K": 0.5,
+        "C": 0,
+        "ts": 0.5,
+        "t_anchor": 0.25,
+        "M": 0.5,
+        "F": 0.5
+      }
+    }
+  },
+  "true_phi": 1.6020599913,
+  "grid": {
+    "Linf": [40, 160],
+    "K": [0.05, 1.5],
+    "t_anchor": [0, 1]
+  },
+  "cases": {
+    "elefan_lfq4": {
+      "case": "synLFQ4",
+      "algorithm": "ELEFAN",
+      "ok": true,
+      "seconds": 36.4,
+      "Linf": 160,
+      "K": 0.15,
+      "t_anchor": 0.68964132159,
+      "C": 0,
+      "ts": 0,
+      "phi": 1.3802112417,
+      "at_boundary": {
+        "Linf": true,
+        "K": false,
+        "t_anchor": false
+      }
+    },
+    "ga_lfq4": {
+      "case": "synLFQ4",
+      "algorithm": "ELEFAN_GA",
+      "seasonalised": false,
+      "gauges": {
+        "popSize": 40,
+        "maxiter": 60,
+        "seed": 1
+      },
+      "ok": true,
+      "seconds": 55.5,
+      "Linf": 75.7506586313,
+      "K": 0.57894995809,
+      "t_anchor": 0.27148769796,
+      "phi": 1.6420274401,
+      "at_boundary": {
+        "Linf": false,
+        "K": false
+      }
+    },
+    "ga_lfq4_small": {
+      "case": "synLFQ4",
+      "algorithm": "ELEFAN_GA",
+      "seasonalised": false,
+      "gauges": {
+        "popSize": 20,
+        "maxiter": 30,
+        "seed": 1
+      },
+      "ok": true,
+      "seconds": 13.2,
+      "Linf": 75.1157232385,
+      "K": 0.73377450118,
+      "t_anchor": 0.50219377922,
+      "phi": 1.741293469,
+      "at_boundary": {
+        "Linf": false,
+        "K": false
+      }
+    },
+    "ga_lfq5": {
+      "case": "synLFQ5",
+      "algorithm": "ELEFAN_GA",
+      "seasonalised": false,
+      "gauges": {
+        "popSize": 40,
+        "maxiter": 60,
+        "seed": 1
+      },
+      "ok": true,
+      "seconds": 57.9,
+      "Linf": 77.057915017,
+      "K": 0.54373207688,
+      "t_anchor": 0.27716508508,
+      "phi": 1.6222022085,
+      "at_boundary": {
+        "Linf": false,
+        "K": false
+      }
+    }
+  },
+  "mortality": {
+    "ok": true,
+    "Z": 0.97495849609,
+    "Z_se": 0.032647446603,
+    "M_then": [
+      [0.663]
+    ],
+    "F_derived": [
+      [0.31195849609]
+    ],
+    "temp_assumed_C": 20,
+    "seconds": 0.01,
+    "n_points": 2,
+    "method": "catchCurve(auto=TRUE) on f\f\td=\u0013i\u0015<bf>h\u0001\u001ae\u0010\bg\u001a\u0004f8\u0014h\u000e7 + M_empirical(Then_growth, temp=20)"
+  },
+  "recovery": {
+    "elefan_lfq4": {
+      "Linf": {
+        "est": 160,
+        "truth": 80,
+        "rel": 1
+      },
+      "K": {
+        "est": 0.15,
+        "truth": 0.5,
+        "rel": -0.7
+      },
+      "phi": {
+        "est": 1.3802112417,
+        "truth": 1.6020599913,
+        "rel": -0.13847717989
+      },
+      "t_anchor": {
+        "est": 0.68964132159,
+        "truth": 0.25,
+        "rel": 1.7585652864
+      }
+    },
+    "ga_lfq4": {
+      "Linf": {
+        "est": 75.7506586313,
+        "truth": 80,
+        "rel": -0.053116767108
+      },
+      "K": {
+        "est": 0.57894995809,
+        "truth": 0.5,
+        "rel": 0.15789991617
+      },
+      "phi": {
+        "est": 1.6420274401,
+        "truth": 1.6020599913,
+        "rel": 0.024947535658
+      },
+      "t_anchor": {
+        "est": 0.27148769796,
+        "truth": 0.25,
+        "rel": 0.085950791836
+      }
+    },
+    "ga_lfq4_small": {
+      "Linf": {
+        "est": 75.1157232385,
+        "truth": 80,
+        "rel": -0.061053459519
+      },
+      "K": {
+        "est": 0.73377450118,
+        "truth": 0.5,
+        "rel": 0.46754900236
+      },
+      "phi": {
+        "est": 1.741293469,
+        "truth": 1.6020599913,
+        "rel": 0.086909028632
+      },
+      "t_anchor": {
+        "est": 0.50219377922,
+        "truth": 0.25,
+        "rel": 1.0087751169
+      }
+    },
+    "ga_lfq5": {
+      "Linf": {
+        "est": 77.057915017,
+        "truth": 80,
+        "rel": -0.036776062287
+      },
+      "K": {
+        "est": 0.54373207688,
+        "truth": 0.5,
+        "rel": 0.087464153767
+      },
+      "phi": {
+        "est": 1.6222022085,
+        "truth": 1.6020599913,
+        "rel": 0.012572698431
+      },
+      "t_anchor": {
+        "est": 0.27716508508,
+        "truth": 0.25,
+        "rel": 0.10866034031
+      }
+    },
+    "mortality": {
+      "Z": {
+        "est": 0.97495849609,
+        "truth": 1,
+        "rel": -0.025041503905
+      },
+      "M": {
+        "est": [
+          [0.663]
+        ],
+        "truth": 0.5,
+        "rel": [
+          [0.326]
+        ]
+      },
+      "F": {
+        "est": [
+          [0.31195849609]
+        ],
+        "truth": 0.5,
+        "rel": [
+          [-0.37608300781]
+        ]
+      }
+    }
+  }
+}

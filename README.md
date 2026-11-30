@@ -1,0 +1,386 @@
+# 渔获数据 → 资源评估
+
+给一份渔获 CSV，自动判断数据够不够、该用哪个模型、跑完出一份带限制说明的报告。
+
+```bash
+python assess.py --catch data/catch_ices.csv --resilience Low --out out/demo
+```
+
+也可以从网页走：
+
+```bash
+python web/server.py --open        # http://127.0.0.1:8848
+```
+
+43 个模型条目的能力矩阵、选型向导、运行台与历史报告在同一屏。网页能直接跑其中 5 个
+（`spict dbsra cmsy ss3 aspic`），其余给出可复制的命令——为什么这么划，见
+[web/README.md](web/README.md)。
+
+**第一次用，按这个顺序看**：
+
+| 文档 | 什么时候看 |
+|---|---|
+| [`docs/setup.md`](docs/setup.md) | 装环境。从零到跑出第一份报告，每步都有可验证的输出 |
+| 本文件 | 它是什么、吃什么数据、支持哪些模型、参数与退出码 |
+| [`docs/TODO.md`](docs/TODO.md) | 哪些事还没做完、为什么、做到什么算完成 |
+| [`docs/model-matrix.md`](docs/model-matrix.md) | 43 个模型 × 能力/数据要求的对照表 |
+| [`docs/download-checklist.md`](docs/download-checklist.md) | 想复现某个模型的官方示例，还差什么要你自己下 |
+
+---
+
+## 它是什么，不是什么
+
+**它是一条确定性流水线，不是智能体。** 同样的输入永远走同样的分支，没有自主试探、没有循环重试到成功为止。评估结果每一步都要能追溯，一个会「自己想办法」的流水线，出错时没法复现它当时怎么想的。
+
+**它不做的事**（每一条都有人问过，所以写在最前面）：
+
+| 不做 | 为什么 |
+|---|---|
+| 不猜缺失值 | 缺一年渔获补 0 等于宣布那年没捕捞、跳过等于宣布相邻两年相连。这两种选择让结论差一个量级，得你来定 |
+| 不自动换模型重试 | SPiCT 跑不动就报告跑不动。偷偷换成 DB-SRA 给你一个能看的数，是最坏的「贴心」 |
+| 不出没有限制的数字 | 所有数值都带着「它在什么条件下不成立」一起返回，报告里印在数字正下方 |
+| 不伪造先验 | 需要先验的模型，缺什么就说缺什么，并告诉你用哪个参数补 |
+
+---
+
+## 30 秒上手
+
+**0. 先体检**（3 秒，不跑模型）
+
+```bash
+python assess.py --catch data/catch.csv --dry-run
+```
+
+只做数据体检与选型。这一步能跑通，就说明环境没问题（它还不需要 R）。
+
+**1. 只有渔获 + 一个恢复力先验**（最短的完整链路）
+
+```bash
+python assess.py --catch data/catch_ices.csv --resilience Low --out out/demo
+```
+
+实测输出 `B/Bmsy = 0.794 [0.418 – 1.139]`、`F/Fmsy = 1.584 [1.104 – 3.009]`。
+
+用真实数据是有意的：换成 `data/catch.csv`（合成数据）也跑得通，但那份数据的区间是
+`[0.049 – 0.793]`——宽到几乎不能用，第一次上手容易被它劝退。
+
+**为什么必须给这个先验**：纯渔获能跑的方法都得有先验，区别只在于先验是什么。
+不给的话它会直说没有可执行的模型，并列出补哪个参数能跑——不会替你猜一个。
+
+```
+没有可执行的模型：没有模型能无条件回答这个问题；openmse：有条件
+      补齐下面任一条件就能跑：
+        · aspic      补齐 --index 即可运行
+        · dbsra      补齐 --m-prior、--depletion、--agemat 即可运行
+        · cmsy       补齐 --resilience 即可运行
+```
+
+**2. 渔获 + 指数**
+
+```bash
+python assess.py --catch data/catch.csv --index data/index.csv --out out/
+```
+
+有指数就进 T1 档（渔获 + 丰度指数），信息量比纯渔获高一档。
+**注意自动选型会选 ASPIC**（按档位内排序键取第一个），而 ASPIC 在这份合成数据上会把
+`B1/K` 顶到上界、得到 `B/Bmsy = 1.999` 并在报告里连打三条警示——这是它该有的行为，不是故障。
+
+想直接看 SPiCT（状态空间，给区间）：
+
+```bash
+python assess.py --catch data/catch.csv --index data/index.csv --model spict --out out/spict
+```
+
+实测 `B/Bmsy = 1.664 [1.353 – 2.048]`。两个模型对同一份数据的结论不必相同
+——它们的误差结构与假设不同，差异本身就是信息。
+
+**3. 只有渔获，但要跑**
+
+DB-SRA 是纯渔获方法，代价是必须给三样先验：
+
+```bash
+python assess.py --catch data/catch_ices.csv \
+    --agemat 4 \                # 成熟年龄：产量函数的滞后项，必填
+    --depletion 0.2,0.7 \       # 末端耗竭率 B/B0 的先验区间
+    --m-prior 0.25,0.4 \        # 自然死亡系数：中位数,对数标准差
+    --out out/dbsra
+```
+
+**先看结果再调参数**。想省时间可以加 `--dry-run`，只做体检和选型，不跑模型（几秒出结果）。
+
+---
+
+## 输入格式
+
+CSV，两列就够。**列名中英文都认**，年份要能解析成 4 位数字。
+
+仓库自带四份示例，可以直接拿来试错的：
+
+| 文件 | 内容 | 配套 |
+|---|---|---|
+| `data/catch.csv` | 合成渔获，1926–2000（75 年） | 与 `data/index.csv` 同年段 |
+| `data/index.csv` | 同期的相对丰度指数 | 与 `data/catch.csv` 配 |
+| `data/catch_ices.csv` | 真实数据：ICES 安康鱼渔获，1986–2015（30 年） | 只有渔获，配先验用 |
+| `data/ss3/{catch,index,age}.csv` | 渔获 + 指数 + 年龄组成长表，1971–2001 | 走 `--model ss3` |
+
+前三份是给 `assess.py` 的；`data/ss3/` 那三份是同一份数据的三个视角，缺一份 SS3 就跑不了
+（它替换的是官方模板里的三段观测，不是「可选补充」）。
+
+```csv
+year,catch
+1995,1200.5
+1996,1350.2
+1997,980.0
+```
+
+| 列 | 认可的写法 |
+|---|---|
+| 年份 | `year` `yr` `time` `年份` `年` `年度` |
+| 渔获 | `catch` `landings` `removals` `渔获` `渔获量` `产量` `捕捞量` `tonnes` |
+| 指数 | `index` `cpue` `abundance` `biomass` `survey` `指数` `丰度` `资源量` |
+
+年龄组成用单独的长表（`--age-csv`），一岁一行：
+
+```csv
+year,age,count,nsamp
+1995,3,12,180
+1995,4,25,180
+```
+
+长表而非宽表是刻意的：宽表的列名就是年龄，列名一改（`1+` 写成 `1plus`）
+就会静默丢箱；长表每行自带年龄，丢不了。
+
+宽度容错（都实测过）：
+
+- 表头前有 `#` 注释行 → 自动跳过多行直到真表头
+- 逗号 / 分号 / 制表符分隔 → 自动判断
+- `1,234` 千分位 → 识别为 1234
+- 从新到旧排列 → 自动转升序（模型假定升序，倒序会让递推方向反过来）
+- `渔获量（吨）` 这类带单位的表头 → 剥掉括号内容再匹配
+
+**不认的情况会明确报错**，不会猜：找不到列、多个年份列、年份重复、负渔获、整列为空。
+
+---
+
+## 输出
+
+```
+out/
+├── assessment.html      单文件报告，双击就能看，不需要网络
+├── assessment.json      同一份内容的机器可读版
+└── runs/<key>/          模型原始产物（参数、序列、诊断、日志）
+```
+
+`<key>` 是输入的哈希。同一份输入 + 同一版本会落到同一个目录，加 `--reuse` 直接复用上次结果。删掉目录即可强制重算。
+
+**报告分六段**：数据体检 → 模型选型 → 为什么是它 → 评估结果 → 这些数怎么读 → 可追溯信息。
+
+### 为什么报告里限制那么多
+
+因为那些限制是真的。举个实例——SPiCT 在官方示例数据上的 `B/Bmsy = 0.933`，这个数旁边必须跟着三句话：
+
+- 该数据集存在方向性回顾偏差，B/Bmsy 被系统性低估（Mohn's rho −0.365）
+- 模拟中终端值的中位相对误差 −0.276，即资源状态会被判断得比实际更差
+- 名义 95% 区间的实测覆盖率只有 0.776–0.880，不能按 95% 置信度对外表述
+
+把这些从报告里拿掉，数字还是那个数字，但它已经不是同一个结论了。所以限制不是免责声明，是数值的一部分。
+
+报告里每条限制都挂在**具体字段**上：`L01` 出现在 B/Bmsy 和 F/Fmsy 卡片下方，`L04` 出现在三个参考点卡片下方。没有「全局免责」这种写法——限制写太多等于没写，人会学会无视整个区块。
+
+---
+
+## 支持哪些模型
+
+这个入口能真跑的是 17 个，其中 5 个吃 CSV——另外 12 个要么要目录格式，要么官方只发脚本：
+
+| 模型 | 吃什么 | 适用 | 入口 |
+|---|---|---|---|
+| `spict` | 渔获 + 指数 | 有相对丰度指数、想要 B/Bmsy 与参考点 | `assess.py` |
+| `dbsra` | 渔获 + 三项先验 | 只有渔获，能给耗竭率与 M 先验 | `assess.py` |
+| `cmsy` | 渔获 + 恢复力先验 | 只有渔获、连耗竭率都给不出，只能定 r 档位 | `assess.py` |
+| `cmsypp` | 渔获 + 一条 CPUE（+ 恢复力先验） | 同上，但想要**显式后验分位**而不只是一个可行区间 | `models/cmsypp/reference/run_cmsypp_example.R` |
+| `aspic` | 渔获 + 一条相对丰度指数 | 有指数、年份连续 ≥15 年，想要 MSY 与 K | `assess.py` |
+| `ss3` | 渔获 + 年龄组成（+指数） | **有 10 年以上年龄组成**，想要轨迹与分龄结构 | `assess.py --age-csv` |
+| `lbspr` | 渔获 + 体长组成 | 数据贫乏、只有体长频率 | 脚本直接调用 |
+| `sam` | 年龄组成目录 | 有分龄渔获与指数 | 脚本直接调用 |
+| `wham` | ASAP3 `.dat` | 同上，另一实现（可与 SAM 互校） | 脚本直接调用 |
+| `sporc` | 分龄数据目录（SSB/Rec/Catch/组成） | 有分龄结构，想要 RTMB 的高速综合模型 | `models/sporc/reference/run_sporc_test_example.R` |
+| `rpath` | Ecopath 模型规格（功能群 + 食物矩阵 + 渔获） | 生态系统的物质流：EE、营养级、谁在吃什么 | `RpathAdapter` |
+| `sdmtmb` | 长表（渔获 + 经纬度 + 年份） | 有空间坐标，想做时空分布或指数标准化 | `models/sdmtmb/reference/run_sdmtmb_example.R` |
+| `mizer` | 物种参数 + 体长谱 | 多物种群落、体长谱动力学 | `models/mizer/reference/run_mizer_example.R` |
+| `casal` | 四份互相引用的 DSL 配置 | 分龄综合评估的第二个实现；**目前只复现官方示例，不吃你的数据** | `models/casal/reference/run_casal2_demo.py` |
+| `jabba` | 渔获 + 一条 CPUE（+se） | 有指数、想要**显式后验**而不只是点估计 | `models/jabba/reference/run_jabba_example.R` |
+| `lbb` | 体长频率 + 一份 ID 表 | 只有体长、连渔获都不全；只想判「是不是在未成年时被捕光」 | `models/lbb/reference/run_lbb_example.R` |
+| `ss3sim` | **情景表**（不是观测数据） | 需要**已知真值**来检验方法本身，而不是评估某个资源 | `models/ss3sim/reference/run_ss3sim_example.R` |
+
+`ss3` 是唯一能为「年龄组成」数据给出结果的入口（`sam`/`wham` 要的是目录格式，
+不走 CSV）。它跑的是官方预编译二进制（`models/ss3/bin/ss3_win.exe`，7.2 MB，
+不需要 ADMB 编译链），以 `ss3-user-examples` 的 `simple` 为模板替换观测数据。
+
+**用 `ss3` 前必须知道**：生长、自然死亡、成熟、选择性、SR 关系**全部取模板默认值**。
+实测把 M 从 0.10 改到 0.15（一个常规取值差异），B/Bmsy 就从 0.407 跳到 0.591（+45%）。
+所以它现在给出的数是「模板参数下的数」，不是「这个渔业的数」——报告里 L01 会写明。
+
+`dbsra` 与 `cmsy` 都能吃「只有渔获」，但需要的先验不同：dbsra 要末端耗竭率区间与 M，
+cmsy 只要恢复力档位。给的先验越具体，结论越受先验约束——这不是精度差别，是「谁在决定答案」的差别。
+
+**`ss3sim` 是这批里唯一有真值的**：它用 SS3 正演出已知真值的种群，再用 SS3 反演，
+于是「回收误差」成为一个能算的数（实测 SSB 全期 mean|rel| 6.36%）。
+但它只有 1 个 iteration，所以那是一个 realization，不是覆盖率——
+本库没有因此把任何模型升到 L2。
+
+**`mizer` 有一条硬限制**：官方示例参数集 `NS_params` 通不过 mizer 自己的 `validParams()`
+（Sprat 的 `erepro > 1`）。包会提示 unrealistic，我们保留这个 FAIL 而不是抹掉——
+用演示参数出的结论必须标注。
+
+**`aspic` 前必须知道**：输入文件第二列填什么取决于类型行。填 `CE`（捕捞努力率）时
+ASPIC 用 `yield/effort` 反推 CPUE；要直接给相对丰度指数，类型行必须是 `CC`。
+把 CPUE 填进 `CE` 不会报错，模型照样收敛——实测 K 偏大 67 倍、MSY 直接顶到搜索上界。
+本库的适配器只生成 `CC`，但如果你手改过 `.a7inp`，这条得记着。
+
+完整清单是 **43 条登记**，按「数据档位 × 可执行性」分七类。查：
+
+```bash
+python tools/kb.py                              # 总览：43 条怎么分、每档有几个能跑
+python tools/kb.py show ss3                     # 单个模型全档：科学问题/数据要求/不适用/已知坑
+python tools/kb.py --tier 3                     # 按数据档位列模型
+python tools/kb.py --question rapid_diagnosis   # 反查：谁能回答这个问题
+python tools/kb.py --runnable                   # 只列真能跑的
+python tools/kb.py --html out/kb.html           # 生成可筛选的浏览页面
+python tools/kb.py --audit                      # 分类是否覆盖全部登记、状态是否自洽
+```
+
+八类的界线（**「未排期」不等于「装不上」，「装好但结不出」也不等于「没装」，
+「不跑了」也不等于「没想过」**）：
+
+| 类别 | 条数 | 含义 |
+|---|---|---|
+| 已实测跑通 | 30 | 有产物、有校验、可复现 |
+| 实测卡住 | 2 | 软件装上、能跑起来，但取不到结论量（gadget3 的 `hist_*` 全 0；multifan_cl 差 120 字节内存块） |
+| 已决定不跑 | 9 | 判断过、算过账、不划算。理由与重启条件写在 `registry/models.yaml` 的 `drop_reason` |
+| 参数估算模块 | 2 | tropfishr/mlz，**已装但 ELEFAN 在校准前贴搜索边界**，不记为跑通 |
+| 实测被环境挡住 | 0 | JAGS 已装到 `D:/JAGS`，SS3 用官方预编译二进制，ASPIC 用现成 exe，这一类没有成员 |
+| 未排期 | 0 | — |
+| 未排期·需本地编译 | 0 | — |
+| 非拟合模型 | 0 | 接口、数据源、决策树这三类已并入「已决定不跑」 |
+
+后三行现在是 0，不是漏填：`not_tested` 已清零。**台面上不再有没人认领的条目**——
+留一个 `not_tested` 就等于留一个待办，而待办和结论在台账上长得一样，翻起来得重新判断一遍。
+9 条为什么被放弃、什么条件下捡回来，见 `docs/2026-11-30-model-coverage.md` §13。
+
+「没跑通」到底缺什么（哪些我能自己装、哪些必须你下载），见 `docs/download-checklist.md`。
+
+SAM / WHAM 不在 `assess.py` 里：它们要的是目录，不是 CSV。用 `models/sam/reference/sam_fit.R`、`models/wham/reference/wham_fit.R` 直接调用。
+
+选型不只看「谁能跑」，还看「谁能回答你问的问题」。默认问的是 `status_vs_reference`（资源状态相对参考点），用 `--question` 换：
+
+```bash
+python assess.py --list questions     # 看全部 13 个科学问题
+python assess.py --list data          # 看全部 19 个数据项
+```
+
+选型给出**三档**而不是排序：可以回答 / 有条件回答 / 不可行。每一条排除都写具体原因，并告诉你用哪个参数能补上（`→ 用 --index 提供指数 CSV`）。总分一出现，「数据条件」就会悄悄变成「推荐结论」。
+
+### 选中之后，它会解释为什么
+
+选完模型，终端和报告都会多出一节「为什么是它」：必需输入逐项对上、跑完会给出什么、同档位的其它模型为什么落选、引用前必须知道的坑。
+
+如果某几项必需输入是靠命令行先验补的（不是观测数据），会明确标成**先验驱动**——dbsra 就是 4 项里 3 项靠先验，这时结论随先验变，不随数据变。
+
+### 结果出来后，它会解释怎么读
+
+报告第 05 节把数字翻译成判断，同时标出判断的可靠度。最典型的一条：
+
+> SPiCT 的点估计 B/Bmsy=0.93 看着像「略低于 MSY 水平」，但它的区间是 [0.30, 2.94]，**跨过了 1.0**。所以这里只能说「与 MSY 水平相当，方向不确定」，不能说「略低」。
+
+同理，`B/B0` 和 `B/Bmsy` 的分母不同（未捕捞生物量 vs MSY 对应生物量），报告不会拿同一把尺子量。dbsra 的 `depletion=0.46` 会额外汇出一个**标明为推导值**的 `B/Bmsy≈1.17`，否则这个数容易被读成「资源已枯竭」。
+
+---
+
+## 退出码
+
+| 码 | 含义 |
+|---|---|
+| 0 | 成功产出评估结果 |
+| 2 | 环境未就绪（缺 R / 缺包） |
+| 3 | 数据不合格（体检有阻断项） |
+| 4 | 没有可执行的模型 |
+| 5 | 模型执行失败 |
+
+脚本里可以直接判：`4` 和 `3` 通常意味着要改数据或换问法，`5` 意味着模型本身没跑成。
+
+---
+
+## 环境
+
+**完整的从零搭建步骤在 [`docs/setup.md`](docs/setup.md)**，含每一步的可验证输出与故障表。
+这里是压缩版。
+
+**要求**：Windows 10/11 x64、Python ≥ 3.10（实测 3.13.14）、R ≥ 4.2（实测 4.6.1 ucrt）、
+装 `spict` 时还要 Rtools45。**目前只在 Windows 上验证过**，Linux/macOS 未测。
+
+```bash
+python -m pip install -r requirements.txt   # pyyaml + jsonschema，就这两个
+Rscript tools/install_r_deps.R              # R 包装进 .rlib/，不污染系统环境
+Rscript tools/install_r_deps.R --with-ss3   # 要跑 ss3 再加 r4ss（从 GitHub 装）
+```
+
+**为什么单独一个 `.rlib/`**：R 包默认装进 `R_HOME/library` 或 `Documents/R/win-library`，
+装上之后「用的是哪个版本的 spict」就没人答得上来。本库把包装进仓库内的私有库，
+`preflight()` 还会检查包是不是**真的从私有库解析**的——被系统库同名包顶替时报
+`E_ENV_LIB_ESCAPE`，不静默用错版本。
+
+**要改路径就设环境变量**（优先级高于 `config/r_env.json`）：
+
+| 变量 | 作用 |
+|---|---|
+| `FISHASSESS_RSCRIPT` | 指定 Rscript（机器上有多个 R 版本时钉死一个） |
+| `FISHASSESS_R_LIBS` | 指定私有库（想放到别的盘） |
+| `ASPIC_EXE` | `aspic7.exe` 路径（ASPIC 只发自安装包） |
+| `FAH_ROOT` | 仓库根；跑 `assess.py` 时自动注入，手工跑 R 脚本才需要自己设 |
+
+配置文件的三个字段都有探测兜底，**`config/r_env.json` 删掉也能跑**——它的价值是钉死版本、用于复现。
+
+**CSV 流水线不需要任何外部二进制**，除了 `aspic`（要装 ASPIC）和 `ss3`（`models/ss3/bin/ss3_win.exe`
+随仓库提供，不用另下）。其余 29 个模型的官方示例要的各路二进制，见 `docs/download-checklist.md`。
+
+---
+
+## 命令行全参数
+
+```
+--catch PATH        渔获 CSV（必需）
+--index PATH        指数 CSV
+--age-csv PATH      年龄组成长表 CSV：year,age,count[,nsamp]（SS3 必需）
+--agemat N          成熟年龄（DB-SRA 必填）
+--depletion A,B     耗竭率先验区间，如 0.2,0.7
+--m-prior M,S       M 先验：中位数,对数标准差，如 0.25,0.4
+--resilience LEVEL  恢复力档位：High/Medium/Low/Very low（CMSY 必填）
+--r-range A,B       专家给定的 r 区间，如 0.2,0.8（CMSY，与 --resilience 二选一）
+--startbio A,B      起始生物量窗口 B/K，如 0.4,0.8（CMSY，可选）
+--endbio A,B        末端生物量窗口 B/K，如 0.2,0.6（CMSY，可选）
+--npoints N         CMSY 抽样点数，默认 5000
+--question Q        要回答的问题，默认 status_vs_reference
+--out DIR           输出目录，默认 out/
+--model ID          强制指定模型，跳过自动选型
+--dry-run           只体检 + 选型，不跑模型
+--timeout SEC       模型墙钟上限，默认 900
+--reuse             复用同一输入的历史运行
+--nsims N           DB-SRA 模拟次数，默认 2000
+--seed N            随机种子，默认固定以保证可复现
+```
+
+---
+
+## 测试
+
+```bash
+python -m unittest discover -s tests -p "test_*.py"
+```
+
+628 条，约 1 分钟。四个文件各守一类：
+
+- `tests/test_assess_cli.py` — 链路层的六种静默走偏：年限按跨度算而非按观测算、缺失值被当 0、倒序没纠正、报告只服务一个模型、没值的地方印 0、运行目录用相对路径被拼两次
+- `tests/test_explain.py` — 解释层的四种「说得比算得还确定」：区间跨过 1.0 却给出方向判断、B/B0 被套上 B/Bmsy 的分级、先验驱动被说成数据满足、推导值没标成推导值
+- `tests/test_wham_official.py` 等 — 模型层的复现与上游比对
+- `tests/test_drop_decision.py`、`tests/test_kb_display.py` — 台账层：放弃一个模型必须留下理由与重启条件（且双向绑死，理由不许挂在别的状态上）；知识库那四张展示表必须覆盖全部分桶，档位表各列之和要等于该档总数

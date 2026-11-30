@@ -1,0 +1,134 @@
+model_id: lbb
+name: "LBB (Length-based Bayesian Biomass estimator)"
+name_zh: "LBB（体长贝叶斯生物量估计）"
+role: assessment_model
+family: length_based
+engine: "R 脚本（R2jags + JAGS）"
+batch: 2
+source_status: verified
+# 没有 R 包：官方发布形态就是一个脚本 + 两份 CSV。方法本身是 Froese et al. 2018，
+# 代码以脚本分发（SISTA16/LBB，5 个提交）。许可未单独声明 → 不能判 clear。
+license_status: review_required
+documentation_status: complete
+# 2026-11-29 本机实跑：官方 LBB_33a.R 跑官方示例（Illex coindetii），11.4 秒出结果。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 没有适配器、没有结构化输出（结论只 cat 到控制台）、没有做 Linf 敏感性。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/SISTA16/LBB"
+  docs: "https://github.com/SISTA16/LBB/blob/master/LBB_UserGuide.docx"
+  website: "https://occanconsulting.com"   # 官方发布页在作者站点，手册随仓库分发
+  license_evidence: "library/licenses.yaml#lbb"
+
+version_pin:
+  package_version: "LBB_33a"
+  # 脚本没有版本号也没有 tag，能锁的只有文件哈希
+  commit: "file-sha256:1d98fe1d148fa42fb2dec1f6e674ba2901a119a2c20f064c8bc4b5753be1a3a2"
+  accessed_on: "2026-11-29"
+
+implements_model: "Froese et al. (2018) 体长频率贝叶斯模型（Beverton-Holt 方程 + JAGS）"
+contains_methods:
+  - "从体长频率估 Linf、Lc、M/K、F/K（JAGS 后验）"
+  - "由 B&H 方程推 B/B0 与 B/Bmsy（Bmsy 定义为 F=M 时的生物量）"
+  - "Y/R'（相对单位补充量渔获）、Lc_opt / Lopt 参照"
+  - "piling-up 校正（Pile 参数）与年份选择"
+
+notes: >
+  这是「只有体长频率」这一档里最省数据的评估方法：不需要年龄、不需要努力量、
+  不需要渔获序列（可选用作 Y/R 参照）。代价是假设强——B&H 方程 + 恒定 M/K +
+  Bmsy 用 F=M 代理。
+  官方发布形态是**脚本不是包**：LBB_33a.R 一千多行，结论全部 `cat()` 到控制台，
+  没有返回值、没有 CSV 输出。所以「跑通」的形态只能是「跑官方脚本 + 抓控制台」，
+  而且抓取方式本身就是风险（见 L04）。
+
+data_requirements:
+  required:
+    - "逐年体长频率（长度 + 尾数），至少覆盖开发后的若干年"
+    - "一份 ID 表：指定 stock、年份选择、可选 Linf.user / MK.user / Lcut.user"
+  optional:
+    - "渔获序列（只用于 Y/R' 的相对化，不是必需）"
+    - "Linf 先验、M/K 先验（不给则 Linf 从 Lmax 中位数起估、M/K 默认 1.5）"
+
+execution:
+  # 没有 Python adapter：官方只是脚本，直接用官方脚本跑官方数据。
+  adapter: "models/lbb/reference/run_lbb_example.R"
+  entrypoint: "Rscript models/lbb/reference/run_lbb_example.R"
+  status: "tested"
+  evidence:
+    script: "models/lbb/reference/run_lbb_example.R"
+    artifact: "models/lbb/validation/evidence/lbb_report.json"
+    checked_on: "2026-11-29"
+
+# 运行前置：R 4.6.1 + R2jags + JAGS 5.0（D:/JAGS）+ Hmisc + crayon + ggplot2。
+# 脚本开头有一段「自动装缺失包」，没设 mirror 时会在无网环境直接报
+# "trying to use CRAN without setting a mirror" —— 所以依赖必须预装。
+
+failure_modes:
+  - code: E_LBB_CRAN_MIRROR
+    symptom: "Error in contrib.url(repos, 'source'): trying to use CRAN without setting a mirror"
+    action: "脚本第 12 行会自动 install.packages 缺包；无 mirror 时直接失败。预装 R2jags/Hmisc/crayon 后跳过该分支"
+  - code: E_LBB_HEADLESS_PLOT
+    symptom: "Rscript 下 windows() 开真窗口；无桌面会话时可能挂住或报错"
+    action: "用 attach(list(windows=...png)) 顶替；不改原脚本"
+  - code: E_LBB_PARSE_ALPHA
+    symptom: "把 Lc95 行的 (1.39-1.49) 当成 Lc95 的区间——那其实是同一行 alpha 的区间"
+    action: "Lc95 不抓；行内的 F/K、Z/K 用键名整段匹配，不按行首匹配（第一版踩过）"
+
+known_limitations:
+  - limitation_id: L01
+    statement: >
+      Linf 是外生先验，而且示例里是**手工设定**的：ID 文件把 Linf 固定为 23 cm，
+      而脚本自己从聚合数据建议的是 24.6 cm（作者在注释里写了这次改动）。
+      B/B0 与 B/Bmsy 都由 Linf 参与反解，所以换一个 Linf 结论会跟着走。
+      本轮没有做 Linf 敏感性，因此**不能给「B/Bmsy=0.40 有多准」这句话加任何精度声明**。
+    affects: ["B_Bmsy", "reference_points", "accuracy_claims"]
+    evidence: "external/LBB/Example_ID.csv 第 1 行的 Linf.user=23 与 Comment 字段"
+
+  - limitation_id: L02
+    statement: >
+      这里的 Bmsy 不是「最大可持续产量的生物量」的通用定义，而是 **F=M 时的生物量**
+      （脚本里 BFM1B0 = B/B0 at F=M）。B/Bmsy 因此是「相对 F=M 参考点的比值」。
+      和 SS3/SPiCT 输出的 Bmsy 不可直接互换，跨模型比较前必须先对齐参考点定义。
+    affects: ["B_Bmsy", "reference_points", "human_interpretation"]
+    evidence: "external/LBB/LBB_33a.R:839-843（BFM1B0.list <- BH(...); BFM1B0 <- ...）"
+
+  - limitation_id: L03
+    statement: >
+      只诊断「生长型过度捕捞」。它假设 Beverton-Holt 选择性与恒定 M/K，没有年龄结构、
+      没有努力量、没有补充量过程。若实际是补充量崩溃或选择性突变（网目改变），
+      Lc/Lmean 的位移会被读成 F 的变化。示例本身就是这种情形：Mature=0.34%，
+      Lc50=6.2 cm 远小于 Lm50=16 cm——结论「F/M=2.3」读作「几乎全在未成熟时被捕」，
+      而不是「捕捞压力是 2.3 倍」这么简单。
+    affects: ["selection_fitness", "human_interpretation", "management_advice"]
+    evidence: "out/lbb_probe/lbb_console.log（Mature=0.34%、Lc/Lc_opt=0.49）"
+
+  - limitation_id: L04
+    statement: >
+      结论只 `cat()` 到控制台，没有返回值、没有结构化产物。本入口用 sink + 正则抓取，
+      所以脚本一改版就可能**静默抓错**（不是报错，是拿到别的数）。
+      本轮已经踩过两次：B/B0 标签里的 0 被当成估计值；Lc95 行的括号被当成 Lc95 的区间。
+      现在的写法对这两个具体坑有防守，但对「下一版脚本」没有保证。
+    affects: ["all_numeric_outputs", "reproducibility"]
+    evidence: "models/lbb/reference/run_lbb_example.R 的 grab()/grab_inline()"
+
+  - limitation_id: L05
+    statement: >
+      脚本事后算的「best LF fit year」在本示例上不可用：控制台报
+      `In min(jagsFit): no non-missing arguments to min; returning Inf`，
+      打印成 "best LF fit year = (-)"。这意味着无法用「拟合最好的那一年」交叉核对 B/B0 轨迹。
+      这是数据/参数设定的信号（该 stock 的 Year.select 已指定），不是脚本 bug，但会削弱自检。
+    affects: ["diagnostics", "trend_judgement"]
+    evidence: "out/lbb_probe/lbb_console.log 末尾的 Warning"
+
+  - limitation_id: L06
+    statement: >
+      没有做正演-反演。原因不是偷懒：LBB 的正演器必须用它自己那套 B&H 方程生成体长频率，
+      用它生成再用它拟合是自证（同 aspic 的 E3 教训：生成器写错时估计器会「一致地错」）。
+      要做的话得用独立的 operating model（例如 TropFishR 或 SS 生成 LF），那是另一轮的工作。
+    affects: ["accuracy_claims", "selection_fitness"]
+    evidence: "models/lbb/validation.yaml#truth_recovery 为 pending 且 gating=false"
+
+# L2：没有做，也不声明豁免——LBB 的区间是 JAGS 后验分位，覆盖率是能算的。
+# 没做的理由与 jabba 相同（判据未预注册 + 无重复模拟），补做的前提是先写判据。

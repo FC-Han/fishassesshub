@@ -1,0 +1,91 @@
+model_id: ramlegacy
+plan_version: "0.1.0"
+
+# 参考示例：RAM Legacy v4.44 全库载入 + 取一个 SSB 记录最长的 stock。
+# 「官方示例」对这个数据源的准确说法是「按官方函数下载与载入官方发布的数据库」。
+reference_example:
+  name: "RAM Legacy Database v4.44（全库）"
+  dataset: "https://doi.org/10.5281/zenodo.2542918（ramlegacy::download_ramlegacy 的默认源）"
+  script: "models/ramlegacy/reference/run_ramlegacy_example.R"
+  expected:
+    - metric: n_stocks
+      value: 1372
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "个 stock"
+    - metric: n_timeseries_rows
+      value: 951775
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "行（长表）"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "4.6.1"
+  package_version: "ramlegacy 0.2.0"
+  commit: "file-sha256:e5b30c5b0eff48933ecead1bd33eff94c0e7a3ab3cc5e9df2b9e2e0580680d62"
+  locked_at: "2026-11-30T09:55:00+08:00"
+  lockfile: >-
+    R 4.6.1 + ramlegacy 0.2.0（GitHub ropensci/ramlegacy；CRAN 已下架）+ jsonlite。
+    数据库缓存在 %LOCALAPPDATA%/ramlegacy/ramlegacy/4.44/。
+
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: "download_ramlegacy(4.44) + 载入全库并列出表结构。"
+    method: "Rscript models/ramlegacy/reference/run_ramlegacy_example.R out/ramlegacy_probe"
+    pass_criteria: "退出码 0；表数 ≥ 20；stock 数 > 1000；timeseries 行数 > 1e5"
+    status: pass
+    gating: true
+    evidence: "models/ramlegacy/validation/evidence/ramlegacy_report.json"
+    notes: >-
+      实测 56 张表、1,372 个 stock、951,775 行 timeseries；下载 6 秒（已缓存）、载入 1.7 秒。
+      这是 ramlegacy 在本库首次跑通（此前 not_tested）。
+
+  - check_id: rds_workaround
+    benchmark: software_repro
+    category: input_validation
+    description: "load_ramlegacy() 失败时必须能自动回退到 DBdata.RData。"
+    method: "捕获 load_ramlegacy 的错误后改用 load(DBdata.RData)"
+    pass_criteria: "回退成功且 JSON 中 load_method 记录了回退路径"
+    status: pass
+    gating: true
+    evidence: "models/ramlegacy/validation/evidence/ramlegacy_report.json#load_method"
+    notes: >-
+      实测 load_ramlegacy() 报 "embedded nul in string"，
+      回退到 DBdata.RData 后 1.7 秒载入 56 个对象。
+      JSON 里 load_method 与 load_ramlegacy_error 两个字段都留了痕，
+      下次可以一眼看出用的是哪条路。
+
+  - check_id: series_retrieval
+    benchmark: real_assessment
+    category: output_completeness
+    description: "能按 stock 取出连续的 SSB 序列并落到 CSV。"
+    method: "按 tsid == 'SSB-MT' 过滤，取年份跨度最大的 stock"
+    pass_criteria: "序列年数 ≥ 50、无重复年份、CSV 可回读"
+    status: pass
+    gating: true
+    evidence: "models/ramlegacy/validation/evidence/ramlegacy_demo_ssb.csv"
+    notes: >-
+      实测取到 PSOLEPCOAST（Eopsetta jordani, US West Coast），222 年（1876–2015），
+      SSB 3.35e4 → 1.03e4，min 1670、max 3.35e4。
+      踩过一个坑：4.44 的 tsid 带单位后缀（"SSB-MT"），按 "SSB" 精确匹配得到 0 行。
+
+  - check_id: not_a_truth_source
+    benchmark: not_applicable
+    category: statistical_validation
+    description: "不得把 RAM 当本库模型的真值来源。"
+    method: "文档与产物中明确标注其定位"
+    pass_criteria: "model.yaml 与 JSON 的 note 都写明「不是真值」"
+    status: pass
+    gating: true
+    evidence: "models/ramlegacy/model.yaml#L01"
+    notes: >-
+      这条是本库的一条纪律性检查：数据源不是真值。RAM 里每个 stock 的评估方法与
+      数据质量差异极大，拿它算回收误差等于用另一套估计校准这一套。
+
+# L1 = 官方函数能下载与载入、结构完整、回退路径可靠、定位写明。
+# 为什么不是 L2：数据源没有「估计量」可做覆盖率；且本轮没有任何与本库模型的对照。
+# 为什么 agent_ready=false：能用 ≠ 能自动接进结论。它的定位判断需要人来下。
+overall_status: l1_software_repro

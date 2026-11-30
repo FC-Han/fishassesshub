@@ -1,0 +1,126 @@
+model_id: vast
+plan_version: "0.1.0"
+
+# 参考示例：VAST 包内 `south_africa_westcoast_jacopever`（南非西岸，1985-2010，
+# 16 个有观测年份，1541 条拖网，零渔获占 19.9%）。
+# 选它的理由不是「好看」，是前四份数据全部过不了 VAST 自身的检查：
+#   EBS 狭鳕 12210 条全量 45 分钟未收敛；随机抽样破坏零值结构（100% encounters）；
+#   分层过采样让参数退化到边界；BC cod 的 fit$Index 接口在 4.0 已不存在。
+# jacopever 是唯一在默认复杂度下站得住的一份。
+reference_example:
+  name: "South Africa west coast jacopever（VAST 包内数据）"
+  dataset: "VAST::south_africa_westcoast_jacopever（包内，零外部依赖）"
+  script: "models/vast/reference/run_vast_example.R"
+  expected:
+    - metric: index_first_last_pct
+      value: 130.78
+      tolerance_abs: 2.0
+      tolerance_rel: null
+      unit: "%（1985→2010 丰度指数变化）"
+    - metric: index_peak_year
+      value: 1999
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "年"
+    - metric: cog_shift_km_south
+      value: 23.2
+      tolerance_abs: 1.5
+      tolerance_rel: null
+      unit: "km（分布重心南移）"
+    - metric: cog_shift_km_east
+      value: 11.9
+      tolerance_abs: 1.5
+      tolerance_rel: null
+      unit: "km（分布重心东移）"
+    - metric: effective_area_change_pct
+      value: -3.14
+      tolerance_abs: 0.5
+      tolerance_rel: null
+      unit: "%（有效面积变化）"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "4.6.1"
+  package_version: "VAST 4.0.0"
+  commit: "tarball-sha256:98373a65465dc8c41e37d923e4b6f428c3742915a8e66d7a02d92401152a364f"
+  locked_at: "2026-11-30T14:21:00+08:00"
+  lockfile: >-
+    R 4.6.1 + VAST 4.0.0 + TMB + fmesher（顶替 INLA，本机装不上 INLA）+ jsonlite。
+    网格用 fmesher 自建；数据随包分发，不下载外部文件。
+
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: "包内 jacopever 数据在 4.0 接口下跑出完整拟合对象。"
+    method: "Rscript models/vast/reference/run_vast_example.R out/vast_probe"
+    pass_criteria: "退出码 0；Report 含 Index_ctl 与 effective_area_ctl；耗时 < 600 秒"
+    status: pass
+    gating: true
+    evidence: "models/vast/validation/evidence/vast_report.json"
+    notes: >-
+      实测 286.2 秒、obj=4080.763、5275 个参数（39 固定 + 5236 随机）。
+      Index_ctl 维度 1×16×1，16 年全部有值且无 0。
+
+  - check_id: check_fit_clean
+    benchmark: software_repro
+    category: diagnostics
+    description: "所有固定效应不贴边界、不接近零、梯度足够小。"
+    method: "读 fit$parameter_estimates$diagnostics，按 check_fit 的三条规则逐项判"
+    pass_criteria: "贴边参数 0 个、|par|<1e-4 的参数 0 个、max|grad| < 0.001"
+    status: pass
+    gating: true
+    evidence: "models/vast/validation/evidence/vast_report.json#fit"
+    notes: >-
+      max|grad| = 3.366e-07（阈值 1e-3）。注意 check_fit() 返回的是「是否发现问题」，
+      TRUE 才是有问题；本次返回 FALSE 即健康。上一轮把 FALSE 读成失败，因此误判 blocked。
+
+  - check_id: index_no_fake_zero
+    benchmark: software_repro
+    category: input_validation
+    description: "缺失日历年份不得被填成 index=0。"
+    method: "检查 Index_ctl 是否含 0；核对 missing_calendar_years 的 10 个年份不在输出里"
+    pass_criteria: "index 无 0 值，且年数 = 16（不是 26）"
+    status: pass
+    gating: true
+    evidence: "models/vast/validation/evidence/vast_report.json#index"
+    notes: >-
+      这条是踩出来的。首版按 t_i = Year-min+1 编码得到 26 个槽位，VAST 给 1989、
+      1998、2000-2002、2004-2005、2007-2009 这 10 个空年份填了 index=0，
+      看上去像「那几年海域里没鱼」。改成紧凑编码后才对。指数为 0 与指数缺测
+      在业务上是完全不同的两件事，绝不能混。
+
+  - check_id: spatial_structure_estimated
+    benchmark: software_repro
+    category: diagnostics
+    description: "空间随机场必须真的被估出来，不能退化成全局均值。"
+    method: "检查 logkappa 是否落在边界内部，且 Range 为有限正值"
+    pass_criteria: "logkappa ∈ (Lower, Upper)，Range_raw1/2 为有限正值"
+    status: pass
+    gating: true
+    evidence: "models/vast/validation/evidence/vast_report.json#spatial_range_km"
+    notes: >-
+      logkappa1 = -2.301、logkappa2 = -2.378，边界 [-5.737, -1.528]，均在内侧。
+      Range 28.2 / 30.5 km。上一轮 logkappa 贴下界（-2.768 = Lower）意味着
+      空间方差被压成 0——那时强行跑完产出的会是一个「无空间结构」的指数，
+      属于静默失效，比崩溃更难发现。
+
+  - check_id: truth_recovery
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "已知真值空间场 → 正演 → VAST 反演 → 比对。"
+    method: "未做"
+    pass_criteria: "不适用（本轮没有正演）"
+    status: pending
+    gating: false
+    evidence: "models/vast/model.yaml#L01"
+    notes: >-
+      VAST 包里没有模拟器；自写正演器会与似然同源，属自证。
+      可行的独立路线是拿真实调查的重复观测做「留一年」检验（drop-one-year），
+      看指数对单年缺失的敏感度。本轮没做。
+
+# L1 = 官方示例跑通、接口摸清、数据完整性检查做了、空间结构确认被估出来。
+# 为什么不是 L2：无真值、无覆盖率、无留一年检验。
+# 为什么 agent_ready=false：单次 286 秒，比本库任何模型都慢一个量级；
+#   且 L03 说明年际空间再分布被结构上关掉了，产出的重心漂移不能读成「格局在变」。
+overall_status: l1_software_repro

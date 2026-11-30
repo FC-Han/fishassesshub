@@ -1,0 +1,216 @@
+model_id: dbsra
+plan_version: "0.1.0"
+
+# 参考示例：fishmethods 包内置 cowcod（太平洋沿岸 cowcod rockfish，1900-2008，109 年逐年渔获）
+# 与 dbsra 帮助页给出的那组先验。
+# 注意：本模型的输出是蒙特卡洛结果，所以「期望值」只在 (seed, nsims) 固定时才有意义。
+# 下面这组数是 (seed=20260101, nsims=2000) 下本机实跑的产物，同参数两次运行逐字节一致，
+# 因此容差取 1e-9（实际相对差 0）——这不是「精度高」，是「同种子必然同结果」。
+reference_example:
+  name: "fishmethods::dbsra 帮助页示例（cowcod，1900-2008，seed=20260101，nsims=2000）"
+  dataset: "fishmethods::cowcod（随包分发的官方数据集，此处只 data() 读取，不复制进仓库）"
+  script: "models/dbsra/reference/dbsra_run.R --out <dir> --seed 20260101 --nsims 2000"
+  expected:
+    - metric: MSY_median
+      value: 87.838
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "MT/yr（接受的 509 个样本的中位数）"
+    - metric: OFL_median
+      value: 42.3231
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "MT（= Umsy × 末端生物量）"
+    - metric: Brefyr_median
+      value: 1118.7844
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "MT（参考年 2009 的生物量，即序列末端）"
+    - metric: K_median
+      value: 5973.6996
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "MT（未开发承载量）"
+    - metric: n_accepted
+      value: 509
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "个（2000 次抽样中被接受的数量）"
+    - metric: accept_rate
+      value: 0.2545
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "比例"
+
+environment:
+  os: "Windows x86_64-w64-mingw32 (UCRT)"
+  r_version: "4.6.1 (2026-06-24 ucrt)"
+  package_version: "1.13.1"
+  # 从 CRAN 取 Windows 二进制，没有 commit 可锁；锁的是包版本 + 安装日志。
+  # 与 stockassessment 不同，这里不需要现场编译（不需要 Rtools）。
+  commit: null
+  locked_at: "2026-11-21T15:40:00+08:00"
+  lockfile: "tools/install_r_deps.R（model_pkgs 含 fishmethods；CRAN win-bin 4.6 二进制装进 .rlib，装完断言解析在私有库内）"
+
+# gating 的含义（由 validation.schema.json 强制）：
+#   true  = 该项失败即说明流程或实现有问题，阻断成熟度评级；
+#   false = 该项只针对本次示例数据/本机环境，失败必须报告但不阻断评级。
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: "包内置官方示例（cowcod + 帮助页先验）能在本机私有库环境下产出 7 个参考量。"
+    method: "models/dbsra/reference/dbsra_run.R --out <dir>；scripts/validate_dbsra.py 两次独立执行"
+    pass_criteria: "返回 fit$Estimates 的 7 行（MSY/Bmsy/Fmsy/Umsy/OFL/Brefyr/K），接受的模拟数 ≥100，用时 <300 秒。"
+    status: pass
+    gating: true
+    evidence: "models/dbsra/validation/evidence/official/key_quantities.json"
+    notes: "2000 次抽样用时约 26 秒，其中 509 次被接受（25.45%）。这 26 秒里有约 2.5MB 的 Biotraj-dbsra.csv 写盘开销——见 side_effect_accounting。"
+
+  - check_id: bitwise_reproducible
+    benchmark: software_repro
+    category: reproducibility
+    description: "同种子同参数两次独立运行（不同输出目录），5 个产出文件逐字节一致。"
+    method: "scripts/validate_dbsra.py：key_quantities.json / input_used.json / values_all.csv / values_accepted.csv / estimates.csv 逐字节比对"
+    pass_criteria: "5 个文件全部 bytes 相同。"
+    status: pass
+    gating: true
+    evidence: "models/dbsra/validation/evidence/validation_run.json#reproducible"
+    notes: "dbsra() 自己不设种子，第一版脚本也忘了 set.seed —— 两次运行结果差 5% 量级（OFL 中位数 42.3 vs 41.2），当时差点被当成「模型不稳」。现在是脚本显式 set.seed(seed)，种子同时写进 input_used.json。"
+
+  - check_id: prefix_consistency
+    benchmark: software_repro
+    category: reproducibility
+    description: "nsims 只应决定样本量：同种子下 nsims=500 的 16 列结果必须等于 nsims=2000 的前 500 行。"
+    method: "scripts/validate_dbsra.py:prefix_consistency()"
+    pass_criteria: "500 行 × 16 列逐元素绝对差为 0。"
+    status: pass
+    gating: true
+    evidence: "models/dbsra/validation/evidence/validation_run.json#prefix_consistency"
+    notes: "这条检查的价值在于它不需要阈值：只要前 n 个样本随总样本数变化，就说明模拟循环之间有状态泄漏。实测最大绝对差 0.0，说明每次抽样彼此独立、且不依赖 nsims。"
+
+  - check_id: internal_identities
+    benchmark: software_repro
+    category: output_completeness
+    description: "输出表里的派生量必须与模型定义一致：Bmsy=K·BmsyK、Fmsy=FmsyM·M、OFL=Umsy·B_terminal、Brefyr 的耗竭率=BtK。"
+    method: "scripts/validate_dbsra.py:check_identities()，在 509 个接受样本上逐行复算"
+    pass_criteria: "三条代数量最大相对误差 ≤1e-9（实测 ≤7.1e-15）；Brefyr/K 与 BtK 的绝对差 ≤k$tol=0.01（实测 3.4e-6）。"
+    status: pass
+    gating: true
+    evidence: "models/dbsra/validation/evidence/validation_run.json#identities"
+    notes: "阈值的出处必须写清：前三条是纯代数，1e-9 够；第四条不能按相对误差判 —— K 是 optimize(tol=0.01) 反解的，它保证的是「耗竭率残差 ≤ tol」，耗竭越低同样的 K 残差对应越大的相对误差（实测相对误差 3.6e-5，会被 1e-5 的阈值误判为不合格）。所以改在耗竭单位上判，阈值直接取 k$tol。这套恒等式的实际作用是发现取错列：把 OFLT1 换成 BT1、把 B1K 当成 BtK，都会让恒等式整批不成立。"
+
+  - check_id: prior_echo_matches_input
+    benchmark: software_repro
+    category: input_validation
+    description: "dbsra 回显的 Initial 表必须与传入的先验逐项一致（26 个字段 + refyr）。"
+    method: "scripts/validate_dbsra.py:check_prior_echo()"
+    pass_criteria: "26 项全部相等；refyr 一行只有 Lower 列有值（写的是年份），也要比。"
+    status: pass
+    gating: true
+    evidence: "models/dbsra/validation/evidence/official/input_used.json#echo_initial"
+    notes: "必要性来自实现的写法：参数是「逐字段覆盖默认值」，字段名写错不会报错，只会静默用默认值跑。而默认 btk 是 unif(0,1)、默认 bmsyk 是 0.5，与文档示例差得很远，输出结构却一模一样。另外两个坑：Initial 表的列名 'Mean ' 带尾随空格；第 5 行不是第 5 个先验，而是 refyr（年份写在 Lower 列里）。按位置取会全部取到 None。"
+
+  - check_id: input_guard_effectiveness
+    benchmark: software_repro
+    category: input_validation
+    description: "输入守卫必须真的能拦住坏输入，且不误伤好输入。"
+    method: "tests/test_dbsra_validation.py（38 项）"
+    pass_criteria: "好输入判 0 问题；refyr 越界/refyr=None/agemat=None/agemat 越界/k 缺 up/k 上界低于最大渔获/nsims 过小/渔获含 NA/年份重复/年份乱序/长度不符 —— 11 类坏输入各自被判出问题；btk=unif(0,1) 与年份断档只打 flag 不阻断。"
+    status: pass
+    gating: true
+    evidence: "tests/test_dbsra_validation.py"
+    notes: "每条用例都对应一次实测：refyr 越界报 'invalid function value in optimize'（指向优化器，不指向下标）；refyr=None 与 k$up=NULL 都报 'argument is of length zero'（这两个都是「按文档默认值调用」就崩）；agemat=NULL 不报错但静默去掉滞后项。"
+
+  - check_id: side_effect_accounting
+    benchmark: software_repro
+    category: output_completeness
+    description: "dbsra 会往 getwd() 写 Biotraj-dbsra.csv；必须确认只写了这一个文件，且行数等于模拟数。"
+    method: "dbsra_run.R 先 setwd(out_dir)；validate_dbsra.py:check_blocked_side_effects()"
+    pass_criteria: "运行目录里的额外文件只有 Biotraj-dbsra.csv；行数 = nsims（实测 2000/2000）。"
+    status: pass
+    gating: true
+    evidence: "models/dbsra/validation/evidence/official/diagnostics.json#side_effect_files"
+    notes: "grout=0 只关图、不关 csv（实测）。行数不符说明循环提前中断而不会报错，所以行数必须核。该 csv 单文件 2.5MB、11 个臂合计 27MB，已加进 .gitignore，可由固定种子重建。"
+
+  - check_id: prior_sensitivity_disclosed
+    benchmark: not_applicable
+    category: statistical_validation
+    description: "结论对耗竭先验的敏感度必须量化披露：先验均值 0.10/0.20/0.30/0.40 与默认 unif(0,1) 五档。"
+    method: "scripts/dbsra_prior_sensitivity.py（nsims=2000，seed 固定）"
+    pass_criteria: "每档都给出 OFL 中位数、先验抽样耗竭率中位数、实现耗竭率中位数、接受率与区间倍数。"
+    status: pass
+    gating: true
+    evidence: "models/dbsra/validation/evidence/prior_sensitivity/summary.json"
+    notes: "实测：先验均值 0.10→0.40 时 OFL 中位数 42.3→99.5（2.35 倍），单调；默认 unif(0,1) 是 137.4（3.25 倍）。结构参数 agemat 11→5 只带来 +8%，蒙特卡洛噪声（3 种子）OFL 6.15%。三者排序固定，选型时据此说明「先验比数据重要」。"
+
+  - check_id: selection_shift_quantified
+    benchmark: not_applicable
+    category: statistical_validation
+    description: "接受准则不是中性筛子：接受样本的耗竭率中位数 vs 先验抽样里的耗竭率中位数。"
+    method: "scripts/dbsra_prior_sensitivity.py:realized_depletion()"
+    pass_criteria: "逐档给出筛选倍数（1.00 = 中性），并说明它随先验位置变化的规律。"
+    status: pass
+    gating: true
+    evidence: "models/dbsra/validation/evidence/prior_sensitivity/summary.json#table"
+    notes: "实测筛选倍数：先验 0.10 → 2.28；0.20 → 1.30；0.30 → 1.07；0.40 → 1.00；unif(0,1) → 1.02。三个种子分别 2.28/2.24/2.26，说明这是结构性偏移而非抽样噪声。含义是：你越认为资源被耗尽，模型越把耗竭率往回调——把 0.1 的先验交进去，拿回来的是 0.185。这条如果不披露，用户会把「先验」当成「结果」。"
+      # 注：本项不参与 L2 判定（不是模拟-重估），但它是 gating=true，
+      # 因为「不披露筛选偏移」属于流程缺陷：会让用户把先验读成估计。
+
+  - check_id: interval_semantics_declared
+    benchmark: not_applicable
+    category: statistical_validation
+    description: "区间语义声明：p025-p975 是先验分位数，不是置信区间；本模型不存在覆盖率这个量。"
+    method: "本文件 + models/dbsra/model.yaml#applicability_rules R07 的结构性声明"
+    pass_criteria: "输出与档案里不出现「95% 置信」「覆盖率」等措辞；区间一律标为 prior quantile，并同时给出 accept_rate 与区间倍数。"
+    status: pass
+    gating: true
+    evidence: "models/dbsra/model.yaml（R07）+ models/dbsra/validation/evidence/official/key_quantities.json（OFL 的 p975/p025 = 25.6 倍）"
+    notes: "为什么必须有这一条：其它模型（SPiCT/LBSPR）的区间来自似然或方差估计，可以用模拟-重估检验覆盖率；DB-SRA 没有似然，接受样本就是「与渔获史自洽的可行解集合」，区间宽度由先验宽度决定。文档先验下 OFL 的 p975/p025 = 25.6 倍（6.04~154.5 MT）——把这段读成「95% 置信」，等于宣称一个 25 倍宽的区间是精确的。"
+      # 这条是本模型成熟度上限的直接原因：没有似然就没有可校准的区间，
+      # 因此 L2（统计验证）对本模型定义不出来，见 known_limitations L02。
+
+  - check_id: retrospective_validation
+    benchmark: real_assessment
+    category: statistical_validation
+    description: "真实资源上的回顾性检验（DB-SRA 的经典检验方式是逐年截断重估，看 B/B0 与 OFL 的漂移）。"
+    method: "未做。需要一条有完整评估史的真实资源，并把逐年截断 × 先验档位组合跑一遍。"
+    pass_criteria: "未定义——L1 不要求。届时须连同判据一起预注册。"
+    status: pending
+    gating: false
+    evidence: "models/dbsra/model.yaml#known_limitations L03"
+    notes: "标 pending 而非 fail：这是「没做」而不是「做了不合格」。gating=false 的理由是它属于真实评估复现范畴，本项只到 L1；若将来要写 L2，它必须变成 gating=true 且 pass。"
+
+# L1 = 软件复现成立：官方示例可跑、同种子逐字节可复现、恒等式自洽、
+# 先验回显无静默替换、守卫对 11 类坏输入有效、副作用可审计，
+# 并且把「结论由先验决定」与「接受准则有偏」两件事量化披露。
+# 为什么不写 L2：DB-SRA 没有似然，区间是先验分位数，覆盖率这个概念不成立，
+# 因此 L2 的统计验证口径在本模型上定义不出来（见 interval_semantics_declared 与 L02）。
+# 这不是「没做到」，是「不适用」——把它写成 L2 反而是骗人。
+  - check_id: external_truth_recovery
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: >
+      对 ss3sim 造的外部真值做回收：同一份数据、同一真值，看这个模型能恢复到什么程度。
+      这是本库唯一不依赖「模型自己报的诊断量」的检验——真值来自另一个代码库（SS3）。
+    method: "models/ss3sim/reference/run_sp_recovery.py（数据由 run_truth_scenario.R 生成，n=5）"
+    pass_criteria: >-
+      按 RECOVERY_PROTOCOL.md 事前定下的阈值判：|rel(MSY/B0)| ≤ 0.50、|rel(Bmsy/B0)| ≤ 0.40、
+      |rel(末年 B/B0)| ≤ 0.25；并用 mean|rel|（不用 |mean_rel|）与同号率，n=5。
+    status: fail
+    gating: false
+    evidence: "models/ss3sim/validation/evidence/sp_recovery_n5.md"
+    notes: >-
+      真值末年耗竭率 0.4475（5 次 0.3835–0.4819）、MSY=1.642e8、Bmsy/B0=0.3472。
+      实测（n=5，mean/mean|rel|/同号，先验见下）：MSY +39.5%/39.5%/5-5、K **+116.2%/116.2%/5-5**、
+      MSY/B0 −34.8%/34.8%/5-5、Bmsy/B0 +10.8%/10.8%/5-5、末年 B/B0 **+38.7%/38.7%/5-5**。
+      过 P1（MSY/B0）与 P2（Bmsy/B0），P3 差 13.7 个百分点。
+      **它是全表最「稳定地错」的一个**：6 个量全部 5/5 同号、末年 B/B0 的 sd 只有 12.7%
+      （SPiCT 是 48.3%）。所以 n=1 时写的「MCMC 宽先验所以抖」是错的——先验再宽，似然也把它压在一个固定解上。
+      K 偏 +116% 是把 B/B0 一起推高的直接原因（+116% 的 K 配 +39.5% 的 MSY，正好给出 −34.8% 的 MSY/B0）。
+      先验必须连结果一起报：①用 `dbsra_run.R` 默认先验（btk~beta(0.1,0.1)、M~lnorm(log −2.9)）→ 末年 B/B0 −64.8%；
+      ②换无信息耗竭先验 + 按生活史 M 先验（lnorm 中位 0.2、log sd 0.6）→ +38.7%（n=5）。差 103 个百分点全来自先验。
+      **−64.8% → +26.2%，91 个百分点全部来自先验。** 所以引用 DB-SRA 的数必须连着先验一起报。
+      unknown：K 在两种先验下都 +103%，说明 K 由 M 先验主导，与耗竭率先验无关。
+
+overall_status: l1_software_repro

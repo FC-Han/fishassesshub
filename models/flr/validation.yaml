@@ -1,0 +1,92 @@
+model_id: flr
+plan_version: "0.1.0"
+
+# 参考示例：FLCore 内置 ple4 + ple4.indices，串起 FLCore（容器）、FLAssess、FLXSA（方法）。
+# 这是 framework 类条目的验证重点：不是「某个方法算得准」，而是「多个组件能串起来」。
+reference_example:
+  name: "FLCore 容器 + FLXSA 方法（ple4）"
+  dataset: "FLCore 内置，零外部依赖"
+  script: "models/flr/reference/run_flr_example.R"
+  expected:
+    - metric: xsa_ssb_terminal
+      value: 257705
+      tolerance_abs: 2000
+      tolerance_rel: null
+      unit: "t"
+    - metric: xsa_fbar_terminal
+      value: 0.418
+      tolerance_abs: 0.01
+      tolerance_rel: null
+      unit: "年⁻¹"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "4.6.1"
+  package_version: "FLCore 2.6.34 / FLAssess 2.6.3.9001 / FLXSA 2.6.6.9001"
+  commit: "file-sha256:1c182db62b91df8e43782b8ff460105628cea86f49330a4cc86d7f8218dde09a"
+  locked_at: "2026-11-30T14:30:00+08:00"
+  lockfile: >-
+    R 4.6.1 + FLCore 2.6.34 + FLAssess 2.6.3.9001 + FLXSA 2.6.6.9001 + jsonlite。
+    全部经 remotes::install_github 从 flr/ 安装（CRAN 上已无 FLCore）。
+    version_pin.commit 记的是 FLCore 的 DESCRIPTION sha256；FLXSA 的见 xsa 条目。
+
+checks:
+  - check_id: components_load_and_run
+    benchmark: software_repro
+    category: official_example
+    description: "FLCore / FLAssess / FLXSA 三个包同时载入，容器与运算可用。"
+    method: "Rscript models/flr/reference/run_flr_example.R out/flr_probe"
+    pass_criteria: "退出码 0；container_ok 与 window_ok 均为 TRUE"
+    status: pass
+    gating: true
+    evidence: "models/flr/validation/evidence/flr_report.json"
+    notes: >-
+      FLQuant 标量乘法逐元素一致；window(ple4, 2000, 2010) 得 11 列、maxyear=2010。
+      这两条看着琐碎，但 FLR 装错版本时最先坏的就是这类基本运算。
+
+  - check_id: xsa_through_framework
+    benchmark: software_repro
+    category: official_example
+    description: "通过 FLR 生态跑出 XSA 的完整结论量。"
+    method: "FLXSA(ple4, ple4.indices)，再 ple4 + res 后取 ssb()/fbar()"
+    pass_criteria: "SSB 与 Fbar 序列非空；耗时 < 30 秒"
+    status: pass
+    gating: true
+    evidence: "models/flr/validation/evidence/flr_report.json#xsa"
+    notes: >-
+      2.3 秒；SSB 2017 = 257,705、Fbar 2017 = 0.418、残差合并 RMS 0.7605。
+      注意 FLXSA 返回的不是 FLStock，没有 ssb() 方法，必须 ple4 + res 才有。
+
+  - check_id: vpa_behaviour
+    benchmark: software_repro
+    category: error_handling
+    description: "FLAssess::VPA() 是否能稳定返回可用对象。"
+    method: "system2 起子进程调用 VPA(ple4, FLQuant(0.5))，看是否打印预期的 class 标记"
+    pass_criteria: "三次调用都返回 FLVPA 且退出码 0"
+    status: fail
+    gating: false
+    evidence: "models/flr/validation/evidence/flr_report.json#vpa"
+    notes: >-
+      三次复现：一次返回 FLVPA、两次零输出终止（退出码读到 0 与 1）。
+      try() 接不住——不是抛错，是进程消失。判 fail 是判「不可依赖」，
+      不是判「算得不对」：我们连结果都没拿到，谈不上准不准。
+      补救方向：全程用子进程 + 结果落盘，把 VPA 当「可能失败的独立步骤」对待。
+
+  - check_id: sam_a4a_untested
+    benchmark: not_applicable
+    category: output_completeness
+    description: "contains_methods 里的 FLSAM / FLa4a / FLife / mse 是否可用。"
+    method: "未做"
+    pass_criteria: "不适用"
+    status: pending
+    gating: false
+    evidence: "models/flr/model.yaml#L01"
+    notes: >-
+      四个包都未装。这条留在这里是为了防止一种误读：
+      flr 条目是 runs_example，不代表 FLSAM 也跑通过。
+      framework 类条目的状态只反映「本轮实际验证过的组件」。
+
+# L1 = 容器可用 + 一个方法（XSA）出完整结论量 + 失败项如实记录。
+# 为什么不是 L2：无真值比对；且 VPA 不可靠、四个子方法未测，覆盖面撑不起 L2。
+# 为什么 agent_ready=false：S4 对象无适配器；许可未逐包核完。
+overall_status: l1_software_repro

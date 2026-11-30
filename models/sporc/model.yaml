@@ -1,0 +1,137 @@
+model_id: sporc
+name: "SPoRC (Stochastic Population model over Regional Components)"
+name_zh: "SPoRC（分区随机种群模型）"
+role: assessment_model
+family: age_structured_integrated
+engine: "R + RTMB（RTMB 是 TMB 的纯 R 重写，自动微分后端换成 RTMB）"
+batch: 3
+source_status: verified
+license_status: clear        # GPL-3，DESCRIPTION 里写明
+documentation_status: in_progress
+# 2026-11-29 本机实跑：随包 tests/testthat/test-sabie_sgl_rtmb.R 的单区域黑貂鱼
+# 示例，20 秒，与测试里硬编码的 65 年 SSB/Rec 期望值吻合到 4e-7，pdHess 正定。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 没有适配器：输入是十来个 Setup_Mod_* 函数逐层堆出来的 input_list（data/par/map
+# 三件套），每个函数都在替调用方做建模决定（选择性分块、数据权重、σ 规格）。
+# 写 CSV→input_list 的转换器等于把整套设定写死。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/chengmatt/SPoRC"
+  docs: "https://chengmatt.github.io/SPoRC"
+  website: null
+  license_evidence: "library/licenses.yaml#sporc"
+
+version_pin:
+  package_version: "1.1.1"
+  # 装的是 GitHub master 头；这个哈希是装包当时 git ls-remote 的结果，不是 tag
+  commit: "8c1d4cf7bd7625362f4a2216a7f71a58e13d614e"
+  accessed_on: "2026-11-29"
+
+implements_model: "空间分区的年龄结构综合评估（ICES/NPFC 风格的多区域 Stock Synthesis 类模型），RTMB 实现"
+contains_methods:
+  - "多区域 + 移动矩阵（本示例单区域、移动关闭）"
+  - "分性别年龄结构，长度组成经 SizeAgeTrans 转年龄"
+  - "渔具分块的选择性（logistic / gamma / exponential）与分块捕捞系数 q"
+  - "补充量偏差、偏置校正 ramp（Methot & Taylor 2011）"
+  - "标记重捕（本示例关闭）"
+  - "数据加权（Francis 式逐组权重，示例给的是定值）"
+
+notes: >
+  SPoRC 是阿拉斯加黑貂鱼（sablefish）评估的 RTMB 重写版，随包数据
+  sgl_rg_sable_data 里同时带着 **ADMB 版的结果**（admb_spbiom / admb_recr）。
+  所以它天生适合做一件事：跨自动微分后端的实现对照。本轮利用的是另一条更强的证据——
+  包内 tests/testthat/test-sabie_sgl_rtmb.R 里硬编码了 65 年的 SSB 与 Rec 期望值，
+  本机跑出来逐点吻合到 4e-7（SSB）、8e-8（Rec），这是本库目前最硬的一条 L1。
+  注意：vignette 是过时的（见 failure_modes 第一条），不要拿它当示例。
+
+data_requirements:
+  required:
+    - "逐年渔获（按渔具分的数组，含观测值与是否使用）"
+    - "年龄-体长转换矩阵 SizeAgeTrans、体重-年龄 WAA、成熟度-年龄 MatAA、自然死亡 M"
+    - "渔业与调查的指数（含 SE）与年龄/体长组成（含样本量 ISS）"
+    - "选择性设定：每个渔具/调查的各分块与函数形式（logistic / gamma / exponential）"
+  optional:
+    - "移动矩阵（多区域时必需）"
+    - "标记重捕数据"
+    - "数据权重（不给则用等权）"
+
+execution:
+  adapter: "models/sporc/reference/run_sporc_test_example.R"
+  entrypoint: "Rscript models/sporc/reference/run_sporc_test_example.R"
+  # 需要在可写目录下跑（脚本会写 sporc_report.json）：cd out/sporc_work && Rscript ../../models/sporc/...
+  status: "tested"
+  evidence:
+    script: "models/sporc/reference/run_sporc_test_example.R"
+    artifact: "models/sporc/validation/evidence/sporc_report.json"
+    checked_on: "2026-11-29"
+
+failure_modes:
+  - code: E_SPORC_VIGNETTE_UNDEFINED
+    symptom: "Error: object 'rtmb_data' not found / object 'ageing_dat' not found"
+    action: >-
+      vignette e_single_region_sablefish_case_study.Rmd 的 chunk 4 引用了三个
+      从未定义的变量（rtmb_data$WAA / MatAA / SizeAgeTrans、ageing_dat$age_error）。
+      正确来源是随包数据 sgl_rg_sable_data，且已是正确维度。
+      该 vignette 所有 chunk 都是 eval=FALSE，所以 knitr 抓不到这个错误。
+  - code: E_SPORC_VIGNETTE_OLD_API
+    symptom: "argument \"rec_model\" is missing / sigmaC_agg_spec is specified as fix, but no starting values"
+    action: >-
+      vignette 对的是旧版 API：1.1.1 把 σ 拆成 sigma*_spec 与 sigma*_agg_spec 两组，
+      Setup_Mod_Rec 的 init_age_strc 默认值也变了。按当前签名调，或直接用 tests/ 下的代码。
+  - code: E_SPORC_FIT_OBJECT
+    symptom: "attempt to apply non-function"
+    action: >-
+      fit_model() 返回的是 RTMB 的 AD 对象（obj），只有 $optim（nlminb 输出）
+      与 $rep（report() 结果）两个附加字段。写 $objective(...) 会拿到 NULL 再当函数调。
+      nll 在 obj$optim$objective，收敛码在 obj$optim$convergence。
+  - code: E_SPORC_JSON_CJK
+    symptom: "JSON 里的中文变成 o<\be\r 之类的乱码"
+    action: "GBK locale 下 jsonlite 写 CJK 会坏。JSON 里只写 ASCII，中文说明放 YAML"
+
+known_limitations:
+  - limitation_id: L01
+    statement: >
+      「跑通」的证据是**复现包内测试的硬编码期望值**，不是复现 ADMB。
+      两者强度不同：前者说明 RTMB 这条实现路径在当前版本上确定性可复现（误差 4e-7，
+      远低于测试自己用的 1e-2 容差）；后者才说明「RTMB 与 ADMB 得出同一结论」。
+      本轮没有把 ssb 与 admb_spbiom 做全序列比对（vignette 里那张图做的是这件事，
+      但图不是证据，而且 vignette 跑不起来）。
+    affects: ["validation_level", "cross_implementation_claim"]
+    evidence: "models/sporc/validation/evidence/sporc_report.json#vs_official_test_values"
+
+  - limitation_id: L02
+    statement: >
+      收敛码是 1（nlminb 报 iteration limit），但结果与期望值吻合到 4e-7 且 pdHess=TRUE。
+      这组事实放一起才成立：**收敛码不能单独当判据**，也不能因为它非 0 就判失败。
+      同理反过来：吻合到 4e-7 也不能推出「真实数据上会收敛」——这只是同一个数据点上的一致。
+    affects: ["convergence_diagnostics", "human_interpretation"]
+    evidence: "sporc_report.json 的 convergence=1 与 pdHess=true 并存"
+
+  - limitation_id: L03
+    statement: >
+      只跑了单区域、无移动、无标记重捕的配置（n_regions=1、use_fixed_movement=1、
+      UseTagging=0）。这三项是 SPoRC 相对普通单区模型的主要卖点，本轮一条都没验。
+      多区域的失败模式（移动矩阵维度、区域间补充量分配）完全未覆盖。
+    affects: ["coverage_of_testing", "spatial_claims"]
+    evidence: "models/sporc/reference/run_sporc_test_example.R 的 Setup_Mod_Dim 与 Setup_Mod_Movement 调用"
+
+  - limitation_id: L04
+    statement: >
+      数据权重是**写死的定值**（Wt_FishLenComps 里那串 4.18 / 4.27 / 0.316…），
+      不是估出来的，也不是本入口算出来的。这些权重的来源（大概是一次 Francis 调权）
+      随包没有说明。所以「结论对权重不敏感」这句话在本库无证据支持。
+    affects: ["weighting", "accuracy_claims"]
+    evidence: "run_sporc_test_example.R 的 Setup_Mod_Weighting 段"
+
+  - limitation_id: L05
+    statement: >
+      RTMB 2.0 相对 TMB 换了自动微分后端。本机只验了「同一台机器、同一版本下确定性复现」，
+      没有跨版本比对。RTMB 的版本变化（2.0 是主版本跃迁）是否影响数值结果，本库没有证据。
+    affects: ["reproducibility", "version_risk"]
+    evidence: "sporc_report.json 的 rtmb_version = 2.0"
+
+# L2 没做：SPoRC 有 sdreport（pdHess 可用），覆盖率是能算的。
+# 没做的原因与 jabba 相同：判据未预注册、无重复模拟，而且正演要自己组 operating model
+# （SPoRC 自带 Sim_* 系列函数，是下一轮可做的事，但那是「用它的生成器验它的估计器」）。

@@ -1,0 +1,140 @@
+model_id: ssmse
+name: "SSMSE"
+name_zh: "SSMSE（用 SS3 做闭环 MSE 的工具包）"
+role: mse_toolkit
+family: mse
+engine: "R + SS3 3.30.24.2 可执行（SSMSE 0.4.0 自带 bin/Windows64/ss3.exe）"
+batch: 3
+source_status: verified
+license_status: clear
+documentation_status: complete
+# 2026-11-30 本机实跑：包内 cod 示例、MS="EM"、12 年投影分 2 轮评估，
+# 83.3 秒跑完，errored_iterations = "No errored iterations"。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 无 adapter。更关键的是 L03：本轮的 EM 与 OM 是同一套文件，
+# 所以「估计误差」只反映抽样噪声，不反映模型错配——这个前提不说明白，
+# 数会被当成「MSE 证明这套评估够用」。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/nmfs-ost/SSMSE"
+  docs: "https://nmfs-fish-tools.github.io/SSMSE/"
+  website: null
+  license_evidence: "library/licenses.yaml#ssmse"
+
+version_pin:
+  package_version: "0.4.0"
+  commit: "file-sha256:ee2e94876bc7ebcd3b03e4216a921633054ed5d46f758e2b79a49fc376926f95"
+  accessed_on: "2026-11-30"
+
+implements_model: "Doering et al. 2023，用 SS3 做闭环 MSE（OM 生成数据 → EM 评估 → 管理策略定渔获 → 回灌 OM）"
+contains_methods:
+  - "run_SSMSE()：按情景 × 迭代批量跑闭环"
+  - "create_sample_struct() / check_sample_struct()：定义「未来向 EM 抽哪些数据」"
+  - "develop_OMs() / create_OM()：从已有 SS3 工程改造成 OM（补未来年份、加过程误差）"
+  - "内置管理策略：no_catch / last_yr_catch / EM / Interim（自定义策略可 source 进来）"
+  - "内置 SS3 可执行（bin/Windows64/ss3.exe），不需要另装 SS3"
+
+notes: >
+  这是本库第二个 MSE 工具，与 ss3sim 的分工不同：ss3sim 做「模拟测试」（给定真值，
+  检验评估器能否把真值捞回来，通常单轮）；SSMSE 做闭环 MSE（评估 → 决策 → 反馈 → 再评估，
+  多轮，看重的是「策略长期表现」而不是「一次估计准不准」）。
+  ｜ 本轮结果：cod 示例，MS="EM"，投影 12 年、每 6 年评估一次。
+  建议渔获从 207.7 Mt 降到 174.5 Mt（−16.0%），106 年那次评估后回升 +3.2%；
+  OM 真值 SSB 从 1.898e9 降到 1.650e9（−13.1%），末期耗竭率 0.425（相对 SSB_Virgin 3.879e9）。
+  EM 的终端 SSB 估计与 OM 真值比：初始评估高估 +5.99%，106 年那次只差 +0.89%；
+  SSB_Virgin 估得极准（−0.19% / −0.50%）。
+  ｜ 前三次尝试全部秒挂，根因不是环境：MS="EM" 时 sample_struct 是必填，
+  而 create_sample_struct 对不规则采样年份会返回 Yr=NA、对不存在的成分返回 NA（不是 NULL），
+  这两处 NA 会被 check_sample_struct 拒掉；而 run_SSMSE 用 tryCatch 把错误吞进
+  返回值的 errored_iterations$error 列，不打出来就只能看到一句
+  「Iteration 1 failed in directory ...」和一个空目录。四个坑都写进了参考脚本的注释。
+
+data_requirements:
+  required:
+    - "一个能跑的 SS3 工程（OM 输入：control.ss / forecast.ss / ss3.dat / ss3.par / starter.ss）"
+    - "sample_struct：投影期向 EM 抽哪些数据（年份 / 季节 / 渔业 组合与样本量）"
+  optional:
+    - "单独的 EM 工程（不给就用与 OM 同一套文件，见 L03）"
+    - "future_om_list：给未来年份加过程误差或环境驱动"
+    - "interim_struct：评估间隔期内的中间年管理"
+
+execution:
+  adapter: ""
+  entrypoint: "Rscript models/ssmse/reference/run_ssmse_example.R <out_dir>"
+  status: "tested"
+  evidence:
+    script: "models/ssmse/reference/run_ssmse_example.R"
+    artifact: "models/ssmse/validation/evidence/ssmse_report.json"
+    checked_on: "2026-11-30"
+
+# 运行前置：R 4.6.1 + SSMSE 0.4.0（已在 .rlib）+ r4ss + jsonlite。
+# SS3 可执行随包分发，不需要另装；本机实测用的是包内 3.30.24.2。
+
+failure_modes:
+  - code: E_SSMSE_NO_SAMPLE_STRUCT
+    symptom: "MS=\"EM\" 但 sample_struct=NULL → 断言直接 stop，连迭代目录都不建，"
+    action: "必须先 create_sample_struct() 或手工给；错误原文在 errored_iterations$error 里"
+  - code: E_SSMSE_NA_IN_SAMPLE_STRUCT
+    symptom: "check_sample_struct 报 'Some values in sample_struct are NA'"
+    action: "两个来源：①数据里没有该成分时返回 NA（不是 NULL）→ 丢掉该成分；"
+  - code: E_SSMSE_IRREGULAR_PATTERN
+    symptom: "lencomp 的 Yr 全是 NA，warning 说 'Pattern not found'"
+    action: "观测年份不规则（cod 前期每 10 年、后期每 4 年）时等间距推断失效 → 手工给投影期年份"
+  - code: E_SSMSE_NYRS_TOO_SHORT
+    symptom: "warning 'Pattern found ... but no data to add for the timeframe specified'"
+    action: "nyrs 小于采样间隔时未来采样年落不进窗口；本例最小间隔 4 年，取 nyrs=12"
+  - code: E_SSMSE_EMPTY_DIR_SILENT
+    symptom: "只看到 'Iteration 1 failed in directory ...' 与一个空目录，没有任何细节"
+    action: "读返回值的 errored_iterations$error 列——tryCatch 把真正的错误信息藏在那里"
+
+known_limitations:
+  - limitation_id: L01
+    statement: >
+      **错误被 tryCatch 吞掉**，这是本轮最大的坑，也是它现成的失败模式里最危险的一条：
+      run_SSMSE 把每次迭代包在 tryCatch(error = function(e) e) 里，只 message 一句
+      「Iteration N failed in directory ...」，真正的错误字符串放进返回值的
+      errored_iterations 列。而失败发生在建目录之后、写文件之前时，
+      现场就是一个空目录——看起来像「环境问题」，实际上是配置错了。
+      不打 errored_iterations 就没法定位，这一点比模型本身的数值更重要。
+    affects: ["diagnosability", "all_outputs_when_failing"]
+    evidence: "models/ssmse/reference/run_ssmse_example.R 顶部注释的四个坑"
+
+  - limitation_id: L02
+    statement: >
+      **抽样结构不能自动推断**。create_sample_struct 假定观测年份等间距，
+      用前两年的间隔外推未来采样年。真实渔业数据很少满足：cod 示例的 lencomp
+      前期每 10 年、1960 年起每 4 年，于是返回 Yr=NA，而 NA 会被 check_sample_struct 拒绝。
+      所以「未来向 EM 抽哪些数据」这件事，在真实数据上必须人工指定——
+      它不是参数，是实验设计。本轮的 lencomp 年份（104/108/112）是脚本按 4 年节奏手工写的，
+      这个选择本身会影响 MSE 结论，不能当作模型的默认行为。
+    affects: ["mse_results", "em_performance", "reproducibility"]
+    evidence: "models/ssmse/validation/evidence/ssmse_report.json#sample_struct"
+
+  - limitation_id: L03
+    statement: >
+      **本轮的 EM 与 OM 是同一套文件**（都拷自 SSMSE::extdata/models/cod），
+      这是官方示例的做法，好处是首次跑通时排除模型错配这个变量，
+      代价是：这里 EM 与 OM 真值只差 +0.89%～+5.99%，**这个「准」不能推广**——
+      它只说明抽样噪声下的估计误差，完全不含错配误差。真实的 MSE 必须用
+      与 OM 不同结构的 EM（不同选择性、不同 SR 假定、不同数据权重），
+      那样的偏差会大一个量级。把本例的数当「这套评估够用」的证据是误读。
+    affects: ["accuracy_claims", "management_advice", "selection_fitness"]
+    evidence: "models/ssmse/validation/evidence/ssmse_report.json#config"
+
+  - limitation_id: L04
+    statement: >
+      单迭代、单情景（iter=1）。MSE 的结论本质上是分布而不是点：
+      「这套策略在 100 次实现里 SSB 跌破 10% B0 的概率是多少」才是可用的说法，
+      而 n=1 给不出任何概率。本轮只证明「闭环能跑通」，不产出任何管理建议。
+    affects: ["management_advice", "risk_estimates", "selection_fitness"]
+    evidence: "models/ssmse/validation/evidence/ssmse_report.json#config.iter=1"
+
+  - limitation_id: L05
+    statement: >
+      没有真值回收意义上的校准，也没有做覆盖率：闭环 MSE 的「真值」是 OM 自己，
+      所以它不需要外部真值，但它**需要 EM 与 OM 不同**才有意义（见 L03）。
+      这决定了它停在 L1：流程可信，结论不可用。
+    affects: ["validation_level"]
+    evidence: "models/ssmse/validation.yaml#truth_recovery"

@@ -1,0 +1,440 @@
+# 选型档案 · 框架、指数模型与生态系统模型（framework_index）
+#
+# 这一组混杂了三种完全不同的东西，必须分开看：
+#   - 框架（FLR / FIMS）：本身不定义模型，回答什么问题取决于挂上去的子模型；
+#   - 指数模型（VAST / sdmTMB）：产出是评估的**输入**，不是资源状态结论；
+#   - 生态系统模型（CEATTLE / Atlantis / Rpath / mizer）：回答种间与系统问题，
+#     参数化成本比单种模型高一到两个数量级。
+# 把它们与单种评估模型混在一张榜上排序，是选型事故的常见起点。
+version: "0.1.0"
+group: framework_index
+
+profiles:
+  - model_id: fims
+    questions:
+      - {id: status_vs_reference, level: conditional, outputs: ["B/Bmsy", "F/Fmsy"], condition: "所选模块已实现且通过本库 L1 复现；当前版本模块不全、接口未冻结，不满足该条件"}
+      - {id: depletion_history, level: conditional, outputs: ["生物量序列"], condition: "同 status：依赖模块实现程度，当前不具备稳定产出"}
+      - {id: reference_points, level: conditional, outputs: ["MSY 类参考点"], condition: "参考点模块尚未稳定，且不同模块组合下定义可能不同"}
+      - {id: fishing_mortality, level: conditional, outputs: ["F 估计"], condition: "依赖已实现的渔业过程模块"}
+      - {id: age_length_structure, level: conditional, outputs: ["组成拟合"], condition: "依赖组成模块实现程度"}
+      - {id: recruitment_environment, level: conditional, outputs: ["补充量模块输出"], condition: "补充量模块仍在演进"}
+      - {id: spatial_distribution, level: conditional, outputs: ["区域结构"], condition: "空间模块尚未稳定，当前版本无可用的区域结构估计"}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: conditional, outputs: ["生长/成熟参数"], condition: "生长模块可用性随版本变化"}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "NOAA 下一代模块化评估框架：把渔业过程拆成可组合的模块，目标是让不同评估模型共享同一套组件。当前处于研究阶段。"
+      stock_structure: [single, multi_area]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "技术跟踪：观察模块化评估框架的演进"
+        - "长期平台选型的技术储备"
+      not_suitable_for:
+        - "任何需要当期出结论的评估任务"
+        - "生产流水线（接口未冻结，升级会破坏适配器）"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 10
+          quality: "框架按标准长表读取，字段名与单位需严格对齐"
+        - id: age_composition
+          min_years: 5
+          quality: "需符合 FIMSFrame 的字段约定"
+      recommended:
+        - id: abundance_index
+          note: "校准绝对尺度所需"
+      sufficiency: "当前阶段不以「数据是否够」为门槛，而以「所需模块是否已实现」为门槛；数据齐备也可能跑不出结果。"
+    assumptions:
+      - "所用模块已实现且行为符合预期（这是当前最大的不确定性）"
+      - "接口版本与适配器匹配"
+    caveats:
+      - "定位是研究性框架：模块不全、接口未稳定，本轮只做 L0 文档跟踪，不进执行库"
+      - "不要基于它做交付承诺——升级会破坏既有配置"
+    provenance: documented
+    evidence: "https://noaa-fims.github.io/FIMS/ 官方文档；registry execution_status=not_tested"
+    confidence: medium
+
+  - model_id: flr
+    questions:
+      - {id: status_vs_reference, level: conditional, outputs: ["B/Bmsy", "F/Fmsy"], condition: "通过 FLSAM 或 FLa4a 子包实现；FLR 本身只是容器，需另行适配具体模型"}
+      - {id: depletion_history, level: conditional, outputs: ["FLStock 时间序列"], condition: "依赖挂载的评估模型；FLStock 只是数据结构"}
+      - {id: reference_points, level: conditional, outputs: ["参考点"], condition: "由子模型或 FLife 的 YPR/SPR 分析给出，定义随子模型变化"}
+      - {id: fishing_mortality, level: conditional, outputs: ["F 序列"], condition: "同 status：需子模型"}
+      - {id: age_length_structure, level: conditional, outputs: ["组成与选择性"], condition: "需挂载的子模型支持该输出，FLR 本身不提供"}
+      - {id: recruitment_environment, level: conditional, outputs: ["补充量序列"], condition: "需挂载的子模型支持该输出，FLR 本身不提供"}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: conditional, outputs: ["YPR/SPR 派生量"], condition: "FLife 提供单位补充量分析，属派生计算而非参数估计"}
+      - {id: mse_evaluation, level: primary, outputs: ["MP 性能对比", "闭环模拟结果"]}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "ICES 圈子的评估与 MSE 基础设施：统一的数据结构（FLStock/FLBiol）加上一组评估与模拟包，本身不定义单一模型。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "ICES 体系的评估与 MSE 工作流"
+        - "需要把评估模型与管理策略模拟串起来的项目"
+      not_suitable_for:
+        - "只想跑一个模型、不需要整套基础设施的场合（依赖面过大）"
+        - "空间结构问题"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 10
+          quality: "需整理成 FLStock 的 slot 结构（catch.n、catch.wt、mat、m 等）"
+        - id: age_composition
+          min_years: 5
+          quality: "分龄渔获数，与 weight-at-age、maturity-at-age 对齐"
+        - id: abundance_index
+          min_years: 5
+          quality: "作为 FLIndices 输入，供子模型调谐"
+      recommended:
+        - id: maturity_selectivity
+          note: "FLStock 的 mat slot 必需，否则 SSB 无法计算"
+      sufficiency: "数据须先整理成 FLR 的对象结构；「数据够」的前提是能对齐分龄的 catch/weight/maturity/M 四个 slot。"
+    assumptions:
+      - "挂载的子模型（FLSAM/FLa4a）假定成立"
+      - "数据在 FLStock 结构中的对齐无误（结构错误常静默通过）"
+    caveats:
+      - "它是容器不是模型：选 FLR 等于同时选择一套数据规范与依赖链"
+      - "GPL 传染性对本站许可证选择有约束"
+      - "FLR 与 openMSE 功能部分重叠，但对象体系不通用，不要混用"
+    provenance: tested_here
+    evidence: "https://flrproject.org 项目文档；FLAssess / FLSAM 包文档"
+    confidence: medium
+
+  - model_id: vast
+    questions:
+      - {id: status_vs_reference, level: not_supported, outputs: []}
+      - {id: depletion_history, level: conditional, outputs: ["指数时间序列", "分布质心轨迹"], condition: "给的是标准化指数与分布指标的趋势，不是生物量轨迹；换算成 B 需外部评估模型"}
+      - {id: reference_points, level: not_supported, outputs: []}
+      - {id: fishing_mortality, level: not_supported, outputs: []}
+      - {id: age_length_structure, level: not_supported, outputs: []}
+      - {id: recruitment_environment, level: conditional, outputs: ["环境对分布与密度的影响"], condition: "需把环境场作为协变量输入；结论是分布响应，不是补充量过程"}
+      - {id: spatial_distribution, level: primary, outputs: ["空间密度场", "分布质心", "区域生物量份额", "range edge"]}
+      - {id: index_standardization, level: primary, outputs: ["标准化丰度指数", "指数年际 CV", "设计based 生物量估计"]}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: conditional, outputs: ["群落同步性", "物种分布重叠"], condition: "多物种联合模式可估同步与重叠，但不含捕食机制"}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "空间 delta-GLM 混合模型（VAST）：把带时空结构的调查或渔业数据分解成密度场、时空随机效应与观测过程，产出标准化指数与分布指标。"
+      stock_structure: [single, multi_area]
+      taxa: [finfish, invertebrate, mixed]
+      spatial: explicit
+      time_step: [annual, subannual]
+      equilibrium: not_required
+      typical_use:
+        - "CPUE 或调查数据的标准化，作为评估的输入指数"
+        - "分布北移、热点迁移等空间指标的计算"
+        - "多物种联合分布与同步性分析"
+      not_suitable_for:
+        - "直接当资源状态结论用（它不给 B/Bmsy）"
+        - "没有空间分辨信息的数据"
+        - "需要年龄结构结论"
+    data_requirements:
+      essential:
+        - id: spatial_effort
+          min_years: 5
+          quality: "每条记录需有位置（经纬度或网格）、时间与努力；空间覆盖需在年份间可比"
+      recommended:
+        - id: environmental_covariate
+          note: "用于解释分布响应；需与观测时空分辨率匹配"
+        - id: length_composition
+          note: "可做体长组成的空间分解，但会增加参数维度"
+      sufficiency: "≥5 年、空间覆盖可比、含努力信息的数据；空间覆盖逐年漂移时，指数趋势会混入采样设计变化。"
+    assumptions:
+      - "空间与时空随机效应可用 GMRF 近似"
+      - "观测过程（delta 两部分）设定正确"
+      - "采样设计的变化可被协变量或随机效应吸收"
+    caveats:
+      - "产出是评估的输入，不是资源状态；把它当评估模型是典型的越界"
+      - "与 sdmTMB 功能重叠，二者择一即可"
+      - "空间覆盖不均时，指数趋势会混入采样努力变化"
+      - "**本机尚未跑通（2026-11-29 实测 blocked）**：编译与依赖都通，但示例数据的零值结构撑不起默认空间随机场——100% 有渔获的年份被直接拒绝，过采样零值又让参数退化到边界。选型时它的「能回答」只在纸面上，运行前要先降复杂度（减 knots、去掉时空交互）"
+      - "4.0 的接口与网上多数教程不兼容：fit_model() 直接吃 Lat_i/Lon_i/t_i/b_i/a_i/v_i 向量，不再拼 Data_Geostat；建网格默认要 INLA，可用 mesh_package='fmesher' 绕过"
+    provenance: tested_here
+    evidence: "VAST 包文档与 Thorson 2019 方法描述；models/vast/reference/run_vast_example.R 的五轮失败记录"
+    confidence: medium
+
+  - model_id: sdmtmb
+    questions:
+      - {id: status_vs_reference, level: not_supported, outputs: []}
+      - {id: depletion_history, level: conditional, outputs: ["标准化指数趋势", "分布质心轨迹"], condition: "给指数与分布趋势，不给生物量轨迹"}
+      - {id: reference_points, level: not_supported, outputs: []}
+      - {id: fishing_mortality, level: not_supported, outputs: []}
+      - {id: age_length_structure, level: not_supported, outputs: []}
+      - {id: recruitment_environment, level: conditional, outputs: ["环境效应系数"], condition: "需显式指定协变量与函数形式；结论是关联而非机制"}
+      - {id: spatial_distribution, level: primary, outputs: ["空间密度场", "分布质心", "区域生物量"]}
+      - {id: index_standardization, level: primary, outputs: ["标准化指数", "设计based 生物量"]}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: conditional, outputs: ["物种分布重叠"], condition: "多物种联合建模可估重叠，但不含捕食机制"}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "R+TMB 的空间与时空 GLMM 工具：比 VAST 轻、语法更接近普通回归，适合把空间结构当作协变量而非主结构。"
+      stock_structure: [single, multi_area]
+      taxa: [finfish, invertebrate, mixed]
+      spatial: explicit
+      time_step: [annual, subannual]
+      equilibrium: not_required
+      typical_use:
+        - "调查数据标准化与空间分布估计"
+        - "需要快速迭代模型结构的场景（语法接近 lme4/glmmTMB）"
+      not_suitable_for:
+        - "直接当资源评估模型"
+        - "没有空间分辨信息的数据"
+    data_requirements:
+      essential:
+        - id: spatial_effort
+          min_years: 5
+          quality: "位置、时间与努力齐全；坐标需投影到合适坐标系"
+      recommended:
+        - id: environmental_covariate
+          note: "可作固定效应进入模型，解释分布响应"
+      sufficiency: "≥5 年、空间覆盖可比的数据；时空随机场的可识别性依赖年际重复观测。"
+    assumptions:
+      - "空间随机场可用 SPDE/GMRF 近似"
+      - "分布族与零膨胀结构设定正确"
+    caveats:
+      - "与 VAST 功能重叠，二者择一即可；不要因为「都能做」就并行两套"
+      - "产出是指数，不是状态"
+      - "**mesh 粒度是实质杠杆**：实测 cutoff 8（285 节点）与 15（111 节点）给出的两个深度项相差 9.06%，足以改变「深度效应有多强」的结论。报结果必须同时报 mesh 设定"
+      - "实测（pcod 2143 行）：sanity() 9 项全过、同 mesh 重跑 logLik 逐位相同（TMB 确定性），所以「重跑不一致」在这条路上不是通病，是方法属性"
+      - "收敛码在 fit$model$convergence；fit$convergence 是 NULL、fit$objective 是函数不是标量"
+      - "空间数据用随机 CV 会高估预测力（空间自相关泄漏），必须用 sdmTMB_cv(folds='spatial')；本轮未做"
+    provenance: tested_here
+    evidence: "models/sdmtmb/validation/evidence/sdmtmb_report.json（2026-11-29 本机实跑 1.2.0，官方 pcod 示例 + 网格敏感性两档）"
+    confidence: high
+
+  - model_id: rceattle
+    questions:
+      - {id: status_vs_reference, level: conditional, outputs: ["多物种联合 B/Bmsy"], condition: "结论是多物种联合估计下的单种状态，与单种评估的 B/Bmsy 不可直接比较"}
+      - {id: depletion_history, level: conditional, outputs: ["物种生物量序列"], condition: "需多物种同时有足够组成数据；单种数据不足时轨迹不可信"}
+      - {id: reference_points, level: conditional, outputs: ["MSY 类参考点"], condition: "参考点在含种间作用时随群落状态变化，不是固定值"}
+      - {id: fishing_mortality, level: primary, outputs: ["分物种分龄 F"]}
+      - {id: age_length_structure, level: primary, outputs: ["年龄组成拟合", "选择性", "生长"]}
+      - {id: recruitment_environment, level: primary, outputs: ["温度对补充量/生长的影响", "S-R 关系"]}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: conditional, outputs: ["生长/成熟参数"], condition: "可估但多物种联合时参数维度高，需强约束"}
+      - {id: mse_evaluation, level: conditional, outputs: ["管理情景对比"], condition: "可做情景模拟，但不是专用 MSE 框架"}
+      - {id: ecosystem_interactions, level: primary, outputs: ["捕食死亡率", "温度依赖的种间作用"]}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "气候增强的年龄结构多物种模型：用温度相关的捕食关系把若干物种耦合起来，白令海底层鱼类是主要应用场景。"
+      stock_structure: [multispecies]
+      taxa: [finfish]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "需要把温度与种间作用同时纳入的群落评估"
+        - "白令海等已有长期多物种数据体系的区域"
+      not_suitable_for:
+        - "单种资源评估（用它会引入不必要的种间假定）"
+        - "没有食性或多物种组成数据的体系"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 10
+          quality: "每个物种都要有；缺一个物种的渔获会使耦合项失配"
+        - id: age_composition
+          min_years: 5
+          quality: "主要物种都需按年组成数据"
+        - id: diet_composition
+          min_years: null
+          quality: "捕食关系矩阵；缺它时种间耦合只能靠先验，结论不宜定量用"
+      recommended:
+        - id: environmental_covariate
+          note: "温度序列是该模型的核心驱动，缺它则退化为普通多物种模型"
+      sufficiency: "主要物种各有 ≥10 年渔获与 ≥5 年组成数据，且有食性矩阵与温度序列；缺任一项，种间结论不可验证。"
+    assumptions:
+      - "温度通过捕食与代谢影响种群的函数形式设定正确"
+      - "食性矩阵在时间上稳定"
+      - "各物种的 M 与生长参数可指到来源"
+    caveats:
+      - "参数维度极高，容易过拟合；必须做情景对比而非只报一组结果"
+      - "多物种模型的 B/Bmsy 与单种评估不可直接比较"
+    provenance: tested_here
+    evidence: "https://github.com/grantdadams/Rceattle 仓库；Adams et al. CEATTLE 方法描述"
+    confidence: low
+
+  - model_id: atlantis
+    questions:
+      - {id: status_vs_reference, level: conditional, outputs: ["功能群生物量", "相对状态"], condition: "输出是生态系统模拟下的功能群状态，不是统计评估的资源量；不能作为单种评估结论"}
+      - {id: depletion_history, level: conditional, outputs: ["功能群生物量轨迹"], condition: "轨迹是情景模拟结果，依赖大量外部参数化，不是数据拟合产物"}
+      - {id: reference_points, level: conditional, outputs: ["情景下参考水平"], condition: "参考点随情景与参数化变化，不具统计意义上的不确定性"}
+      - {id: fishing_mortality, level: conditional, outputs: ["分渔业捕捞死亡率"], condition: "作为情景输入或情景输出，不是估计量"}
+      - {id: age_length_structure, level: primary, outputs: ["功能群年龄结构", "生长与摄食"]}
+      - {id: recruitment_environment, level: primary, outputs: ["环境驱动补充量", "初级生产力响应"]}
+      - {id: spatial_distribution, level: primary, outputs: ["空间生物量场", "栖息地适宜性"]}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: conditional, outputs: ["生长/摄食参数"], condition: "参数以文献与专家判断为主，标定空间有限"}
+      - {id: mse_evaluation, level: primary, outputs: ["管理策略情景对比", "生态系统指标响应"]}
+      - {id: ecosystem_interactions, level: primary, outputs: ["营养级联", "捕食与竞争", "栖息地耦合"]}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "端到端生态系统模型：把营养、渔业、栖息地与海洋学过程放进同一个空间显式模拟，主要用于情景与管理策略评估。"
+      stock_structure: [multispecies]
+      taxa: [mixed]
+      spatial: explicit
+      time_step: [subannual, annual]
+      equilibrium: not_required
+      typical_use:
+        - "生态系统层面的管理策略评估（MSE）"
+        - "需要把渔业、protected species 与栖息地一起考虑的情景分析"
+      not_suitable_for:
+        - "单种资源评估"
+        - "参数化资源有限的团队（成本极高，通常以年计）"
+        - "需要快速出结论的决策"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 5
+          quality: "按渔业与功能群拆分；用于标定而非直接拟合"
+        - id: diet_composition
+          min_years: null
+          quality: "功能群间食性矩阵，是模型骨架；缺它则营养结构全靠先验"
+      recommended:
+        - id: environmental_covariate
+          note: "海洋学强迫场（温度、流场、初级生产力），通常需外部模型输出"
+        - id: spatial_effort
+          note: "空间捕捞分布用于标定渔业模块"
+        - id: age_composition
+          note: "用于标定功能群的年龄结构"
+      sufficiency: "门槛不是数据量而是参数化程度：需要功能群级别的食性、生长、摄食与渔业标定，通常以年为单位投入；数据清单齐备也远不足以直接运行。"
+    assumptions:
+      - "功能群划分能代表关键生态过程"
+      - "食性与摄食函数参数可辩护"
+      - "海洋学强迫场与模拟时空尺度匹配"
+    caveats:
+      - "参数化成本极高，只登记不排期；不要把它当「更全面的评估模型」"
+      - "输出对参数化高度敏感，结论应作情景对比而非预测"
+    provenance: literature
+    evidence: "https://github.com/Atlantis-Ecosystem-Model 组织主页；Fulton et al. 2011 方法描述"
+    confidence: low
+
+  - model_id: rpath
+    questions:
+      - {id: status_vs_reference, level: not_supported, outputs: []}
+      - {id: depletion_history, level: conditional, outputs: ["功能群生物量轨迹"], condition: "Ecosim 情景模拟给出的轨迹，依赖 Ecopath 基线与脆弱性参数，不是数据拟合"}
+      - {id: reference_points, level: not_supported, outputs: []}
+      - {id: fishing_mortality, level: conditional, outputs: ["捕捞死亡率情景"], condition: "F 是情景输入或情景输出，不是估计量"}
+      - {id: age_length_structure, level: not_supported, outputs: []}
+      - {id: recruitment_environment, level: conditional, outputs: ["环境驱动情景"], condition: "可加环境forcing，但结论是情景响应而非参数估计"}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: conditional, outputs: ["策略情景对比"], condition: "可做简单策略情景，但不是标准 MSE 框架，缺正式的性能统计"}
+      - {id: ecosystem_interactions, level: primary, outputs: ["营养级", "混合营养效应（MTI）", "关键种识别"]}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "Ecopath with Ecosim 的 R 实现：先用 Ecopath 建立质量平衡的食物网快照，再用 Ecosim 做时间动态情景模拟。"
+      stock_structure: [multispecies]
+      taxa: [mixed]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: required
+      typical_use:
+        - "生态系统结构与营养级分析"
+        - "捕捞对群落影响的定性情景对比"
+      not_suitable_for:
+        - "单种资源评估"
+        - "需要统计不确定性的定量结论"
+        - "没有食性数据的功能群划分"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 1
+          quality: "各功能群的捕捞量，用于质量平衡标定"
+        - id: diet_composition
+          min_years: null
+          quality: "功能群间食性比例矩阵，是 Ecopath 的核心输入"
+      recommended: []
+      sufficiency: "Ecopath 另需各功能群的生物量、P/B、Q/B 与捕捞量（属该框架专有输入，本词表未单列）；这些参数齐备且质量平衡可收敛，才算数据够。"
+    assumptions:
+      - "生态系统在基线年处于质量平衡（这是 Ecopath 的硬假定）"
+      - "功能群内部同质"
+      - "脆弱性参数（vulnerability）设定合理"
+    caveats:
+      - "质量平衡假定很强，基线年选错则整个情景分析失真"
+      - "结论是情景对比，不宜当作预测"
+      - "EE 是代数解，没有标准误；实测 Benthos 的 P/B 改 −33%，其 EE 从 0.549 升到 0.823"
+      - "本机只接入了静态部分（rpath），Ecosim/rsim 未接入"
+    provenance: tested_here
+    evidence: "models/rpath/validation/evidence/ewe_compare.json（与 EwE 导出结果 33 组对齐，max|ΔB|/B=3.8e-8）；sensitivity.json（输入杠杆）；https://noaa-edab.github.io/Rpath/ 官方 vignette"
+    confidence: high
+
+  - model_id: mizer
+    questions:
+      - {id: status_vs_reference, level: not_supported, outputs: []}
+      - {id: depletion_history, level: conditional, outputs: ["群落与物种生物量轨迹"], condition: "轨迹是体谱模型的模拟结果，参数来自生活史而非本资源数据拟合"}
+      - {id: reference_points, level: not_supported, outputs: []}
+      - {id: fishing_mortality, level: conditional, outputs: ["分物种选择性捕捞情景"], condition: "F 是情景输入，不是估计量"}
+      - {id: age_length_structure, level: conditional, outputs: ["体谱与体长分布"], condition: "以连续体谱替代年龄结构，不给队列强度"}
+      - {id: recruitment_environment, level: conditional, outputs: ["资源供给与补充响应"], condition: "补充由体谱繁殖项决定，环境驱动需外部改写"}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: conditional, outputs: ["生长/成熟参数"], condition: "参数为模型输入，通常取自生活史数据库而非本资源估计"}
+      - {id: mse_evaluation, level: conditional, outputs: ["捕捞策略情景对比"], condition: "可做策略情景，但非标准 MSE 框架"}
+      - {id: ecosystem_interactions, level: primary, outputs: ["捕食死亡率", "体谱能量流", "群落结构"]}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "基于体谱（size spectrum）的多物种模型：用个体大小而非年龄组织生态过程，捕食由体型决定。"
+      stock_structure: [multispecies]
+      taxa: [finfish, mixed]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "群落层面的捕捞影响与体型结构分析"
+        - "理论生态与渔业管理的机制探索"
+      not_suitable_for:
+        - "单种资源评估"
+        - "需要与具体资源评估结果对接的管理决策"
+    data_requirements:
+      essential:
+        - id: growth_params
+          min_years: null
+          quality: "各物种的渐近体重、生长系数等生活史参数；通常来自 FishBase/FishLife"
+        - id: natural_mortality
+          min_years: null
+          quality: "或可由体谱参数推导，但需报告所用关系"
+      recommended:
+        - id: catch_series
+          note: "用于标定捕捞强度与情景设定"
+        - id: length_composition
+          note: "可与模拟体谱对照做定性校验"
+      sufficiency: "门槛是生活史参数的完整性而非观测数据量；参数靠数据库预测值时，结论只宜作机制性对比。"
+    assumptions:
+      - "捕食由体型比例决定（这是体谱模型的核心假定）"
+      - "参数在物种内同质"
+      - "群落封闭、无迁移"
+    caveats:
+      - "参数多来自生活史数据库预测值，结论不宜作定量管理依据"
+      - "**官方 NS_params 通不过 mizer 自己的 validParams()**：Sprat 的 erepro > 1，包会提示 unrealistic。所以 NS_params 是演示参数，不是可用参数集 —— 用它出结论必须标注"
+      - "NS_params 不是严格稳态：steady() 从它出发要 3 年才达容差（年变化 0.0028），当基线前必须先 steady 一次"
+      - "3.x 换了对象系统（MizerParams 不再是 S4），包内 NS_sim 仍是旧 S4 对象，两者不兼容"
+      - "实测：steady() 0.38 s、project 10 年 0.24 s；从稳态投影 10 年生物量变化 0.23%、dt 减半后 4.1e-5（数值收敛正常）"
+      - "本轮只跑了 effort 缺省的投影；effort 情景与 calibrateBiomass 标定都未验"
+    provenance: tested_here
+    evidence: "models/mizer/validation/evidence/mizer_report.json + mizer_console.log（2026-11-29 本机实跑 3.4.0，官方 NS_params）"
+    confidence: medium

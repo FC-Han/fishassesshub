@@ -1,0 +1,307 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fishassesshub.local/schemas/selection_profile.schema.json",
+  "title": "FishAssessHub 选型档案（library/selection/profiles/*.yaml）",
+  "description": "一个模型一条档案，用三个封闭维度描述它：能回答什么科学问题（questions）、最少需要什么数据（data_requirements）、在什么条件下成立（scope）。设计要点是「答不出」必须显式写 not_supported——留空会被下游读成「能答」。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "group", "profiles"],
+  "properties": {
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "group": {
+      "type": "string",
+      "enum": [
+        "surplus_production",
+        "length_based",
+        "age_structured",
+        "framework_index",
+        "mse_advisory_tooling"
+      ],
+      "description": "档案分组，仅用于分文件存放与阅读，不必等于 registry 的 family（如 index_model 角色的 VAST 归入 framework_index）。"
+    },
+    "profiles": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/profile" }
+    }
+  },
+  "$defs": {
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "level", "outputs"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": [
+            "status_vs_reference",
+            "depletion_history",
+            "reference_points",
+            "fishing_mortality",
+            "age_length_structure",
+            "recruitment_environment",
+            "spatial_distribution",
+            "index_standardization",
+            "life_history_params",
+            "mse_evaluation",
+            "ecosystem_interactions",
+            "rapid_diagnosis",
+            "method_selection"
+          ]
+        },
+        "level": {
+          "type": "string",
+          "enum": ["primary", "conditional", "not_supported"],
+          "description": "primary=设计目的就是这个；conditional=能给出相关量但依赖额外假定；not_supported=不产生该答案。"
+        },
+        "outputs": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "condition": {
+          "type": ["string", "null"],
+          "description": "level=conditional 时必须写清成立条件，否则 「有条件」会退化成「大概可以」。"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "level": { "const": "conditional" } },
+            "required": ["level"]
+          },
+          "then": {
+            "properties": { "condition": { "type": "string", "minLength": 8 } },
+            "required": ["condition"]
+          }
+        },
+        {
+          "description": "声明 primary 却列不出任何输出，说明还没想清楚它究竟给什么。",
+          "if": {
+            "properties": { "level": { "const": "primary" } },
+            "required": ["level"]
+          },
+          "then": { "properties": { "outputs": { "minItems": 1 } } }
+        },
+        {
+          "description": "not_supported 不应携带输出，否则读者会以为存在该输出。",
+          "if": {
+            "properties": { "level": { "const": "not_supported" } },
+            "required": ["level"]
+          },
+          "then": { "properties": { "outputs": { "maxItems": 0 } } }
+        }
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "statement",
+        "stock_structure",
+        "taxa",
+        "spatial",
+        "time_step",
+        "equilibrium",
+        "typical_use",
+        "not_suitable_for"
+      ],
+      "properties": {
+        "statement": {
+          "type": "string",
+          "minLength": 20,
+          "description": "一句话说清「这是什么条件下成立的什么模型」。不超过两句。"
+        },
+        "stock_structure": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "enum": ["single", "multi_area", "multispecies"] }
+        },
+        "taxa": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "enum": ["finfish", "invertebrate", "elasmobranch", "mixed"] }
+        },
+        "spatial": { "type": "string", "enum": ["implicit", "explicit"] },
+        "time_step": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "enum": ["annual", "subannual", "continuous"] }
+        },
+        "equilibrium": { "type": "string", "enum": ["required", "partial", "not_required"] },
+        "typical_use": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 4 },
+          "description": "典型使用场景（机构、资源类型、数据档位）。写场景，不写形容词。"
+        },
+        "not_suitable_for": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 6 },
+          "description": "明确不适用的情形。这一项是选型的主力过滤器，不能写空。"
+        }
+      }
+    },
+    "data_requirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "min_years", "quality"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": [
+            "catch_series",
+            "abundance_index",
+            "abundance_index_multi",
+            "length_composition",
+            "age_composition",
+            "catch_at_age",
+            "growth_params",
+            "natural_mortality",
+            "maturity_selectivity",
+            "recruitment_index",
+            "stock_recruit_prior",
+            "depletion_prior",
+            "tagging_data",
+            "environmental_covariate",
+            "spatial_effort",
+            "diet_composition",
+            "absolute_abundance",
+            "existing_assessment",
+            "discard_data"
+          ]
+        },
+        "min_years": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "description": "本项目的最小可用年限门槛，不是官方硬性规定；null 表示该方法对年限无意义（如单年体长分布）。"
+        },
+        "quality": {
+          "type": "string",
+          "minLength": 8,
+          "description": "质量前提。这一项比「有没有」更决定结论能否用。"
+        }
+      }
+    },
+    "recommended_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "note"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": [
+            "catch_series",
+            "abundance_index",
+            "abundance_index_multi",
+            "length_composition",
+            "age_composition",
+            "catch_at_age",
+            "growth_params",
+            "natural_mortality",
+            "maturity_selectivity",
+            "recruitment_index",
+            "stock_recruit_prior",
+            "depletion_prior",
+            "tagging_data",
+            "environmental_covariate",
+            "spatial_effort",
+            "diet_composition",
+            "absolute_abundance",
+            "existing_assessment",
+            "discard_data"
+          ]
+        },
+        "note": { "type": "string", "minLength": 6 }
+      }
+    },
+    "data_requirements": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["essential", "recommended", "sufficiency"],
+      "properties": {
+        "essential": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/data_requirement" },
+          "description": "缺任一项即不可运行或结论无意义。只有「不给就跑不了」才进这里。为空仅允许纯数据源类条目（其输入是物种名或既有评估，不是观测数据），由 tools/check_registry.py 按 role 强制。"
+        },
+        "recommended": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/recommended_item" },
+          "description": "缺了还能跑，但结论会明显变弱。"
+        },
+        "sufficiency": {
+          "type": "string",
+          "minLength": 20,
+          "description": "什么情况下数据算「够」。用可判断的表述，不用「较充足」。"
+        }
+      }
+    },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model_id",
+        "questions",
+        "scope",
+        "data_requirements",
+        "assumptions",
+        "provenance",
+        "evidence",
+        "confidence"
+      ],
+      "properties": {
+        "model_id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "questions": {
+          "type": "array",
+          "minItems": 13,
+          "maxItems": 13,
+          "items": { "$ref": "#/$defs/question" },
+          "description": "必须对全部 13 个问题逐一表态（含 not_supported）。留空会被下游读成「能答」，而「没说」与「能答」是两件事。问题 id 不重复由 tools/check_registry.py 检查。"
+        },
+        "scope": { "$ref": "#/$defs/scope" },
+        "data_requirements": { "$ref": "#/$defs/data_requirements" },
+        "assumptions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 6 },
+          "description": "使用前必须人工检验的假定。这些假定不通过，模型的数字再漂亮也不成立。"
+        },
+        "caveats": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 8 },
+          "description": "选型阶段就该知道的一句话提醒。详细限制写在该模型的 model.yaml#known_limitations，不在此重复整段。"
+        },
+        "provenance": {
+          "type": "string",
+          "enum": ["tested_here", "documented", "literature", "inferred"],
+          "description": "tested_here = 本项目实跑并留下证据（须与 registry 的 execution_status/validation_status 一致）；documented = 已核对官方文档；literature = 论文级；inferred = 按方法族性质推断。"
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 10,
+          "description": "依据定位：文件相对路径、文档章节或论文。指不到具体位置的，不准写在这里。"
+        },
+        "confidence": { "type": "string", "enum": ["high", "medium", "low"] }
+      },
+      "allOf": [
+        {
+          "description": "纪律一：high 意味着「官方文档明确 + 已核对」或「本项目实跑过」，因此 provenance 只能是 tested_here 或 documented。文献级判断不得报 high——这两件事不能互相顶替：读过文档不等于跑通过，跑通过也不等于文档读全。",
+          "if": {
+            "properties": { "confidence": { "const": "high" } },
+            "required": ["confidence"]
+          },
+          "then": { "properties": { "provenance": { "enum": ["tested_here", "documented"] } } }
+        },
+        {
+          "description": "纪律二：documented / tested_here 都必须能指到具体位置（URL 或文件路径），否则只是个自称。",
+          "if": {
+            "properties": { "provenance": { "enum": ["tested_here", "documented"] } },
+            "required": ["provenance"]
+          },
+          "then": { "properties": { "evidence": { "pattern": "https?://|/" } } }
+        }
+      ]
+    }
+  }
+}

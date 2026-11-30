@@ -1,0 +1,152 @@
+model_id: jabba
+plan_version: "0.1.0"
+
+# 参考示例：JABBA 包内 pol.sim（模拟狭鳕，FLR 操作模型生成，数据年 1970–2015，46 年）。
+# 这份数据比「官方示例」更强：它随包分发**真值**（refpts 与逐年 SB/SBmsy、F/Fmsy），
+# 所以既验「能不能跑」，也验「跑出来偏多少」。两者仍要分开写，不能互相替代。
+reference_example:
+  name: "pol.sim（JABBA 包内数据集，Pollachius pollachius 模拟种群）"
+  dataset: "JABBA::pol.sim（随包分发，无需下载）"
+  script: "models/jabba/reference/run_jabba_example.R"
+  expected:
+    - metric: n_years
+      value: 46
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "年（1970–2015）"
+    - metric: Fmsy_true
+      value: 0.1892993
+      tolerance_abs: null
+      tolerance_rel: 1.0e-6
+      unit: "1/年（pol.sim$refpts）"
+    - metric: Bmsy_true
+      value: 235.9951887
+      tolerance_abs: null
+      tolerance_rel: 1.0e-6
+      unit: "生物量（pol.sim$refpts）"
+    - metric: MSY_true
+      value: 47.6645120
+      tolerance_abs: null
+      tolerance_rel: 1.0e-6
+      unit: "生物量/年（pol.sim$refpts）"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "4.6.1"
+  package_version: "2.3.7"
+  commit: null          # GitHub 装包，未锁 commit；见 lockfile 说明
+  locked_at: "2026-11-29T08:50:00+08:00"
+  lockfile: >-
+    没有锁 commit：remotes::install_github("jabbamodel/JABBA") 装的是 master 头。
+    依赖 JAGS 5.0（D:/JAGS）与 rjags；rjags 与 JAGS 版本必须匹配，
+    换机器时这一条比 R 包版本更容易出事。
+
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: "pol.sim 能 build_jabba → fit_jabba 跑完，后验可解析，Geweke 检验通过。"
+    method: "Rscript models/jabba/reference/run_jabba_example.R"
+    pass_criteria: "退出码 0；pars 里 K/r/q/psi 四行都有中位数；Geweke.p 全部 > 0.05"
+    status: pass
+    gating: true
+    evidence: "models/jabba/validation/evidence/jabba_report.json#cases[0].convergence"
+    notes: >-
+      实测 base 案例 19.0 秒、tight 案例 16.3 秒（ni=8000, nt=2, nb=2000）。
+      Geweke 检验 6 个参数（K/r/q/psi/sigma2/tau2）全部 > 0.05。
+      这条只验「能跑、能收敛、能解析」，不验「结论对」——
+      一个把 B 全设成常数的模型也能通过 Geweke。
+
+  - check_id: truth_recovery_quantified
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "在默认先验（不贴真值）下，参考点与状态量离真值多远。"
+    method: "run_jabba_example.R 的 base 案例，r.prior=c(0.2, 0.5)，K.prior=NULL"
+    pass_criteria: >-
+      本项**没有预注册判据**：判据是先跑后记的，因此只判「记录完整」不判「通过」。
+      记录要求：MSY / Bmsy / Fmsy / B/Bmsy / F/Fmsy 五个量都必须有估计值、真值、相对误差。
+    status: pass
+    gating: false
+    evidence: "models/jabba/validation/evidence/jabba_report.json#cases[0]"
+    notes: >-
+      实测：MSY 53.2（+11.7%）、Bmsy 752.0（+218.7%）、Fmsy 0.0712（−62.4%）、
+      B/Bmsy 0.730（真值 0.943，−22.6%）、F/Fmsy 0.790（真值 0.677，+16.7%）。
+      为什么 gating=false：判据没有跑前定死，此时给「pass」等于把结果当标准。
+      ASPIC 那一轮的判据（5%/5%/10%）是先写死再跑的，两者不能混为一谈。
+
+  - check_id: prior_leverage_quantified
+    benchmark: simulated_truth
+    category: diagnostics
+    description: "把 r 先验放到真值附近，看结论被先验带走多少——L01 的数值依据。"
+    method: "run_jabba_example.R 的 tight 案例，r.prior=c(0.38, 0.2)，其余不变"
+    pass_criteria: "记录五个量相对 base 的变化百分比"
+    status: pass
+    gating: true
+    evidence: "models/jabba/validation/evidence/jabba_report.json#prior_leverage"
+    notes: >-
+      实测：Fmsy +104.6%、Bmsy −46.6%、MSY +10.2%、B/Bmsy +8.6%。
+      tight 案例不是「更好的估计」（它的先验来自真值），它的作用是把杠杆量出来。
+      这条是本模型最该先说给用户的一句话：**Fmsy 翻倍只需要换个 r 先验**。
+
+  - check_id: determinism
+    benchmark: software_repro
+    category: reproducibility
+    description: "同一先验、同一种子跑两次，关键量是否逐位一致。"
+    method: "未做——见 notes"
+    pass_criteria: "五个量与两个区间端点两次运行完全相等"
+    status: pending
+    gating: false
+    evidence: "models/jabba/validation/evidence/jabba_report.json"
+    notes: >-
+      未做，且不打算假装做过：JAGS 的 MCMC 在同一 seed 下通常可复现，
+      但 set.seed() 只控制 R 侧，JAGS 的 RNG 由 jags.seed 单独控制，
+      要真验得固定两层种子。这是一个待补的空缺，不是通过项。
+
+  - check_id: interval_semantics_declared
+    benchmark: not_applicable
+    category: output_completeness
+    description: "产物必须说明区间是后验分位数，不是频率学置信区间。"
+    method: "本模型未接 report.py；语义写在 model.yaml#L04"
+    pass_criteria: "model.yaml 的 L04 明确写出「后验分位数」「无覆盖率」「未校准」三点"
+    status: pass
+    gating: true
+    evidence: "models/jabba/model.yaml#L04"
+    notes: >-
+      待接入报告渲染时，需要在 core/limitations.py 增加 policy。
+      现在 semantics 词表里只有 confidence / prior_quantile / none，
+      后验分位数严格说三种都不是——这是接入 adapter 时要先解决的一个词表问题，
+      不解决就会出现「把后验 2.5–97.5 分位渲染成『名义区间』」这类错标。
+
+# L1 = 软件复现成立：官方数据能跑、能收敛、结论可解析、先验杠杆已量化。
+# 为什么不是 L2：未预注册判据 + 未做覆盖率检验（见 model.yaml#l2_exemption）。
+# 为什么 agent_ready=false：没有 adapter、没进 CSV 通道；且 license=review_required（EUPL 未标版本）。
+  - check_id: external_truth_recovery
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: >
+      对 ss3sim 造的外部真值做回收：同一份数据、同一真值，看这个模型能恢复到什么程度。
+      这是本库唯一不依赖「模型自己报的诊断量」的检验——真值来自另一个代码库（SS3）。
+    method: "models/ss3sim/reference/run_sp_recovery.py（数据由 run_truth_scenario.R 生成，n=5；Schaefer / Pella / Pella_m 三档）"
+    pass_criteria: >-
+      按 RECOVERY_PROTOCOL.md 事前定下的阈值判：|rel(MSY/B0)| ≤ 0.50、|rel(Bmsy/B0)| ≤ 0.40、
+      |rel(末年 B/B0)| ≤ 0.25；并用 mean|rel|（不用 |mean_rel|）与同号率，n=5。
+    status: fail
+    gating: false
+    evidence: "models/ss3sim/validation/evidence/sp_recovery_n5.md"
+    notes: >-
+      真值 Bmsy/B0=0.3472（5 次逐位相同）。实测（n=5，mean/mean|rel|/同号）：
+      Schaefer：K +11.1%/12.6%/4-5、MSY +17.2%/17.2%/5-5、Bmsy/B0 **+44.0%/44.0%/5-5（sd 0.0%）**、
+      末年 B/B0 **+16.0%/16.0%/5-5（唯一过 P3 ≤25% 的变体）**、末年 B/Bmsy −19.5%/19.5%/5-5。
+      Pella：Bmsy/B0 +15.2%（sd 0.0%）、K −8.4%、末年 B/B0 +10.0%/10.9%/4-5。
+      Pella_m（估 m）：Bmsy/B0 +4.0%/5.9%、K −7.7%、末年 B/B0 +7.5%/9.1%、MSY +3.9%/6.7%。
+      **更正**：`model.type="Pella"` 不用数据估形状——它用 build_jabba 的 `BmsyK`（默认 0.4）反解 m，
+      所以 Bmsy/K 恒等于该常数，五次一位不差（0.399981780525349）。只有 `Pella_m` 才给 m 先验并估它
+      （实测 Bmsy/K 0.3377–0.3939，被数据从先验中心 0.4 拉向真值 0.347）。
+      所以上一轮「形状与 K 只能保一个」不成立：估形状后 K(−7.7%) 与 Bmsy/B0(+4.0%) 同时保住。
+      P4 轨迹形状（逐年 B/B0 对真值耗竭率的 Pearson r）：三档都是 5/5 pass，min 分别 0.9924 / 0.9923 / 0.9916。
+      即 Schaefer 的 Bmsy/B0 硬偏 +44.0%，但趋势形状几乎完美——「水平不能用」不等于「趋势不能用」。
+      关键一条：Schaefer 的 Bmsy/B0 偏差 +44.0% 是**恒等式**（0.5/0.3472−1），与数据无关——
+      Schaefer 实现无论喂什么数据都收敛不到 0.347。估形状的 Pella 把这一项从 44.0% 降到 15.2%，
+      代价是本来得 0.1% 的 K 变成 −28.5%。
+
+overall_status: l1_software_repro

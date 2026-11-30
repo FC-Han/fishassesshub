@@ -1,0 +1,60 @@
+{
+  "environment": {
+    "rscript": "D:\\R-4.6.1\\bin\\x64\\Rscript.exe",
+    "rlib": "G:\\assess\\.rlib",
+    "package": "stockassessment",
+    "package_version": "0.12.1",
+    "package_dir": "G:/assess/.rlib/stockassessment"
+  },
+  "objective": 145.516678075642,
+  "terminal_year": 2015,
+  "ssb_terminal": 147242.916735872,
+  "fbar_terminal": 0.39518057402932,
+  "rec_terminal": 275718.241836256,
+  "n_years": 53,
+  "reproducible": true,
+  "matches_baseline": true,
+  "diagnostics_ok": true,
+  "upstream_consistent": true,
+  "config_facts": {
+    "fbar_range": [
+      2,
+      4
+    ],
+    "cor_flag": 2,
+    "key_log_fpar_dim": [
+      3,
+      6
+    ],
+    "fbar_all_zero": false,
+    "initial_values_reset": false
+  },
+  "fleet_structure": {
+    "n_catch_fleets": 1,
+    "n_surveys": 2
+  },
+  "upstream_detail": {
+    "objective_abs_diff": 1.22781784739345e-10,
+    "ssb": {
+      "ok": true,
+      "max_abs_diff": 6.23450614511967e-06,
+      "max_rel_diff": 2.49951184377236e-11
+    },
+    "fbar": {
+      "ok": true,
+      "max_abs_diff": 5.13389331047165e-12,
+      "max_rel_diff": 7.96115332908274e-12
+    },
+    "recruitment": {
+      "ok": true,
+      "max_abs_diff": 3.05739231407642e-05,
+      "max_rel_diff": 8.41456857487163e-12
+    }
+  },
+  "tolerances": {
+    "objective_abs": 1e-06,
+    "table_rel": 1e-08,
+    "gradient_abs": 1e-06,
+    "baseline_abs": 0.0
+  }
+}

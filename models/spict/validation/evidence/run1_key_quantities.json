@@ -1,0 +1,78 @@
+{
+  "convergence": 0,
+  "pdHess": true,
+  "sd_finite": true,
+  "nobs_catch": 23,
+  "nobs_index": 23,
+  "objective_tmb": 60.7366151036478,
+  "msytype": "s",
+  "state_time": 1989.9375,
+  "B_last": 56.6971151636426,
+  "F_last": 0.446449880120811,
+  "B_Bmsy": 0.933491520179191,
+  "F_Fmsy": 1.20084408934134,
+  "MSY": 22.5806621228647,
+  "Fmsy": 0.371780053783409,
+  "Bmsy": 60.7366151036478,
+  "r": 0.255601537036662,
+  "K": 201.475399993211,
+  "q": 0.351254817928182,
+  "ci_available": true,
+  "ci_level": 0.95,
+  "ci_method": "get.par(..., exp = TRUE, CI = 0.95) g\u001a\u0004 ll/ulo<\fdelta f3\u0015c",
+  "ci_note": "e\u0010\rd9\t 95% e\f:i\u00174o<\ff\u00169f3\u0015d8: delta f3\u0015o<\u001be.\u001ef5\u000bh&\u0006g\u001b\u0016g\u000e\u0007d8\rf\u0018/ 0.95o<\bh'\u0001 model.yaml#L03 d8\u000e validation.yaml#simulation_interval_calibrationo<\to<\fd8\re>\u0017h!(h<bf>0d8:c",
+  "ci": {
+    "B_Bmsy": {
+      "value": 0.933491520179191,
+      "lower": 0.29615643283693,
+      "upper": 2.94238558284591,
+      "source": "logBlBmsy"
+    },
+    "F_Fmsy": {
+      "value": 1.20084408934134,
+      "lower": 0.286436302859572,
+      "upper": 5.03437068733913,
+      "source": "logFlFmsy"
+    },
+    "MSY": {
+      "value": 22.5806621228647,
+      "lower": 17.0627388912333,
+      "upper": 29.8830278747894,
+      "source": "logMSY"
+    },
+    "Fmsy": {
+      "value": 0.371780053783409,
+      "lower": 0.0722809781762075,
+      "upper": 1.91226532732082,
+      "source": "logFmsy"
+    },
+    "Bmsy": {
+      "value": 60.7366151036478,
+      "lower": 15.4036585887586,
+      "upper": 239.484431116955,
+      "source": "logBmsy"
+    },
+    "r": {
+      "value": 0.255601537036662,
+      "lower": 0.101061136568434,
+      "upper": 0.646461616738933,
+      "source": "logr"
+    },
+    "K": {
+      "value": 201.475399993211,
+      "lower": 138.120338588261,
+      "upper": 293.891089591306,
+      "source": "logK"
+    },
+    "q": {
+      "value": 0.351254817928182,
+      "lower": 0.194271000890501,
+      "upper": 0.635091941423117,
+      "source": "logq"
+    }
+  },
+  "spict_version": "1.3.9",
+  "spict_commit": "0c750002a4f85362ef903108256cf59b72c94250",
+  "r_version": "4.6.1",
+  "warnings": []
+}

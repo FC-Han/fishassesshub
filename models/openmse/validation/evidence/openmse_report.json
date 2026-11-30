@@ -1,0 +1,70 @@
+{
+  "generated_at": "2026-11-30T10:22:09+0800",
+  "msetool_version": "3.7.6",
+  "dlmtool_version": "6.0.7",
+  "n_available_mps": 110,
+  "config": {
+    "om_source": "MSEtool::OMexample() 导出的 Example_Chile_hake.xlsx，经 XL2OM() 读入",
+    "species": "Not specified",
+    "region": "Chile",
+    "nsim": 8,
+    "proyears": 10,
+    "interval": 4,
+    "n_MPs": 4,
+    "MPs": ["FMSYref", "AvC", "DCAC", "matlenlim"]
+  },
+  "elapsed_sec": 5.5,
+  "om_state": {
+    "R0": 1000,
+    "M": [0.26, 0.4],
+    "h": [0.5, 0.7],
+    "Linf": [69.27, 78.1],
+    "K": [0.14, 0.2],
+    "maxage": 23,
+    "nyears": 77,
+    "D_start": [0.15, 0.25]
+  },
+  "xl2om_warnings": ["M2 Mexp Mgrad Period Amplitude Kgrad Linfgrad are not valid slots in object class Stock", "NAs in Size_area_1. Should be length 2", "SelYears AbsSelYears L5Lower L5Upper LFSLower LFSUpper VmaxLower VmaxUpper are not valid slots in object class Fleet", "Ibiascv FMSYbiascv are not valid slots in object class Obs", "NAs introduced by coercion", "NAs produced"],
+  "performance": [
+    {
+      "mp": "FMSYref",
+      "sb_sbmsy_mean_last": 0.605,
+      "sb_sbmsy_min_mean": 0.495,
+      "p_sb_below_0.5": 0.375,
+      "p_sb_below_0.1": 0,
+      "f_fmsy_mean_last": 1.315,
+      "catch_mean_last": 51.7,
+      "catch_cv_last": 0.943
+    },
+    {
+      "mp": "AvC",
+      "sb_sbmsy_mean_last": 0.556,
+      "sb_sbmsy_min_mean": 0.438,
+      "p_sb_below_0.5": 0.5,
+      "p_sb_below_0.1": 0.25,
+      "f_fmsy_mean_last": 2.16,
+      "catch_mean_last": 41.8,
+      "catch_cv_last": 0.642
+    },
+    {
+      "mp": "DCAC",
+      "sb_sbmsy_mean_last": 0.601,
+      "sb_sbmsy_min_mean": 0.455,
+      "p_sb_below_0.5": 0.5,
+      "p_sb_below_0.1": 0.25,
+      "f_fmsy_mean_last": 2.13,
+      "catch_mean_last": 46,
+      "catch_cv_last": 0.655
+    },
+    {
+      "mp": "matlenlim",
+      "sb_sbmsy_mean_last": 0.875,
+      "sb_sbmsy_min_mean": 0.495,
+      "p_sb_below_0.5": 0.375,
+      "p_sb_below_0.1": 0,
+      "f_fmsy_mean_last": 1.129,
+      "catch_mean_last": 43.6,
+      "catch_cv_last": 0.689
+    }
+  ]
+}

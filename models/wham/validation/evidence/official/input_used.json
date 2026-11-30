@@ -1,0 +1,14 @@
+{
+  "dataset": "wham::extdata/ex1_SNEMAYT.dat (SNEMA yellowtail flounder)",
+  "n_years": 44,
+  "year_range": [1973, 2016],
+  "n_ages": 6,
+  "n_fleets": 1,
+  "n_indices": 2,
+  "input_format": "ASAP3 dat",
+  "recruit_model": 2,
+  "naa_sigma": "rec",
+  "naa_cor": "iid",
+  "selectivity": "age-specific, 3 blocks, fixed pars per vignette m1",
+  "wham_version": "2.1.0.9014"
+}

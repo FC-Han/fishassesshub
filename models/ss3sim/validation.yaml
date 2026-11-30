@@ -1,0 +1,235 @@
+model_id: ss3sim
+plan_version: "0.1.0"
+
+# 参考示例：包自带的默认情景（setup_scenarios_defaults()），不是某个真实 stock。
+# 这一点与本库其它模型不同：它们的 reference_example 是「官方点名的数据」，
+# ss3sim 的「官方示例」就是一整条 OM→数据→EM 的管线。
+reference_example:
+  name: "默认情景：恒定 F=0.1052（26–100 年），指数隔年 CV 0.1，组成样本 50→100，1 个 iteration"
+  dataset: "由 ss3sim 自行生成（OM 用 SS3 正演；模板数据自述 North Sea/Skagerrak/Eastern Channel Cod）"
+  script: "models/ss3sim/reference/run_ss3sim_example.R + compare_om_em.R"
+  # 期望值不是「某个数字」，而是可判定的相对关系。
+  # 为什么不写死 SSB 末年的绝对值：真值来自随机数链条（recdevs 种子 + 全局 RNG 状态），
+  # 写成 1680750000 只是在锁一次特定抽样，锁不住方法的行为。
+  # 收敛性那一条不放在这里：expected 只收「带数值容差的量」，
+  # 「是否收敛」由下方 gating 的 em_converged 检查负责。
+  expected:
+    - metric: SSB_mean_abs_rel
+      value: 0.0636
+      tolerance_abs: null
+      tolerance_rel: 0.5
+      unit: "相对误差（全期平均绝对值，75 年）"
+    - metric: depletion_last_abs_diff
+      value: 0.0388
+      tolerance_abs: 0.05
+      tolerance_rel: null
+      unit: "耗竭率绝对差（末年）"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "4.6.1"
+  package_version: "1.24.0"
+  commit: "2d10a5714c9dab123f4955efcc408b93b0308fb5"
+  locked_at: "2026-11-29T09:58:00+08:00"
+  lockfile: >-
+    GitHub master（CRAN 只有 1.0.3，与 SS 3.30 不兼容）。依赖 r4ss >= 1.50.0（本机 1.56.0）。
+    必须同时锁包内自带的 ss3.exe（.rlib/ss3sim/bin/Windows64/，sha256 772e9579…，V3.30.24.2）——
+    改 PATH 不会改变它实际调用哪份二进制。R 包与 SS 二进制是两个独立版本轴。
+
+checks:
+  - check_id: default_scenario_runs
+    benchmark: software_repro
+    category: official_example
+    description: "setup_scenarios_defaults() + run_ss3sim(iterations=1) 能跑出 OM 与 EM 两套完整 SS 输出。"
+    method: "Rscript models/ss3sim/reference/run_ss3sim_example.R"
+    pass_criteria: "退出码 0；OM 与 EM 目录下都有 Report.sso；耗时 < 300 秒"
+    status: pass
+    gating: true
+    evidence: "models/ss3sim/validation/evidence/ss3sim_run_report.json"
+    notes: >-
+      实测 125.6 s（work2）/ 140.3 s 与 125.7 s（确定性检验的两次），产出 85 个文件。
+      这是本库第一次跑出「真值 + 数据 + 估计」三件套。
+
+  - check_id: em_converged
+    benchmark: software_repro
+    category: diagnostics
+    description: "回收误差只有在 EM 真收敛时才可解释，所以先把收敛状态量出来。"
+    method: "读 em 的 Report.sso：maximum_gradient_component / Final_phase / log_det_hessian / 参数边界"
+    pass_criteria: "最大梯度 < 1e-4；Final_phase = 6；无自由参数贴边（Phase != -99 且 Value 触 Min/Max）"
+    status: pass
+    gating: true
+    evidence: "models/ss3sim/validation/evidence/ss3sim_om_em.json#em_diagnostics"
+    notes: >-
+      实测最大梯度 4.02e-05、phase 6、852 次迭代、ln(det(H)) 469.379、140 个参数
+      （14 个 Phase=-99 固定，0 个真贴边），SS 自身报 15 条 warning。
+      **判「贴边」必须以 Phase == -99 为准**：minage@sel 两个参数写成 Min=0/Max=1 但
+      Phase=-99，只看 Value 触界会把它们误判成「估计到边界」（我第一次就误判了 2 个）。
+
+  - check_id: rerun_determinism
+    benchmark: software_repro
+    category: reproducibility
+    description: "同机连跑两次，OM 真值与 EM 估计是否逐位相同。"
+    method: "Rscript models/ss3sim/reference/check_determinism.R（两次独立运行，各自目录）"
+    pass_criteria: "SpawnBio / Recruit_0 / Bio_all 三个序列在 OM 与 EM 侧都 n_diff = 0"
+    status: pass
+    gating: true
+    evidence: "models/ss3sim/validation/evidence/ss3sim_determinism.json"
+    notes: >-
+      实测 6 个序列全部 identical=TRUE、max|rel|=0e+00。追加核对：两次生成的 ss3.dat 与
+      em.ctl 的 sha256 不同，但 diff 只有一行 “#C file write time” ——数值完全相同。
+      可复现的来源是 get_recdevs() 每轮 set.seed(sample(1:1e6)[iteration]) 重置了全局 RNG，
+      不是观测抽样有独立种子（见 model.yaml#L03，这条是脆弱性，不是保证）。
+
+  - check_id: truth_recovery_ssb
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "OM 的真值 SSB 与 EM 估回来的 SSB 逐年在共同年份上比。"
+    method: "compare_om_em.R：按 Yr 取交集（OM 1–100、EM 26–100），算带符号与绝对值相对误差"
+    pass_criteria: "末年 |rel| < 15%；全期 mean|abs rel| < 10%"
+    status: pass
+    gating: true
+    evidence: "models/ss3sim/validation/evidence/ss3sim_om_em.json#comparison[0]"
+    notes: >-
+      实测末年 −11.02%、全期 mean|rel| 6.36%、max 12.07%（75 年）。
+      **带符号均值 −6.34% 与绝对值均值 6.36% 几乎相等**，说明误差是单向的：
+      EM 系统性低估 SSB，不是随机抖动。这条要跟着数字一起报，否则 6% 会被读成噪声。
+
+  - check_id: truth_recovery_depletion
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "耗竭率也逐年比一次——它是管理决策真正看的量。"
+    method: "depletion = SpawnBio / derived_quants['SSB_Virgin','Value']，OM 与 EM 各算一遍"
+    pass_criteria: "末年绝对差 < 0.05"
+    status: pass
+    gating: true
+    evidence: "models/ss3sim/validation/evidence/ss3sim_om_em.json#depletion"
+    notes: >-
+      实测末年 0.4115（OM） vs 0.3727（EM），差 0.0388，全程最大差 0.0464 —— 刚好在 0.05 线内，
+      不是宽裕通过。SSB_Virgin 本身两者也差 −1.75%（40.84e8 vs 40.13e8），
+      所以这 0.039 里有约 0.017 来自「未开发平衡量估得不一样」。
+      **注意**：SS 3.30 的 Report.sso 没有现成 depletion 列，必须自己算；
+      除以「自身峰值」是错的（会把峰值年强行定为 1，且 OM/EM 峰值年不同，比出来永远相等）。
+
+  - check_id: recruitment_end_effect
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "补充量末年误差特别大，要判清是末梢效应还是系统偏差。"
+    method: "同时算末年 rel、全期 mean|rel|、剔除末年后的 mean|rel|"
+    pass_criteria: "给出三者并判定性质；不把末年误差当质量判据"
+    status: pass
+    gating: false
+    evidence: "models/ss3sim/validation/evidence/ss3sim_om_em.json#comparison[1]"
+    notes: >-
+      实测末年 +46.70%，全期 mean|rel| 9.32%，剔末年后 8.82%（max 从 46.7% 降到 27.4%）。
+      所以那 46.7% 是**单年末梢效应**，不是系统偏差：全期带符号均值只有 −2.91%。
+      机制上合理——末年补充量只被采了一次样、还没长到能被年龄组成识别的岁数。
+      把它当判据等于拿模型自己也不识别的量去判模型对错。
+
+  - check_id: truth_scenario_contrast
+    benchmark: simulated_truth
+    category: input_validation
+    description: >
+      能造出「有对比度」的真值场景，而不只是默认场景那种平缓曲线。
+      默认场景的指数只覆盖 62–100 年、耗竭率只在 0.34–0.45 之间晃，
+      对剩余产量模型来说几乎不可识别——那不是模型能力问题，是数据设计问题。
+    method: "run_truth_scenario.R：F 0.02→0.22（26–68 年）→0.04（100 年），指数 26–100 年每年一次、sd 0.15"
+    pass_criteria: "耗竭率区间跨度 ≥ 0.25，且指数覆盖整个开发期（首末年份与渔获序列对齐）"
+    status: pass
+    gating: true
+    evidence: "models/ss3sim/validation/evidence/sp_recovery.md §2"
+    notes: >-
+      实测 154.2 s：耗竭率 1.000 → 0.165 → 0.478（年末），跨度 0.313 ≥ 0.25，通过。
+      指数生成质量另核过：观测/期望的对数比 sd = 0.0958，与设定的 si.sds_obs=0.15
+      同量级（第一年那点是 2.6σ 的抽样，不是系统偏差）。
+
+  - check_id: truth_generator_consumed_by_other_models
+    benchmark: simulated_truth
+    category: input_validation
+    description: >
+      这份真值数据能被别的模型的**自己的入口脚本**直接吃下去，
+      不需要改模型、不需要手工洗数据。这是「ss3sim 能当基础设施」的判定条件。
+    method: "run_sp_recovery.py 依次调用 spict_fit.R / run_jabba_from_csv.R / cmsy_run.R / dbsra_run.R"
+    pass_criteria: "四个入口全部零退出，且各自产出可解析的 key_quantities"
+    status: pass
+    gating: true
+    evidence: "models/ss3sim/validation/evidence/sp_recovery.md §4"
+    notes: >-
+      7 个变体里 6 个成功；`cmsy_high` 非零退出，但原因是它自己的守卫
+      （"fewer than 5 viable trajectories"），不是接线失败——判为「模型拒绝」，
+      不计入失败。踩到的三处接线问题都记在这里：①子进程必须传 R_LIBS
+      （cmsy/dbsra/spict 三个入口脚本都不自己调 .libPaths）；②JABBA 的
+      catch/cpue/se 必须是两列 data.frame，不是向量；③CMSY 不能吃带前置零的渔获序列
+      （which.min 落在第 4 年 → 中期生物量窗口定错 → 搜索不终止）。
+
+  - check_id: multi_iteration_recovery
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: >
+      回收检验能扩到多次迭代，从而把「这次偏多少」变成「平均偏多少、抖多大」。
+      单次迭代的误差混着抽样噪声，不能读成偏差——这是本库对回收结论的最低要求。
+    method: "run_truth_scenario.R 5 + run_sp_recovery.py --iters 5（7 变体 × 5 次 = 35 次拟合，另补 Pella_m ×5）"
+    pass_criteria: "≥5 个迭代目录全部生成；每个量给出 mean / mean|rel| / sd / 同号率；真值参考点的跨迭代一致性可核"
+    status: pass
+    gating: false
+    evidence: "models/ss3sim/validation/evidence/sp_recovery_n5.md"
+    notes: >-
+      实测 759.8 s 生成 5 个迭代（152 s/轮），回收 1 h 20 m。上一轮「只留下 iteration 3」的真正原因是
+      `run_ss3sim(iterations = 3)`——该参数是**迭代编号**不是次数，于是只跑了编号 3 那一次
+      （日志：167.7 s ≈ 单轮 154.2 s，随后 SS_output 找不到 s<id>/1/om/Report.sso）。改为 seq_len 后正常。
+      参考点（SSB_Virgin、B_MSY/SSB_unfished、Dead_Catch_MSY、annF_MSY）5 次逐位相同，
+      所以 n=5 测的是「同一真值、不同数据噪声下估计量抖多少」，不含真值本身的不确定性；
+      轨迹量随迭代变（末年耗竭率 0.3835–0.4819，CV 8.9%）。新实验 iter01 的三份输入文件与上一轮 n=1 的 md5 完全相同。
+      另补 `--p4` 模式（逐年 B/B0 对真值耗竭率的 Pearson r，判定用 min）：JABBA 三档 min r = 0.9924/0.9923/0.9916（pass），
+      CMSY 两档 min r = 0.4565/0.4134（fail，坏在 it3），SPiCT 与 DB-SRA 的入口脚本不写逐年序列故不可算。
+      形状对 ≠ 水平对：JABBA-Schaefer 的 Bmsy/B0 硬偏 +44.0%，轨迹形状仍有 0.992。
+
+  - check_id: recovery_metrics_computed
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "六个变体都能算出同一组无量纲与绝对量指标，从而可以横向比较。"
+    method: "run_sp_recovery.py 的 extract()：msy_abs / b0_abs / MSY_B0 / Bmsy_B0 / final_B_B0 / final_B_Bmsy"
+    pass_criteria: "每个成功变体 6 个量全部非空；跨模型同一量的量级差异可解释"
+    status: pass
+    gating: false
+    evidence: "models/ss3sim/validation/evidence/sp_recovery_n5.md §4"
+    notes: >-
+      7 个成功变体（n=5）× 6 个量全部取到值（`cmsy_high` 拒绝运行，记在 truth_generator_consumed_by_other_models）。
+      n=5 下站得住的两条：Schaefer 实现的 Bmsy/B0 相对误差**方差为零**（jabba/cmsy_low/cmsy_med
+      五次连 8 位小数都相同，spread=0.00e+00，因为 Bmsy/K 是写死的常数）；以及
+      rel(MSY/B0) ≈ rel(MSY) − rel(K) 能解释该比值的绝大部分偏差（CMSY Medium +8.4%−(−24.6%)≈+51.4%）。
+      覆盖率研究仍未做，见 coverage_study。
+
+  - check_id: coverage_study
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "跑几十个 iteration 做覆盖率研究（这才是 L2 的完整形态）。"
+    method: "未做（本轮 iterations = 1）"
+    pass_criteria: "覆盖率与名义区间的偏差、偏差的方向性、随数据量的变化"
+    status: pending
+    gating: false
+    evidence: "models/ss3sim/model.yaml#L01"
+    notes: >-
+      按 125 s/iteration 外推，30 个 iteration 约 1 小时。本轮明确没做，所以
+      overall_status 不是 l2_statistical_validated —— n=1 的偏差不是覆盖率。
+
+  - check_id: interval_semantics_declared
+    benchmark: not_applicable
+    category: output_completeness
+    description: "本入口的回收误差是点估计之差的比，不含任何区间。"
+    method: "本条 + model.yaml"
+    pass_criteria: "产物与文档都不出现「置信」「覆盖率」这类措辞"
+    status: pass
+    gating: true
+    evidence: "models/ss3sim/reference/compare_om_em.R 只输出点估计对比"
+    notes: >-
+      SS 的 EM 本身能出 sdreport 区间（本轮的 em 目录里有 covar.sso），但本脚本没有读，
+      所以这里声明 semantics=none 是就**本入口的产物**而言，不是就 SS3 的能力而言。
+      core/limitations.py 的 IntervalPolicy 仍未加 ss3sim 条目：没有 adapter、没有 output
+      payload，加一条没有消费者的声明等于往代码里塞未经验证的断言。等写 adapter 时按
+      实测覆盖率再填。
+
+# L1 = 软件复现成立：默认情景跑通、EM 收敛、重跑逐位可复现、
+#       且额外拿到了「已知真值 vs 估计」的回收误差（simulated_truth 的三条 check 都 pass）。
+# 为什么仍是 l1 而不是 l2：那三条 pass 是**一个 realization**，没有覆盖率、没有重复抽样。
+# 为什么 agent_ready=false：输入是情景表而非观测数据，且 license 虽是 MIT 但需自带 SS 二进制。
+overall_status: l1_software_repro

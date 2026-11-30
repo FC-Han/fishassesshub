@@ -1,0 +1,109 @@
+model_id: mlz
+name: "MLZ (Mean Length-based Z estimator)"
+name_zh: "MLZ（平均体长估计总死亡率）"
+role: estimation_module
+family: length_based
+engine: "R（MLZ 0.1.5，TMB）"
+batch: 3
+source_status: verified
+license_status: clear
+documentation_status: complete
+# 2026-11-30 本机实跑：官方示例数据集 MuttonSnapper，ML 与 MLCR 三个变体全部收敛，
+# 单次 0.01–0.25 秒。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 没有适配器、产物是 JSON 但没有统一的 key_quantities 契约；
+# 更关键的是两个变体给出**相反的趋势判断**（见 validation.yaml#variant_agreement），
+# 这种情况下把结果接到下游结论里比不接更危险。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/cran/MLZ"
+  docs: "https://cran.r-project.org/package=MLZ"
+  website: "https://doi.org/10.1577/T05-153.1"
+  license_evidence: "library/licenses.yaml#mlz"
+
+version_pin:
+  package_version: "0.1.5"
+  commit: "file-sha256:245e43449469b53a5d15bdb0914569331e5a7b2f7bf89266f3c658cd1e8183c3"
+  accessed_on: "2026-11-30"
+
+implements_model: "Gedamke & Hoenig (2006) 平均体长估计 Z（doi:10.1577/T05-153.1）：用逐年平均体长对年份回归，拐点前/后两个斜率即为两段 Z。作者 Quang Huynh / Todd Gedamke / Amy Then"
+contains_methods:
+  - "ML()：仅用逐年平均体长，估一段或两段 Z（含拐点年份）"
+  - "MLCR()：再加 CPUE 联合估计，允许渔获率变化"
+  - "MLeffort()：用努力量替代 CPUE"
+  - "profile_ML() / profile_MLCR()：对拐点年份做剖面似然"
+  - "sensitivity_Lc()：对 Lc 做敏感性"
+
+notes: >
+  这是「只有平均体长」这一档里最省数据的方法：不需要体长频率、不需要年龄、
+  不需要努力量（MLCR 才用到 CPUE）。代价是三条约死假定：补充量恒定、
+  选择性不变、生长参数（Linf/K/Lc）外生给定。
+  与 TropFishR 的分工：TropFishR 从体长频率估生长参数，MLZ 从平均体长估 Z；
+  两者可以串起来（TropFishR 的 Linf/K 喂给 MLZ），本轮没串，见 L03。
+
+data_requirements:
+  required:
+    - "逐年平均体长（MeanLength）与对应样本量（ss）"
+    - "外生的生长参数：Linf、K、Lc（Lc 是全长处的捕获体长）"
+  optional:
+    - "CPUE 序列（只有 MLCR 需要）"
+    - "努力量序列（MLeffort）"
+    - "自然死亡率 M——**只有要把 Z 换算成 F 时才需要**"
+
+execution:
+  adapter: ""
+  entrypoint: "Rscript models/mlz/reference/run_mlz_example.R <out_dir>"
+  status: "tested"
+  evidence:
+    script: "models/mlz/reference/run_mlz_example.R"
+    artifact: "models/mlz/validation/evidence/mlz_report.json"
+    checked_on: "2026-11-30"
+
+# 运行前置：R 4.6.1 + MLZ 0.1.5（已在 .rlib）+ jsonlite。
+# 不需要编译器、不需要 JAGS、不需要外部数据——数据集在包里。
+
+failure_modes:
+  - code: E_MLZ_NO_M
+    symptom: "F_from_Z_minus_M 为空；M_available=false"
+    action: "MuttonSnapper 的 M 槽长度为 0，脚本检测到后跳过 F 计算，不拿常见值去补"
+  - code: E_MLZ_Z_ROWNAME
+    symptom: "ncp=0 时 summary 的行名是裸 `Z` 而不是 `Z[1]`，正则漏抓则静默缺项"
+    action: "用 `^Z(\\[[0-9]+\\])?$` 同时匹配两种形态"
+
+known_limitations:
+  - limitation_id: L01
+    statement: >
+      **两个变体给出相反的趋势判断**，这是本次最重要的实测结果。
+      同一份 MuttonSnapper 数据：ML（只用平均体长）说 Z 从 0.506 升到 1.004；
+      MLCR（再加 CPUE）说 Z 从 0.695 降到 0.349。
+      方向相反，不是精度差异。所以「MLZ 认为捕捞压力在上升还是下降」这个问题，
+      在这份数据上**没有唯一答案**，取决于用哪个变体。
+    affects: ["Z", "trend_judgement", "management_advice"]
+    evidence: "models/mlz/validation/evidence/mlz_report.json#ML_vs_MLCR"
+
+  - limitation_id: L02
+    statement: >
+      这份数据集**没有 M**（`M` 槽长度为 0），也没有体长频率矩阵。所以只能得到 Z，
+      得不到 F = Z − M。要报 F 就必须外生给 M，而 M 的取值区间本身常常是 2 倍以上，
+      F 的误差会直接继承 M 的误差。本轮选择「不报 F」而不是「补一个常见值」。
+    affects: ["F", "reference_points", "accuracy_claims"]
+    evidence: "models/mlz/validation/evidence/mlz_report.json#M_available=false"
+
+  - limitation_id: L03
+    statement: >
+      Linf=86.9、K=0.16、Lc=30 都是**外生输入**，不是估出来的。MLZ 不估生长参数，
+      所以这三个值错了，Z 会跟着错，而且错法不直观（Linf 影响平均体长的期望值换算）。
+      正确的做法是先用 TropFishR 从体长频率估 Linf/K 再喂进来——本轮没串，
+      两边的验证是分开做的。
+    affects: ["Z", "all_numeric_outputs"]
+    evidence: "models/mlz/reference/run_mlz_example.R 的 meta 段"
+
+  - limitation_id: L04
+    statement: >
+      没有真值，也没有做正演-反演。MLZ 包内不带模拟器；要造真值必须自己写
+      「给定 Z 轨迹 → 生成平均体长序列」的正演器，而那个正演器与 MLZ 的似然是同一套方程，
+      属于自证。要做必须用独立生成器（例如 SS3 的体长组成），那是另一轮。
+    affects: ["accuracy_claims", "selection_fitness"]
+    evidence: "models/mlz/validation.yaml#truth_recovery 为 pending"

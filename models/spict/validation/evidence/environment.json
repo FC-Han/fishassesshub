@@ -1,0 +1,21 @@
+{
+  "os": "win32",
+  "r_version": "R version 4.6.1 (2026-06-24 ucrt)",
+  "rscript": "D:\\R-4.6.1\\bin\\x64\\Rscript.exe",
+  "package_version": "1.3.9",
+  "commit": "0c750002a4f85362ef903108256cf59b72c94250",
+  "private_lib": "G:\\assess\\.rlib",
+  "r_libs_user": "G:/assess/.rlib",
+  "packages": {
+    "spict": "1.3.9",
+    "TMB": "1.9.25",
+    "RcppEigen": "0.3.4.0.2",
+    "Rcpp": "1.1.2",
+    "jsonlite": "2.0.0",
+    "remotes": "2.5.0"
+  },
+  "toolchain": {
+    "rtools_home": "D:/rtools45",
+    "note": "R 4.6.1 的 Makeconf 已把 LOCAL_SOFT 指向该目录，编译直接复用"
+  }
+}

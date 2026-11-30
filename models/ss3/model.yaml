@@ -1,0 +1,145 @@
+model_id: ss3
+name: "Stock Synthesis 3 (SS3)"
+name_zh: "Stock Synthesis 3 综合年龄结构模型"
+role: assessment_model
+family: age_structured_integrated
+engine: "ADMB（官方预编译 Windows 二进制 ss3_win.exe v3.30.26）"
+batch: 1
+source_status: verified
+license_status: clear
+documentation_status: complete
+# 2026-11-28 本机实跑（SS3 v3.30.26，r4ss 1.56.0 读取）：
+#   官方示例 simple（1971-2001，31 年渔获 + 9 个指数 + 31 年年龄组成）
+#   原始运行 52s，54 个参数，最大梯度 1.77e-05，Hessian 正定，0 个参数贴边界。
+# 2026-11-29 更正重跑结论：**不是「逐位相同」**。sha256 两次的 Report.sso 就不一样，
+#   diff 有 8 行差异，逐类看清后都不是模型差异：
+#     ① StartTime/EndTime；② 'This run took' 的墙钟秒数（52 vs 42）；
+#     ③ Growth_Parameters 表的 natM_amin/natM_max 是未初始化内存（1.4251e-311 vs 1.3033e-311）。
+#   用 models/ss3/reference/compare_rerun.py（排除三类行、denormal 归零、rtol=1e-10）判定：
+#   同配置重跑 6473 行 0 实质差异；观测数据往返同样 0 行。
+#   年份窗口搬家（1971-2001 → 1990-2020）本轮未复跑提取，validation.yaml 里记为 pending。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 许可证明确：ss3-source-code 与 ss3-user-examples 均为 CC0-1.0（公共领域奉献）。
+# 这与 CMSY 的「仓库无 LICENSE」是两回事——后者法律上是保留所有权利。
+# 但 agent_ready 仍留 false，理由不是许可证，而是「模板参数」：本适配器的生物学
+# 参数取官方示例值，自动调用等于把模板假设当成用户的假设，风险在结论层不在分发层。
+# L2 未做，而且**没有设 l2_exemption**——这是有意的。
+# schema 对 l2_exemption 的定义是「声明 L2 在方法上不可达」，并明确写着
+# 「写『效果不好』『数据不足』都不算——那是没做到，不是不适用」。
+# SS3 有完整似然，L2（模拟-回收 + 区间覆盖检验）在方法上完全可达，
+# 只是本版没做：多样本覆盖检验一次要跑很多遍，而这里一次 42-52 秒，
+# 且结论受模板生物学参数主导（L01）。所以它老老实实停在 l1。
+# 之前这个文件里写过一段 l2_exemption，理由自述「成本而非不可能」——
+# 那正好是 schema 排除的那一类，2026-11-29 删除。注册表一直是 null，是这边写错了。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/nmfs-ost/ss3-source-code"
+  docs: "https://nmfs-ost.github.io/ss3-website/"
+  website: "https://nmfs-ost.github.io/ss3-website/"
+  license_evidence: "https://api.github.com/repos/nmfs-ost/ss3-source-code/license（CC0-1.0，2026-11-28 核对）"
+
+version_pin:
+  package_version: "3.30.26"
+  commit: "94cea415b5861104289c6fa80e2737c94b090487"
+  accessed_on: "2026-11-28"
+
+implements_model: "Methot & Wetzel (2013) Stock Synthesis v3.30"
+contains_methods:
+  - "年龄结构种群模型：分龄渔获、年龄组成、生长、成熟、选择性统一进一个似然"
+  - "Hessian 矩阵求逆得到参数协方差，派生量标准误由 delta 法传播"
+  - "参考点：F_MSY / SSB_MSY / SPR_MSY（由 forecast.ss 的 Do_MSY 设定决定）"
+  - "benchmark 年份窗口（Bmark_years）用于计算平均选择性、平均 F 与 SR 参数"
+
+data_requirements:
+  required:
+    - "catch_series：逐年总移除量，必须连续（SS3 按年递推，缺年会让 F 序列出现自由段）"
+    - "age_composition：按年与渔业的年龄频率长表（year, age, count[, nsamp]）"
+  optional:
+    - "abundance_index：相对丰度指数，映射到模板的 SURVEY1"
+    - "生物学参数（生长、M、成熟、体重-体长）：本版一律取模板默认值，见 L01"
+    - "选择性设定：本版取模板默认值"
+
+applicability_rules:
+  - rule_id: R01
+    severity: block
+    statement: "年份必须连续。SS3 逐年递推，缺年不会被识别成跳跃，而会变成一段由平滑先验支配的自由 F——那一段的捕捞死亡不是数据估出来的。"
+    machine_check: "adapters/ss3_adapter.py:validate_input → R04"
+  - rule_id: R02
+    severity: block
+    statement: "必须有年龄组成。SS3 是年龄结构模型，没有组成数据时它的信息增量消失，此时用 spict（渔获+指数）或 dbsra（仅渔获）更合适且成本更低。"
+    machine_check: "validate_input → R11"
+  - rule_id: R03
+    severity: block
+    statement: "年龄必须落在 0..Nages-1（模板 Nages=40）。超出范围会被 SS3 读成非法箱号或静默丢弃，两种都不报错。"
+    machine_check: "validate_input → R12"
+  - rule_id: R04
+    severity: block
+    statement: "指数年份必须都在渔获年份内。SS3 的 index 段允许任意年份，但落在模型窗口外的观测不会被使用，等于给了数据却没进模型。"
+    machine_check: "validate_input → R09"
+  - rule_id: R05
+    severity: warn
+    statement: "年龄组成建议 ≥10 年、渔获 ≥15 年。年份太少时，选择性曲线与补充量偏差序列无法分离，会表现为「收敛但参数相关性接近 ±1」。"
+    machine_check: "validate_input → R05 / R14"
+
+execution:
+  adapter: "adapters/ss3_adapter.py"
+  entrypoint: "models/ss3/bin/ss3_win.exe（模板 models/ss3/examples/model_files/simple）"
+  status: tested
+  evidence:
+    script: "models/ss3/reference/ss3_extract.R"
+    # artifact 只能是一个路径——写成「A、B、C（说明）」会让校验器无法判定存在性。
+    # 主产物取 key_quantities.json；其余产物写在下面的 notes 里。
+    artifact: "out/ss3_extract/key_quantities.json"
+    checked_on: "2026-11-29"
+  # 其余证据（都在仓库内，可逐个打开）：
+  #   out/ss3_smoke      官方示例原样跑（含两条 survey 指数，B_Bmsy 0.345165）
+  #   out/ss3_rerun      同配置重跑（compare_rerun.py: 6473 行 0 实质差异）
+  #   out/ss3_roundtrip2 观测数据读出再写回（6473 行 0 实质差异）
+  #   out/ss3_shift5     年份窗口搬家（本轮未重新提取，见 validation.yaml 的 pending 项）
+  #   out/ss3_cli        只留 SURVEY1 的配置（B_Bmsy 0.406715，L04 的证据）
+
+failure_modes:
+  - code: "E_SS3_NO_REPORT"
+    symptom: "SS3 退出但没有 Report.sso；console 里常见 'Data read successful 999' 之后立刻 fatal"
+    action: "先看 warning.sso。最常见的是 data.ss 段与 control.ss 设定不一致，例如某 fleet 没有观测但 control 里还留着 Q setup。"
+  - code: "E_Q_NO_OBS"
+    symptom: "Fatal: 'no survey obs for fleet 3 but Q setup was read'"
+    action: "关掉该 survey fleet 必须成对删两处：control.ss 的 Q setup 行 + 它的 LnQ_base 参数行。只删前者会让 ADMB 越界（'Invalid index -7'），报错信息完全指不到真正原因。"
+  - code: "E_ADMB_BOUND"
+    symptom: "'Invalid index -N used for array range [0, M]'"
+    action: "几乎总是 control.ss 里某个按 fleet 循环的段少了一行。核对 Q_setup / Q_parameters / size_selex / age_selex / 组成控制五处是否与 Nfleets 一致。"
+  - code: "E_R4SS_SHELL"
+    symptom: "r4ss 装上了但只有 r4ss_repository 一个导出函数"
+    action: "CRAN 上的 r4ss 1.44+ 已变成「兼容性说明包」，真正实现要从 github.com/r4ss/r4ss 装。"
+
+known_limitations:
+  - limitation_id: L01
+    statement: "生物学参数全部取自官方 simple 模板，而它们决定结论的位置。实测（同一份数据、同一配置，只把固定的自然死亡系数从 0.10 改到 0.15）：B/Bmsy 从 0.407 变到 0.591（+45%），F/Fmsy 从 2.11 变到 1.26（-40%），Bmsy 从 15372 变到 11230（-27%），MSY 从 3291 变到 3918（+19%）。M 只动了 0.05，一个完全在文献常见范围内的差别，状态判断就从「远低于 Bmsy」挪到「接近 Bmsy」。所以本模型当前给出的所有数值，都是「模板参数下」的数值，不是「这个渔业」的数值。"
+    affects: ["B_Bmsy", "F_Fmsy", "reference_points", "stock_status_advice", "management_advice", "selection_fitness"]
+    evidence: "out/ss3_cli（M=0.10）vs out/ss3_sens_M（M=0.15），同一份渔获/指数/年龄数据"
+  - limitation_id: L02
+    statement: "B/Bmsy 是点估计，没有配对区间。SS3 的 Report.sso 只为参数与参考点输出标准误，Bratio 本身不带不确定性；要给区间必须另做 MCMC 或剖面似然。因此「显著低于 Bmsy」这类说法在本产物的支撑范围内不成立，只能写「点估计低于 Bmsy」。"
+    affects: ["B_Bmsy", "F_Fmsy", "interval_interpretation", "all_uncertainty_statements"]
+    evidence: "out/ss3_extract/key_quantities.json（B_Bmsy.se = null）；Report.sso 的 derived_quants 里无 Bratio 的 StdDev"
+  - limitation_id: L03
+    statement: "年龄组成被聚合到模板的 17 个年龄箱：0-1、2..15 各一箱、16-20 并一箱、21+ 并一箱（Nages=40，最后一个累积箱）。聚合会抹平高龄段结构，而选择性曲线的高龄尾部正依赖这段结构；因此选择性与自然死亡的共线问题在本配置下更难识别，表现为参数相关性偏高。"
+    affects: ["selection_fitness", "validation_ceiling", "applicability_to_real_stocks"]
+    evidence: "models/ss3/reference/template_meta.json（age_bins 由 Report.sso 实际读出）"
+  - limitation_id: L04
+    statement: "用几条指数会改变结论，且方向不可预判。实测：官方 simple 模板跑原样（含两条 survey 指数）得 B/Bmsy=0.345；把模板的第二条指数（SURVEY2）删掉、只留 SURVEY1，同一份渔获与年龄组成得 B/Bmsy=0.407（+18%）。这说明指数条数不是「多一点更稳」的装饰，而是参与决定结论的输入——报告必须写明实际用了几条。"
+    affects: ["B_Bmsy", "F_Fmsy", "reference_points", "human_interpretation"]
+    evidence: "out/ss3_smoke（两条指数，0.345）vs out/ss3_cli（一条指数，0.407）"
+  - limitation_id: L05
+    statement: "模板结构是单区域、单季节、2 性别、40 年龄。多区域、多季节、标记重捕、体长组成在本适配器里都不支持——不是没实现参数，而是 data.ss 的对应段落仍带着模板的示例数据，直接跑会把这些示例值当观测用。"
+    affects: ["validation_ceiling", "applicability_to_real_stocks", "agent_readiness"]
+    evidence: "models/ss3/examples/model_files/simple/data.ss 的 length_comp 段未替换"
+
+notes: >-
+  Methot & Wetzel 2013。功能最全的年龄结构综合模型，成本在配置文件而不在数学：
+  data/control/starter/forecast 四件套里的每个字段都是模型设定，配错通常表现为
+  「收敛但结论荒谬」。本适配器因此只替换观测数据，不重建 control——把生物学参数
+  这部分明确标为模板默认（L01），而不是假装它是估出来的。
+  SS3 官方在 release notes 中说明 2026 年底停止主要开发，团队转向 FIMS；
+  这不影响现在使用，但长期投入应评估 FIMS（注册表内有条目）。

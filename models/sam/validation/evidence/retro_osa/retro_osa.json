@@ -1,0 +1,26 @@
+{
+  "check": "retrospective_and_osa",
+  "dataset": "stockassessment::nscodData (North Sea cod, package built-in example)",
+  "package_version": "0.12.1",
+  "settings": {"retro_peel_years": 5, "ncores": 4, "mohn_max": 0.200000,
+               "t_max": 2.000000, "sd_range": [0.700000, 1.500000], "lag1_max": 0.400000,
+               "box_lag": 5, "box_p_min": 0.010000},
+  "fit": {"convergence": 0, "max_abs_gradient": 0.000000, "pdHess": true,
+          "fit_secs": 3.88, "retro_secs": 10.87},
+  "mohn_rho": {
+    "R(age 1)": -0.075454,
+    "SSB": -0.014433,
+    "Fbar(2-4)": 0.109112
+  },
+  "mohn_recompute_max_abs_diff": 0.000000000000,
+  "mohn_pass": true,
+  "osa": [
+    {"fleet": 1, "n": 312, "mean": -0.098821, "sd": 1.043385, "t_abs": 1.672947, "lag1": 0.101301, "box_p": 0.549993, "pass": true},
+    {"fleet": 2, "n": 165, "mean": 0.097560, "sd": 0.954790, "t_abs": 1.312523, "lag1": 0.051310, "box_p": 0.771319, "pass": true},
+    {"fleet": 3, "n": 92, "mean": 0.039287, "sd": 0.921085, "t_abs": 0.409117, "lag1": 0.159740, "box_p": 0.228910, "pass": true}
+  ],
+  "osa_pass": true,
+  "status": "pass",
+  "note": "Criteria were fixed before running; see PLAN_retro_osa.md."
+}
+

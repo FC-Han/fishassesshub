@@ -1,0 +1,110 @@
+model_id: rceattle
+name: "CEATTLE (Rceattle)"
+name_zh: "CEATTLE（气候增强的年龄结构多物种模型）"
+role: assessment_model
+family: ecosystem
+engine: "R + TMB（Rceattle 5.72.1）"
+batch: 3
+source_status: verified
+license_status: clear
+documentation_status: complete
+# 2026-11-30 本机实跑：包内 BS2017SS（白令海 3 种、1979–2017），310 个参数，
+# 3.8–6 秒收敛，目标函数 10241.03。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 无 adapter；getsd=FALSE 时没有标准误，steepness 在 estimateMode=0 下是初值不是估计值。
+# 直接把 by_species 的数接到结论里会把「固定值」当成「估出来的值」。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/grantdadams/Rceattle"
+  docs: "https://grantdadams.github.io/Rceattle/"
+  website: "https://doi.org/10.1016/j.fishres.2020.105643"
+  license_evidence: "library/licenses.yaml#rceattle"
+
+version_pin:
+  package_version: "5.72.1"
+  commit: "file-sha256:845337ff21807c24bbe578c80f468e88e4ebedd02d1af152770934039ed8705d"
+  accessed_on: "2026-11-30"
+
+implements_model: "CEATTLE（Holmes et al.；气候与营养关系耦合的年龄结构多物种评估）"
+contains_methods:
+  - "多物种年龄结构评估（捕捞 + 捕食造成的死亡 M2）"
+  - "气候驱动的生长与适温性（suitability、growth linkage）"
+  - "单种模式（estimateMode / msmMode 开关）与多物种模式共用同一引擎"
+  - "HCR 与投影（build_hcr、projyr）"
+
+notes: >
+  这是本库第一个真正跑通的**多物种**评估模型（此前的 ecosystem 条目只有 Rpath，
+  且 Rpath 是能量流模型不是评估模型）。它与单种模型不混放：M2 由捕食者生物量内生决定，
+  所以「Pollock 的 F」这件事在多物种模式下和单种模式下不是同一个量。
+  本轮只跑了包内示例，没有任何真值回收——它是评估模型，不是模拟器。
+
+data_requirements:
+  required:
+    - "各物种的渔获（按年 × 渔业）、生物量指数、年龄/体长组成"
+    - "生长、成熟、体重-体长关系"
+    - "多物种模式还需要：胃含物组成、捕食者-被食者适温性、能量需求"
+  optional:
+    - "环境时间序列（温度）用于气候驱动的生长"
+    - "自然死亡 M1 的时间序列"
+
+execution:
+  adapter: ""
+  entrypoint: "Rscript models/rceattle/reference/run_rceattle_example.R <out_dir>"
+  status: "tested"
+  evidence:
+    script: "models/rceattle/reference/run_rceattle_example.R"
+    artifact: "models/rceattle/validation/evidence/rceattle_report.json"
+    checked_on: "2026-11-30"
+
+# 运行前置：R 4.6.1 + Rceattle 5.72.1（源码编译，依赖 TMB / RcppEigen / rstan / tmbstan）。
+# 编译安装约 10–20 分钟；运行本身 4 秒。
+# 安装来源是 GitHub（grantdadams/Rceattle），CRAN 上没有。
+
+failure_modes:
+  - code: E_RCEATTLE_CRAN
+    symptom: "package 'rceattle' is not available for this version of R"
+    action: "CRAN 无此包；用 remotes::install_github('grantdadams/Rceattle')。注意仓库名首字母大写"
+  - code: E_RCEATTLE_SILENT
+    symptom: "Unused arguments to fit_mod(): 'silent'"
+    action: "fit_mod 没有 silent 参数；静默要用 fit_control(verbose = 0)"
+  - code: E_RCEATTLE_GETSD
+    symptom: "Passing 'getsd' directly to fit_mod() is deprecated"
+    action: "改用 fit_control(getsd = FALSE, getJointPrecision = FALSE)"
+  - code: E_RCEATTLE_SS_NAME
+    symptom: "看到数据集叫 BS2017SS 就以为是单物种"
+    action: "名字里的 SS 是 single-species 配置的意思，但 nspp=3。物种数必须读 data_list$spnames"
+
+known_limitations:
+  - limitation_id: L01
+    statement: >
+      **没有真值，也没有做正演-反演。** BS2017SS 是用真实数据编成的示例，
+      不是模拟产出，所以只能检查「收敛 + 量级合理」，不能检查「偏了多少」。
+      Rceattle 自带模拟模式（estimateMode / 正演再拟合），那条路本轮没走。
+    affects: ["accuracy_claims", "selection_fitness"]
+    evidence: "models/rceattle/validation.yaml#truth_recovery 为 pending"
+
+  - limitation_id: L02
+    statement: >
+      **steepness 三个物种都是 0.99，那不是估计值。** estimateMode=0 下它保持初始化值，
+      所以不能引用成「估出来的陡度」。同理本轮 getsd=FALSE，所有量都没有标准误——
+      by_species 里的 F 与耗竭率都是点估计，无区间。
+    affects: ["steepness", "interval_semantics", "all_numeric_outputs"]
+    evidence: "models/rceattle/validation/evidence/rceattle_report.json#by_species"
+
+  - limitation_id: L03
+    statement: >
+      数据集命名有坑：`BS2017SS` 的 "SS" 指 single-species 配置，但它的 nspp=3
+      （Pollock / Cod / Arrowtooth flounder），且带胃含物数据。按名字判断物种数会错。
+      多物种模式下 M2 内生，所以它的 F 与单种模型（如 SS3 单种）的 F 不可直接比较。
+    affects: ["F", "human_interpretation", "cross_model_comparison"]
+    evidence: "models/rceattle/validation/evidence/rceattle_report.json#meta.nspp"
+
+  - limitation_id: L04
+    statement: >
+      本轮只跑了 estimateMode=0（单次拟合并关闭 sd 报告），没有跑多起点、没有跑
+      msmMode（多物种模式）与单种模式的对比。所以「收敛了」这三个字只覆盖当前这一档设置，
+      不覆盖「换初始化会不会落到另一个局部最优」。
+    affects: ["reproducibility", "diagnostics"]
+    evidence: "models/rceattle/reference/run_rceattle_example.R 的 fit_control"

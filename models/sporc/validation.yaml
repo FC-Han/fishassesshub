@@ -1,0 +1,138 @@
+model_id: sporc
+plan_version: "0.1.0"
+
+# 参考示例：包内 tests/testthat/test-sabie_sgl_rtmb.R（单区域阿拉斯加黑貂鱼）。
+# 选它而不是 vignette 的理由：vignette 是 eval=FALSE 的展示代码，引用了三个
+# 未定义变量、且对的是旧版 API；tests/ 下这份随 CI 跑，带**硬编码的逐点期望值**。
+# 期望值不是真值 —— 它是「这套实现应该给出的数」，所以这条证明的是
+# 「确定性可复现」，不是「估得准」。
+reference_example:
+  name: "单区域 sablefish（1960–2024，2 个渔具、3 个调查）"
+  dataset: "SPoRC::sgl_rg_sable_data（随包）"
+  script: "models/sporc/reference/run_sporc_test_example.R"
+  expected:
+    - metric: SSB_max_abs_rel
+      value: 0.000000355      # 3.55e-07
+      tolerance_abs: 0.00001
+      tolerance_rel: null
+      unit: "相对误差（65 个点里最差的一个，1997 年）"
+    - metric: Rec_max_abs_rel
+      value: 0.00000008       # 8.00e-08
+      tolerance_abs: 0.00001
+      tolerance_rel: null
+      unit: "相对误差（65 个点里最差的一个，2013 年）"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "4.6.1"
+  package_version: "SPoRC 1.1.1"
+  commit: "8c1d4cf7bd7625362f4a2216a7f71a58e13d614e"
+  locked_at: "2026-11-29T09:40:00+08:00"
+  lockfile: >-
+    SPoRC 来自 GitHub master 头（git ls-remote 的哈希），不是 CRAN。
+    依赖 RTMB 2.0 + TMB + abind + data.table + dplyr + future/future.apply +
+    cowplot + ggplot2 + progressr + here。需要 C++ 编译工具链（TMB 的 .cpp）。
+
+checks:
+  - check_id: official_test_values_reproduced
+    benchmark: software_repro
+    category: official_example
+    description: "按包内测试脚本跑出的 SSB 与 Rec，必须落在官方硬编码期望值上。"
+    method: "Rscript models/sporc/reference/run_sporc_test_example.R；逐点相对误差"
+    pass_criteria: "SSB 与 Rec 的 max|rel| 均 < 1e-5（比官方测试的 1e-2 严 1000 倍）"
+    status: pass
+    gating: true
+    evidence: "models/sporc/validation/evidence/sporc_report.json#vs_official_test_values"
+    notes: >-
+      实测 SSB max|rel| = 3.55e-07（1997 年）、mean 1.43e-07；Rec max|rel| = 8.00e-08、
+      mean 1.63e-08；65 个点里没有一个超过 1%。末 2024 年 SSB = 190.18，与期望值同。
+      这是本库目前最硬的一条 L1：不是「差不多」而是「到浮点精度」。
+
+  - check_id: hessian_positive_definite
+    benchmark: software_repro
+    category: diagnostics
+    description: "拟合后 Hessian 正定，标准误可用。"
+    method: "RTMB::sdreport(sabie)$pdHess"
+    pass_criteria: "pdHess == TRUE"
+    status: pass
+    gating: true
+    evidence: "models/sporc/validation/evidence/sporc_report.json#pdHess"
+    notes: >-
+      官方测试的最后一条断言就是 expect_true(sd_rep$pdHess)。本机同为 TRUE。
+      注意 convergence 码是 1（nlminb iteration limit），但 newton_loops=5 之后
+      梯度已收敛且 Hessian 正定 —— 见 model.yaml#L02。
+
+  - check_id: doc_code_not_runnable
+    benchmark: software_repro
+    category: diagnostics
+    description: "记录官方文档代码与实现的偏离，避免下次误用 vignette。"
+    method: "逐段执行 vignette 的 16 个 chunk"
+    pass_criteria: "给出「哪几处不可运行、正确来源是什么」的具体清单"
+    status: pass
+    gating: false
+    evidence: "models/sporc/model.yaml#failure_modes（前两条）"
+    notes: >-
+      实测三处：①chunk 4 引用 rtmb_data / ageing_dat 两个从未定义的变量；
+      ②chunk 3 缺 rec_model 参数（新版必填）；③Setup_Mod_Catch_and_F 的 σ 参数
+      被拆成 sigma*_spec 与 sigma*_agg_spec，vignette 只给前者。
+      这些都不是「我配错了」——vignette 所有 chunk 是 eval=FALSE，CI 不跑它。
+
+  - check_id: cross_backend_vs_admb
+    benchmark: software_repro
+    category: reproducibility
+    description: "RTMB 实现 vs 随包携带的 ADMB 结果（admb_spbiom / admb_recr）。"
+    method: "未做全序列比对"
+    pass_criteria: "报告 SSB 与 Rec 逐年的 RTMB-vs-ADMB 相对差"
+    status: pending
+    gating: false
+    evidence: "models/sporc/model.yaml#L01"
+    notes: >-
+      sgl_rg_sable_data 里带着 ADMB 的 SSB 与 Rec，做这件事只需加十行代码，
+      本轮没做是因为它和「复现测试期望值」回答的是不同问题：
+      前者问「两个后端是否一致」，后者问「我是否跑出了官方认定的数」。
+      两条都该有，本轮先给了后者（更硬）。
+
+  - check_id: multi_region_and_tagging
+    benchmark: software_repro
+    category: reproducibility
+    description: "多区域 / 移动 / 标记重捕三条主路径。"
+    method: "未做"
+    pass_criteria: "n_regions>1 的示例能跑通并给出分区 SSB"
+    status: pending
+    gating: false
+    evidence: "models/sporc/model.yaml#L03"
+    notes: >-
+      包内另有 three_rg_sable（三区域）与 ebswp/dusky 的示例数据，
+      是下一轮最该补的一条：这三项才是 SPoRC 相对单区模型的存在理由。
+
+  - check_id: forward_sim_recovery
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "用 SPoRC 自带的 Sim_* 生成数据 → 拟合 → 回收真值。"
+    method: "未做"
+    pass_criteria: "给出 MSY/SSB 等量的回收偏差"
+    status: pending
+    gating: false
+    evidence: "models/sporc/model.yaml 末尾"
+    notes: >-
+      SPoRC 自带 Sim_* 系列，门槛比其它模型低（不用自己写 operating model）。
+      但仍是「用它的生成器验它的估计器」，只能验实现一致性、不能验方法能力。
+
+  - check_id: interval_semantics_declared
+    benchmark: not_applicable
+    category: output_completeness
+    description: "sdreport 给的是 Hessian 近似的标准误，不是后验分位。"
+    method: "model.yaml#L05 + 本文件"
+    pass_criteria: "产物不把 sd 表述为「95% 置信区间」；需要区间时明确写 ±1.96se 的近似性"
+    status: pass
+    gating: true
+    evidence: "models/sporc/model.yaml#L05"
+    notes: >-
+      RTMB 的 sdreport 是 delta 方法 / Hessian 近似，与 MCMC 后验分位不同。
+      core/limitations.py 接入前需要补 sporc 的 policy。
+
+# L1 = 软件复现成立，且强度是本库最高的一条（浮点级复现）。
+# 为什么不是 L2：无正演、无覆盖率；多区域路径未验。
+# 为什么 agent_ready=false：无 adapter（Setup_Mod_* 十余个函数要人定），
+#   输入不是 CSV 而是嵌套 list，且 300+ 个建模开关没有默认值可推。
+overall_status: l1_software_repro

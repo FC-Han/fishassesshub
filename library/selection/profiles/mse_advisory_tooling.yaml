@@ -1,0 +1,441 @@
+# 选型档案 · MSE、决策支持、后处理与数据源（mse_advisory_tooling）
+#
+# 这一组的共同特征是：**都不回答「资源现在有多少」**。
+#   - MSE 工具回答「哪个管理策略更稳健」，输入是操作模型而不是渔获数据；
+#   - 决策支持工具回答「该走哪条方法路线」，输出是建议不是数值；
+#   - 后处理与数据源是别人结论的加工与引用，不能独立产生评估结论。
+# 把它们推荐给一个问「资源状态如何」的用户，是选型系统最容易犯的错。
+version: "0.1.0"
+group: mse_advisory_tooling
+
+profiles:
+  - model_id: openmse
+    questions:
+      - {id: status_vs_reference, level: conditional, outputs: ["B/Bmsy", "F/Fmsy"], condition: "通过 SAMtool 的 SCA / RCM 等评估方法实现；DLMtool 部分是管理程序，不给状态估计"}
+      - {id: depletion_history, level: conditional, outputs: ["生物量轨迹"], condition: "同 status：需调用 SAMtool 的评估方法，且仅在有组成数据时可用"}
+      - {id: reference_points, level: conditional, outputs: ["MSY 类参考点"], condition: "参考点由所选评估方法给出，定义随方法变化"}
+      - {id: fishing_mortality, level: conditional, outputs: ["F 估计"], condition: "需评估方法支持；MP 本身不估 F"}
+      - {id: age_length_structure, level: conditional, outputs: ["组成拟合"], condition: "需 SCA / RCM 等年龄或体长结构方法"}
+      - {id: recruitment_environment, level: conditional, outputs: ["补充量偏差"], condition: "需评估方法支持；RCM 可含环境项"}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: conditional, outputs: ["生活史参数"], condition: "可估但通常作为输入固定"}
+      - {id: mse_evaluation, level: primary, outputs: ["MP 性能表", "相对 Bmsy 分布", "产量稳定性", "突破限值概率"]}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: conditional, outputs: ["数据贫乏 MP 的状态判断"], condition: "DLMtool 的 MP 可在只有渔获时给出策略建议，但那是管理程序的表现，不是资源状态估计"}
+      - {id: method_selection, level: conditional, outputs: ["按数据档位选择 MP"], condition: "给的是「该用哪个管理程序」，不是评估模型选型"}
+    scope:
+      statement: "R 生态里的 MSE 工具箱：MSEtool 搭操作模型，DLMtool 提供管理程序，SAMtool 提供评估方法（SCA/SP/RCM 等）。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "管理策略（MP）的模拟测试与性能比较"
+        - "数据贫乏渔业的管理程序筛选"
+        - "为正式评估提供策略稳健性检验"
+      not_suitable_for:
+        - "问「资源现在有多少」的场合（应先用 SAMtool 里的评估方法或别的模型）"
+        - "需要空间结构或生态系统过程"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 10
+          quality: "用于构建操作模型或标定；MSE 场景下还需渔获的历史变异性作为模拟依据"
+      recommended:
+        - id: abundance_index
+          note: "用于相对丰度类 MP 的历史条件化"
+        - id: length_composition
+          note: "支持体长型评估方法与 MP"
+        - id: age_composition
+          note: "支持年龄结构评估方法"
+      sufficiency: "MSE 的门槛是「能否构建可信的操作模型」：需要足够的历史渔获与至少一种组成或指数数据来标定；只有渔获时只能用最简操作模型，结论稳健性有限。"
+    assumptions:
+      - "操作模型能代表真实的资源动态与不确定性范围"
+      - "管理程序在模拟中的实施误差设定合理"
+      - "性能指标（如突破限值概率）与管理目标对应"
+    caveats:
+      - "关键边界：DLMtool 里是管理程序，不是资源状态模型；SAMtool 里才有评估方法"
+      - "一个包里同时装两类东西，是本库最易出错处，必须靠 role 与 contains_methods 拆开"
+      - "MSE 结论是策略排序，不能反过来当作资源状态"
+      - "跑通顺序是 OMexample() 导出 xlsx → XL2OM() 读成 OM；OMinit() 是造空模板不是读表，名字撞上已有文件会把它覆盖"
+      - "官方示例表有若干列在当前版本已非合法槽（M2/SelYears 一族），被静默丢弃——实测 FMSYref 参照策略末年 SB/SBMSY=0.605、F/FMSY=1.315，说明读进来的 OM 与参考点不自洽，此时的 MP 排序不可用"
+      - "只 attach MSEtool 时 MP 名找不到不会报错，只 warning 后返回 Hist 对象，必须 library(DLMtool) 并判 is(mse,'MSE')"
+    provenance: tested_here
+    evidence: "models/openmse/validation/evidence/openmse_report.json（2026-11-30 本机实跑示例 OM × 4 个 MP，5.5 秒）；文档 https://openmse.openmse.com"
+    confidence: medium
+
+  - model_id: ss3sim
+    questions:
+      - {id: status_vs_reference, level: not_supported, outputs: []}
+      - {id: depletion_history, level: not_supported, outputs: []}
+      - {id: reference_points, level: not_supported, outputs: []}
+      - {id: fishing_mortality, level: not_supported, outputs: []}
+      - {id: age_length_structure, level: conditional, outputs: ["组成数据的模拟-重估偏差"], condition: "用于检验组成数据的信息量与模型偏差，产出是模拟实验结果而非常规评估"}
+      - {id: recruitment_environment, level: conditional, outputs: ["补充量过程误设的影响"], condition: "需在操作模型里显式设定误设情景"}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: primary, outputs: ["模拟-重估偏差表", "模型误设敏感性", "方法性能对比"]}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "基于 SS3 的模拟测试框架：先生成已知真值的数据，再用不同配置的 SS3 去重估，从而量化模型误设带来的偏差。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "评估方法自身的性能检验（属于元评估）"
+        - "为本库的 L2 统计验证提供已知真值数据"
+      not_suitable_for:
+        - "对真实资源做评估"
+        - "没有 SS3 运行环境的场景"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 10
+          quality: "作为模拟的起始条件或真值结构参考"
+        - id: age_composition
+          min_years: 5
+          quality: "用于设定模拟的抽样方案与样本量"
+      recommended:
+        - id: abundance_index
+          note: "模拟指数观测误差时需要"
+        - id: existing_assessment
+          note: "以真实评估为模板生成操作模型时使用"
+      sufficiency: "它的输入是「情景设定」而非观测数据；能定义一个自洽的操作模型即算够，数据门槛主要体现在情景是否贴近现实。"
+    assumptions:
+      - "模拟所用的操作模型能代表真实不确定性"
+      - "抽样方案（样本量、选择性）设定贴近实际调查"
+    caveats:
+      - "它是元评估工具：结论说的是「方法在这种情景下偏多少」，不是「资源有多少」"
+      - "与 SSMSE 目标不同（模拟测试 vs 闭环 MSE），不要混用"
+      - "实测（2026-11-29，默认情景 1 个 iteration）：SSB 全期 mean|rel| 6.36%、末年 −11.0%；补充量末年 +46.7% 但剔除末年后只有 8.82%，是单年末梢效应"
+      - "SSB 的带符号均值（−6.34%）与绝对值均值（6.36%）几乎相等 → 单向系统性低估，不是随机抖动；引用时不能只报 6% 这个数"
+      - "只有 1 个 iteration，所以它给的是「这条路能走通 + 误差量级」，不是覆盖率"
+    provenance: tested_here
+    evidence: "models/ss3sim/validation/evidence/ss3sim_om_em.json；models/ss3sim/validation/evidence/ss3sim_determinism.json"
+    confidence: high
+
+  - model_id: ssmse
+    questions:
+      - {id: status_vs_reference, level: conditional, outputs: ["闭环内评估的 B/Bmsy"], condition: "闭环内的评估输出可读，但用途是策略评价；单次运行的评估值不应作为资源状态结论"}
+      - {id: depletion_history, level: conditional, outputs: ["闭环内生物量轨迹"], condition: "轨迹来自模拟真值与评估估计的对照，不是真实资源历史"}
+      - {id: reference_points, level: not_supported, outputs: []}
+      - {id: fishing_mortality, level: not_supported, outputs: []}
+      - {id: age_length_structure, level: not_supported, outputs: []}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: primary, outputs: ["管理策略性能表", "相对真值的偏差", "过捕风险概率"]}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "用 SS3 做闭环 MSE：把 SS3 评估嵌进包含实施误差与反馈控制的循环里，评价管理策略的长期表现。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "已有 SS3 评估、需要做管理策略测试的资源"
+        - "把评估不确定性纳入策略评价"
+      not_suitable_for:
+        - "对真实资源做评估"
+        - "没有可用 SS3 配置的资源"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 10
+          quality: "用于条件化操作模型"
+        - id: age_composition
+          min_years: 5
+          quality: "用于设定评估的观测过程与抽样误差"
+      recommended:
+        - id: existing_assessment
+          note: "以真实 SS3 评估为操作模型模板时使用"
+        - id: abundance_index
+          note: "设定指数观测误差时需要"
+      sufficiency: "门槛是「有没有一个可信的 SS3 配置作为操作模型」；缺它则闭环模拟没有现实基础。"
+    assumptions:
+      - "操作模型能覆盖真实的不确定性范围"
+      - "实施误差（TAC 偏离、误报）设定合理"
+    caveats:
+      - "结论是策略性能，不是状态估计"
+      - "与 ss3sim 目标不同，选型时按「模拟测试」还是「策略评价」区分"
+      - "抽样结构（投影期向 EM 抽哪些年份）必须人工指定，是实验设计的一部分，不能靠 create_sample_struct 自动推断"
+      - "iter=1 或 EM 与 OM 同构时，跑出来的偏差不含错配误差，不能当「这套评估够用」的证据"
+    provenance: tested_here
+    evidence: "models/ssmse/validation/evidence/ssmse_report.json（2026-11-30 本机实跑 cod 示例，83.3 秒、MS=EM、12 年 2 轮评估、无失败迭代）；文档 https://nmfs-fish-tools.github.io/SSMSE/；Doering et al. 2023"
+    confidence: medium
+
+  - model_id: fishpath
+    questions:
+      - {id: status_vs_reference, level: not_supported, outputs: []}
+      - {id: depletion_history, level: not_supported, outputs: []}
+      - {id: reference_points, level: not_supported, outputs: []}
+      - {id: fishing_mortality, level: not_supported, outputs: []}
+      - {id: age_length_structure, level: not_supported, outputs: []}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: primary, outputs: ["方法路线建议", "决策树路径", "前置条件清单"]}
+    scope:
+      statement: "基于问卷的决策支持工具：按数据可得性、管理目标与制度条件，在若干评估与管理方法之间给出路线建议。不做数值计算。"
+      stock_structure: [single, multi_area, multispecies]
+      taxa: [finfish, invertebrate, elasmobranch, mixed]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "数据与管理条件复杂、需要结构化筛选方法路线的场合"
+        - "为本库的选型逻辑提供外部对照基线"
+      not_suitable_for:
+        - "任何需要数值结果的场合"
+        - "自动化批量选型（问卷式交互，无批量接口）"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: null
+          quality: "只需判断「是否存在渔获序列」这一事实，不要求数值；其余问题同样是定性判断"
+      recommended: []
+      sufficiency: "它的输入是一组定性问卷答案（数据有无、管理目标、制度能力），不是观测数据集；答完问卷即算输入完整。"
+    assumptions:
+      - "问卷答案如实反映实际数据与管理条件"
+      - "决策树覆盖了当前场景（新方法可能未被收录）"
+    caveats:
+      - "官方用户指南明确它不是模拟或资源评估计算工具；角色是 decision_support"
+      - "它的价值是决策树本身，可作选型智能体的对照基线，不能作为结论来源"
+    provenance: documented
+    evidence: "https://fishpath.org 官方用户指南"
+    confidence: medium
+
+  - model_id: frdc_toolbox
+    questions:
+      - {id: status_vs_reference, level: not_supported, outputs: []}
+      - {id: depletion_history, level: not_supported, outputs: []}
+      - {id: reference_points, level: not_supported, outputs: []}
+      - {id: fishing_mortality, level: not_supported, outputs: []}
+      - {id: age_length_structure, level: not_supported, outputs: []}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: primary, outputs: ["评估工具选择建议", "方法适用条件对照"]}
+    scope:
+      statement: "澳大利亚 FRDC 的评估工具选择器：在多种评估方法间按数据与资源条件给出选择建议。不做数值计算。"
+      stock_structure: [single, multi_area]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "在多个候选方法间做结构化取舍"
+        - "与 FishPath 交叉核对选型结论"
+      not_suitable_for:
+        - "需要数值结果的场合"
+        - "自动化批量调用"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: null
+          quality: "只需定性判断数据档位，不要求数值"
+      recommended: []
+      sufficiency: "输入是数据档位与方法需求的定性匹配，答完对照表即算完整。"
+    assumptions:
+      - "工具收录的方法清单覆盖当前候选"
+      - "数据档位判断如实"
+    caveats:
+      - "与 FishPath 功能重叠，二者选题路径不同（澳/美体系），可互为对照"
+      - "不产生数值结论，不能作为评估结果的来源"
+    provenance: documented
+    evidence: "https://toolbox.frdc.com.au 官方站点；Dichmont et al. 2021"
+    confidence: medium
+
+  - model_id: r4ss
+    questions:
+      - {id: status_vs_reference, level: not_supported, outputs: []}
+      - {id: depletion_history, level: not_supported, outputs: []}
+      - {id: reference_points, level: not_supported, outputs: []}
+      - {id: fishing_mortality, level: not_supported, outputs: []}
+      - {id: age_length_structure, level: not_supported, outputs: []}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "SS3 的官方 R 后处理接口：读取 report 与衍生文件、出图、做回顾性与敏感性分析。本身不是模型。"
+      stock_structure: [single, multi_area, multispecies]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "SS3 评估结果的解析与出图"
+        - "回顾性分析与敏感性运行的批量驱动"
+      not_suitable_for:
+        - "任何评估计算（它不拟合模型）"
+        - "非 SS3 模型的输出解析"
+    data_requirements:
+      essential:
+        - id: existing_assessment
+          min_years: null
+          quality: "需要 SS3 的输出文件（report.sso、derived 系列）；缺文件则无事可做"
+      recommended: []
+      sufficiency: "有一个可运行的 SS3 输出目录即算够；它不消费原始渔业数据。"
+    assumptions:
+      - "SS3 输出文件完整且版本与 r4ss 兼容"
+    caveats:
+      - "选择 r4ss 等于选择 SS3 生态：它是后处理层，不能独立产生结论"
+      - "不要自己写 report.sso 解析器——格式随版本变化，r4ss 已处理"
+    provenance: tested_here
+    evidence: "https://r4ss.github.io/r4ss/ 文档；Taylor et al. 2021"
+    confidence: high
+
+  - model_id: ss3diags
+    questions:
+      - {id: status_vs_reference, level: not_supported, outputs: []}
+      - {id: depletion_history, level: not_supported, outputs: []}
+      - {id: reference_points, level: not_supported, outputs: []}
+      - {id: fishing_mortality, level: not_supported, outputs: []}
+      - {id: age_length_structure, level: not_supported, outputs: []}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "SS3 的诊断工具箱：回顾性分析、hindcast 验证、剖面似然、残差诊断。属于「评估之后」的工序。"
+      stock_structure: [single, multi_area, multispecies]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "SS3 评估的正式诊断流程"
+        - "为本库的验收清单提供标准化检查项"
+      not_suitable_for:
+        - "任何评估计算"
+        - "非 SS3 模型"
+    data_requirements:
+      essential:
+        - id: existing_assessment
+          min_years: null
+          quality: "需要 SS3 评估输出与多次 peel 运行的结果目录"
+      recommended: []
+      sufficiency: "有主运行与 peel 运行输出即算够；诊断的对象是模型输出，不是原始数据。"
+    assumptions:
+      - "peel 运行的配置除数据截断外与主运行一致（否则回顾性指标无意义）"
+    caveats:
+      - "诊断通过不等于评估正确：它只检验内部一致性，不检验模型结构与数据质量"
+      - "主维护入口已改为 nmfs-ost/ss3diags，旧 jabbamodel 仓库仅作历史来源"
+    provenance: tested_here
+    evidence: "https://nmfs-ost.github.io/ss3diags/ 文档与诊断教程"
+    confidence: high
+
+  - model_id: ramlegacy
+    questions:
+      - {id: status_vs_reference, level: not_supported, outputs: []}
+      - {id: depletion_history, level: not_supported, outputs: []}
+      - {id: reference_points, level: not_supported, outputs: []}
+      - {id: fishing_mortality, level: not_supported, outputs: []}
+      - {id: age_length_structure, level: not_supported, outputs: []}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "全球评估结果的汇编数据库：收录各资源的评估输出（生物量、F、参考点序列），普遍不含原始输入与模型配置。"
+      stock_structure: [single, multi_area, multispecies]
+      taxa: [finfish, invertebrate, mixed]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "横向比较：把本资源结论放进全球分布里看"
+        - "为模拟研究提供真实评估结果的范围参考"
+      not_suitable_for:
+        - "替代原始评估工程（它不含渔获输入与配置）"
+        - "作为某个资源「官方结论」的引用来源（应引原评估报告）"
+    data_requirements:
+      essential:
+        - id: existing_assessment
+          min_years: null
+          quality: "需要一份可与之对照的本地评估结果；否则只能做纯文献层面的分布比较"
+      recommended: []
+      sufficiency: "门槛不是数据而是口径：要比较就必须确认两边的量纲、参考点定义与年份口径一致。"
+    assumptions:
+      - "被比较的评估采用可比的参考点定义与量纲"
+      - "汇编中的数值未经二次加工"
+    caveats:
+      - "定位是评估结果汇编，不能替代原始评估工程（Benchmark 3 的辅助来源）"
+      - "rOpenSci 包是 MIT，但 RAM 数据库本身的使用条款另计，不能由包许可证推断"
+    provenance: tested_here
+    evidence: "https://github.com/ropensci/ramlegacy 包文档；RAM Legacy 数据库说明"
+    confidence: medium
+
+  - model_id: fishbase_fishlife
+    questions:
+      - {id: status_vs_reference, level: not_supported, outputs: []}
+      - {id: depletion_history, level: not_supported, outputs: []}
+      - {id: reference_points, level: not_supported, outputs: []}
+      - {id: fishing_mortality, level: not_supported, outputs: []}
+      - {id: age_length_structure, level: not_supported, outputs: []}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: conditional, outputs: ["Linf", "K", "M", "tmax", "成熟体长"], condition: "给的是同属种或系统发育预测值，不是本资源的估计；只能作先验或交叉核对，须标注来源与不确定性"}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "生活史参数的数据来源：FishBase 收录实测与文献值，FishLife 提供基于系统发育的预测值。是输入来源，不是模型。"
+      stock_structure: [single, multi_area, multispecies]
+      taxa: [finfish, invertebrate, elasmobranch, mixed]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "为 LBSPR / LBB / CMSY 提供 Linf、K、M 与 r 先验"
+        - "参数缺省时的交叉核对来源"
+      not_suitable_for:
+        - "替代本地生长研究（预测值不能当实测值用）"
+        - "需要本资源特异参数的定量结论"
+    data_requirements:
+      essential: []
+      recommended: []
+      sufficiency: "输入是物种名或科名清单，不是资源观测；输出是参数预测值，须标注来源、预测方法与引用要求。"
+    assumptions:
+      - "同属种或近缘种的生活史参数可迁移到本资源（这是预测值的核心假定）"
+      - "预测值的不确定性被显式传播到下游模型"
+    caveats:
+      - "FishLife 给的是预测值而非实测值，直接当输入会低估不确定性"
+      - "许可与引用要求需单独核实（数据库条款与 R 包许可不是一回事）"
+    provenance: tested_here
+    evidence: "FishBase / FishLife 数据库说明；rfishbase 包文档；registry 记为 unverified"
+    confidence: low

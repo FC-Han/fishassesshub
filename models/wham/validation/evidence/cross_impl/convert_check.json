@@ -1,0 +1,93 @@
+{
+  "ok": true,
+  "sam_dir": "G:/assess/.scratch/sam_rt/export",
+  "out_dat": "G:/assess/runs/cross_impl/nscod_asap3.dat",
+  "dims": {
+    "n_years": 52,
+    "year1": 1963,
+    "n_ages": 6,
+    "n_indices": 2,
+    "n_fleets": 1
+  },
+  "survey_files": ["survey_00001.dat", "survey_00002.dat"],
+  "lossy_items": {
+    "year_2015_dropped": "cn.dat e\u000f*e\b0 2014o<\u001b2015 e94e\u001c( SAM i\u0007\ff\u0018/f\u0017 f8\u0014h\u000e7g\u001a\u0004i\"\u0004f5\u000be94o<\fASAP3 i\u001c",
+    "survey_years_beyond_model": "survey h&\u0006g\u001b\u0016e\b0 2015o<\bsurvey_00001o<\th",
+    "discards_merged": "DAA e\u0005(e!+ 0o<\fd8\"e<\u0003d8\u000ed8\ne28d8\rf\u000b\u0006e\b\u0006o<\u001bSAM d>' land.frac/dw g\u001a\u0004d<bf>!f\u0001/e\u001c( WHAM d>'d8\"e$1",
+    "survey_total_index": "index f",
+    "survey_cv_and_ess": "cv=0.2 d8:e\r d=\rf'=o<\u001bESS=50 d8:d::d8:e\u000f\u0016e",
+    "recruitment_cv": "Recruitment CV=0.5 d8\u000e Lambda=1 f2<bf>g\u0014( ASAP3 i;\u0018h.$o<\fSAM d>'f\u000b\u001be\u000b\u001ff\u0017 f-$f\u0003)g=\u001a"
+  },
+  "checks": {
+    "n_years": {
+      "max_rel_diff": 0,
+      "tolerance": 0,
+      "passed": true
+    },
+    "n_ages": {
+      "max_rel_diff": 0,
+      "tolerance": 0,
+      "passed": true
+    },
+    "n_fleets": {
+      "max_rel_diff": 0,
+      "tolerance": 0,
+      "passed": true
+    },
+    "n_indices": {
+      "max_rel_diff": 0,
+      "tolerance": 0,
+      "passed": true
+    },
+    "year1": {
+      "max_rel_diff": 0,
+      "tolerance": 0,
+      "passed": true
+    },
+    "M": {
+      "max_rel_diff": 0,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    "maturity": {
+      "max_rel_diff": 0,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    "WAA_catch": {
+      "max_rel_diff": 0,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    "WAA_ssb": {
+      "max_rel_diff": 0,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    "CAA_at_age": {
+      "max_rel_diff": 3.87863797071282e-10,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    "CAA_total": {
+      "max_rel_diff": 4.52708047048724e-10,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    "survey_comp_nonzero": {
+      "max_rel_diff": 0,
+      "tolerance": 0,
+      "passed": true
+    },
+    "survey_total_index": {
+      "max_rel_diff": 0,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    "frep_ages": {
+      "value": [2, 4],
+      "expected": [2, 4],
+      "passed": true
+    }
+  }
+}

@@ -1,0 +1,129 @@
+model_id: spict
+name: "Stochastic Production model in Continuous Time (SPiCT)"
+name_zh: "连续时间随机剩余产量模型"
+role: assessment_model
+family: surplus_production
+engine: "R + TMB"
+batch: 1
+source_status: verified
+license_status: clear
+documentation_status: complete
+# 2026-11-18 本机实跑通过：官方示例收敛、12 项数值两次运行逐位一致。
+# 并已实现官方验收清单 7 条机检（OSA 残差 + 回顾性 + Bmsy/K + 区间数量级 + 初值敏感性）。
+# 证据见 models/spict/validation/evidence/。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 未达 l2 的原因只有一条：模拟-重估显示名义 95% 区间实际覆盖率仅 78-92%，
+# 该项是 gating 且为 fail。回顾性 fail 属于数据集性质（gating=false），不阻断评级。
+# 详见 validation.yaml 末尾与下方 known_limitations。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/DTUAqua/spict"
+  docs: "https://github.com/DTUAqua/spict/raw/master/spict/inst/doc/spict_handbook.pdf"
+  website: "https://sprfmo.r-universe.dev/spict"
+  license_evidence: "R 包文档声明 GPL (>= 3)。仓库文件树未见独立 LICENSE 文件，示例数据与 handbook 的再分发范围未逐条核对，故保持 review_required。"
+
+version_pin:
+  package_version: "1.3.9"
+  commit: "0c750002a4f85362ef903108256cf59b72c94250"
+  accessed_on: "2026-11-18"
+
+implements_model: null
+contains_methods: null
+
+data_requirements:
+  required:
+    - "catch_time_series：逐年渔获量（区间观测，覆盖连续年份）"
+    - "biomass_index_time_series：至少一条相对丰度指数（时点观测）"
+  optional:
+    - "index_uncertainty：指数观测误差（CV 或 SD），缺省时由模型估计额外观测方差"
+    - "catch_uncertainty：渔获观测误差，缺省时按默认处理"
+    - "initial_depletion_prior：初始耗竭率先验"
+    - "process_variance_prior：过程误差先验"
+
+applicability_rules:
+  - rule_id: R01
+    severity: block
+    statement: "渔获为区间观测：obsC 覆盖 [timeC, timeC+dtc)，因此 timeC 必须是区间左端点且逐年连续，不能当作瞬时值处理。"
+    machine_check: "adapters.spict_adapter:check_catch_interval_alignment"
+  - rule_id: R02
+    severity: block
+    statement: "指数为时点观测：timeI 独立于 timeC，必须落在渔获覆盖的时间范围内，否则模型可拟合但外推区间的科学意义不成立。"
+    machine_check: "adapters.spict_adapter:check_index_within_catch_window"
+  - rule_id: R03
+    severity: block
+    statement: "渔获量必须全部非负；缺失渔获需用 obsCflag 标记，不能用 0 冒充缺失（0 会被当作真实零渔获参与拟合）。"
+    machine_check: "adapters.spict_adapter:check_catch_non_negative"
+  - rule_id: R04
+    severity: block
+    statement: "必须至少提供一条丰度指数时间序列；无指数的 SPiCT 不具备可识别性，应改用纯渔获方法（如 CMSY）。"
+    machine_check: "adapters.spict_adapter:check_index_present"
+  - rule_id: R05
+    severity: warn
+    statement: "指数应为相对量（已标准化或无量纲），绝对值需经 catchability 吸收；若指数与渔获同单位同量级，提示可能的单位错误。"
+    machine_check: "adapters.spict_adapter:check_index_scale_sanity"
+
+execution:
+  adapter: "adapters/spict_adapter.py"
+  entrypoint: "SpictAdapter.run"
+  # 2026-11-23 由 implemented 升为 tested：scripts/run_official_example.py
+  # 早就跑通了（runs/official_example_results.json），但 status 一直停在
+  # implemented。原因是那个脚本只 dump、不校验，产物外面套了一层
+  # {artifact, environment, results, diagnostics}，把它丢进 output.schema.json
+  # 必然报「缺 status」——看起来像是产物不合格，实际是脚本拼错了校验对象。
+  # 校验对象应当是 results 段；实测它 PASS。
+  # 注意：tested 不等于 agent_ready。spict 的 license 仍是 review_required
+  # （库内导出了 pol$albacore 的两份 CSV），因此 agent_ready 保持 false。
+  status: tested
+  evidence:
+    script: "scripts/run_official_example.py"
+    artifact: "runs/official_example_results.json"
+    checked_on: "2026-11-23"
+
+failure_modes:
+  - code: "E_ENV_NO_R"
+    symptom: "找不到 Rscript 或 spict 未安装"
+    action: "抛 AdapterEnvError，execution_status 置 environment_pending；禁止返回任何数值结果，禁止回退到试算或占位数据。"
+  - code: "E_CONVERGENCE"
+    symptom: "fit$opt$convergence != 0"
+    action: "标记诊断失败，参考点不得作为结论输出；仍保留产物供人工排查。"
+  - code: "E_SD_NONFINITE"
+    symptom: "存在非有限的参数标准差"
+    action: "判定参数不可识别，输出中所有参考点附 unusable 标记，不得单独引用点估计。"
+  - code: "E_INPUT_INTERVAL"
+    symptom: "渔获时间不连续或指数越界（R01/R02 触发）"
+    action: "在调用模型前拒绝，返回具体违规行号；不允许让模型去「消化」错位的时间轴。"
+  - code: "E_FIT_ERROR"
+    symptom: "R 端 fit.spict 抛出异常"
+    action: "捕获并透传 R 的错误原文，归类为 ModelRunError；不重试（确定性错误，重试只会浪费）。"
+  - code: "E_TIMEOUT"
+    symptom: "拟合超过墙钟上限"
+    action: "kill 子进程，归类 RetryableError 并按退避重试一次，仍失败则报人工介入。"
+
+# 这一节回答的是「跑成功了也不能拿它做什么」。
+# 与 failure_modes 的区别：那里是运行期会怎么坏，这里是结果解释的边界。
+# 智能体必须把这些随数值一起报出，否则等于用宽区间冒充精确结论。
+known_limitations:
+  - limitation_id: L01
+    statement: "官方示例数据集存在方向性回顾偏差：B/Bmsy 被系统性低估（Mohn's rho -0.365），F/Fmsy 被系统性高估（+0.737），换成 5 年或 7 年 peel 结论不变。含义是「越晚的评估越悲观」，不是随机噪声。"
+    affects: ["B_Bmsy", "F_Fmsy", "stock_status_advice", "trend_judgement"]
+    evidence: "models/spict/validation.yaml#retrospective_acceptance；evidence/retrospective.csv"
+  - limitation_id: L02
+    statement: "终端状态比率存在系统偏差：在已知真值的模拟中（nobs=60），当前 B/Bmsy 的中位相对误差为 -0.276、当前 F/Fmsy 为 +0.410。也就是说资源状态会被判断得比实际更差、捕捞压力被判断得比实际更高。"
+    affects: ["B_Bmsy", "F_Fmsy", "reference_point_comparison"]
+    evidence: "models/spict/validation/evidence/simulation/validation.json#levels.60.params.logBlBmsy|logFlFmsy"
+  - limitation_id: L03
+    statement: "名义 95% 区间覆盖率不足：nobs=60 时 8 个参数里有 6 个的覆盖率显著低于 0.95（0.776-0.880），nobs=15 时 8 个全部偏低（0.653-0.857）。成因已用四臂配对实验分解：不是「先验与生成过程不一致」（关掉先验后覆盖率更低），也不是「区间整体偏窄」——中位 z 只有 0.11-0.52，多数 replicate 稳落在区间内部，覆盖率输在少数中心跑偏的 replicate（z 的 90 分位 1.2-4.3，漏掉方向与系统偏差同向）。因此不能按 95% 置信度对外表述，也不能靠统一加宽修正（把区间乘到能覆盖尾部，宽度就没有信息量了）。补充：该偏向**不是常数**——40 年独立正演下 FLAT 的 B/Bmsy 反而 13/13 全部高估、F/Fmsy 8/8 全部低估，与 nobs=15/60 的方向相反，说明符号随设定（q 是否钉住、生成器）变号，不存在可统一校正的固定偏置。"
+    affects: ["all_uncertainty_statements", "risk_assessment", "precautionary_advice"]
+    evidence: "models/spict/validation.yaml#simulation_interval_calibration；#interval_attribution；evidence/attribution/README.md"
+  - limitation_id: L05
+    statement: "区间可信度取决于序列长度与尺度可识别性，不能一刀切说「SPiCT 的区间不可信」。独立正演（40 年、单比例指数、q 钉真值、F 平滑）实测：B/Bmsy 覆盖 0.870（FLAT，[0.790,0.922]）与 0.960（F_HI，[0.902,0.984]），cov 条件数 25–36；F 剧变情景须放开 sdf 才有 0.976–0.980，但条件数升到 1469–2987，是区间被放宽才盖住真值。可用口径：序列短于约 20 年、或 CPUE 比例性无法外定（q 不可识别）时，不要把区间当 95% 用；序列长且 q 可外定时区间接近名义水平，但必须同时报覆盖率的 Wilson 下界与**报告量自身的区间宽度**——FLAT 的 0.870 下界只有 0.790，与 0.85 在统计上分不开。不要用 cov.fixed 的条件数代替宽度：FLAT 放开 sdf 时条件数从 24.6 涨到 3950 而 B/F 宽度几乎不变（0.366→0.362、0.410→0.405），条件数反映的是参数空间中最退化、却未必被报告的那个方向。"
+    affects: ["all_uncertainty_statements", "stock_status_advice", "reference_point_comparison"]
+    evidence: "models/spict/validation.yaml#independent_forward_calibration；models/spict/validation/evidence/forward/README.md"
+  - limitation_id: L04
+    statement: "参考点不确定性可达一个数量级：官方示例的 Bmsy 95% 区间为 15.40-239.48（约 15 倍），按此区间无法支撑需要精细数值的产量设定。"
+    affects: ["TAC_setting", "reference_points", "management_targets"]
+    evidence: "models/spict/validation/evidence/summary.txt"
+
+notes: "首批示范模型。不在 CRAN（包页 404），须 remotes::install_github(DTUAqua/spict/spict)，Windows 需 Rtools + TMB。适配器只做输入校验、调用、产物解析与诊断归档，不重写模型数学。"

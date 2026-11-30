@@ -1,0 +1,103 @@
+# -*- coding: utf-8 -*-
+"""多智能体之间传什么。
+
+为什么要把它单独成一个文件：
+  五个角色如果各写各的 dict，很快就会出现「数据管家返回的是 n_years、选型器
+  读的是 n_year」这种错。这种错不会报异常，只会让选型器以为「没有渔获数据」，
+  然后推荐一个不需要渔获的模型——用户看到的是一个合理但错误的结果。
+
+  所以角色之间只传这里定义的结构，字段名只有一处定义。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+
+@dataclass
+class Ask:
+    """接待角色对用户这句话的理解。不是模拟用户，是把口语转成可执行参数。"""
+
+    kind: str                      # assess | catalog | explain | run_one | unclear
+    question: str = ""             # 用户到底想回答哪个问题（评估类）
+    catch_path: str | None = None
+    index_path: str | None = None
+    model_id: str | None = None
+    params: dict[str, Any] = field(default_factory=dict)
+    rationale: str = ""            # 为什么这么理解——给人复核用
+    confidence: float = 0.0
+    missing: list[str] = field(default_factory=list)
+
+
+@dataclass
+class DataReport:
+    """数据管家看到的实情。"""
+
+    ok: bool = False
+    catch_years: list[int] = field(default_factory=list)
+    index_years: list[int] = field(default_factory=list)
+    catch_span: int = 0
+    index_span: int = 0
+    blocking: list[str] = field(default_factory=list)   # 阻断项，有就不能跑
+    warnings: list[str] = field(default_factory=list)   # 能跑但结论要打折的地方
+    items: dict[str, int] = field(default_factory=dict)  # 数据项 → 年数
+    summary: str = ""
+
+
+@dataclass
+class Choice:
+    """选型角色的判定。"""
+
+    model_id: str | None = None
+    name: str | None = None
+    why: str = ""
+    alternatives: list[dict[str, Any]] = field(default_factory=list)
+    rejected: list[dict[str, Any]] = field(default_factory=list)
+    # 「只差用户一句话」的候选。与 rejected 分开：rejected 是条件不满足，
+    # fillable 是「你告诉我一个数/档位就能跑」。混在一起会让用户以为全都没戏。
+    fillable: list[dict[str, Any]] = field(default_factory=list)
+    ok: bool = False
+
+
+@dataclass
+class Outcome:
+    """执行角色的产出。raw 保留模型原始报告，不做二次加工。
+
+    `ok` 与 `usable` 必须分开，这是本轮最要紧的一处改动：
+      ok=true  usable=true   跑通且诊断通过 → 数可以引用
+      ok=true  usable=false  跑通但诊断不合格 → **数不能引用**，只是「模型产出了东西」
+      ok=false             没跑起来
+    把这两件事合成一个布尔值，就会出现「诊断四项全失败的结果被当成关键量展示」——
+    实测踩过：aspic 在示例数据上 error code=31、index R²=-0.066、contrast=0.0004，
+    四项诊断全不过，但流程报「成功」并列出 B/Bmsy=1.999。那个数没有意义。
+    """
+
+    ok: bool = False
+    usable: bool = True
+    model_id: str = ""
+    seconds: float = 0.0
+    result_kind: str = ""          # stock_assessment | software_repro
+    headline: list[dict[str, Any]] = field(default_factory=list)
+    raw: dict[str, Any] = field(default_factory=dict)
+    diagnostics: dict[str, Any] = field(default_factory=dict)
+    failed_checks: list[dict[str, Any]] = field(default_factory=list)
+    error: str = ""
+    trace_id: str = ""
+
+
+@dataclass
+class Turn:
+    """一轮对话的完整记录。每一步都能回放，这是「结论可追溯」的落地形式。"""
+
+    user_text: str
+    ask: Ask | None = None
+    data: DataReport | None = None
+    choice: Choice | None = None
+    outcome: Outcome | None = None
+    report_path: str | None = None
+    reply: str = ""
+    steps: list[dict[str, Any]] = field(default_factory=list)
+
+    def log(self, role: str, act: str, detail: Any = None) -> None:
+        self.steps.append({"role": role, "act": act, "detail": detail})

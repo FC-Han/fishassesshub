@@ -1,0 +1,143 @@
+model_id: ssmse
+plan_version: "0.1.0"
+
+# 参考示例：SSMSE 包内 extdata/models/cod（SS3 自带的 cod 示例工程）。
+# 选它的理由：它是包内唯一带完整 OM 输入与文档化示例代码的工程，
+# 而且 SSMSE 自带匹配版本的 ss3.exe——不需要另装 SS3，排除「版本不匹配」这个变量。
+#
+# 与本库其它模型不同，这里的「参考示例」不是一个数，而是一条轨迹：
+# 建议渔获 12 年、OM 真值 SSB 12 年、两次 EM 评估的估计与真值之差。
+reference_example:
+  name: "SSMSE cod 示例：MS=EM、12 年投影、每 6 年评估一次"
+  dataset: "SSMSE::extdata/models/cod（包内，零外部依赖）"
+  script: "models/ssmse/reference/run_ssmse_example.R"
+  expected:
+    - metric: catch_advice_first_mt
+      value: 207714000
+      tolerance_abs: 2000000
+      tolerance_rel: null
+      unit: "mt（第 101 年）"
+    - metric: catch_advice_last_mt
+      value: 174450000
+      tolerance_abs: 2000000
+      tolerance_rel: null
+      unit: "mt（第 112 年）"
+    - metric: om_ssb_at_proj_end
+      value: 1649610000
+      tolerance_abs: 20000000
+      tolerance_rel: null
+      unit: "mt（第 112 年 OM 真值）"
+    - metric: em_rel_err_ssb_at_106
+      value: 0.89
+      tolerance_abs: 1.0
+      tolerance_rel: null
+      unit: "%（EM 终端 SSB vs OM 真值）"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "4.6.1"
+  package_version: "SSMSE 0.4.0 + r4ss"
+  commit: "file-sha256:ee2e94876bc7ebcd3b03e4216a921633054ed5d46f758e2b79a49fc376926f95"
+  locked_at: "2026-11-30T10:09:50+08:00"
+  lockfile: >-
+    R 4.6.1 + SSMSE 0.4.0 + r4ss + jsonlite。SS3 可执行随包分发
+    （.rlib/SSMSE/bin/Windows64/ss3.exe，实测版本 3.30.24.2），不需要另装 SS3。
+    单次闭环 83.3 秒（含 1 次 OM 建库、2 次 OM 前推、2 次 EM 拟合、若干次渔获搜索）。
+
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: "包内 cod 示例的闭环（OM → EM → 策略 → 回灌）跑完整 12 年、2 轮评估。"
+    method: "Rscript models/ssmse/reference/run_ssmse_example.R out/ssmse_probe"
+    pass_criteria: "退出码 0；errored_iterations='No errored iterations'；产出 om_OM 与 2 个 em_* 目录"
+    status: pass
+    gating: true
+    evidence: "models/ssmse/validation/evidence/ssmse_report.json"
+    notes: >-
+      实测 83.3 秒，errored_iterations 为 "No errored iterations"，
+      产出 om_OM（1 个）+ em_EM_init、em_EM_106（2 个）共 3 个 SS3 工程目录。
+      这是 SSMSE 在本库首次跑通（此前 not_tested；中间三次尝试失败的原因见 L01）。
+
+  - check_id: closed_loop_feedback_visible
+    benchmark: software_repro
+    category: diagnostics
+    description: "评估轮次之后建议渔获应当变化，否则说明回灌没生效。"
+    method: "比较 106 年（第一轮 EM）前后一年的建议渔获"
+    pass_criteria: "评估后一年的建议渔获与评估当年不同，且变化方向与该年 OM 状态一致"
+    status: pass
+    gating: true
+    evidence: "models/ssmse/validation/evidence/ssmse_report.json#catch_advice"
+    notes: >-
+      105→106 年建议渔获 186.07→182.01 Mt（收窄）；106 年 EM 评估后 106→107 年
+      从 182.01 回升到 187.82 Mt（+3.19%）。方向合理：EM 在 106 年给出的
+      SSB 估计（1.858e9）高于 SSB_MSY（1.406e9），仍按 F_MSY 定渔获。
+      这条检查的价值是**证明闭环真的闭了**——如果 EM 的输出没接进策略，
+      106 年后不会出现拐点。
+
+  - check_id: em_truth_agreement
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "EM 的终端 SSB 估计与 OM 真值的相对偏差。"
+    method: "读 em_EM_init / em_EM_106 的 Report.sso，与 om_OM 同年的 SpawnBio 相除"
+    pass_criteria: "两次评估的 |rel_err| ≤ 20%"
+    status: pass
+    gating: false
+    evidence: "models/ssmse/validation/evidence/ssmse_report.json#em_vs_om"
+    notes: >-
+      初始评估（100 年）高估 +5.99%，106 年那次只差 +0.89%；SSB_Virgin 估得
+      −0.19% / −0.50%。**但这个「准」不能推广**：本轮 EM 与 OM 是同一套文件（L03），
+      偏差里只有抽样噪声，没有模型错配。判 pass 只说明闭环内的估计器没有明显 bug，
+      **不说明这套评估在真实错配下也准**。这也是它 gating=false 的原因。
+
+  - check_id: om_truth_trajectory_plausible
+    benchmark: software_repro
+    category: diagnostics
+    description: "恒 F_MSY 策略下 OM 真值 SSB 应单调向 SSB_MSY 收敛，而不是崩掉或暴涨。"
+    method: "读 om_OM/Report.sso 的 SpawnBio 时间序列（101–112）"
+    pass_criteria: "SSB 单调下降且末期耗竭率落在 0.3–0.6"
+    status: pass
+    gating: true
+    evidence: "models/ssmse/validation/evidence/ssmse_report.json#om_truth"
+    notes: >-
+      SSB 1.898e9（100 年）→ 1.650e9（112 年），−13.07%，逐年单调下降，无跳变；
+      末期耗竭率 0.4253（相对 SSB_Virgin 3.879e9），落在 SSB_MSY（1.406e9 = 0.363 B0）
+      之上、当前状态之下，符合「在 F_MSY 下缓慢向平衡收敛」的预期。
+      这条是机检「闭环有没有把种群搞崩」的下限，不是精度检查。
+
+  - check_id: sample_struct_explicitly_specified
+    benchmark: not_applicable
+    category: input_validation
+    description: "抽样结构不能靠自动推断，必须能指出每个成分的年份来自哪里。"
+    method: "检查报告里 sample_struct.window 各成分行数与 manual_lencomp 说明"
+    pass_criteria: "四个成分都有明确年份；被丢弃的缺失成分被列出"
+    status: pass
+    gating: true
+    evidence: "models/ssmse/validation/evidence/ssmse_report.json#sample_struct"
+    notes: >-
+      catch 12 行（101–112 每年）、CPUE 2 行（105/110）、agecomp 2 行（105/110）、
+      lencomp 3 行（104/108/112，手工按 4 年节奏补）。
+      被丢弃的成分：meanbodywt、MeanSize_at_Age_obs（数据里没有，函数返回 NA 而不是 NULL）。
+      这一条是本库对 MSE 类工具的通用要求：抽样结构是实验设计的一部分，
+      必须显式可查，否则别人无法复现你的结论。
+
+  - check_id: truth_recovery
+    benchmark: not_applicable
+    category: statistical_validation
+    description: "真值回收与覆盖率。"
+    method: "不适用（单迭代、单情景）"
+    pass_criteria: "不适用"
+    status: pending
+    gating: false
+    evidence: "models/ssmse/model.yaml#L04"
+    notes: >-
+      闭环 MSE 的「真值」是 OM 自己，所以它不需要外部真值——它需要的是
+      **EM 与 OM 不同**（错配）与 **多次迭代**（分布）。本轮 iter=1、EM=OM，
+      两个条件都不满足，所以这一条不是「没做完」，是「当前配置下不成立」。
+      要做成 L2，最小改动是：换一个与 cod 不同选择性的 EM + iter≥50，
+      看建议渔获的分布与 SSB 跌破阈值的概率。
+
+# L1 = 官方示例跑通、闭环反馈有机检、抽样结构显式可查、真值轨迹合理性做了下限检查。
+# 为什么不是 L2：iter=1 给不出分布，EM=OM 给不出错配下的偏差（L03/L04）。
+# 为什么 agent_ready=false：无 adapter；且单迭代结果不能被下游当管理建议用。
+overall_status: l1_software_repro

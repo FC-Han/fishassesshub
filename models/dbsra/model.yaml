@@ -1,0 +1,171 @@
+model_id: dbsra
+name: "Depletion-Based Stock Reduction Analysis (DB-SRA)"
+name_zh: "基于耗竭的渔获量削减分析"
+role: assessment_model
+family: surplus_production
+engine: "R（fishmethods::dbsra，蒙特卡洛抽样 + 反解 K）"
+batch: 2
+source_status: verified
+license_status: clear
+documentation_status: complete
+# 2026-11-21 本机实跑：R 4.6.1 + fishmethods 1.13.1（CRAN 二进制，装进项目私有库），
+# 官方示例 cowcod（1900-2008，109 年）跑通，同种子两次运行 5 个产出文件逐字节一致，
+# nsims=500 的结果是 nsims=2000 的严格前缀（500 行最大绝对差 0）。
+# 逐项见 models/dbsra/validation.yaml。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 2026-11-22：适配器跑通端到端（用 cowcod 走 user_input 路径，OFL 中位数 42.3231，
+# 与官方归档逐位一致），execution.status 升到 tested；许可证审计后 clear。
+# L2 对本模型不可达，理由见 l2_exemption——不是「没做到」，是覆盖率这个量不存在。
+agent_ready: true
+
+l2_exemption:
+  reason: >-
+    DB-SRA 没有似然。它用先验抽样 + 反解 K 让轨迹穿过给定的末端耗竭率，
+    被接受的样本是「与渔获史自洽的可行解集合」，区间宽度由先验宽度决定、不由数据决定。
+    覆盖率要求区间有频率学意义，而这个量在本模型里不存在——L2 的分母为零。
+    所以本模型的可信度证据不是「覆盖率达标」，而是「先验可得性 + 敏感性已量化 + 区间语义已声明」，
+    这三条由 validation.yaml 的三条 gating 检查分别覆盖。
+  evidence: "models/dbsra/validation.yaml#interval_semantics_declared"
+
+sources:
+  repo: null
+  docs: "https://cran.r-project.org/web/packages/fishmethods/fishmethods.pdf"
+  website: "http://toolbox.frdc.com.au/wp-content/uploads/2022/11/DBSRA3.html"
+  license_evidence: "library/licenses.yaml#dbsra"
+  # 本轮核对到的原文：fishmethods DESCRIPTION（本机私有库 .rlib/fishmethods/DESCRIPTION） → `License: GPL (>= 2)`。示例数据 cowcod 未复制进仓库：本库通过 data(cowcod) 从已装包读取，数据层不存在再分发。依据见 library/licenses.yaml#dbsra。
+
+version_pin:
+  package_version: "1.13.1"
+  # 没有可锁的源码提交号（CRAN 包不发 commit），所以锁源码 tarball 的 sha256。
+  # 实装的是同版本的 Windows 二进制（CRAN win-bin 4.6），源码包只用来核对身份：
+  #   sha256sum fishmethods_1.13-1.tar.gz
+  commit: "cran-sha256:87a19e9db4aca6c24f41840aa1b5c92b39edfbea12e751074ecb8a4af247c51f"
+  accessed_on: "2026-11-21"
+
+implements_model: "Dick & MacCall (2011) Depletion-Based Stock Reduction Analysis"
+contains_methods:
+  - "延迟差分产量函数（P[t] 依赖 B[t-agemat]）反解 K：让轨迹穿过给定的末端耗竭率"
+  - "先验蒙特卡洛：Fmsy/M、Bmsy/K、M、B1/K、末端耗竭率各自从分布抽样"
+  - "接受准则（可行性筛选）：min(B)>0、max(B)≤K、K 反解收敛、n≤maxn"
+  - "派生参考点：MSY = K·(Bmsy/K)·Umsy、OFL = Umsy·B_terminal"
+
+data_requirements:
+  required:
+    - "catch_series：逐年总移除量（重量），需覆盖开发全过程，年际连续"
+    - "depletion_prior：末端耗竭率 B/B0 的分布（dist + low/up + mean/sd），不是单点值"
+    - "natural_mortality：**以分布形式**给出（lnorm），不是固定值——这是与 SPiCT、SAM 的关键差别"
+    - "agemat：成熟年龄，作为产量函数的滞后项（不是可选项）"
+    - "refyr：耗竭率对应的参考年份，必须落在 [min(year), max(year)+1]"
+    - "k_bounds：K 的搜索上下界，上界不能低于最大年渔获"
+  optional:
+    - "catch_cv：渔获的年际 CV，用于渔获重抽样（catchout=1 时另存轨迹）"
+    - "fmsym / bmsyk 的先验分布：不填则用文档示例的 lnorm/beta"
+
+applicability_rules:
+  - rule_id: R01
+    severity: block
+    statement: "实现必须锁定 fishmethods::dbsra。DLMtool 里也有同名 DBSRA，但它是管理程序包装，帮助页自述 'isn't exactly the same as the original method of Dick and MacCall (2011)'：它为 MSE 放宽了耗竭率可高于 Bmsy/B0 的限制，并去掉了比目鱼修正。两者输出结构相似、数值不同，混用会让「同一数据的两次评估」不可比。"
+    machine_check: "scripts/validate_dbsra.py:preflight（断言包名精确为 fishmethods 且解析在私有库内）"
+  - rule_id: R02
+    severity: block
+    statement: "耗竭先验不能缺省。包的默认值是 btk=unif(0,1)，等价于「耗竭率在 [0,1] 上均匀」＝没有先验。实测把文档先验 beta(mean=0.1, sd=0.1) 换成默认 unif(0,1)：OFL 中位数从 42.3 变成 137.4（3.25 倍），实现耗竭率中位数从 0.185 变成 0.503，而运行不报任何错。"
+    machine_check: "scripts/validate_dbsra.py:check_inputs → E_DEPLETION_PRIOR_ABSENT（flag：能跑，但结论必须标注「无耗竭先验」）"
+  - rule_id: R03
+    severity: block
+    statement: "refyr 必须显式给出且落在 [min(year), max(year)+1]。这是实测量出的两个坏错误信息：refyr 早于最早年份时，dbsra 报 `invalid function value in 'optimize'`——看起来像数值优化失败，实际是 which() 返回 integer(0)，下标为空；refyr=NULL 时（文档签名写的默认值）报 `argument is of length zero`，错误信息完全不指向 refyr。"
+    machine_check: "scripts/validate_dbsra.py:check_inputs → E_REFYR_MISSING / E_REFYR_OUT_OF_RANGE"
+  - rule_id: R04
+    severity: block
+    statement: "k 必须给出 low 与 up。文档签名写 k=list(low=0, up=NULL)，但按默认调用会在参数合并处崩溃：`if (kdef$up != k$up)` 拿到 NULL 后报 'argument is of length zero'。同时 k$up 不得低于最大年渔获——一个连单年渔获都承载不了的 K 必然是错的。"
+    machine_check: "scripts/validate_dbsra.py:check_inputs → E_K_BOUNDS_MISSING / E_K_UPPER_REQUIRED / E_K_UPPER_BOUND"
+  - rule_id: R05
+    severity: block
+    statement: "agemat 必填。它在实现里不是「比目鱼修正」这类可选项，而是产量函数的滞后项：P[t] 用 B[t-agemat] 计算。实测 agemat=NULL 不报错，静默退化成无滞后模型，OFL 中位数从 42.3 变成 45.6（+8%），接受率从 25.5% 掉到 15.3%——结果变了，但不报错。"
+    machine_check: "scripts/validate_dbsra.py:check_inputs → E_AGEMAT_MISSING / E_AGEMAT_INVALID / E_AGEMAT_TOO_LARGE"
+  - rule_id: R06
+    severity: warn
+    statement: "输出是蒙特卡洛结果，必须先设种子。dbsra() 自己不设种子；不设就没有任何可复现性。同种子两次运行实测 5 个产出文件逐字节一致；换种子（3 个）时中位数极差为 OFL 6.15%、MSY 2.24%、Fmsy 3.24%、K 1.83%、Brefyr 1.80%（nsims=2000）。报「OFL 约 42」时必须同时说明这个抖动。"
+    machine_check: "scripts/validate_dbsra.py（同种子逐字节比对）+ scripts/dbsra_prior_sensitivity.py（种子臂）"
+  - rule_id: R07
+    severity: block
+    statement: "报出的 2.5%-97.5% 不是置信区间，是先验分位数。DB-SRA 没有似然：它用先验抽样 + 反解 K 让轨迹穿过给定的末端耗竭率，被接受的样本就是可行解集合，区间宽度由先验宽度决定，不由数据决定。实测文档先验下 OFL 的 p975/p025 = 25.6 倍（6.04 ~ 154.5），把这段读成「95% 置信」会高估信息量两个数量级。"
+    machine_check: "models/dbsra/validation.yaml#interval_semantics_declared（gating=true 的结构性声明：输出不得出现「95% 置信」「覆盖率」，区间一律标为先验分位数）"
+  - rule_id: R08
+    severity: block
+    statement: "接受样本不等于先验样本：接受准则（min(B)>0、max(B)≤K、K 可反解）是有偏的筛子，且偏向随先验位置变化。实测文档先验（β 均值 0.10，抽到的耗竭率中位数 0.081）下，接受样本耗竭率中位数是 0.185——放大 2.28 倍；btk 均值 0.40 时几乎是中性的（1.00）。也就是说：你越认为资源被耗尽，模型越会把耗竭率往回调。汇报时必须同时给出 accept_rate 与筛选倍数。"
+    machine_check: "scripts/dbsra_prior_sensitivity.py（selection_shift 逐臂计算）+ validate_dbsra.py 断言 n_accepted>0 且 accept_rate 随产物落盘"
+  - rule_id: R09
+    severity: warn
+    statement: "dbsra() 无条件把 Biotraj-dbsra.csv 写进 getwd()，即使 grout=0（只关图，不关 csv），单文件 2.5MB。调用方必须先 chdir 到运行目录，事后核对该文件行数等于模拟数（实测 2000/2000）——行数不符说明循环提前中断，而不会报错。"
+    machine_check: "models/dbsra/reference/dbsra_run.R（先 setwd）+ validate_dbsra.py:check_blocked_side_effects（额外文件清单与行数）"
+
+execution:
+  adapter: "adapters/dbsra_adapter.py"
+  entrypoint: "models/dbsra/reference/dbsra_run.R"
+  # tested = 端到端跑通且产物符合 schemas/output.schema.json。
+  # 覆盖：validate_input 的 33 类坏输入、extract_results 挂台账、diagnose 三项机检。
+  #
+  # 补 evidence 时才发现一件该记的事：此前 41 项测试**全是离线**的，
+  # test_matches_archived_key_quantities 读的是归档 JSON，run() 从未被调用过。
+  # 那能证明「解析与校验对」，证明不了「适配器能把 R 跑起来」。纪律七要求的
+  # tested 是后者。2026-11-23 真跑一次：29.24s，接受率 0.2545，
+  # MSY 中位数 87.838 与归档逐位一致，产物过 output.schema.json。
+  status: tested
+  evidence:
+    script: "scripts/run_dbsra_official.py"
+    artifact: "runs/dbsra_official_results.json"
+    checked_on: "2026-11-23"
+
+failure_modes:
+  - code: "E_DEPLETION_PRIOR_ABSENT"
+    symptom: "用了包默认 btk=unif(0,1)，OFL 中位数是文档先验的 3.25 倍，但输出结构完全正常"
+    action: "标 flag 并随结果输出；不得把该次结果作为评估结论出具。修复方式是给出 β 分布先验，不是调 nsims。"
+  - code: "E_ACCEPT_RATE_LOW"
+    symptom: "接受率极低（实测 agemat=5 时 15.3%），报出的分布只代表一小撮可行解"
+    action: "报告 accept_rate 与 n_accepted；低于 100 个接受样本时拒绝出结论（脚本已断言 ≥10，产品化时应更严）。"
+  - code: "E_MISLEADING_OPTIMIZE_ERROR"
+    symptom: "dbsra 报 `invalid function value in 'optimize'`"
+    action: "先查 refyr 是否早于最早年份，而不是调 optimize 的容差或换初值。"
+  - code: "E_LENGTH_ZERO"
+    symptom: "`argument is of length zero`"
+    action: "查 refyr=NULL 或 k$up=NULL。这两个都是「按文档默认值调用」就会触发的崩溃。"
+  - code: "E_MC_NOT_SEEDED"
+    symptom: "两次运行结果不同，差异在 5% 量级"
+    action: "归为未设种子，不是模型不稳。先复现再谈差异。"
+
+known_limitations:
+  - limitation_id: L01
+    statement: "结论由先验决定，数据只提供总渔获量这一条约束。实测耗竭先验均值 0.10→0.40 时，OFL 中位数 42.3→99.5（2.35 倍），单调递增；成熟年龄 11→5 只带来 +8%。排序很清楚：先验 > 结构 > 蒙特卡洛噪声（6.15%）。选型时必须先问「能不能对耗竭率给出可辩护的区间」，答不上来就不该用这个模型。"
+    # 2026-11-21 接输出契约时补：这条限制原来只指向「用途」，没有一个字段。
+    # 但它有实测数值（OFL 中位数 42.3→99.5），不挂到 OFL 上等于让最该被看到的那条限制
+    # 藏在一条与数字无关的说明里。
+    affects: ["OFL", "management_advice", "absolute_quota", "selection_fitness"]
+    evidence: "models/dbsra/validation/evidence/prior_sensitivity/summary.json"
+  - limitation_id: L02
+    statement: "区间语义与其它模型不同：p025-p975 是先验分位数，不是置信区间，因此不存在「覆盖率」这个量，也无法用模拟-重估来做 L2 校准（没有似然可校准）。这意味着本模型的成熟度上限不是 L2 统计验证，而是「先验可得性 + 敏感性已披露」这两种证据。"
+    affects: ["OFL", "B_over_B0", "interval_interpretation", "validation_ceiling"]
+    evidence: "models/dbsra/validation.yaml#interval_semantics_declared"
+  - limitation_id: L03
+    statement: "只做到 L1：官方示例可跑、可复现、恒等式自洽。没有做真实资源的回顾性检验（DB-SRA 的经典检验是 Arnold & Heppell 式的 retrospective 分析），也没有与独立评估在同一条资源上对比。示例数据的「正确答案」并不存在——cowcod 本体有完整评估，但本库没有把它引进来做基准。"
+    affects: ["accuracy_claims", "validation_claim"]
+    evidence: "models/dbsra/validation.yaml#overall_status=l1_software_repro"
+  - limitation_id: L04
+    statement: "版本分散是真实风险：同一方法至少有 fishmethods 与 DLMtool 两条实现，数值不同（R01）。本库只锁 fishmethods 1.13.1，换实现即换模型，不可跨实现比较数值。"
+    affects: ["reproducibility_across_implementations"]
+    evidence: "models/dbsra/validation/evidence/official/input_used.json#environment"
+  - limitation_id: L05
+    statement: "二进制在 R 4.6.1 上运行、由 R 4.6.2 构建（CRAN win-bin 4.6 统一构建），加载时有版本警告。本轮所有数值在此组合下自洽且可复现，但跨 R 小版本的数值差异未检验。"
+    affects: ["reproducibility_across_environments"]
+    evidence: "models/dbsra/validation/evidence/official/diagnostics.json#warnings"
+
+notes: >
+  Dick & MacCall 2011（Fisheries Research 110:331-341）。数据档位上是「只有渔获序列」这一个坑位的
+  唯一可跑实现——在此之前本库 catch-only 的可跑模型数为 0（见 docs/model-selection.md 的缺口分析）。
+  它的定位不是「用渔获量算出资源量」，而是「用渔获量 + 你对耗竭率的判断，反推一组自洽的
+  B0/MSY/OFL」。**它不读丰度指数**：把指数喂进去不会报错，只是完全不被使用——
+  需要指数的那一档数据应该走 SPiCT，不是这里。因此与 SPiCT 的分界不在数据量，而在信息结构：SPiCT 用指数校准绝对尺度，
+  DB-SRA 用耗竭先验校准，前者可由数据纠正，后者不能。
+  三个必须记住的实测事实：(1) 默认 btk 是 unif(0,1)，等于没有先验，OFL 因此放大 3.25 倍；
+  (2) 接受准则不是中性筛子，低耗竭先验下实测把耗竭率抬 2.28 倍；
+  (3) 区间是先验分位数，不是置信区间。

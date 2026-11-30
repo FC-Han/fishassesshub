@@ -1,0 +1,221 @@
+{
+  "generated_at": "2026-11-30T10:09:50+0800",
+  "ssmse_version": "0.4.0",
+  "ss3_version": "3.30.24.2;_safe;_compile_date:_Mar  9 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2",
+  "config": {
+    "scenario": "cod",
+    "iter": 1,
+    "MS": "EM",
+    "nyrs": 12,
+    "nyrs_assess": 6,
+    "om_in_dir": "SSMSE::extdata/models/cod",
+    "em_in_dir": "SSMSE::extdata/models/cod（与 OM 同一套文件）"
+  },
+  "elapsed_sec": 83.3,
+  "errored_iterations": "No errored iterations",
+  "sample_struct": {
+    "window": {
+      "catch": [
+        {
+          "Yr": 101,
+          "Seas": 1,
+          "FltSvy": 1
+        },
+        {
+          "Yr": 102,
+          "Seas": 1,
+          "FltSvy": 1
+        },
+        {
+          "Yr": 103,
+          "Seas": 1,
+          "FltSvy": 1
+        },
+        {
+          "Yr": 104,
+          "Seas": 1,
+          "FltSvy": 1
+        },
+        {
+          "Yr": 105,
+          "Seas": 1,
+          "FltSvy": 1
+        },
+        {
+          "Yr": 106,
+          "Seas": 1,
+          "FltSvy": 1
+        },
+        {
+          "Yr": 107,
+          "Seas": 1,
+          "FltSvy": 1
+        },
+        {
+          "Yr": 108,
+          "Seas": 1,
+          "FltSvy": 1
+        },
+        {
+          "Yr": 109,
+          "Seas": 1,
+          "FltSvy": 1
+        },
+        {
+          "Yr": 110,
+          "Seas": 1,
+          "FltSvy": 1
+        },
+        {
+          "Yr": 111,
+          "Seas": 1,
+          "FltSvy": 1
+        },
+        {
+          "Yr": 112,
+          "Seas": 1,
+          "FltSvy": 1
+        }
+      ],
+      "CPUE": [
+        {
+          "Yr": 105,
+          "Seas": 7,
+          "FltSvy": 2
+        },
+        {
+          "Yr": 110,
+          "Seas": 7,
+          "FltSvy": 2
+        }
+      ],
+      "agecomp": [
+        {
+          "Yr": 105,
+          "Seas": 1,
+          "FltSvy": 2,
+          "Nsamp": 500
+        },
+        {
+          "Yr": 110,
+          "Seas": 1,
+          "FltSvy": 2,
+          "Nsamp": 500
+        }
+      ],
+      "lencomp": [
+        {
+          "Yr": 104,
+          "Seas": 1,
+          "FltSvy": 1,
+          "Nsamp": 125
+        },
+        {
+          "Yr": 108,
+          "Seas": 1,
+          "FltSvy": 1,
+          "Nsamp": 125
+        },
+        {
+          "Yr": 112,
+          "Seas": 1,
+          "FltSvy": 1,
+          "Nsamp": 125
+        }
+      ]
+    },
+    "dropped_na_components": ["meanbodywt", "MeanSize_at_Age_obs"],
+    "manual_lencomp": "lencomp 观测年份不规则，按 1960 年后的 4 年节奏手工补 104/108/112"
+  },
+  "catch_advice": {
+    "series": [
+      {
+        "year": 101,
+        "catch_mt": 207714000
+      },
+      {
+        "year": 102,
+        "catch_mt": 201879000
+      },
+      {
+        "year": 103,
+        "catch_mt": 196153000
+      },
+      {
+        "year": 104,
+        "catch_mt": 190800000
+      },
+      {
+        "year": 105,
+        "catch_mt": 186067000
+      },
+      {
+        "year": 106,
+        "catch_mt": 182010000
+      },
+      {
+        "year": 107,
+        "catch_mt": 187821000
+      },
+      {
+        "year": 108,
+        "catch_mt": 185378000
+      },
+      {
+        "year": 109,
+        "catch_mt": 182591000
+      },
+      {
+        "year": 110,
+        "catch_mt": 179723000
+      },
+      {
+        "year": 111,
+        "catch_mt": 176972000
+      },
+      {
+        "year": 112,
+        "catch_mt": 174450000
+      }
+    ],
+    "first_mt": 207714000,
+    "last_mt": 174450000,
+    "change_pct": -16.01,
+    "step_year": 106,
+    "step_change_pct": 3.19
+  },
+  "om_truth": {
+    "endyr": 100,
+    "nyrs_proj": 12,
+    "ssb_virgin": 3878510000,
+    "ssb_at_endyr": 1897560000,
+    "ssb_at_proj_end": 1649610000,
+    "ssb_change_pct": -13.07,
+    "depletion_end": 0.4253
+  },
+  "em_vs_om": [
+    {
+      "dir": "em_EM_106",
+      "endyr": 106,
+      "em_ssb": 1857670000,
+      "om_ssb_truth": 1841370000,
+      "rel_err_ssb": 0.89,
+      "em_ssb_virgin": 3858970000,
+      "rel_err_ssb_virgin": -0.5,
+      "em_dead_catch_msy": 158807000,
+      "n_active_pars": 123
+    },
+    {
+      "dir": "em_EM_init",
+      "endyr": 100,
+      "em_ssb": 2011180000,
+      "om_ssb_truth": 1897560000,
+      "rel_err_ssb": 5.99,
+      "em_ssb_virgin": 3871220000,
+      "rel_err_ssb_virgin": -0.19,
+      "em_dead_catch_msy": 159246000,
+      "n_active_pars": 117
+    }
+  ],
+  "n_em_runs": 2
+}

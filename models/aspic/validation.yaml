@@ -1,0 +1,162 @@
+model_id: aspic
+plan_version: "0.1.0"
+
+# 参考示例：ASPIC Suite 7 自带的 Samples-1（墨西哥湾红石斑，69 年，3 条序列）。
+# 注意：这条只证明「官方输入能被本机二进制正确读入并算完」，不证明结论对不对——
+# 那是下面 synthetic_truth_recovery 的活。两者不能互相替代。
+reference_example:
+  name: "Samples-1/RGR-SSE.a7inp（Gulf of Mexico Red Grouper，1937-2005，3 条序列）"
+  dataset: "C:/Users/Public/Documents/ASPIC7Work/Sample files/Samples-1/"
+  script: "out/aspic/run1（aspic7.exe RGR-SSE.a7inp）"
+  expected:
+    - metric: n_years
+      value: 69
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "年"
+    - metric: n_series
+      value: 3
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "条 CPUE 序列"
+    - metric: B_over_Bmsy
+      value: 1.895
+      tolerance_abs: null
+      tolerance_rel: 1.0e-3
+      unit: "比值（ASPIC 自身的 .fit 输出）"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: null      # ASPIC 不是 R 包，没有 R 版本这一维
+  package_version: "7.05"
+  commit: "file-sha256:e15e11a4dab33b8e6defd2c92d3d5eb955ea9ed4f2eb6efd8449538f7f5a1cd7"
+  locked_at: "2026-11-28T17:50:00+08:00"
+  lockfile: "无包管理器：闭源 Windows 自安装包，没有源码与 tag。可执行文件 D:/ASPIC7 Suite/aspic7.exe 的 sha256 是唯一能回答「装的是哪个二进制」的锚点（schema 的 file-sha256 前缀）。"
+
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: "官方 Samples-1 的 .a7inp 能被本机 aspic7.exe 读入、算完、写出结构完整的 .fit。"
+    method: "cd out/aspic/run1 && D:/ASPIC7 Suite/aspic7.exe RGR-SSE.a7inp"
+    pass_criteria: "退出码 0；.fit 里能解析出 69 年轨迹、3 条序列的 q、MSY/Bmsy/K/B/Bmsy/F/Fmsy"
+    status: pass
+    gating: true
+    evidence: "models/aspic/validation/evidence/official_example.json"
+    notes: >
+      实测 5.6 秒完成。官方示例自己在 .fit 里报了 "Estimate of q is at bound"——
+      这是示例本身的特征，不是本适配器引入的。这条检查只验「能读能算」，
+      不验「结论对不对」：一个把所有 B 都设成 K/2 的实现也能写出结构完整的 .fit。
+
+  - check_id: synthetic_truth_recovery
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "已知真值的 Schaefer 正演数据，ASPIC 反演后 MSY / Bmsy / B/Bmsy 必须回收。"
+    method: "python models/aspic/reference/synth_validate.py（E1）"
+    pass_criteria: "|ΔMSY|/MSY ≤ 5%、|ΔBmsy|/Bmsy ≤ 5%、|ΔB/Bmsy|/B/Bmsy ≤ 10%"
+    status: pass
+    gating: true
+    evidence: "models/aspic/validation/evidence/synth_report.json#E1_deterministic"
+    notes: >
+      实测 MSY −0.56%、Bmsy +2.38%、B/Bmsy −1.86%（真值 MSY=1.0e5、Bmsy=5.0e5、B/Bmsy=0.711）。
+      正演参数：K=1e6、r=0.4、q=1e-6、B1=0.8K，21 年，渔获按 F 序列 0.05→0.35→0.16。
+      刻意让轨迹从 B/Bmsy=1.6 降到 0.54 再回到 0.71——不跨越 1.0 的数据无法识别尺度（见 L03）。
+
+  - check_id: observation_noise_robustness
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "指数加 CV=10% 对数正态噪声后，20 次重估的偏差与收敛率。"
+    method: "synth_validate.py（E2，种子 1000-1019）"
+    pass_criteria: "MSY 相对误差中位数 ≤ 20%，且 usable 比例 ≥ 90%"
+    status: pass
+    gating: true
+    evidence: "models/aspic/validation/evidence/synth_report.json#E2_observation_noise"
+    notes: >
+      实测 MSY 中位偏差 4.90%，收敛率 100%（20/20）。
+      第一版跑出 45% 收敛率，追查后是两件事叠在一起：
+      ①正演真值 B1/K=1.0 正好压在搜索上界上，估计器必然顶界；
+      ②_at_bound 用「占区间宽度的 1e-4」判界，而 q 的区间跨 7 个数量级，
+      估值 8.8e-7 距下界 1e-9 只占宽度 8.8e-5，于是每次都被误判为贴界。
+      修法是「相对到界的距离」而不是「占宽度比例」，并把正演起点改成 0.8K。
+
+  - check_id: shape_misspecification
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "LOGISTIC 生成的数据改用 FOX 拟合，看形状选择是不是结论杠杆。"
+    method: "synth_validate.py（E3，同一份数据，model_shape=FOX）"
+    pass_criteria: "B/Bmsy 相对偏移 ≤ 15%"
+    status: pass
+    gating: true
+    evidence: "models/aspic/validation/evidence/synth_report.json#E3_shape_misspecification"
+    notes: >
+      实测 LOGISTIC 0.698 → FOX 0.706，偏移 +1.19%。结论：在本组数据上形状不是主要杠杆。
+      第一版这条判 FAIL（+24.85%），根因是当时真值 B1/K=1.0 压界导致的伪影，不是形状效应。
+
+  - check_id: b1k_leverage_quantified
+    benchmark: simulated_truth
+    category: diagnostics
+    description: "把 B1/K 固定成不同值，量化它对结论的杠杆——这是 known_limitations L03 的数值依据。"
+    method: "synth_validate.py（E4，B1/K ∈ {0.30, 0.50, 0.70, 0.90, 0.99}，其余不变）"
+    pass_criteria: "记录每个固定值下的 B/Bmsy 与 MSY，并标注是否撞界"
+    status: pass
+    gating: true
+    evidence: "models/aspic/validation/evidence/synth_report.json#E4_b1k_sensitivity"
+    notes: >
+      实测：0.30 → MSY=1.027e8（撞上界）、B/Bmsy=2.0（=K/K/2，模型失效）；
+      0.50 → MSY=6.938e7（撞上界）、B/Bmsy=2.0；0.70 → 0.687；0.90 → 0.744；0.99 → 0.766。
+      真值 0.711。极差 1.313、最大/最小 2.91 倍。
+      这是本模型最需要写在前面的一条：B1/K 猜低 0.2，结论不是偏一点，是方向反了。
+
+  - check_id: series_length_effect
+    benchmark: simulated_truth
+    category: diagnostics
+    description: "把同一份数据截短，看序列长度改变的是精度还是量级。"
+    method: "synth_validate.py（E5，21 / 12 / 8 年）"
+    pass_criteria: "记录三档的 B/Bmsy 与诊断状态"
+    status: pass
+    gating: true
+    evidence: "models/aspic/validation/evidence/synth_report.json#E5_series_length"
+    notes: >
+      实测 21 年 0.698（真值 0.711，−1.9%）、12 年 0.598（−16%）、8 年 0.909（+28%）。
+      三档的诊断都判 usable=True——诊断只查内部一致性，查不出「历史太短导致参考点没被约束」。
+      所以 assess.py 里加了一道 8 年硬门槛，少于 8 年直接不给跑。
+
+  - check_id: determinism
+    benchmark: software_repro
+    category: reproducibility
+    description: "同一输入连续跑两次，提取出的量必须逐位一致。"
+    method: "synth_validate.py（E6）"
+    pass_criteria: "B/Bmsy、F/Fmsy、MSY、Bmsy、K 五个字段两次运行完全相等"
+    status: pass
+    gating: true
+    evidence: "models/aspic/validation/evidence/synth_report.json#E6_repeatability"
+    notes: "实测逐位一致。ASPIC 的优化没有随机初值，随机种子只影响 bootstrap（本次不跑），所以确定性是结构性的。"
+
+  - check_id: interval_semantics_declared
+    benchmark: not_applicable
+    category: output_completeness
+    description: "产物必须声明「本次没有任何区间」，且不得出现「置信/覆盖率/显著」这类措辞。"
+    method: "core/limitations.py 的 IntervalPolicy(semantics='none') + 产物措辞扫描"
+    pass_criteria: "quantities 下所有 interval 为 null；不出现 policy.forbidden 里的词"
+    status: pass
+    gating: true
+    evidence: "core/limitations.py#INTERVAL_POLICIES['aspic']；models/aspic/model.yaml#L02"
+    notes: "与 ss3 的区别：ss3 的参考点有 delta 法标准误，只是结论量没有；aspic 在 FIT 模式下连参数标准误都不产。"
+
+  - check_id: forward_interval_calibration
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "L2 门槛：多次重估下的区间覆盖率。"
+    method: "不适用——见 model.yaml 的 l2_exemption"
+    pass_criteria: "不适用（本适配器不产区间，覆盖率的分母为零）"
+    status: pending
+    gating: false
+    evidence: "models/aspic/model.yaml#l2_exemption"
+    notes: "待 BOT 模式接入后可扩成覆盖率检验：现在的 synth_validate.py 已有正演器，加一层「每次跑 BOT 取 2.5/97.5 分位」即可。"
+
+# L1 = 软件复现成立：官方示例能算、正演回收 4 项判据全过、观测噪声下收敛、
+# 形状与 B1/K 的杠杆已量化、确定性可复现、区间语义已声明。
+# 为什么不是 L2：不产区间 → 覆盖率这个量不存在（model.yaml#l2_exemption）。
+# 为什么 agent_ready=false：许可证只有「免费分发给渔业科学家用于研究教育」这句
+# 自然语言，没有可引用的 SPDX 标识；且验证只到 L1。
+overall_status: l1_software_repro

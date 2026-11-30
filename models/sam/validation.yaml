@@ -1,0 +1,238 @@
+model_id: sam
+plan_version: "0.1.0"
+
+# 参考示例：stockassessment 包内置 nscodData / nscodConf / nscodParameters
+# （北海鳕鱼 1963-2015，1 个渔获 fleet + 2 条调查，6 个年龄组）。
+# 数值为 2026-11-21 本机实跑，见 evidence/official/key_quantities.json。
+# 与上游仓库 tests/nscod/fit.expected.Rdata（官方回归基准）逐项对齐到 1e-11 相对误差。
+reference_example:
+  name: "stockassessment 包内置 nscodData（北海鳕鱼，1963-2015，53 年）"
+  dataset: "stockassessment::nscodData + nscodConf + nscodParameters；同一份数据在上游仓库以 tests/nscod/*.dat 保存，两条路径目标函数一致"
+  script: "models/sam/reference/sam_fit.R --official"
+  expected:
+    - metric: objective
+      value: 145.516678075642
+      tolerance_abs: 1.0e-6
+      tolerance_rel: null
+      unit: "negative log-likelihood（TMB 目标函数值）"
+    - metric: ssb_terminal_2015
+      value: 147242.916735872
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "t"
+    - metric: fbar_terminal_2015
+      value: 0.39518057402932
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "1/yr（fbarRange 2-4 年龄组平均 F）"
+    - metric: recruitment_terminal_2015
+      value: 275718.241836256
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "1000s（minAge 处的补充量）"
+    - metric: n_years
+      value: 53
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "年"
+
+environment:
+  os: "Windows x86_64-w64-mingw32 (UCRT)"
+  r_version: "4.6.1 (2026-06-24 ucrt)"
+  package_version: "0.12.1"
+  # 与 model.yaml 的 version_pin.commit 同一锚点：GitHub fishfollower/SAM 的提交。
+  # 不用 r-universe 的 sha256，因为该分发在本机被 CDN 拦截（403），实际装的是源码。
+  commit: "cb8ae80cbcf50f3ae8848a6236735ac063531ba5"
+  locked_at: "2026-11-21T15:10:00+08:00"
+  lockfile: "tools/install_stockassessment.R（源码编译：克隆 GitHub 源码 → R CMD INSTALL 到 .rlib；含工具链检查、R_LIBS 传递、装完断言在私有库内；约 11 分钟）"
+
+# gating 的含义（由 validation.schema.json 强制）：
+#   true  = 该项失败即说明流程或实现有问题，阻断成熟度评级；
+#   false = 该项只针对本次示例数据/本机环境，失败必须报告但不阻断评级。
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: "包内置官方示例（nscodData）能在本机私有库环境下完成 sam.fit，输出 SSB/Fbar/Recruitment 三张表。"
+    method: "models/sam/reference/sam_fit.R --official；scripts/validate_sam.py 两次独立执行"
+    pass_criteria: "sam.fit 返回 class=sam 且 opt$objective 有限；三张表齐备且行数=53。"
+    status: pass
+    gating: true
+    evidence: "models/sam/validation/evidence/official/key_quantities.json"
+    notes: "拟合约 2.6 秒（含 3 步 newtonsteps 与 sdreport）。上游同一数据另有一条 tests/nscod/*.dat 的路径，实测两者目标函数相同，故示例数据与回归基准可以互证。"
+
+  - check_id: upstream_regression_match
+    benchmark: software_repro
+    category: reproducibility
+    description: "本机实现与上游仓库的回归基准 fit.expected.Rdata 一致——证明的不是「我们跑通了」，而是「算的是同一个模型」。"
+    method: "scripts/validate_sam.py:check_upstream()，比对 objective 与 ssbtable/fbartable/rectable 三张表"
+    pass_criteria: "objective 绝对差 ≤ 1e-6（实测 1.2e-10）；三张表最大相对差 ≤ 1e-8（实测 2.5e-11 / 8.0e-12 / 8.4e-12）。"
+    status: pass
+    gating: true
+    evidence: "models/sam/validation/evidence/official/upstream_check.json"
+    notes: "上游存档对象里 par.fixed 被剔空，sdrep$value 长度与本机也不同（393 vs 549），所以逐元素比对 ADREPORT 向量不可能——改为比对取出来的表。这是「能比什么就比什么」，不是降标准。"
+
+  - check_id: bitwise_reproducible
+    benchmark: software_repro
+    category: reproducibility
+    description: "同输入两次独立运行（不同输出目录）结果逐字节一致。"
+    method: "scripts/validate_sam.py 对比 runs 的 key_quantities.json 与 series.csv 字节内容"
+    pass_criteria: "两个文件字节完全相同；result 文件不含时间戳/耗时等易变字段（已把这两项移入 diagnostics.json）。"
+    status: pass
+    gating: true
+    evidence: "models/sam/validation/evidence/validation_run.json#reproducible"
+    notes: "第一版把 fitted_at 与 elapsed_seconds 写进了 key_quantities.json，导致两次运行必然不同——那不是不可复现，是结果文件混进了运行元数据。已改。"
+
+  - check_id: outputs_complete
+    benchmark: software_repro
+    category: output_completeness
+    description: "SSB / Fbar / Recruitment / Catch 四条序列都能取出，且带上下界。"
+    method: "sam_fit.R 调 ssbtable()/fbartable()/rectable()/catchtable()，逐条写进 key_quantities.json"
+    pass_criteria: "四条序列各 53 条记录、终端年 2015、每条含 estimate/low/high 三个有限值。"
+    status: pass
+    gating: true
+    evidence: "models/sam/validation/evidence/official/key_quantities.json"
+    notes: "函数名是 ssbtable 而不是 ssb：`ssb(fit)` 在 0.12.1 里不存在（报 could not find function）。这一点容易按其它评估包的习惯写错。"
+
+  - check_id: convergence_and_gradient
+    benchmark: software_repro
+    category: diagnostics
+    description: "优化器收敛且梯度接近零，sdreport 可用（区间才有意义）。"
+    method: "sam_fit.R 从 fit$opt 与 fit$sdrep 取 convergence / message / gradient.fixed"
+    pass_criteria: "convergence = 0 且 max|gradient| ≤ 1e-6（实测 4.1e-11）；sdrep 非空。"
+    status: pass
+    gating: true
+    evidence: "models/sam/validation/evidence/official/diagnostics.json"
+    notes: "与 LBSPR 相反，SAM 明确给出收敛码，所以这一项可以真的判，不需要用「标准误有限性」之类的替代证据。"
+
+  - check_id: package_identity
+    benchmark: software_repro
+    category: error_handling
+    description: "断言解析到的是 ICES 的 stockassessment，而不是 CRAN 上同名的 SAM。"
+    method: "scripts/validate_sam.py:preflight()，检查包名、版本与 system.file 是否落在私有库内"
+    pass_criteria: "包名精确为 stockassessment；system.file 路径包含私有库 .rlib；否则以 exit=2 退出且不产出任何数值。"
+    status: pass
+    gating: true
+    evidence: "models/sam/validation/evidence/validation_run.json#environment"
+    notes: "本轮已实测踩中：CRAN 的 SAM 是 'Sparse Additive Modelling'（1.3 版，作者完全不同），装上去不会有任何报错，只会让 sam.fit 找不到。这是「装错包不报错」这一类里最难发现的。"
+
+  - check_id: fbar_range_and_cor_flag_guard
+    benchmark: software_repro
+    category: input_validation
+    description: "拒绝三类会静默出错或让进程崩溃的配置：fbarRange 反向、fbarRange 越界、corFlag 超出文档定义。"
+    method: "scripts/validate_sam.py:check_config()，读 input_used.json 与 r_run.log"
+    pass_criteria: "fbarRange 严格升序且在年龄范围内；corFlag ∈ {0,1,2}；fbartable 不全为零；日志无 'Initial values are not consistent'。"
+    status: pass
+    gating: true
+    evidence: "models/sam/validation/evidence/validation_run.json#config_facts"
+    notes: "三条都来自实测而非推测：(1) fbarRange 反向时拟合照常收敛、SSB 逐年不变，但 fbartable 整张表为零——报告「Fbar=0」，即静默伪造「无捕捞」；(2) fbarRange 越界（如 c(2,99)）触发 TMB/Eigen 断言，R 进程直接崩溃，tryCatch 接不住；(3) corFlag=3 不在 sam.fit.Rd 定义的 {0,1,2} 内，却不报错且目标函数更低（136.9290 vs 145.5167），最容易被当成改进采纳。"
+
+  - check_id: config_dimension_guard
+    benchmark: software_repro
+    category: input_validation
+    description: "配置矩阵维度必须与 (fleets × 年龄组) 匹配——维度不符同样是进程崩溃而非 R 错误。"
+    method: "sam_fit.R 把 dim(keyLogFpar)/dim(keyVarObs) 写进 input_used.json，check_config() 与 (n_fleets, maxAge-minAge+1) 比对"
+    pass_criteria: "keyLogFpar 维度 = (3, 6)，与 n_fleets=3、年龄 1-6 一致。"
+    status: pass
+    gating: true
+    evidence: "models/sam/validation/evidence/official/input_used.json"
+    notes: "实测把 3 行的 keyLogFpar 改成 1 行，得到的是 Eigen 断言崩溃而不是维度提示，所以这条必须事前校验、不能事后接错。"
+
+  - check_id: guard_is_not_vacuous
+    benchmark: software_repro
+    category: input_validation
+    description: "上面那两条 guard 必须真的能拦住坏输入，否则等于没写。"
+    method: "tests/test_sam_validation.py 用伪造的 input_used 与 key 调用 check_config()"
+    pass_criteria: "反向 fbarRange、越界 fbarRange、corFlag=3、keyLogFpar 维度不符、fbar 全零、日志含初值重置提示——六种坏输入各自都被判出问题；正常输入判 0 问题。"
+    status: pass
+    gating: true
+    evidence: "tests/test_sam_validation.py"
+    notes: "本项目上一轮踩过「比较列为 0 却报 PASS」：检查项存在不等于检查有效，所以对检查本身做测试。"
+
+  - check_id: retrospective_mohn_rho
+    benchmark: real_assessment
+    category: statistical_validation
+    description: "回顾性偏差：最近 5 期 peel 下 R、SSB、Fbar 三个量的 Mohn's rho。检验的是「这份数据的历次评估是否朝同一方向被修订」，属于数据集性质而非实现缺陷。"
+    method: "Rscript models/sam/validation/retro_osa.R；内部 retro(fit, year=5, ncores=4) 后调 mohn()，并用逐轮末年值独立重算 rho 作交叉校验。"
+    pass_criteria: "|rho| <= 0.20，R / SSB / Fbar 三项都要满足。阈值取 ICES 回顾性诊断常用区间 0.15–0.20 的宽端，不是从本例数值反推。"
+    status: pass
+    gating: false
+    evidence: "models/sam/validation/evidence/retro_osa/retro_osa.json；明细 evidence/retro_osa/mohn_detail.csv"
+    notes: "实测 rho：R(age 1) −0.0755、SSB −0.0144、Fbar(2-4) +0.1091，最大绝对值距 0.20 有 1.8 倍余量，故阈值取 0.15 或 0.20 都不改变方向。逐轮重算与 mohn() 的 max|diff| = 0，可直接用 mohn_detail.csv 手算复核。gating=false 的理由：rho 衡量的是这份数据的可修订性，换一份数据完全可能超 0.2，那时该进 known_limitations 而不是阻断评级——把它设成 gating 等于让 ICES 当年改过几次评估决定本库的实现是否可信。"
+
+  - check_id: osa_residual_structure
+    benchmark: real_assessment
+    category: statistical_validation
+    description: "OSA（one-observation-ahead）残差结构：按 fleet 分组检验均值偏移、尺度、lag-1 自相关与 Ljung-Box。检验的是「似然把数据结构解释干净了没有」，属实现与模型设定的正确性。"
+    method: "Rscript models/sam/validation/retro_osa.R；residuals(fit) 取 569 条 OSA 残差，按 3 条 fleet 分组统计。"
+    pass_criteria: "每条 fleet 都要满足：|mean|/(sd/sqrt(n)) < 2；0.7 <= sd <= 1.5；|lag-1 自相关| < 0.4；Ljung-Box(lag=5) p > 0.01。"
+    status: pass
+    gating: true
+    evidence: "models/sam/validation/evidence/retro_osa/retro_osa.json；逐条残差 evidence/retro_osa/osa_residuals.csv"
+    notes: "实测：fleet 1 (n=312) mean −0.0988 / sd 1.043 / |t| 1.67 / lag1 +0.101 / Box p 0.550；fleet 2 (n=165) +0.0976 / 0.955 / 1.31 / +0.051 / 0.771；fleet 3 (n=92) +0.0393 / 0.921 / 0.41 / +0.160 / 0.229。全部远离阈值。总体 sd 1.0016，与「OSA 残差已标准化」的理论值 1 一致。gating=true 的理由：残差若有系统偏移或强自相关，说明似然设定与数据错配，那是实现层面的问题，任何数据集上都该阻断评级。这一项与原 pending 项的判据都是在写脚本之前定的，但探针阶段已先看过数值——PLAN_retro_osa.md §2 记下了这个事实与「阈值取自惯例、实测距阈值有余量」两条保证。"
+
+  - check_id: forward_harness_feasibility
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "自建年龄结构正演（与 SAM 动力学不同）→ 喂给 sam.fit，检验点估计能否收回真值。这是「区间校准」的前置门，本身不是校准结果。"
+    method: "Rscript models/sam/validation/forward/om_harness.R recovery（2026-11-25 重写）；F 基准 {0.20,0.40,0.70} × 2 种子 = 6 例"
+    pass_criteria: "预注册的 R1–R3（models/sam/validation/forward/PLAN.md §4.2）：终端年 SSB 与 Fbar 的 |log(est/true)| ≤ log(1.4) 的比例各 ≥ 0.90，且全部拟合 conv=0 且 pdHess=TRUE。"
+    status: pass
+    gating: false
+    evidence: "models/sam/validation/evidence/forward_harness/recovery.json"
+    notes: |
+      2026-11-25 结论反转：修正五处构造错配后，6/6 通过（SSB 比 0.935–1.053，Fbar 比 0.923–1.312，
+      全部 conv=0 且 pdHess=TRUE）。定位方法是先排除 SAM：用 nscod 的 MLE 参数自模拟再重估，
+      末 SSB 比 0.981 / 0.809 / 0.887 —— SAM 能收回自己，问题在构造。
+      五处错配（PLAN §6.2）：D1 prop.f 与 SSB 的时点不一致（偏差恰为 exp(−M)=0.8187）；
+      D2 调查记 time=0.5 却按 q·N 生成；D3 plus group 配置与 OM 不同步；
+      D4 估计器的 q/sd/rho 比 OM 冗余，rho 被推到边界 → pdHess 4/6 失败；
+      D5 weight=1/sd² 只提供相对精度，有效 sd = √W·exp(logSdLogObs)，不是「设定 sd」。
+      **撤回**原 notes 里的两条结论：(1)「渔获几乎不携带尺度信息」——那是在 defpar（初值）处测的，
+      同一扰动在拟合点是 +258.4（乘 1.2 是 +14.7），在初值点只有 −1.30；
+      (2)「失败与 F/M 太小有关」——修正后 F=0.20 也正常收回（1.053 / 0.949）。
+      证据连续两次运行逐字节一致（结果文件不含耗时/时间戳字段，与 bitwise_reproducible 同一约定）。
+      Fbar 在种子间有 ±25% 的系统性差异（种子 1 偏低、种子 2 偏高，三个 F 水平同向），
+      判读为终端年 F 的可估性（与 retrospective_mohn_rho 的 +0.1091 一致），不是构造错误；
+      故覆盖率主判据放 SSB，Fbar 并列但单独报告。
+      旧的 12 例探针证据 evidence/forward_feasibility/probe.json 仍保留，但只作反面记录
+      （它记录的 7 例崩解出自上述错配），不再作为本检查项的证据。
+
+  - check_id: interval_calibration_forward
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "自建正演下的区间校准：SAM 报的 95% 区间（log 尺度 y ± 2 sd，名义 0.9545）在已知真值时实际覆盖多少。这是 L2 的实质依据，不是诊断。"
+    method: "Rscript models/sam/validation/forward/om_harness.R coverage；3 个 F 水平 × 100 例 = 300 次拟合；python scripts/summarize_sam_coverage.py 汇总并按 PLAN §7 的 C1–C4 判定"
+    pass_criteria: "PLAN §7 预注册：C1 终端 SSB 覆盖率 ≥ 0.90 且二项检验（H0: p=0.9545）p ≥ 0.01；C2 终端 Fbar 同；C3 pdHess 且 conv=0 的比例 ≥ 0.95；C4 终端 SSB 的 log 比值中位数 |median| ≤ 0.10。"
+    status: fail
+    gating: true
+    evidence: "models/sam/validation/evidence/forward_harness/coverage.json"
+    notes: |
+      实测（299 例可用，1 例 pdHess=FALSE 剔除并计入 C3）：
+        C1 PASS 终端 SSB 覆盖 0.933 (n=299)，二项 p=0.0571，Wilson 下界 0.884
+        C2 FAIL 终端 Fbar 覆盖 0.906 (n=299)，二项 p=0.0003，Wilson 下界 0.869
+        C3 PASS pdHess 且 conv=0 比例 0.997
+        C4 PASS SSB log 比值中位数 −0.0064
+      分情景（SSB / Fbar）：F=0.2 为 0.960 / 0.919，F=0.5 为 0.890 / 0.870，F=0.8 为 0.950 / 0.930。
+      **缺口不是偏差，是宽度**：把「log 估计/真值的跨例标准差」当作实际误差，与平均报告 sd 相比，
+      SSB 的比值为 0.99（报告宽度诚实），Fbar 只有 0.86（F=0.5 时 0.76）——
+      终端年 Fbar 的标准误被低估约 14%–24%，而 log 比值均值是 0.000（无系统偏差）。
+      这与 SAM 自己的回顾性结果同向：Mohn's rho 的 Fbar +0.1091 远大于 SSB −0.0144。
+      采用的判据口径与 SPiCT 的 simulation_interval_calibration 相同（名义水平是否落在 Wilson 区间内），
+      结论也同型：**诊断全过 ≠ 区间诚实**（SPiCT 覆盖率 0.776–0.918，SAM 的 Fbar 0.906）。
+      对适配器的含义：SSB 的 Low/High 可以按 95% 报（覆盖 0.933，略低但在判据内），
+      **Fbar 的 Low/High 不得声称 95%**，应注明「终端年偏低，实测覆盖约 0.91」。
+      gating=true 的理由：区间能否被信赖直接决定 Low/High 能不能进管理建议；
+      这一项失败说明「报出来的 95% 不是 95%」，属于必须阻断 L2 的结论性问题，
+      而不是「某份数据集上的偏差」（后者才设 gating=false）。
+
+# L1 = 软件复现成立：官方示例可跑、数值可复现、输出可提取、诊断逐条机检，
+# 且与上游回归基准一致，回顾性、残差与正演前置门全部通过。
+# 为什么仍不写 L2：2026-11-25 把覆盖率真的跑了（300 例），结果是
+# SSB 0.933（通过预注册的 C1）、**Fbar 0.906（C2 fail，二项 p=0.0003）**，
+# 且缺口来自终端年 Fbar 的标准误被低估 14%–24%，不是偏差。
+# 按 PLAN §4.4 的规矩，C 段不过就不得升 L2：把实测覆盖率写进 known_limitations（L06）。
+# 上一轮「门没过所以不跑覆盖率」的说法已作废——门在修正五处构造错配后通过（见
+# forward_harness_feasibility），覆盖率也跑完了，现在的阻塞点是结论本身，不是流程。
+overall_status: l1_software_repro
+

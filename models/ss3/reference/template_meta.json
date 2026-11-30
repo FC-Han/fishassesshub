@@ -1,0 +1,47 @@
+{
+  "template": "ss3-user-examples/simple",
+  "source": "nmfs-ost/ss3-user-examples（官方示例，v3.30.26）",
+  "note": "本文件由实际运行 out/ss3_smoke 后从 Report.sso 与 data.ss 读出，不是手填。改模板必须重跑重读。",
+  "nages": 40,
+  "nsexes": 2,
+  "nfleets": 3,
+  "fleets": [
+    {
+      "index": 1,
+      "name": "FISHERY",
+      "type": 1
+    },
+    {
+      "index": 2,
+      "name": "SURVEY1",
+      "type": 3
+    },
+    {
+      "index": 3,
+      "name": "SURVEY2",
+      "type": 3
+    }
+  ],
+  "age_bins": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    20,
+    25
+  ],
+  "age_comp_vector_len": 34,
+  "biology_is_template_default": true,
+  "ss3_version": "3.30.26"
+}

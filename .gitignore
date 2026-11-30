@@ -1,0 +1,74 @@
+# 项目私有 R 库（体积大、可由 tools/install_r_deps.R 重建，不应入库）
+.rlib/
+
+# 外部软件与各模型官方发布包（ADMB 工具链、MFCL、cmsyPlusPlus 等，1.9 GB）
+# 由 docs/setup.md §5 与 docs/download-checklist.md 的重建步骤生成
+external/
+
+# 顶层散装的外部二进制副本（正式位置在 models/ss3/bin/ 与 external/ 下）
+/SS3/
+/casal/
+/multifan/
+
+# 运行产物：每次评估的输入/输出/日志，只进 artifacts 供排查，不入库
+runs/
+tests/artifacts/
+/out/
+/web/runs/
+/agent/runs/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# R 会话残留
+.Rhistory
+.RData
+.Ruserdata
+
+# 资料库本地缓存：官方文档全文（第三方版权，禁止入库，只能本地存在）
+library/cache/
+
+# 临时探针脚本
+.scratch/
+
+# 正演验证的中间用例（可由固定种子重建，940KB 不必入库）
+models/*/validation/forward/_gen/
+
+# 第三方源码/安装包缓存（JAGS 安装包、上游仓库克隆），不入库
+.vendor/
+
+# 验收脚本的两次独立运行目录（中间产物，正式证据在 evidence/official/）
+models/*/validation/evidence/_work*/
+
+# dbsra() 无条件把逐年生物量轨迹写进 getwd()（grout=0 也照写），
+# 单文件 2.5MB、11 个臂合计 27MB，且可由固定种子重建。
+# 只保留 diagnostics.json 里登记的行数作为「写了几行」的证据，csv 本身不入库。
+models/*/validation/evidence/**/Biotraj-dbsra.csv
+models/*/validation/evidence/**/Catchtraj-dbsra.csv
+
+# 散落的日志与绘图残留（根目录曾有 fmin.log / ss3_win.log / ss3_opt_win.log / Rplots.pdf）
+*.log
+/Rplots.pdf
+
+# 编辑器与系统
+.idea/
+.vscode/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# 个人工作目录（本仓库开发时的记忆与待办，不属于项目本身）
+.workbuddy/
+
+# 根目录散落的历史产物（正式产物在 out/ 下，这些是当时随手写的）
+/sam_forward.json
+/sporc_report.json
+/vast_report.json
+
+# 第三方教程样例（Chile hake + DLMtool 的 Rmd/xlsx），与主流程无关
+/Example_Chile_Hake.Rmd
+/Example_Chile_hake.xlsx

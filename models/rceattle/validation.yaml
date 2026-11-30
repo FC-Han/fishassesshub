@@ -1,0 +1,106 @@
+model_id: rceattle
+plan_version: "0.1.0"
+
+# 参考示例：包内 BS2017SS（白令海 Pollock / Cod / Arrowtooth flounder，
+# 1979–2017，投影到 2050）。这是 Rceattle 论文里用的示例数据。
+reference_example:
+  name: "BS2017SS（白令海三种，含摄食关系）"
+  dataset: "Rceattle::BS2017SS（包内）"
+  script: "models/rceattle/reference/run_rceattle_example.R"
+  expected:
+    - metric: objective
+      value: 10241.03
+      tolerance_abs: 1.0
+      tolerance_rel: null
+      unit: "负对数似然"
+    - metric: B0_Pollock
+      value: 10270000
+      tolerance_abs: 200000
+      tolerance_rel: null
+      unit: "生物量单位"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "4.6.1"
+  package_version: "Rceattle 5.72.1"
+  commit: ""
+  locked_at: "2026-11-30T09:45:00+08:00"
+  lockfile: >-
+    R 4.6.1 + Rceattle 5.72.1（源码编译，依赖 TMB/RcppEigen/rstan/tmbstan/posterior）。
+    安装耗时约 10–20 分钟，运行 4 秒。安装源为 GitHub grantdadams/Rceattle。
+
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: "fit_mod 能在 BS2017SS 上收敛并返回完整 quantities。"
+    method: "Rscript models/rceattle/reference/run_rceattle_example.R out/rceattle_probe"
+    pass_criteria: "退出码 0；opt$objective 有限；quantities 含 ssb/B0/F_spp/ssb_depletion"
+    status: pass
+    gating: true
+    evidence: "models/rceattle/validation/evidence/rceattle_report.json"
+    notes: >-
+      实测 3.8 秒（另一次 6 秒），目标函数 10241.03，参数 310 个，
+      quantities 有 90 个字段（ssb 为 3×72 矩阵，覆盖 1979–2050）。
+      这是本库第一个跑通的**多物种**评估模型。
+
+  - check_id: output_completeness
+    benchmark: software_repro
+    category: output_completeness
+    description: "每个物种的 B0 / 末年 SSB / 耗竭率 / F 都能取到且非空。"
+    method: "从 quantities 按物种 × 末年索引"
+    pass_criteria: "3 个物种的 5 个量全部非空"
+    status: pass
+    gating: true
+    evidence: "models/rceattle/validation/evidence/rceattle_report.json#by_species"
+    notes: >-
+      实测：Pollock B0=1.027e7、SSB(2017)=6.366e6、耗竭 0.719、F=0.1009；
+      Cod B0=6.525e5、SSB=2.396e5、耗竭 0.408、F=0.3021；
+      Arrowtooth B0=2.346e5、SSB=3.661e5、耗竭 0.836、F=0.0259。
+      量级与「白令海 Pollock 是主体、箭齿鲽几乎未开发」的常识一致，
+      但**这不是验证**——只说明没有明显的单位和索引错位。
+
+  - check_id: no_interval_reported
+    benchmark: not_applicable
+    category: output_completeness
+    description: "getsd=FALSE 时不得输出标准误或区间。"
+    method: "检查 JSON 里 by_species 只有点估计"
+    pass_criteria: "无 se/ci 字段；note 中写明无区间"
+    status: pass
+    gating: true
+    evidence: "models/rceattle/validation/evidence/rceattle_report.json#note"
+    notes: >-
+      这一条是本库的通用纪律：没算区间就不要留空的 se 字段让人误以为「有但很小」。
+      本轮 fit_control(getsd=FALSE, getJointPrecision=FALSE)，所以全程无 SE。
+
+  - check_id: steepness_not_estimated
+    benchmark: not_applicable
+    category: diagnostics
+    description: "estimateMode=0 下 steepness 是初值，不得当作估计结果。"
+    method: "读 JSON 的 steepness_estimated 标志"
+    pass_criteria: "steepness_estimated=false 且 note 中说明"
+    status: pass
+    gating: false
+    evidence: "models/rceattle/validation/evidence/rceattle_report.json#steepness_estimated"
+    notes: >-
+      实测三个物种的 steepness 都是 0.99，完全一致——这是初值未被估计的典型指纹。
+      已写进 note 与 model.yaml#L02。
+
+  - check_id: truth_recovery
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "用 Rceattle 自己的模拟模式造真值再反演。"
+    method: "未做"
+    pass_criteria: "不适用（本轮没有正演）"
+    status: pending
+    gating: false
+    evidence: "models/rceattle/model.yaml#L01"
+    notes: >-
+      没做的理由：Rceattle 的正演与估计共用同一套 TMB 模板，自证风险与 LBB 类似；
+      要做的话应当用 SS3 或 ss3sim 造年龄组成再喂进来，那是跨模型族的工作。
+
+# L1 = 官方示例跑通、产出结构完整、缺什么就不报什么。
+# 为什么不是 L2：无真值、无覆盖率、无多起点；steepness 甚至没被估计。
+# 为什么 agent_ready=false：无 adapter；且 L02/L03 两个坑（固定 steepness、
+#   多物种 M2 使 F 不可与单种模型并列）都足以让下游误读。
+overall_status: l1_software_repro

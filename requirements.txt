@@ -1,0 +1,7 @@
+# FishAssessHub 的 Python 依赖
+#
+# 只有两个：读台账/档案用 PyYAML，校验 schema 用 jsonschema。
+# 版本按本机实测的版本钉住（Python 3.13.14 / Windows x64），
+# 换机器若装不上，这两个包向上兼容的范围都很宽，可放宽到 >=。
+pyyaml==6.0.4
+jsonschema==4.26.0

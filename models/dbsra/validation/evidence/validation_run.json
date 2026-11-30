@@ -1,0 +1,223 @@
+{
+  "environment": {
+    "rscript": "D:\\R-4.6.1\\bin\\x64\\Rscript.exe",
+    "rlib": "G:\\assess\\.rlib",
+    "package": "fishmethods",
+    "package_version": "1.13.1",
+    "package_dir": "G:/assess/.rlib/fishmethods",
+    "r_version": "R version 4.6.1 (2026-06-24 ucrt)"
+  },
+  "config": {
+    "seed": 20260101,
+    "nsims": 2000,
+    "priors": {
+      "agemat": 11,
+      "btk": {
+        "dist": "beta",
+        "low": 0.01,
+        "up": 0.99,
+        "mean": 0.1,
+        "sd": 0.1,
+        "refyr": 2009
+      },
+      "fmsym": {
+        "dist": "lnorm",
+        "low": 0.1,
+        "up": 2,
+        "mean": -0.223,
+        "sd": 0.2
+      },
+      "bmsyk": {
+        "dist": "beta",
+        "low": 0.05,
+        "up": 0.95,
+        "mean": 0.4,
+        "sd": 0.05
+      },
+      "M": {
+        "dist": "lnorm",
+        "low": 0.001,
+        "up": 1,
+        "mean": -2.9,
+        "sd": 0.4
+      },
+      "k": {
+        "low": 100,
+        "up": 15000,
+        "tol": 0.01,
+        "permax": 1000
+      }
+    }
+  },
+  "reproducible": {
+    "key_quantities.json": {
+      "identical": true,
+      "size_a": 1370,
+      "size_b": 1370
+    },
+    "input_used.json": {
+      "identical": true,
+      "size_a": 2242,
+      "size_b": 2242
+    },
+    "values_all.csv": {
+      "identical": true,
+      "size_a": 483320,
+      "size_b": 483320
+    },
+    "values_accepted.csv": {
+      "identical": true,
+      "size_a": 135992,
+      "size_b": 135992
+    },
+    "estimates.csv": {
+      "identical": true,
+      "size_a": 612,
+      "size_b": 612
+    }
+  },
+  "identities": {
+    "ok": true,
+    "n": 509,
+    "checks": {
+      "Bmsy_eq_K_times_BmsyK": {
+        "max_rel_err": 6.0708337779260005e-15,
+        "worst_row": 76,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "Fmsy_eq_FmsyM_times_M": {
+        "max_rel_err": 5.44987555051764e-15,
+        "worst_row": 69,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "OFL_eq_Umsy_times_BT1": {
+        "max_rel_err": 7.086419326055553e-15,
+        "worst_row": 357,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "Brefyr_depletion_vs_BtK": {
+        "max_rel_err": 3.361614849761718e-06,
+        "worst_row": 47,
+        "tolerance": 0.01,
+        "pass": true
+      },
+      "BT1_eq_Brefyr_at_terminal": {
+        "max_rel_err": 0.0,
+        "worst_row": null,
+        "tolerance": 1e-09,
+        "pass": true
+      }
+    },
+    "umsy_vs_discounted_fmsy_max_rel": 0.059341519199614105
+  },
+  "prior_echo": {
+    "ok": true,
+    "values_compared": 26,
+    "mismatches": []
+  },
+  "side_effects": {
+    "ok": true,
+    "unexpected_files": [],
+    "biotraj_rows": 2000,
+    "expected_rows": 2000
+  },
+  "prefix_consistency": {
+    "ok": true,
+    "rows_compared": 500,
+    "max_abs_diff": 0.0,
+    "worst_field": null
+  },
+  "guards": {
+    "blocks": [],
+    "flags": []
+  },
+  "metrics": {
+    "MSY": {
+      "mean": 96.78,
+      "median": 87.838,
+      "p025": 56.9846,
+      "p975": 240.7161,
+      "min": 40.3361339206118,
+      "max": 338.830948047593
+    },
+    "Bmsy": {
+      "mean": 2709.031,
+      "median": 2321.5209,
+      "p025": 1507.1485,
+      "p975": 5750.858,
+      "min": 1331.42327557396,
+      "max": 7277.21051870284
+    },
+    "Fmsy": {
+      "mean": 0.041,
+      "median": 0.0382,
+      "p025": 0.0171,
+      "p975": 0.0757,
+      "min": 0.0104046461816539,
+      "max": 0.089037403624579
+    },
+    "Umsy": {
+      "mean": 0.039,
+      "median": 0.0365,
+      "p025": 0.0167,
+      "p975": 0.0704,
+      "min": 0.01022447290592,
+      "max": 0.0812494761157496
+    },
+    "OFL": {
+      "mean": 51.458,
+      "median": 42.3231,
+      "p025": 6.0388,
+      "p975": 154.5311,
+      "min": 2.97698402780226,
+      "max": 274.05919085168
+    },
+    "Brefyr": {
+      "mean": 1368.526,
+      "median": 1118.7844,
+      "p025": 233.5602,
+      "p975": 4250.369,
+      "min": 121.52755714941,
+      "max": 7327.03769929225
+    },
+    "K": {
+      "mean": 6899.374,
+      "median": 5973.6996,
+      "p025": 3777.8125,
+      "p975": 13882.815,
+      "min": 3599.65899042736,
+      "max": 14987.6030411039
+    },
+    "_meta": {
+      "n_sims": 2000,
+      "n_accepted": 509,
+      "accept_rate": 0.2545,
+      "refyr_index": 2009,
+      "agemat": 11,
+      "type": "dbsra",
+      "unit_catch": "MT"
+    }
+  },
+  "diagnostics": {
+    "elapsed_seconds": 25.5,
+    "warnings": [],
+    "side_effect_files": [
+      "Biotraj-dbsra.csv"
+    ],
+    "biotraj_rows": 2000,
+    "biotraj_rows_expected": 2000,
+    "runtime": [
+      "[env] R R version 4.6.1 (2026-06-24 ucrt)",
+      "[env] fishmethods 1.13.1 @ G:/assess/.rlib",
+      "[cfg] seed=20260101 nsims=2000 agemat=11 btk=beta(mean=0.1, sd=0.1, refyr=2009)"
+    ],
+    "notes": [
+      "dbsra() writes Biotraj-dbsra.csv into getwd() even when grout=0; the caller must chdir first.",
+      "Estimate columns are rounded to 3-4 decimals by the package itself; values_all.csv keeps full precision."
+    ]
+  },
+  "result": "pass"
+}

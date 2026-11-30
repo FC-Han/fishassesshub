@@ -1,0 +1,534 @@
+{
+  "generated_at": "2026-11-30T09:44:44+0800",
+  "ramlegacy_version": "0.2.0",
+  "db_version": "4.44",
+  "ram_dir": "C:\\Users\\34953\\AppData\\Local/ramlegacy/ramlegacy",
+  "ok": true,
+  "download_seconds": 5.9,
+  "load_seconds": 1.7,
+  "load_method": "DBdata.RData 回退（DBdata.RData）",
+  "load_ramlegacy_error": "Error in readRDS(rds_path) : \n  embedded nul in string: 'http://www.ices.dk/sites/pub/Publication Reports/Advice/2017/2017/spr.27.67ab\\0\\023cfb\\0\\023k.pdf'\n",
+  "n_tables": 56,
+  "tables": {
+    "tb.data": {
+      "name": "tb.data",
+      "nrow": 219,
+      "ncol": 497
+    },
+    "ssb.data": {
+      "name": "ssb.data",
+      "nrow": 147,
+      "ncol": 941
+    },
+    "tn.data": {
+      "name": "tn.data",
+      "nrow": 95,
+      "ncol": 255
+    },
+    "r.data": {
+      "name": "r.data",
+      "nrow": 147,
+      "ncol": 669
+    },
+    "tc.data": {
+      "name": "tc.data",
+      "nrow": 169,
+      "ncol": 956
+    },
+    "tl.data": {
+      "name": "tl.data",
+      "nrow": 143,
+      "ncol": 531
+    },
+    "recc.data": {
+      "name": "recc.data",
+      "nrow": 117,
+      "ncol": 21
+    },
+    "f.data": {
+      "name": "f.data",
+      "nrow": 218,
+      "ncol": 477
+    },
+    "er.data": {
+      "name": "er.data",
+      "nrow": 147,
+      "ncol": 745
+    },
+    "divtb.data": {
+      "name": "divtb.data",
+      "nrow": 218,
+      "ncol": 168
+    },
+    "divssb.data": {
+      "name": "divssb.data",
+      "nrow": 147,
+      "ncol": 284
+    },
+    "divf.data": {
+      "name": "divf.data",
+      "nrow": 218,
+      "ncol": 324
+    },
+    "diver.data": {
+      "name": "diver.data",
+      "nrow": 146,
+      "ncol": 204
+    },
+    "tbbest.data": {
+      "name": "tbbest.data",
+      "nrow": 219,
+      "ncol": 478
+    },
+    "tcbest.data": {
+      "name": "tcbest.data",
+      "nrow": 147,
+      "ncol": 921
+    },
+    "erbest.data": {
+      "name": "erbest.data",
+      "nrow": 147,
+      "ncol": 745
+    },
+    "divtb.mgt.data": {
+      "name": "divtb.mgt.data",
+      "nrow": 112,
+      "ncol": 14
+    },
+    "divssb.mgt.data": {
+      "name": "divssb.mgt.data",
+      "nrow": 120,
+      "ncol": 184
+    },
+    "divf.mgt.data": {
+      "name": "divf.mgt.data",
+      "nrow": 103,
+      "ncol": 206
+    },
+    "diver.mgt.data": {
+      "name": "diver.mgt.data",
+      "nrow": 0,
+      "ncol": 0
+    },
+    "cpair.data": {
+      "name": "cpair.data",
+      "nrow": 110,
+      "ncol": 123
+    },
+    "tac.data": {
+      "name": "tac.data",
+      "nrow": 55,
+      "ncol": 130
+    },
+    "cadv.data": {
+      "name": "cadv.data",
+      "nrow": 38,
+      "ncol": 29
+    },
+    "survb.data": {
+      "name": "survb.data",
+      "nrow": 53,
+      "ncol": 31
+    },
+    "cpue.data": {
+      "name": "cpue.data",
+      "nrow": 61,
+      "ncol": 83
+    },
+    "effort.data": {
+      "name": "effort.data",
+      "nrow": 56,
+      "ncol": 26
+    },
+    "divbpref.data": {
+      "name": "divbpref.data",
+      "nrow": 219,
+      "ncol": 442
+    },
+    "divupref.data": {
+      "name": "divupref.data",
+      "nrow": 146,
+      "ncol": 494
+    },
+    "divbpref.mgt.data": {
+      "name": "divbpref.mgt.data",
+      "nrow": 219,
+      "ncol": 442
+    },
+    "divupref.mgt.data": {
+      "name": "divupref.mgt.data",
+      "nrow": 146,
+      "ncol": 494
+    },
+    "cdivmsy.data": {
+      "name": "cdivmsy.data",
+      "nrow": 145,
+      "ncol": 282
+    },
+    "bioparams_values_views": {
+      "name": "bioparams_values_views",
+      "nrow": 628,
+      "ncol": 24
+    },
+    "bioparams_units_views": {
+      "name": "bioparams_units_views",
+      "nrow": 628,
+      "ncol": 24
+    },
+    "bioparams_ids_views": {
+      "name": "bioparams_ids_views",
+      "nrow": 628,
+      "ncol": 24
+    },
+    "bioparams_assessments_views": {
+      "name": "bioparams_assessments_views",
+      "nrow": 628,
+      "ncol": 24
+    },
+    "bioparams_sources_views": {
+      "name": "bioparams_sources_views",
+      "nrow": 628,
+      "ncol": 24
+    },
+    "bioparams_notes_views": {
+      "name": "bioparams_notes_views",
+      "nrow": 628,
+      "ncol": 24
+    },
+    "timeseries_values_views": {
+      "name": "timeseries_values_views",
+      "nrow": 54975,
+      "ncol": 34
+    },
+    "timeseries_units_views": {
+      "name": "timeseries_units_views",
+      "nrow": 1330,
+      "ncol": 33
+    },
+    "timeseries_ids_views": {
+      "name": "timeseries_ids_views",
+      "nrow": 1330,
+      "ncol": 33
+    },
+    "timeseries_assessments_views": {
+      "name": "timeseries_assessments_views",
+      "nrow": 1330,
+      "ncol": 33
+    },
+    "timeseries_notes_views": {
+      "name": "timeseries_notes_views",
+      "nrow": 1330,
+      "ncol": 33
+    },
+    "timeseries_sources_views": {
+      "name": "timeseries_sources_views",
+      "nrow": 1330,
+      "ncol": 33
+    },
+    "timeseries_years_views": {
+      "name": "timeseries_years_views",
+      "nrow": 1330,
+      "ncol": 33
+    },
+    "assessment": {
+      "name": "assessment",
+      "nrow": 2198,
+      "ncol": 18
+    },
+    "stock": {
+      "name": "stock",
+      "nrow": 1372,
+      "ncol": 9
+    },
+    "timeseries": {
+      "name": "timeseries",
+      "nrow": 951775,
+      "ncol": 6
+    },
+    "bioparams": {
+      "name": "bioparams",
+      "nrow": 16204,
+      "ncol": 7
+    },
+    "tsmetrics": {
+      "name": "tsmetrics",
+      "nrow": 407,
+      "ncol": 6
+    },
+    "biometrics": {
+      "name": "biometrics",
+      "nrow": 587,
+      "ncol": 7
+    },
+    "area": {
+      "name": "area",
+      "nrow": 821,
+      "ncol": 6
+    },
+    "assessmethod": {
+      "name": "assessmethod",
+      "nrow": null,
+      "ncol": null
+    },
+    "assessor": {
+      "name": "assessor",
+      "nrow": 107,
+      "ncol": 4
+    },
+    "management": {
+      "name": "management",
+      "nrow": 38,
+      "ncol": 3
+    },
+    "taxonomy": {
+      "name": "taxonomy",
+      "nrow": 368,
+      "ncol": 18
+    },
+    "metadata": {
+      "name": "metadata",
+      "nrow": 1330,
+      "ncol": 11
+    }
+  },
+  "n_stocks": 1372,
+  "n_timeseries_rows": 951775,
+  "demo_stock": {
+    "stockid": "PSOLEPCOAST",
+    "tsid": "SSB-MT",
+    "scientificname": "Eopsetta jordani",
+    "commonname": "Petrale sole",
+    "region": "US West Coast",
+    "n_years": 222,
+    "year_range": [1876, 2015],
+    "ssb_first": 33500,
+    "ssb_last": 10300,
+    "ssb_min": 1670,
+    "ssb_max": 33500,
+    "ssb_series": {
+      "1876": 33500,
+      "1877": 33500,
+      "1878": 33500,
+      "1879": 33500,
+      "1880": 33500,
+      "1881": 33500,
+      "1882": 33500,
+      "1883": 33400,
+      "1884": 33400,
+      "1885": 33400,
+      "1886": 33300,
+      "1887": 33300,
+      "1888": 33300,
+      "1889": 33200,
+      "1890": 33200,
+      "1891": 33100,
+      "1892": 33100,
+      "1893": 33000,
+      "1894": 32900,
+      "1895": 32900,
+      "1896": 32800,
+      "1897": 32700,
+      "1898": 32700,
+      "1899": 32600,
+      "1900": 32500,
+      "1901": 32500,
+      "1902": 32400,
+      "1903": 32300,
+      "1904": 32300,
+      "1905": 32200,
+      "1906": 32100,
+      "1907": 32000,
+      "1908": 32000,
+      "1909": 31900,
+      "1910": 31800,
+      "1911": 31800,
+      "1912": 31700,
+      "1913": 31600,
+      "1914": 31500,
+      "1915": 31500,
+      "1916": 31400,
+      "1917": 31300,
+      "1918": 31200,
+      "1919": 31100,
+      "1920": 31100,
+      "1921": 31200,
+      "1922": 31200,
+      "1923": 31100,
+      "1924": 31100,
+      "1925": 31000,
+      "1926": 30800,
+      "1927": 30800,
+      "1928": 30600,
+      "1929": 30500,
+      "1930": 30300,
+      "1930.1": 23200,
+      "1931": 30200,
+      "1931.1": 23000,
+      "1932": 30000,
+      "1932.1": 22900,
+      "1933": 29800,
+      "1933.1": 22700,
+      "1934": 29600,
+      "1934.1": 22500,
+      "1935": 29000,
+      "1935.1": 21800,
+      "1936": 28400,
+      "1936.1": 21200,
+      "1937": 28000,
+      "1937.1": 20900,
+      "1938": 27300,
+      "1938.1": 20200,
+      "1939": 26500,
+      "1939.1": 19400,
+      "1940": 25400,
+      "1940.1": 18600,
+      "1941": 24500,
+      "1941.1": 17800,
+      "1942": 23900,
+      "1942.1": 17200,
+      "1943": 22800,
+      "1943.1": 15900,
+      "1944": 21800,
+      "1944.1": 14700,
+      "1945": 21300,
+      "1945.1": 14200,
+      "1946": 21000,
+      "1946.1": 14000,
+      "1947": 19900,
+      "1947.1": 13000,
+      "1948": 19200,
+      "1948.1": 12300,
+      "1949": 17600,
+      "1949.1": 10700,
+      "1950": 16000,
+      "1950.1": 9410,
+      "1951": 14300,
+      "1951.1": 7860,
+      "1952": 13600,
+      "1952.1": 7340,
+      "1953": 13000,
+      "1953.1": 7030,
+      "1954": 12600,
+      "1954.1": 7050,
+      "1955": 11800,
+      "1955.1": 6660,
+      "1956": 11200,
+      "1956.1": 6230,
+      "1957": 10800,
+      "1957.1": 6150,
+      "1958": 10100,
+      "1958.1": 5760,
+      "1959": 9540,
+      "1959.1": 5660,
+      "1960": 9280,
+      "1960.1": 5510,
+      "1961": 8840,
+      "1961.1": 5350,
+      "1962": 8100,
+      "1962.1": 4830,
+      "1963": 7480,
+      "1963.1": 4480,
+      "1964": 6910,
+      "1964.1": 4110,
+      "1965": 6800,
+      "1965.1": 4130,
+      "1966": 6910,
+      "1966.1": 4250,
+      "1967": 6970,
+      "1967.1": 4430,
+      "1968": 6910,
+      "1968.1": 4410,
+      "1969": 7000,
+      "1969.1": 4440,
+      "1970": 7280,
+      "1970.1": 4640,
+      "1971": 7520,
+      "1971.1": 4870,
+      "1972": 7860,
+      "1972.1": 5470,
+      "1973": 7850,
+      "1973.1": 5680,
+      "1974": 7840,
+      "1974.1": 5840,
+      "1975": 7160,
+      "1975.1": 5510,
+      "1976": 6390,
+      "1976.1": 4990,
+      "1977": 5860,
+      "1977.1": 4640,
+      "1978": 5530,
+      "1978.1": 4400,
+      "1979": 4760,
+      "1979.1": 3780,
+      "1980": 4010,
+      "1980.1": 3040,
+      "1981": 3710,
+      "1981.1": 2830,
+      "1982": 3550,
+      "1982.1": 2930,
+      "1983": 3320,
+      "1983.1": 2860,
+      "1984": 3150,
+      "1984.1": 2590,
+      "1985": 3190,
+      "1985.1": 2560,
+      "1986": 3220,
+      "1986.1": 2620,
+      "1987": 3050,
+      "1987.1": 2610,
+      "1988": 2670,
+      "1988.1": 2290,
+      "1989": 2480,
+      "1989.1": 2240,
+      "1990": 2340,
+      "1990.1": 2270,
+      "1991": 2190,
+      "1991.1": 2200,
+      "1992": 1800,
+      "1992.1": 1830,
+      "1993": 1670,
+      "1993.1": 1670,
+      "1994": 1820,
+      "1994.1": 1730,
+      "1995": 2280,
+      "1995.1": 2030,
+      "1996": 2690,
+      "1996.1": 2320,
+      "1997": 2790,
+      "1997.1": 2340,
+      "1998": 2680,
+      "1998.1": 2190,
+      "1999": 2760,
+      "1999.1": 2290,
+      "2000": 2970,
+      "2000.1": 2560,
+      "2001": 3010,
+      "2001.1": 2750,
+      "2002": 3060,
+      "2002.1": 2930,
+      "2003": 3320,
+      "2003.1": 3400,
+      "2004": 3960,
+      "2004.1": 4290,
+      "2005": 4350,
+      "2005.1": 4880,
+      "2006": 4130,
+      "2006.1": 4750,
+      "2007": 4050,
+      "2007.1": 4700,
+      "2008": 3740,
+      "2008.1": 4370,
+      "2009": 3550,
+      "2009.1": 4120,
+      "2010": 3390,
+      "2010.1": 3860,
+      "2011": 4310,
+      "2011.1": 4720,
+      "2012": 5830,
+      "2013": 7710,
+      "2014": 9300,
+      "2015": 10300
+    }
+  },
+  "note": "RAM 是评估结果汇编：有逐年 SSB/F/捕捞量与参考点，没有原始输入与可执行工程。 所以它只能支撑「结论层」的比较（例如把本库算出的 B/Bmsy 与已发表评估并列）， 不能用来复现别人的评估，也不能当作真值来源——别人的评估本身也有误差。"
+}

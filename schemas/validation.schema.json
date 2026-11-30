@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fishassesshub.local/schemas/validation.schema.json",
+  "title": "FishAssessHub Model Validation Record",
+  "description": "单个模型的验证记录：固定版本的参考示例、锁定的运行环境、逐项检查结果。三层 benchmark 明确分开，因为「软件能跑」「参数估得准」「真实评估能复现」是三件不同的事。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "model_id",
+    "plan_version",
+    "reference_example",
+    "environment",
+    "checks",
+    "overall_status"
+  ],
+  "properties": {
+    "model_id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "plan_version": { "type": "string", "minLength": 1 },
+    "reference_example": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["name", "dataset", "script", "expected"],
+      "properties": {
+        "name": { "type": "string" },
+        "dataset": {
+          "type": "string",
+          "description": "示例数据来源。必须是官方发布的，不接受自造数据。"
+        },
+        "script": { "type": "string", "description": "复现脚本相对路径。" },
+        "expected": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["metric", "value", "tolerance_abs", "tolerance_rel", "unit"],
+            "properties": {
+              "metric": { "type": "string" },
+              "value": { "type": "number" },
+              "tolerance_abs": { "type": ["number", "null"] },
+              "tolerance_rel": { "type": ["number", "null"] },
+              "unit": { "type": ["string", "null"] }
+            },
+            "oneOf": [
+              {
+                "properties": { "tolerance_abs": { "type": "number" } },
+                "required": ["tolerance_abs"]
+              },
+              {
+                "properties": { "tolerance_rel": { "type": "number" } },
+                "required": ["tolerance_rel"]
+              }
+            ]
+          }
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["os", "r_version", "package_version", "commit", "locked_at", "lockfile"],
+      "properties": {
+        "os": { "type": ["string", "null"] },
+        "r_version": { "type": ["string", "null"] },
+        "package_version": { "type": ["string", "null"] },
+        "commit": { "type": ["string", "null"] },
+        "locked_at": { "type": ["string", "null"], "format": "date-time" },
+        "lockfile": {
+          "type": ["string", "null"],
+          "description": "环境锁定文件路径（renv.lock / sessionInfo 转储 / Dockerfile）。复现性检查依赖它。"
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["check_id", "benchmark", "category", "description", "method", "pass_criteria", "status", "gating", "evidence"],
+        "properties": {
+          "check_id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "benchmark": {
+            "type": "string",
+            "enum": ["software_repro", "simulated_truth", "real_assessment", "not_applicable"],
+            "description": "software_repro=复现官方示例；simulated_truth=已知真值的模拟种群；real_assessment=真实评估工程复现。"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "official_example",
+              "input_validation",
+              "output_completeness",
+              "diagnostics",
+              "reproducibility",
+              "error_handling",
+              "statistical_validation"
+            ]
+          },
+          "description": { "type": "string" },
+          "method": { "type": "string", "description": "怎么执行这项检查，命令或函数调用。" },
+          "pass_criteria": { "type": "string", "description": "可判定的通过条件，禁止写「结果合理」这类无法机检的表述。" },
+          "status": { "type": "string", "enum": ["pending", "pass", "fail", "blocked"] },
+          "gating": {
+            "type": "boolean",
+            "description": "true=该项失败即说明适配器或流程有问题，阻断成熟度评级。false=该项描述的是被验证数据集或模型本身的性质（如回顾性偏差、参考点不确定性），失败必须如实报告，但不阻断流程评级。标 false 必须在 notes 里写明为什么这不是流程缺陷——这条由 Schema 强制。"
+          },
+          "notes": {
+            "type": "string",
+            "description": "对该项结论的解释、稳定性复核或局限说明。fail 时用来区分「适配器缺陷」与「模型本身的性质」。"
+          },
+          "evidence": {
+            "type": ["string", "null"],
+            "description": "证据路径（日志、产物文件、断言输出）。pass 必须有证据。"
+          }
+        }
+      }
+    },
+    "overall_status": {
+      "type": "string",
+      "enum": ["not_tested", "l1_software_repro", "l2_statistical_validated", "blocked", "failed"]
+    }
+  },
+  "allOf": [
+    {
+      "description": "纪律一：任何标记 pass 的检查必须留下证据文件，杜绝「我跑过了」。",
+      "if": {
+        "properties": { "checks": { "type": "array", "minItems": 1 } },
+        "required": ["checks"]
+      },
+      "then": {
+        "properties": {
+          "checks": {
+            "items": {
+              "if": {
+                "properties": { "status": { "const": "pass" } },
+                "required": ["status"]
+              },
+              "then": {
+                "properties": { "evidence": { "type": "string", "minLength": 1 } },
+                "required": ["evidence"]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "纪律二：把某项标为 gating=false 等于声明「这不是流程缺陷」，必须写明理由；不许用它给失败项开后门。",
+      "if": {
+        "properties": {
+          "checks": { "type": "array", "contains": { "type": "object", "properties": { "gating": { "const": false } }, "required": ["gating"] } }
+        },
+        "required": ["checks"]
+      },
+      "then": {
+        "properties": {
+          "checks": {
+            "items": {
+              "if": {
+                "properties": { "gating": { "const": false } },
+                "required": ["gating"]
+              },
+              "then": {
+                "properties": { "notes": { "type": "string", "minLength": 40 } },
+                "required": ["notes"]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "纪律三：声明 L2，则所有 gating 检查必须 pass，且不允许任何 pending/blocked 项——没做过的检查不能靠「非 gating」绕过。非 gating 项允许 fail，因为数据集本身的偏差不构成流程缺陷。",
+      "if": {
+        "properties": { "overall_status": { "const": "l2_statistical_validated" } },
+        "required": ["overall_status"]
+      },
+      "then": {
+        "properties": {
+          "checks": {
+            "items": { "properties": { "status": { "enum": ["pass", "fail"] } } },
+            "not": {
+              "contains": {
+                "type": "object",
+                "properties": {
+                  "gating": { "const": true },
+                  "status": { "not": { "const": "pass" } }
+                },
+                "required": ["gating", "status"]
+              }
+            }
+          },
+          "environment": {
+            "properties": {
+              "r_version": { "type": "string" },
+              "commit": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "纪律四：声明 L1/L2 必须有可复现的参考示例，否则「复现」二字无对象。",
+      "if": {
+        "properties": {
+          "overall_status": { "enum": ["l1_software_repro", "l2_statistical_validated"] }
+        },
+        "required": ["overall_status"]
+      },
+      "then": {
+        "properties": { "reference_example": { "type": "object" } }
+      }
+    }
+  ]
+}

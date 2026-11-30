@@ -1,0 +1,229 @@
+{
+  "gate": {
+    "coverage": 0.85,
+    "abs_bias": 0.2
+  },
+  "preferred_sdf": {
+    "FLAT": "tiny",
+    "F_HI": "tiny",
+    "F_CRASH": "tiny",
+    "RAMP": "free",
+    "PULSE": "free"
+  },
+  "note": "判定只用「sdf 设定与 F 的历史相符」的那一批：F 恒定情景钉 sdf（真值 0），F 剧变情景放开 sdf。错配的那批只作对照，标 misconfigured——它不是模型的成绩，是估计设定的错误。q 自由臂（free）只作对照：尺度退化会把区间撑宽，覆盖率接近 1 不构成校准证据（PLAN §9.3）。",
+  "scenarios": {
+    "FLAT": {
+      "fixed_sdftiny": {
+        "n": 100,
+        "n_hess_ok": 100,
+        "n_excluded_nonpdhess": 0,
+        "n_interval_B": 100,
+        "n_interval_F": 100,
+        "n_no_interval": 0,
+        "hess_cond_contradiction": 0,
+        "B_coverage": 0.87,
+        "B_wilson": [
+          0.7901964855992357,
+          0.9224283257275948
+        ],
+        "F_coverage": 0.92,
+        "F_wilson": [
+          0.8500189229905127,
+          0.9589065385156194
+        ],
+        "B_bias_median": 0.016400790245782892,
+        "F_bias_median": -0.025021874142091616,
+        "B_width_median": 0.36647912477953004,
+        "F_width_median": 0.40998767955604953,
+        "conv_nonzero": 62,
+        "pdHess_true": 100,
+        "cov_cond_max": 59.2472687925579,
+        "cov_cond_median": 24.6400191686236,
+        "source": "coverage_fixed.csv",
+        "sdf": "tiny",
+        "role": "gating",
+        "pass_coverage": true,
+        "pass_bias": true,
+        "pass": true
+      },
+      "fixed_sdffree": {
+        "n": 100,
+        "n_hess_ok": 72,
+        "n_excluded_nonpdhess": 28,
+        "n_interval_B": 72,
+        "n_interval_F": 72,
+        "n_no_interval": 28,
+        "hess_cond_contradiction": 0,
+        "B_coverage": 0.875,
+        "B_wilson": [
+          0.7791894627583916,
+          0.9328221577942649
+        ],
+        "F_coverage": 0.9027777777777778,
+        "F_wilson": [
+          0.8126495420487314,
+          0.9521036800263443
+        ],
+        "B_bias_median": 0.01641624034585809,
+        "F_bias_median": -0.03234637319959166,
+        "B_width_median": 0.36178850763086,
+        "F_width_median": 0.4052397253604165,
+        "conv_nonzero": 69,
+        "pdHess_true": 72,
+        "cov_cond_max": 204403.938286707,
+        "cov_cond_median": 3950.5582705975703,
+        "source": "merged:coverage_fixed_sdffree_part1of4.csv+coverage_fixed_sdffree_part2of4.csv+coverage_fixed_sdffree_part3of4.csv+coverage_fixed_sdffree_part4of4.csv",
+        "sdf": "free",
+        "role": "descriptive"
+      }
+    },
+    "RAMP": {
+      "fixed_sdftiny": {
+        "n": 100,
+        "n_hess_ok": 100,
+        "n_excluded_nonpdhess": 0,
+        "n_interval_B": 100,
+        "n_interval_F": 100,
+        "n_no_interval": 0,
+        "hess_cond_contradiction": 0,
+        "B_coverage": 0.0,
+        "B_wilson": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "F_coverage": 0.0,
+        "F_wilson": [
+          3.469446951953614e-18,
+          0.03699349820698568
+        ],
+        "B_bias_median": 0.8227318297077688,
+        "F_bias_median": -0.5853198593993143,
+        "B_width_median": 0.23036309528114995,
+        "F_width_median": 0.19722406625272598,
+        "conv_nonzero": 89,
+        "pdHess_true": 100,
+        "cov_cond_max": 33.2380892121327,
+        "cov_cond_median": 17.35734890735865,
+        "source": "coverage_fixed.csv",
+        "sdf": "tiny",
+        "role": "descriptive"
+      },
+      "fixed_sdffree": {
+        "n": 100,
+        "n_hess_ok": 100,
+        "n_excluded_nonpdhess": 0,
+        "n_interval_B": 100,
+        "n_interval_F": 100,
+        "n_no_interval": 0,
+        "hess_cond_contradiction": 0,
+        "B_coverage": 0.98,
+        "B_wilson": [
+          0.929988209271456,
+          0.9944980324498376
+        ],
+        "F_coverage": 0.98,
+        "F_wilson": [
+          0.929988209271456,
+          0.9944980324498376
+        ],
+        "B_bias_median": -0.012959357187776188,
+        "F_bias_median": 0.01150344442878437,
+        "B_width_median": 0.288842378359094,
+        "F_width_median": 0.872832227692905,
+        "conv_nonzero": 31,
+        "pdHess_true": 100,
+        "cov_cond_max": 8391.01288968236,
+        "cov_cond_median": 2986.56738453963,
+        "source": "coverage_fixed_sdffree.csv",
+        "sdf": "free",
+        "role": "gating",
+        "pass_coverage": true,
+        "pass_bias": true,
+        "pass": true
+      }
+    },
+    "PULSE": {
+      "fixed_sdffree": {
+        "n": 100,
+        "n_hess_ok": 83,
+        "n_excluded_nonpdhess": 17,
+        "n_interval_B": 83,
+        "n_interval_F": 83,
+        "n_no_interval": 17,
+        "hess_cond_contradiction": 0,
+        "B_coverage": 0.9759036144578314,
+        "B_wilson": [
+          0.916336907565837,
+          0.9933668338592725
+        ],
+        "F_coverage": 1.0,
+        "F_wilson": [
+          0.9557646903580262,
+          1.0
+        ],
+        "B_bias_median": -0.002824344873228468,
+        "F_bias_median": -0.004181326996759993,
+        "B_width_median": 0.42973642929076694,
+        "F_width_median": 1.7092723142013977,
+        "conv_nonzero": 62,
+        "pdHess_true": 83,
+        "cov_cond_max": 3696.47617544966,
+        "cov_cond_median": 1469.54001491484,
+        "source": "coverage_fixed_sdffree.csv",
+        "sdf": "free",
+        "role": "gating",
+        "pass_coverage": true,
+        "pass_bias": true,
+        "pass": true
+      }
+    },
+    "F_HI": {
+      "fixed_sdftiny": {
+        "n": 100,
+        "n_hess_ok": 100,
+        "n_excluded_nonpdhess": 0,
+        "n_interval_B": 100,
+        "n_interval_F": 100,
+        "n_no_interval": 0,
+        "hess_cond_contradiction": 0,
+        "B_coverage": 0.96,
+        "B_wilson": [
+          0.9016292856411208,
+          0.9843366960084523
+        ],
+        "F_coverage": 0.96,
+        "F_wilson": [
+          0.9016292856411208,
+          0.9843366960084523
+        ],
+        "B_bias_median": 0.0010674606837159928,
+        "F_bias_median": 0.002808233696021456,
+        "B_width_median": 0.135532660043367,
+        "F_width_median": 0.20378191903850995,
+        "conv_nonzero": 79,
+        "pdHess_true": 100,
+        "cov_cond_max": 55.1660936273214,
+        "cov_cond_median": 35.5162190550876,
+        "source": "coverage_fixed.csv",
+        "sdf": "tiny",
+        "role": "gating",
+        "pass_coverage": true,
+        "pass_bias": true,
+        "pass": true
+      }
+    }
+  },
+  "plan4_verdicts": {
+    "FLAT": true,
+    "RAMP": true,
+    "PULSE": true
+  },
+  "in_class_verdicts": {
+    "FLAT": true,
+    "F_HI": true
+  },
+  "plan4_pass": true,
+  "in_class_pass": true,
+  "strength_note": "RAMP/PULSE 的通过来自 F 区间被放宽，判断依据是**报告量的区间宽度**而不是条件数：F/Fmsy 宽度中位 RAMP 0.873、PULSE 1.709，是 F_HI（0.204）的 4.3 / 8.4 倍；B/Bmsy 宽度 0.289 / 0.430 对 F_HI 的 0.136。把这几个数与 FLAT 的 0.870 并列会误导，所以 in_class 组（FLAT + F_HI）才是「区间宽度本身是否诚实」的证据，RAMP/PULSE 只说明「放开平滑度后模型能跟上趋势」。**条件数不能当宽度证据**：FLAT 放开 sdf 后 cov_cond 中位从 24.6 涨到 3950、最大 2e5，而 B/F 宽度几乎不变（0.366→0.362、0.410→0.405）——条件数反映的是非报告方向上的退化（FLAT 还因此有 28/100 例 Hessian 非正定），不是边缘区间变宽。",
+  "F_HI_note": "F_HI 与 F_CRASH 是 2026-11-23 追加的高 F 情景（试跑发现 FLAT 的 B 几乎不动，覆盖率检验没有区分度），不属于预注册的三情景，单独报告不并入主判定。"
+}

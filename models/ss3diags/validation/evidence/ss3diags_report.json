@@ -1,0 +1,89 @@
+{
+  "generated_at": "2026-11-30T09:42:52+0800",
+  "ss3diags_version": "2.2.2",
+  "r4ss_version": "1.56.0",
+  "ss3_dir": "G:\\assess\\out\\ss3sim_truth5\\s1129160833\\1\\em",
+  "checks": {
+    "runs_test": {
+      "id": "SSrunstest_cpue",
+      "ok": true,
+      "seconds": 0.01,
+      "error": {},
+      "table": [
+        {
+          "Index": "Survey",
+          "runs.p": 0.05,
+          "test": "Passed",
+          "sigma3.lo": -0.37162505135,
+          "sigma3.hi": 0.37162505135,
+          "type": "cpue"
+        }
+      ],
+      "summary": {
+        "n_index": 1,
+        "n_passed": 1
+      }
+    },
+    "rmse_cpue": {
+      "id": "SSrmse_cpue",
+      "ok": true,
+      "seconds": 0.02,
+      "error": {},
+      "table": [
+        {
+          "Fleet": "Survey",
+          "RMSE.perc": 13.1,
+          "Nobs": 75
+        },
+        {
+          "Fleet": "Combined",
+          "RMSE.perc": 13.1,
+          "Nobs": 75
+        }
+      ],
+      "summary": {
+        "max_rmse_perc": 13.1,
+        "n_obs": 150
+      }
+    },
+    "rmse_len": {
+      "id": "SSrmse_len",
+      "ok": true,
+      "seconds": 0.09,
+      "error": {},
+      "table": [
+        {
+          "Fleet": "Fishery",
+          "RMSE.perc": 4.7,
+          "Nobs": 75
+        },
+        {
+          "Fleet": "Survey",
+          "RMSE.perc": 3.9,
+          "Nobs": 20
+        },
+        {
+          "Fleet": "Combined",
+          "RMSE.perc": 4.5,
+          "Nobs": 95
+        }
+      ],
+      "summary": {
+        "max_rmse_perc": 4.7,
+        "n_obs": 190
+      }
+    },
+    "settings_bratio_f": {
+      "id": "SSsettingsBratioF",
+      "ok": false,
+      "seconds": 0,
+      "error": "Error in strsplit(ss3rep[[\"F_report_basis\"]], \";\") : \n  non-character argument\n"
+    },
+    "hindcast_bias": {
+      "id": "SShcbias",
+      "ok": false,
+      "skipped": true,
+      "reason": "需要回顾性剥离目录（retro peels）。 先用 r4ss::SS_doRetro() 跑 5 次剥离，每次约 2.4 分钟；本轮未做。"
+    }
+  }
+}

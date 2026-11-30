@@ -1,0 +1,98 @@
+model_id: gadget3
+name: "Gadget3"
+name_zh: "Gadget3 框架（R 定义 + TMB）"
+role: assessment_model
+family: age_structured_integrated
+engine: "R 定义 + TMB/C++ 编译"
+batch: 3
+source_status: verified
+license_status: clear
+documentation_status: in_progress
+# blocked 而不是 not_tested：已经试过、也确实跑起来了，卡点不在环境，
+# 而在「把参数填对 + 把 report 取出来」这两步。
+execution_status: blocked
+validation_status: not_tested
+agent_ready: false
+
+sources:
+  repo: "https://github.com/gadget-framework/gadget3"
+  docs: "https://gadget-framework.github.io/gadget3/"
+  website: "https://gadget-framework.github.io/gadget-course/"
+  license_evidence: "library/licenses.yaml#gadget3"
+
+version_pin:
+  package_version: "1.1-0"
+  commit: null
+  accessed_on: "2026-11-28"
+
+implements_model: "Gadget 框架（模型由使用者用 R 的 action 列表定义）"
+contains_methods:
+  - "g3_to_r（纯 R 模型）"
+  - "g3_to_tmb（TMB 编译）"
+  - "g3a_* action 组合：时间、生长、成熟、自然死亡、初始条件、补充、年龄推进"
+
+data_requirements:
+  required:
+    - "模型结构本身（没有默认结构，必须自己用 action 拼出来）"
+    - "每个参数的初值与边界（parameter_template 生成后逐个赋值）"
+    - "观测与似然组件（需显式挂 g3l_* 与 g3a_* 观测动作）"
+  optional:
+    - "多区域、多物种、迁移动作"
+    - "体长/年龄组成观测"
+
+applicability_rules:
+  - rule_id: R01
+    severity: block
+    statement: >-
+      gadget3 是框架，不是模型。没有「跑 gadget3」这回事——必须先定下时间步长、生长方程、
+      成熟、自然死亡、补充、选择性与观测，才存在一个可估的对象。因此它不适用于
+      「给我一份渔获和指数，出个数」这类需求。
+    machine_check: "无——这是概念性约束，不是数据检查"
+  - rule_id: R02
+    severity: warn
+    statement: >-
+      参数名必须与 parameter_template 的行名逐字对齐（如 init.scalar、init.age、rec.scalar）。
+      拼错不会报错，只会让该参数保持在模板默认值上，表现为「hist_* 全 0」这类静默错误。
+    machine_check: "无（本包未实现）"
+
+failure_modes:
+  - code: "E_G3_SILENT_ZERO"
+    symptom: >-
+      g3_to_r() 成功、优化跑完、nll 是有限值，但 hist_* 数组全为 0。
+    action: >-
+      参数名没和 parameter_template 对上，模型一直在用默认（通常为 0）的初始丰度。
+      本机实测就是这个卡点。修法是对着 parameter_template 的行名逐项赋值，
+      并先跑一个「只含初始条件 + 自然死亡、无渔业」的最小模型，确认 hist_* 非零，
+      再去加补充与观测。
+  - code: "E_G3_REPORT_MISSING"
+    symptom: "g3a_report_detail 加了但返回值里没有对应输出"
+    action: >-
+      g3a_report_detail(actions) 需要传入**完整的** action 列表，且要在列表构造完之后再加，
+      不能在同一次 list() 里占位。本机第一次尝试就是在同一个 list() 里写了占位，
+      生成的模型里没有这个动作。
+
+known_limitations:
+  - limitation_id: L01
+    statement: >-
+      本包**未跑通**：模型编译成功、优化也跑完，但 hist_* 全为 0，说明初始条件与补充的
+      参数命名没和 parameter_template 对上。这个失败是静默的——不报错、nll 有限，
+      只有去看 hist_* 才发现模型里根本没有生物量。正因为静默，它比崩溃更危险：
+      若不检查 hist_*，会得到一份「跑完了、数字是 0」的产物。
+    affects: ["applicability_to_real_stocks", "agent_readiness", "validation_ceiling"]
+    evidence: "registry/models.yaml#gadget3（notes 记录了完整探测过程）"
+  - limitation_id: L02
+    statement: >-
+      gadget3 是**框架**，没有「一个模型」可供比较。它不会给出 B/Bmsy 或 MSY——
+      那些量取决于使用者拼出来的结构。因此把它与其他评估模型并列比较「谁估得准」
+      在方法上不成立：比较的对象还没被定义。这条限制不是没做到，是类别不同。
+    affects: ["selection_fitness", "reference_points", "stock_status_advice"]
+    evidence: "registry/models.yaml#gadget3"
+
+notes: >-
+  Gadget 的下一代重构（Lentin et al. 2025），面向 ICES 场景。与 gadget2 并存，选型必须锁定版本。
+  2026-11-28 实测：CRAN 二进制装上（1.1-0，依赖 TMB/RcppEigen 已在私有库），
+  能用 g3a_time + g3a_growmature + g3a_naturalmortality + g3a_initialconditions_normalcv
+  + g3a_renewal_normalcv + g3a_age 组出单种群模型，g3_to_r() 成功生成 R 函数，
+  用 parameter_template 跑出 nll 与 hist_* 数组（attr 里带 length×area×age×time 四维）。
+  卡点：hist_* 全为 0。结论：接它等于替调用方决定整个模型结构，不记为跑通。
+  探测脚本：models/gadget3/reference/probe_min.R。

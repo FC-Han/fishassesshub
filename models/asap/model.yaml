@@ -1,0 +1,77 @@
+model_id: asap
+name: "ASAP (Age Structured Assessment Program)"
+name_zh: "ASAP 年龄结构资源评估程序"
+role: assessment_model
+family: age_structured_integrated
+engine: "ADMB（NOAA 预编译二进制 ASAP3.exe）"
+batch: 2
+source_status: verified
+license_status: clear
+documentation_status: complete
+execution_status: runs_example
+validation_status: l1_software_repro
+agent_ready: false
+
+sources:
+  repo: "https://github.com/nmfs-ost/fit-binaries"          # ASAPV30.zip
+  docs: "https://nmfs-ost.github.io/noaa-fit/ASAP"
+  website: "https://nmfs-ost.github.io/noaa-fit/"
+  license_evidence: "library/licenses.yaml#asap"
+
+version_pin:
+  package_version: "ASAP 3.0（exe 自报）；发布包 ASAPV30.zip = 3.0.16"
+  commit: "file-sha256:a743acf368ae1415a1f6ec472f835b745da85181bdcb59eb74f8df10421e9d26"
+  accessed_on: "2026-11-30"
+
+implements_model: >-
+  ASAP（Legault & Restrepo）：前向计算的年龄结构整合模型，把 F 分解为年 × 年龄
+  的可分离形式，用渔获、渔获年龄组成与丰度指数估计种群规模。可显式处理丢弃、
+  按船队分别计算、让选择性随时间平滑变化或分块，也允许 q 随时间平滑。
+  维度（年龄数、年数、船队数、指数数）全部由输入定义，不受硬编码限制。
+
+contains_methods:
+  - "ASAP 3.0 前向年龄结构模型"
+  - "ADMB 的 delta 方法标准误（asap3.std）"
+
+data_requirements:
+  required:
+    - "asap3.dat：ASAP 自有格式（非 CSV），含渔获、渔获年龄组成、丰度指数及其年龄组成"
+  optional:
+    - "聚合单位的换算系数、月份偏移、选择性先验"
+
+applicability_rules:
+  - rule_id: R01
+    severity: block
+    statement: "输入文件名必须恰好是 asap3.dat，且必须与可执行文件同目录。"
+    machine_check: "报错文本为 'Error trying to open data input file ...\\asap3.dat'"
+  - rule_id: R02
+    severity: block
+    statement: >-
+      ASAP 只吃它自己的 dat 格式，不接受 CSV。要把渔获序列/丰度指数转成可跑的
+      评估，得先构造完整的年龄结构输入（年龄数、船队、选择性块），
+      这不是「换个文件格式」而是一次建模决策，本库不做自动转换。
+    machine_check: "data_input 为空 + repro_only=true"
+  - rule_id: R03
+    severity: warn
+    statement: "asap3.rep 的 Biomass Time Series 段是 SSB 的唯一来源；.std 里没有 SSB 的标准误，别把参数 SE 当成存量 SE。"
+    machine_check: "asap3.rep 中存在 'Biomass Time Series' 段且首列为年份；.std 中不存在与 SSB 同名的行"
+
+failure_modes:
+  - code: "E_ASAP_DAT_NOT_FOUND"
+    symptom: "Start time 打印后立刻 'Error trying to open data input file'"
+    action: >-
+      exe 用的是**自身所在目录**而不是进程 cwd 去找 asap3.dat。把 exe 拷进
+      run_dir 再跑即可（本库包装器已经这么做）。
+  - code: "E_ASAP_HESSIAN_INCOMPLETE"
+    symptom: "asap3.cor 为空或缺失，asap3.std 未生成"
+    action: >-
+      Hessian 没走完意味着标准误不可用、参数相关性未知。此时 .rep 里的点估计
+      仍然写出来了（ADMB 会把最后一次迭代值写进报告），**但那不是收敛解**。
+      本库把它当作「不可用」处理，不展示结论量。
+
+notes: >-
+  NOAA Fisheries Toolbox 的老牌模型，东北渔业中心（NEFSC）与东南中心（SEFSC）
+  都用它做过正式评估（黄尾鲽、大西洋鳕、红点石斑、太平洋沙丁鱼等）。
+  与 SS3 同族但更轻：没有 SS3 那套 growth/selectivity 的复杂块结构。
+  本库跑的是 NOAA 发布的预编译二进制（ASAPV30.zip → innoextract 解包），
+  不依赖 ADMB 编译器 —— 与 SS3 用预编译 exe 同一个思路。

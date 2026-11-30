@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模型评估对话记录 · 2026-11-30 15:03</title>
+<style>
+:root{
+  --bg:#f7f8fa; --card:#fff; --ink:#1a1d21; --muted:#6b7280; --line:#e5e7eb;
+  --accent:#1f6feb; --ok:#0f7b3f; --warn:#9a6700; --bad:#b42318; --code:#f3f4f6;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.7 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:32px 20px 64px}
+header{margin-bottom:24px}
+h1{font-size:22px;margin:0 0 6px;letter-spacing:-.2px}
+.sub{color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:18px 20px;margin:14px 0}
+.card h2{font-size:14px;margin:0 0 12px;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--muted);font-weight:600}
+dl{margin:0;display:grid;grid-template-columns:130px 1fr;gap:6px 14px}
+dt{color:var(--muted);font-size:13px}
+dd{margin:0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+td.num{font-variant-numeric:tabular-nums;font-weight:600}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;
+  border:1px solid var(--line);color:var(--muted)}
+.tag.ok{color:var(--ok);border-color:#bfe3cd;background:#f2fbf5}
+.tag.warn{color:var(--warn);border-color:#f0dca8;background:#fdf8ea}
+.tag.bad{color:var(--bad);border-color:#f5c2bd;background:#fdf3f2}
+.notice{border-left:3px solid var(--accent);background:#f2f6fd;padding:10px 14px;
+  border-radius:0 8px 8px 0;font-size:14px;margin:12px 0}
+.notice.warn{border-color:#d4a72c;background:#fdf8ea}
+.notice b{display:block;margin-bottom:4px}
+ul{margin:6px 0;padding-left:20px}
+li{margin:3px 0}
+pre{background:var(--code);padding:12px;border-radius:8px;overflow:auto;font-size:12px;
+  line-height:1.5;max-height:360px}
+details summary{cursor:pointer;color:var(--accent);font-size:13px;margin:8px 0}
+.answer{white-space:pre-wrap;font-size:15px;line-height:1.75}
+footer{color:var(--muted);font-size:12px;margin-top:32px;border-top:1px solid var(--line);
+  padding-top:14px}
+</style></head>
+<body><div class="wrap">
+<header>
+  <h1>模型评估对话记录</h1>
+  <div class="sub">2026-11-30 15:03:16　·　FishAssessHub</div>
+</header>
+
+<div class="card"><h2>你问的</h2>
+  <div class="answer">跑一下 rceattle</div>
+</div>
+
+<div class="card"><h2>答复</h2>
+  <div class="answer">rceattle 跑通了（5.1 秒）。
+注意：这是**包内示例数据**上的结果，不是你数据的评估。它证明的是工程链路通，不是任何真实资源的状况。
+
+它产出的量（示例数据）：
+  · meta.dataset: BS2017SS（白令海 Pollock / Cod / Arrowtooth flounder 三种）
+  · meta.nspp: 3
+  · meta.styr: 1979
+  · meta.endyr: 2017
+  · meta.projyr: 2050
+  · ok: True</div>
+</div>
+
+<div class="card"><h2>数据体检</h2><dl><dt>检查结果</dt><dd><span class="tag bad">未通过</span>　本轮不需要数据</dd></dl></div>
+<div class="card"><h2>选型依据</h2><dl><dt>选中</dt><dd><b>rceattle</b>　CEATTLE (Rceattle)</dd><dt>为什么</dt><dd>按用户点名运行（不是选型结果）</dd></dl></div>
+<div class="card"><h2>结果 · rceattle · <span class="tag warn">软件复现</span> · 5.1s</h2><div class="notice warn"><b>这不是对你数据的评估</b>这些量来自模型包内自带的示例数据集，只能说明本库跑得通这个模型，不能说明任何真实资源的状态。</div><table><thead><tr><th>量</th><th>值</th><th>区间</th><th>单位</th></tr></thead><tbody><tr><td>meta.dataset</td><td class='num'>BS2017SS（白令海 Pollock / Cod / Arrowtooth flounder 三种）</td><td class='sub'></td><td class='sub'></td></tr><tr><td>meta.nspp</td><td class='num'>3</td><td class='sub'></td><td class='sub'></td></tr><tr><td>meta.styr</td><td class='num'>1,979</td><td class='sub'></td><td class='sub'></td></tr><tr><td>meta.endyr</td><td class='num'>2,017</td><td class='sub'></td><td class='sub'></td></tr><tr><td>meta.projyr</td><td class='num'>2,050</td><td class='sub'></td><td class='sub'></td></tr><tr><td>ok</td><td class='num'>是</td><td class='sub'></td><td class='sub'></td></tr><tr><td>seconds</td><td class='num'>3.8</td><td class='sub'></td><td class='sub'></td></tr><tr><td>convergence.n_par</td><td class='num'>0</td><td class='sub'></td><td class='sub'></td></tr><tr><td>objective</td><td class='num'>10,241</td><td class='sub'></td><td class='sub'></td></tr><tr><td>n_par</td><td class='num'>310.0</td><td class='sub'></td><td class='sub'></td></tr><tr><td>steepness_estimated</td><td class='num'>否</td><td class='sub'></td><td class='sub'></td></tr><tr><td>truth_available</td><td class='num'>否</td><td class='sub'></td><td class='sub'></td></tr></tbody></table><details><summary>模型原始报告（未加工）</summary><pre>{
+  &quot;generated_at&quot;: &quot;2026-11-30T15:03:16+0800&quot;,
+  &quot;rceattle_version&quot;: &quot;5.72.1&quot;,
+  &quot;meta&quot;: {
+    &quot;dataset&quot;: &quot;BS2017SS（白令海 Pollock / Cod / Arrowtooth flounder 三种）&quot;,
+    &quot;nspp&quot;: 3,
+    &quot;spnames&quot;: [
+      &quot;Pollock&quot;,
+      &quot;Cod&quot;,
+      &quot;Arrowtooth flounder&quot;
+    ],
+    &quot;styr&quot;: 1979,
+    &quot;endyr&quot;: 2017,
+    &quot;projyr&quot;: 2050,
+    &quot;nfleets&quot;: {},
+    &quot;nages&quot;: [
+      12,
+      12,
+      21
+    ],
+    &quot;nlengths&quot;: [
+      12,
+      25,
+      25
+    ]
+  },
+  &quot;ok&quot;: true,
+  &quot;seconds&quot;: 3.8,
+  &quot;convergence&quot;: {
+    &quot;code&quot;: {},
+    &quot;message&quot;: {},
+    &quot;objective&quot;: {},
+    &quot;n_par&quot;: 0
+  },
+  &quot;objective&quot;: 10241.0304274411,
+  &quot;by_species&quot;: [
+    {
+      &quot;species&quot;: &quot;Pollock&quot;,
+      &quot;B0&quot;: 10265555.605335256,
+      &quot;SB0&quot;: 1511792.0339794273,
+      &quot;R0&quot;: 25810957.739390213,
+      &quot;steepness&quot;: 0.99,
+      &quot;ssb_endyr&quot;: 6365700.102402748,
+      &quot;ssb_last&quot;: 8849675.999626804,
+      &quot;ssb_depletion_endyr&quot;: 0.71925895205,
+      &quot;ssb_depletion_last&quot;: 0.99992280238,
+      &quot;F_endyr&quot;: 0.10093126808,
+      &quot;F_last&quot;: 0
+    },
+    {
+      &quot;species&quot;: &quot;Cod&quot;,
+      &quot;B0&quot;: 652466.45741199,
+      &quot;SB0&quot;: 66075.8819121955,
+      &quot;R0&quot;: 366873.9117104441,
+      &quot;steepness&quot;: 0.99,
+      &quot;ssb_endyr&quot;: 239578.2844455755,
+      &quot;ssb_last&quot;: 587123.5636232145,
+      &quot;ssb_depletion_endyr&quot;: 0.40804222746,
+      &quot;ssb_depletion_last&quot;: 0.99997045745,
+      &quot;F_endyr&quot;: 0.30210780817,
+      &quot;F_last&quot;: 0
+    },
+    {
+      &quot;species&quot;: &quot;Arrowtooth flounder&quot;,
+      &quot;B0&quot;: 234631.5297857092,
+      &quot;SB0&quot;: 148790.4809164069,
+      &quot;R0&quot;: 169089.7808580726,
+      &quot;steepness&quot;: 0.99,
+      &quot;ssb_endyr&quot;: 366061.5730105662,
+      &quot;ssb_last&quot;: 437098.1173685729,
+      &quot;ssb_depletion_endyr&quot;: 0.83627063081,
+      &quot;ssb_depletion_last&quot;: 0.99855419222,
+      &quot;F_endyr&quot;: 0.025943880974,
+      &quot;F_last&quot;: 0
+    }
+  ],
+  &quot;n_par&quot;: 310,
+  &quot;steepness_estimated&quot;: false,
+  &quot;quantities_available&quot;: [
+    &quot;B0&quot;,
+    &quot;B_eaten&quot;,
+    &quot;B_eaten_as_prey&quot;,
+    &quot;DynamicB0&quot;,
+    &quot;DynamicSB0&quot;,
+    &quot;DynamicSBF&quot;,
+    &quot;F_at_age&quot;,
+    &quot;F_flt&quot;,
+    &quot;F_flt_age&quot;,
+    &quot;F_spp&quot;,
+    &quot;Flimit&quot;,
+    &quot;Ftarget&quot;,
+    &quot;M1_at_age&quot;,
+    &quot;M2_at_age&quot;,
+    &quot;M2_prop&quot;,
+    &quot;M_at_age&quot;,
+    &quot;M_linkage_offset&quot;,
+    &quot;M_linkage_offset_nat&quot;,
+    &quot;NByage0&quot;,
+    &quot;NByageF&quot;,
+    &quot;N_at_age&quot;,
+    &quot;NbyageSPR&quot;,
+    &quot;R&quot;,
+    &quot;R0&quot;,
+    &quot;R_hat&quot;,
+    &quot;R_init&quot;,
+    &quot;R_sd&quot;,
+    &quot;SB0&quot;,
+    &quot;SBF&quot;,
+    &quot;SPR0&quot;,
+    &quot;SPRFinit&quot;,
+    &quot;SPRlimit&quot;,
+    &quot;SPRtarget&quot;,
+    &quot;Z_at_age&quot;,
+    &quot;age_hat&quot;,
+    &quot;age_obs_hat&quot;,
+    &quot;avail_food&quot;,
+    &quot;avgN_at_age&quot;,
+    &quot;avg_R&quot;,
+    &quot;beta_linkage&quot;,
+    &quot;beta_linkage_obs&quot;,
+    &quot;beta_linkage_re&quot;,
+    &quot;beta_linkage_re_all&quot;,
+    &quot;beta_linkage_re_pen&quot;,
+    &quot;biomass&quot;,
+    &quot;biomass_at_age&quot;,
+    &quot;biomass_depletion&quot;,
+    &quot;caal_hat&quot;,
+    &quot;caal_obs&quot;,
+    &quot;catch_analytical_sd&quot;,
+    &quot;catch_hat&quot;,
+    &quot;catch_sd&quot;,
+    &quot;comp_hat&quot;,
+    &quot;comp_obs&quot;,
+    &quot;consumption_at_age&quot;,
+    &quot;diet_hat&quot;,
+    &quot;diet_obs&quot;,
+    &quot;equil_catch_hat&quot;,
+    &quot;exploitable_biomass&quot;,
+    &quot;fT&quot;,
+    &quot;gam_a&quot;,
+    &quot;gam_b&quot;,
+    &quot;growth_linkage_offset&quot;,
+    &quot;growth_linkage_offset_nat&quot;,
+    &quot;growth_matrix&quot;,
+    &quot;growth_parameters&quot;,
+    &quot;index_hat&quot;,
+    &quot;index_q&quot;,
+    &quot;index_sd&quot;,
+    &quot;jnll&quot;,
+    &quot;jnll_comp&quot;,
+    &quot;length_hat&quot;,
+    &quot;log_R&quot;,
+    &quot;log_biomass&quot;,
+    &quot;log_catch_sd&quot;,
+    &quot;log_index_hat&quot;,
+    &quot;log_index_sd&quot;,
+    &quot;log_ssb&quot;,
+    &quot;max_catch_hat&quot;,
+    &quot;mort_sum&quot;,
+    &quot;pop_scalar&quot;,
+    &quot;pred_CAAL&quot;,
+    &quot;proj_F&quot;,
+    &quot;q_linkage_log_mult&quot;,
+    &quot;q_linkage_offset&quot;,
+    &quot;q_linkage_offset_nat&quot;,
+    &quot;rec_srr_single_density&quot;,
+    &quot;recruitment_linkage_offset&quot;,
+    &quot;recruitment_linkage_offset_nat&quot;,
+    &quot;sel_at_age&quot;,
+    &quot;sel_at_length&quot;,
+    &quot;spawn_output&quot;,
+    &quot;ssb&quot;,
+    &quot;ssb_depletion&quot;,
+    &quot;steepness&quot;,
+    &quot;stom_div_bio&quot;,
+    &quot;suit_other&quot;,
+    &quot;suitability&quot;,
+    &quot;unweighted_jnll_comp&quot;,
+    &quot;vulnerability&quot;,
+    &quot;vulnerability_other&quot;,
+    &quot;weight_hat&quot;
+  ],
+  &quot;truth_available&quot;: false,
+  &quot;note&quot;: &quot;没有真值：Rceattle 是评估模型，BS2017SS 是一份真实数据编成的示例，不是模拟产出。 所以这里只能检查「收敛 + 量级合理 + 参数可解释」，不能检查「偏了多少」。 要做真值回收必须用它自己的模拟模式（estimateMode 或正演再拟合），本轮未做。 另外 steepness 三个物种都是 0.99：estimateMode=0 下它是初始化值不是估计值， 所以不能把这个 0.99 当成「估出来的陡度」引用。&quot;
+}</pre></details></div>
+<div class="card"><h2>这一步怎么来的</h2><ul><li><b>接待</b> · interpret<br><span class='sub'>{&quot;kind&quot;: &quot;run_one&quot;, &quot;question&quot;: &quot;&quot;, &quot;catch_path&quot;: null, &quot;index_path&quot;: null, &quot;model_id&quot;: &quot;rceattle&quot;, &quot;params&quot;: {}, &quot;rationale&quot;: &quot;用户点名要求运行 rceattle，且没有提供数据&quot;, &quot;confidence&quot;: 0.8, &quot;missing&quot;: []}</span></li><li><b>数据管家</b> · inspect<br><span class='sub'>{&quot;ok&quot;: false, &quot;items&quot;: {}, &quot;blocking&quot;: [], &quot;summary&quot;: &quot;本轮不需要数据&quot;}</span></li><li><b>选型</b> · bypass<br><span class='sub'>{&quot;model_id&quot;: &quot;rceattle&quot;, &quot;reason&quot;: &quot;用户点名&quot;}</span></li><li><b>执行</b> · execute<br><span class='sub'>{&quot;ok&quot;: true, &quot;seconds&quot;: 5.1, &quot;error&quot;: &quot;&quot;, &quot;result_kind&quot;: &quot;software_repro&quot;}</span></li></ul><dl><dt>trace_id</dt><dd>e1e2bcb8faaa</dd></dl></div>
+
+<footer>
+  本页所有数字取自模型输出或工具检查结果，未经润色。判断结论是否可用，请连同
+  「数据体检」与「选型依据」一起看——结论成立的前提是数据成立。<br>
+  生成于 2026-11-30T15:03:16
+</footer>
+</div></body></html>

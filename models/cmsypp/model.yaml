@@ -1,0 +1,153 @@
+model_id: cmsypp
+name: "CMSY++ (Catch MSY plus Bayesian Schaefer Model)"
+name_zh: "CMSY++（渔获法 + 贝叶斯 Schaefer 模型）"
+role: assessment_model
+family: surplus_production
+engine: "R 脚本（CMSY 网格搜索 + R2jags/JAGS 的 BSM）"
+batch: 2
+source_status: verified
+# 仓库根目录没有 LICENSE 文件。方法论文（Froese et al. 2017/2020）是公开的，
+# 代码以脚本分发。无许可证 = 默认保留所有权利 → 不能判 clear。
+# 判 unknown 而非 review_required：按 library/licenses.yaml 的 policy，
+# review_required 要求「有证据但条件未满足」，这里是没有任何许可证证据。
+license_status: unknown
+documentation_status: complete
+# 2026-11-29 本机实跑：官方 CMSY++16.R 跑官方示例第 289 个 stock（ple.27.7d，
+# 1980-2010、31 年 CPUE），44-56 秒。与作者随包发布的参考输出逐量对照。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 没有适配器：脚本的输入是固定的两份 CSV + 一个二进制神经网络，
+# 写 CSV 适配器要先决定 ID 表的 30 多个先验字段怎么填 —— 那是替调用方做判断。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/SISTA16/cmsyPlusPlus"
+  docs: "external/cmsyPlusPlus/CMSYUserGuideMarch2021.pdf（随仓库分发的官方用户手册）"
+  website: null
+  license_evidence: "library/licenses.yaml#cmsypp"
+
+version_pin:
+  package_version: "CMSY++16（脚本内部自述 2021 年 1 月版）"
+  # 脚本与神经网络都是单文件、无 tag，能锁的只有内容哈希。
+  # ffnn.bin 单独锁一份：BSM 的 B/k 先验来自这个已训练网络，
+  # 换一个 bin 就等于换一套先验，而脚本本身不会告诉你这件事。
+  commit: "file-sha256:8599c369c14738cfffc4d04a6a2c3e57477a24c9673722f68ff957f25c0447f5"
+  accessed_on: "2026-11-29"
+  companion_files:
+    - path: "ffnn.bin"
+      sha256: "d386270fa9f31c162e86d99bc5677447dd43d4801a4ab336b13c9d51e4ffa51e"
+      why: "BSM 的 B/k 先验由这个训练好的神经网络给出；脚本只 load() 不说版本"
+
+implements_model: "CMSY（Froese et al. 2017）+ BSM（Bayesian Schaefer Model，Froese et al. 2020），含神经网络生成的 B/k 先验"
+contains_methods:
+  - "CMSY：r-k 网格 + 多元正态先验 + 观测误差，Monte Carlo 采样出可行区间"
+  - "BSM：JAGS 贝叶斯 Schaefer 状态空间，含过程误差与 CPUE 观测误差"
+  - "神经网络（ffnn.bin）从渔获轨迹与恢复力先验预测 B/k 先验区间"
+  - "retrospective 分析（脚本内置开关，本入口未开）"
+  - "参考点：MSY / Fmsy / Bmsy / B/Bmsy / F/Fmsy，附 2.5–97.5 分位"
+
+notes: >
+  这是「只有渔获 + 一段 CPUE」这一档里最常用的方法之一，与本库已有的 cmsy
+  （R 包 cmsy，纯 CMSY 无 BSM）是**不同实现**：cmsypp 多了 BSM 那一层，
+  所以给出的不只是一个区间，而是一组后验分位。
+  实测（2026-11-29）：官方示例 ple.27.7d 连跑两遍，MSY 9.62 / 9.17（作者参考值 9.06），
+  B/Bmsy 末 0.692 / 0.716（参考 0.726），F/Fmsy 0.811 / 0.815（参考 0.807）。
+  **同机重跑的差异（MSY 4.9%、Bmsy 7.4%）与跨机差异（6.1%、11.2%）同量级**，
+  所以「和作者差 6%」这件事不能读成「我跑错了」，也不能读成「作者错了」。
+
+data_requirements:
+  required:
+    - "渔获序列 CSV：列 Stock / yr / ct（可选 bt = 相对生物量）"
+    - "ID 表 CSV：每行一个 stock，含起止年、恢复力档位（Resilience 或 r.low/r.hi）、
+       B/k 先验区间（stb/intb/endb 的 low/hi）、btype（CPUE / biomass / None）等"
+    - "ffnn.bin —— 训练好的 B/k 先验神经网络，缺它 BSM 那一半跑不起来"
+  optional:
+    - "CPUE 序列（放在渔获表的 bt 列；没有则只跑 CMSY、BSM 退化或跳过）"
+    - "e.creep（努力量蠕变校正）、force.cmsy、Flim/Fpa/Blim/Bpa（只用于出图对照）"
+
+execution:
+  adapter: "models/cmsypp/reference/run_cmsypp_example.R"
+  entrypoint: "CMSYPP_STOCK=<stock> Rscript models/cmsypp/reference/run_cmsypp_example.R"
+  status: "tested"
+  evidence:
+    script: "models/cmsypp/reference/run_cmsypp_example.R"
+    artifact: "models/cmsypp/validation/evidence/cmsypp_compare.json"
+    checked_on: "2026-11-29"
+  # 注意：脚本会往 cwd 写 Out_*.csv 与 jpg，所以包装器固定用 out/cmsypp_work 作工作目录
+
+failure_modes:
+  - code: E_CMSYPP_RSTUDIOAPI
+    symptom: "Error: RStudio is not running / could not find function 'getActiveDocumentContext'"
+    action: "官方第 43 行 setwd(dirname(rstudioapi::getActiveDocumentContext()$path))。Rscript 下改成 setwd(\".\")，工作目录由包装器设好"
+  - code: E_CMSYPP_NO_MIRROR
+    symptom: "Error in contrib.url(repos, 'source'): trying to use CRAN without setting a mirror"
+    action: "官方第 29-31 行自动 install.packages 缺包但不设 mirror。包装器补 options(repos=...)"
+  - code: E_CMSYPP_SNPAR_ARCHIVED
+    symptom: "there is no package called 'snpar'（warning 说 package 'snpar' is not available for this version of R）"
+    action: "snpar 已从 CRAN 现行索引移除，必须装 Archive 的 snpar_1.0.tar.gz。自动装包不会报错，一直到 library(snpar) 才炸"
+  - code: E_CMSYPP_HEADLESS_PLOT
+    symptom: "Rscript 下 windows(14,9) 无图形设备"
+    action: "attach 一个 windows() 桩 + options(device=pdf(NULL))；脚本里的 rm(list=ls()) 清不掉 search path 上的桩"
+  - code: E_CMSYPP_APPEND_HEADER
+    symptom: "Out_*.csv 里出现 [header][row][header][row]，表头混进行数据中间"
+    action: "官方把 outfile 当持久台账（表头与结果行都是 append=T）。包装器跑前删掉工作目录里的 Out_*.csv"
+
+known_limitations:
+  - limitation_id: L01
+    statement: >
+      BSM 那一半是 MCMC，**同一台机器上连跑两遍就不一样**：实测 MSY 9.62 vs 9.17（4.86%）、
+      Bmsy 46.68 vs 43.47（7.39%）、B/Bmsy 0.692 vs 0.716（3.34%）。
+      因此「与作者参考值差 6.1%」这个数字里，有相当一部分是 Monte Carlo 噪声而不是实现差异。
+      报 BSM 结果必须带「这是第几次运行 / seed 是什么」，否则不可复核。
+    affects: ["all_BSM_outputs", "reproducibility", "interval_width"]
+    evidence: "models/cmsypp/validation/evidence/cmsypp_compare.json 的 A_vs_B_pct 列"
+
+  - limitation_id: L02
+    statement: >
+      K（以及由它派生的 Bmsy、B/Bmsy）是全套输出里最不稳的量，F/Fmsy 最稳。
+      同机重跑：k_BSM 7.39%、Bmsy 7.39%、B/Bmsy 3.34%，而 F/Fmsy 只有 0.50%。
+      CMSY 那一半（非贝叶斯）稳定在 1% 量级：MSY_CMSY 0.75%、k_CMSY 0.00%。
+      这条与 JABBA 上看到的规律一致：**剩余产量模型里 K 是弱识别参数**，
+      引用 Bmsy/K 的绝对值等于引用先验的一半。
+    affects: ["reference_points", "B_Bmsy", "accuracy_claims"]
+    evidence: "models/cmsypp/validation/evidence/cmsypp_compare.json"
+
+  - limitation_id: L03
+    statement: >
+      BSM 的 B/k 先验来自随包分发的神经网络 ffnn.bin，不是解析式分布。脚本只 load() 它，
+      版本信息完全不可见。换一个 bin 就等于换一套先验，而输出格式不会变——
+      这是「结果看起来一样但内容不同」的一类风险，所以本库把 ffnn.bin 的 sha256
+      单独锁进 version_pin.companion_files。
+    affects: ["prior_sensitivity", "reproducibility"]
+    evidence: "registry/models.yaml#cmsypp.version_pin.companion_files"
+
+  - limitation_id: L04
+    statement: >
+      脚本把输出 csv 当持久台账：表头与结果行都是 append，且脚本内部会
+      rm(list=ls(all=FALSE)) 清空全局环境（所以任何「预置变量」都会被清掉）。
+      跑第二次会得到 [header][row][header][row]。这不是显示问题——读 csv 时
+      表头会变成一行数据，「共有 N 条记录」也会是错的。
+    affects: ["output_parsing", "reproducibility"]
+    evidence: "out/cmsypp_work 第一版产物 rows=3（含一行把表头当数据）"
+
+  - limitation_id: L05
+    statement: >
+      只验证了「单个 stock 能跑」。包内的 Train_Catch_9e.csv 有 400 个 stock，
+      脚本设计上是一次全跑（stocks <- sort(as.character(cinfo$Stock))），
+      按 44 秒/个外推约 5 小时。批量跑没做，所以「400 个 stock 都跑得通」
+      这句话不成立——批量路径上的失败模式（某个 stock 缺 CPUE、先验区间非法）没被覆盖。
+    affects: ["batch_behavior", "coverage_of_testing"]
+    evidence: "external/cmsyPlusPlus/Train_ID_9e.csv 共 400 行；本轮只跑 ple.27.7d"
+
+  - limitation_id: L06
+    statement: >
+      没有做正演-反演：包内没有带真值的模拟数据集（Train_* 是真实 stock 的渔获）。
+      所以 L1 的证据只能是「复现作者的参考输出」，而不是「回收已知真值」。
+      这两者的强度不同：前者只能证明「我跑出了同样的东西」，
+      不能证明「这套方法能估准」。
+    affects: ["accuracy_claims", "validation_level"]
+    evidence: "Out_Train_ID_9e.csv 是作者对 400 个真实 stock 的结果，不含真值列"
+
+# L2 没做：CMSY++ 输出的是分位区间，覆盖率是能算的（需要带真值的模拟数据，
+# 而它不发）。所以不能用 l2_exemption 声明「这个量不存在」——那个豁免是
+# aspic 那种「SSE 不产区间」的专用词。这里只记「缺数据、没做」。

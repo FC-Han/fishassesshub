@@ -1,0 +1,78 @@
+model_id: multifan_cl
+name: "MULTIFAN-CL"
+name_zh: "MULTIFAN-CL 空间分解标记重捕评估模型"
+role: assessment_model
+family: age_structured_integrated
+engine: "C++ (ADMB/AUTODIF)"
+batch: 2
+source_status: verified
+license_status: clear
+documentation_status: not_started
+execution_status: blocked
+validation_status: not_tested
+agent_ready: false
+
+# 为什么是 blocked 而不是 failed：
+#   failed = 跑过、没跑成；blocked = 有一个具体的、外部的前置条件没满足。
+#   这里的前置条件是「官方预编译二进制的内存块上限装不下官方示例」，
+#   以及「重编译需要 MFCL 自己的 ADMB fork」。都属于要单独排期的事，
+#   不是反复重试能过的坑。详见下方 blocking_conditions。
+
+sources:
+  repo: "https://github.com/PacificCommunity/multifan-cl"
+  docs: null
+  website: null
+  license_evidence: "library/licenses.yaml#multifan_cl"
+
+version_pin:
+  package_version: "2.2.7.6（multifan-cl-v2.2.7.6-windows-x86_64.zip）"
+  commit: "file-sha256:093df27777d60f5e5d5ebbbb7793f719dcc9a1cd7b31ad4ff6aa0b49e4b8b422"
+  accessed_on: "2026-11-30"
+
+implements_model: >-
+  MULTIFAN-CL（Fournier, Hampton & Sibert 1998）：空间分解的体长/年龄结构整合模型，
+  把种群切成若干子种群（region），允许各子种群间的迁移，并把标记重捕
+  （tag release / recapture）作为独立似然项整合进来。WCPFC 金枪鱼评估的主力模型。
+
+contains_methods:
+  - "MULTIFAN-CL 2.2.7.6"
+  - "标记重捕整合似然（tag attrition model）"
+
+data_requirements:
+  required:
+    - "*.frq：渔获、体长组成、CPUE（MFCL 自有格式）"
+    - "*.par / *.ini：参数与控制设定（mfclo64 只吃 .par）"
+  optional:
+    - "*.tag：标记释放/重捕记录"
+
+applicability_rules:
+  - rule_id: R01
+    severity: block
+    statement: "mfclo64 只接受 .par 格式的参数文件。FLR4MFCL 仓库 extdata 里的 skj.ini 是 ini 格式，直接喂会报 'Error reading parameters from cifstream'。"
+    machine_check: "报错文本 'Error reading parameters from cifstream file'"
+  - rule_id: R02
+    severity: block
+    statement: "运行需要与 exe 同目录的 7 个 DLL（libopenblas/libgfortran/libgcc/libquadmath/libwinpthread/pthreadVCE2/vcruntime140），只拷 exe 会无法启动。"
+    machine_check: "报错 'error while loading shared libraries: libopenblas.dll'"
+
+failure_modes:
+  - code: "E_MFCL_MEMBLOCK"
+    symptom: "25000120>=25000000 / No memory for dvar_vectors / Need to increase ARRAY_MEMBLOCK_SIZE parameter"
+    action: >-
+      这条是本模型当前的硬阻塞。官方预编译 exe 把 ARRAY_MEMBLOCK_SIZE 编成常量
+      25,000,000 字节，SKJ 完整评估需要 25,000,120 字节 —— 只超 120 字节就崩。
+      三条运行时规避都已实测无效：①`-mbs 2000` 放参数之后不生效（行为与不加相同）；
+      ②放在最前会被 MFCL 当成数据文件名（报 'Error opening file -mbs'）；
+      ③把 par 文件 parest_flags 首值 25000 改成 400000 也无效（那是另一套内存池）。
+      该值在 ADMB 的 gradient_structure 里是编译期常量，只能重编译；
+      而官方 tools/reference/buildMFCL.sh 只支持 Linux/MacOS，且依赖
+      ofp-sam-admb（MFCL 自己的 ADMB fork）+ OpenBLAS + QD 三套源码，需单独排期。
+
+notes: >-
+  Fournier, Hampton & Sibert 1998。空间分解、体长型、年龄结构，整合标记重捕，
+  WCPFC 金枪鱼评估主力，也是本库唯一具备「空间分解 + 标记重捕」两项能力的模型 ——
+  这两点其它已跑通模型都没有，所以它的缺口值得单独记一笔。
+  2026-11-30 已拿到并验证：预编译 Windows 包（11 MB，含 mfclo64.exe）、
+  官方示例输入（ofp-sam-flr4mfcl/inst/extdata 的 skj.frq 1.14 MB、skj.tag 762 KB、
+  skj.ini 128 KB、07.par 1.38 MB，对应 WCPFC 2022 鲣鱼评估）。
+  exe 能起、能读 frq，卡在内存块上限（超 120 字节），详见 blocking_conditions。

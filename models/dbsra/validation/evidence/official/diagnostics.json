@@ -1,0 +1,14 @@
+{
+  "elapsed_seconds": 25.5,
+  "warnings": [],
+  "side_effect_files": [
+    "Biotraj-dbsra.csv"
+  ],
+  "biotraj_rows": 2000,
+  "biotraj_rows_expected": 2000,
+  "runtime": ["[env] R R version 4.6.1 (2026-06-24 ucrt)", "[env] fishmethods 1.13.1 @ G:/assess/.rlib", "[cfg] seed=20260101 nsims=2000 agemat=11 btk=beta(mean=0.1, sd=0.1, refyr=2009)"],
+  "notes": [
+    "dbsra() writes Biotraj-dbsra.csv into getwd() even when grout=0; the caller must chdir first.",
+    "Estimate columns are rounded to 3-4 decimals by the package itself; values_all.csv keeps full precision."
+  ]
+}

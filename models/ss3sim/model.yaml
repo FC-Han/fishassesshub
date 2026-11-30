@@ -1,0 +1,154 @@
+model_id: ss3sim
+name: "ss3sim"
+name_zh: "ss3sim（基于 SS3 的模拟测试 / 正演-反演框架）"
+role: mse_toolkit
+family: mse
+engine: "R（驱动自带的 SS3 可执行文件）"
+batch: 2
+source_status: verified
+# LICENSE 是 R 生态 MIT 模板（YEAR 2019 / COPYRIGHT HOLDER Kelli F. Johnson），见 library/licenses.yaml#ss3sim
+license_status: clear
+# 读的是来源而不是文档：tests/testthat 下的用法、setup_scenarios_defaults() 的 15 个字段、
+# ss3sim_base 的种子链都读过；但官方 vignette 与网站没通读，所以不填 complete。
+documentation_status: in_progress
+# 2026-11-29 本机实跑：默认场景 1 个 iteration，OM + EM 两套 Report.sso 全部落盘。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 没有适配器：它的输入是「情景表」（simdf），不是观测数据。
+# 写适配器要先决定操作模型（M、SR、选择性、抽样方案）怎么填——那是替调用方做判断，
+# 与 cmsypp 的 ID 表同理。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/ss3sim/ss3sim"
+  docs: "https://ss3sim.github.io/ss3sim/（未通读）"
+  website: null
+  license_evidence: "library/licenses.yaml#ss3sim"
+
+version_pin:
+  package_version: "1.24.0"
+  commit: "2d10a5714c9dab123f4955efcc408b93b0308fb5"
+  accessed_on: "2026-11-29"
+  # 关键：ss3sim 自带一份 ss3.exe（.rlib/ss3sim/bin/Windows64/），
+  # 它在运行时优先用自己的那份，不理会 PATH 里指向哪里——实测把
+  # G:/assess/SS3（v3.30.26）放进 PATH 后，EM 的 Report.sso 头写的仍是
+  # V3.30.24.2（compile date Mar 9 2026）。所以「本库的 ss3 是 3.30.26」
+  # 这句话不覆盖 ss3sim 的运行结果，两份二进制必须分开锁。
+  companion_files:
+    - path: ".rlib/ss3sim/bin/Windows64/ss3.exe"
+      sha256: "772e9579d5b823a6c852be677e7b698385bfa4359c839032b8deb3787d049ac0"
+      why: "ss3sim 实际调用的 SS 可执行文件；版本为 V3.30.24.2（出自它自己产出的 Report.sso 首行），与 G:/assess/SS3/ss3_win.exe（3.30.26，sha256 cd3ceb35…）不是同一个文件"
+
+implements_model: "SS3（Stock Synthesis）的模拟-重估（simulation-estimation）工作流；本身不定义评估模型，用的是 SS3 的 OM/EM"
+contains_methods:
+  - "操作模型（OM）正演：给定 F 轨迹与补充量离差，用 SS3 生成已知真值的种群轨迹"
+  - "观测抽样：调查指数（对数正态误差）、体长组成、年龄组成（按年按样本量）"
+  - "估计模型（EM）反演：把生成的数据交给 SS3 重估，得到与真值可比的估计"
+  - "默认情景表 setup_scenarios_defaults()：恒定 F=0.1052（26–100 年）、隔年指数 CV 0.1、组成样本 50→100"
+  - "多 iteration / 多情景管理（simdf 一行一情景；本入口只跑 1 情景 1 iteration）"
+
+notes: >
+  这是本库**第一个有真值的东西**。此前所有模型（CMSY/SPiCT/JABBA/ASPIC/LBB…）都只有观测、
+  没有已知真值，L1 只能做「复现作者的参考输出」——那证明的是「我跑出了同样的东西」，
+  不证明「方法估得准」。ss3sim 把数据从已知的操作模型里生成出来，于是回收误差
+  （recovery error）成为一个可计算的量。
+  实测（2026-11-29）：默认场景 125.7–140.3 秒跑完 OM + EM 两套完整 SS 输出（85 个文件）。
+  初次回收对照（共同年份 26–100，75 年）：SSB 末年偏 −11.0%、全期 mean|rel| 6.36%；
+  补充量末年偏 +46.7%、全期 9.32%；depletion 末年 0.412 vs 0.373（差 0.039）。
+  **但 SSB 的带符号均值 −6.34% 与绝对值均值 6.36% 几乎相等**，说明这不是随机噪声，
+  是单向的系统性低估；补充量反过来（−2.91% vs 9.32%）是散射、无方向偏倚。
+  这两类误差性质不同，不能合成一个「平均准确度」。
+
+data_requirements:
+  required:
+    - "情景表 simdf：一行一个情景，字段名形如 cf.years.1 / cf.fvals.1 / si.sds_obs.2 /
+       sl.Nsamp.1 / sa.years.2，用 setup_scenarios_defaults() 取默认再改"
+    - "SS3 可执行文件（包内自带一份，见 version_pin.companion_files）"
+  optional:
+    - "真实评估作为模板生成操作模型（这才是「贴近现实」的前提）"
+    - "iterations > 1：用来做覆盖率的重复抽样（本入口未做）"
+
+execution:
+  adapter: "models/ss3sim/reference/run_ss3sim_example.R"
+  entrypoint: "Rscript models/ss3sim/reference/run_ss3sim_example.R"
+  status: "tested"
+  evidence:
+    script: "models/ss3sim/reference/run_ss3sim_example.R"
+    artifact: "models/ss3sim/validation/evidence/ss3sim_run_report.json"
+    checked_on: "2026-11-29"
+  # 回收对照是第二个脚本，读的是上面那次运行的产物（按修改时间取最新场景目录）
+  # models/ss3sim/reference/compare_om_em.R -> evidence/ss3sim_om_em.json
+
+failure_modes:
+  - code: E_SS3SIM_CRAN_TOO_OLD
+    symptom: "Error in ... : undefined columns selected（改用 r4ss 读报告时）"
+    action: "CRAN 只到 1.0.3（配套 SS 3.24），本机 SS 是 3.30，且 1.0.3 依赖 r4ss 旧接口。必须装 GitHub master（1.24.0），它要求 r4ss >= 1.50.0"
+  - code: E_SS3SIM_OLD_API
+    symptom: "unused argument (case_folder = ...) / unused argument (scenarios = ...)"
+    action: "1.24.0 把 API 整个换了：不再用 case_folder + scenarios，改用一张 simdf；run_ss3sim(iterations, simdf, parallel)"
+  - code: E_SS3SIM_PATH_IGNORED
+    symptom: "没有报错，但 Report.sso 首行的版本号和你 setenv(PATH) 指的那份不一样"
+    action: "ss3sim 用包内自带的 ss3.exe。要换 SS 版本得替换 .rlib/ss3sim/bin/Windows64/ss3.exe，改 PATH 无效"
+  - code: E_SS3SIM_NO_DEPLETION_COLUMN
+    symptom: "a[length(a)] 非数值 / 取不到 SPB_OFL、depletion 列"
+    action: "SS 3.30 的 timeseries 没有 depletion 也没有 SPB_OFL。depletion = SpawnBio / derived_quants['SSB_Virgin','Value']，不能除以自身峰值"
+
+known_limitations:
+  - limitation_id: L01
+    statement: >
+      **只有一个情景、一个 iteration，所以这不是覆盖率研究。** 本轮的回收误差是
+      n=1 的一次实现：它证明「这条路能走通、误差量级是几到十几百分点」，
+      不能证明「SS3 的估计在 95% 的情况下偏多少」。要谈覆盖率必须跑几十个 iteration，
+      每个 iteration 用 get_recdevs 的不同下标产生不同的补充量离差与观测噪声。
+      把 n=1 的偏差写成「准确度」是本库明确禁止的那类过度声明。
+    affects: ["accuracy_claims", "interval_width", "validation_level"]
+    evidence: "models/ss3sim/validation/evidence/ss3sim_om_em.json（n_year=75 但 n_iteration=1）"
+
+  - limitation_id: L02
+    statement: >
+      默认情景是**恒定 F**（cf.fvals.1 = rep(0.1052, 75) 覆盖 26–100 年），
+      也就是一条平直的开发轨迹。这种情景下 SSB 单调下降，EM 的系统性低估
+      （带符号均值 −6.34%）可能来自「恒定 F 下年龄组成信息单一」，
+      换成真实渔业那种起伏的 F 轨迹后误差未必同号、同量级。
+      换句话说：本轮测的是「最有利于估计的平稳情景」，不是「最难的情景」。
+    affects: ["accuracy_claims", "coverage_of_testing"]
+    evidence: "setup_scenarios_defaults() 的 cf.fvals.1 字段"
+
+  - limitation_id: L03
+    statement: >
+      **可复现是副作用，不是设计。** 同机连跑两次，OM 与 EM 的时序逐位相同
+      （SpawnBio / Recruit_0 / Bio_all 的 n_diff 全为 0，dat 与 ctl 只差一行
+      “file write time”）。但原因不在观测抽样有种子——ss3sim_base 只在 recdevs 上
+      用 seed=21，而 sample_index 里的 rnorm 用的是**当前全局 RNG 状态**。
+      它之所以可复现，是因为 get_recdevs() 每轮开头 set.seed(sample(1:1e6)[iteration])，
+      把全局状态留在了确定位置。所以一旦抽样顺序变了（版本升级、多抽一次随机数），
+      生成的数据就会整体改变，而输出格式完全不变。
+    affects: ["reproducibility", "accuracy_claims"]
+    evidence: "models/ss3sim/validation/evidence/ss3sim_determinism.json + external/ss3sim_gh/R/get_recdevs.r:19-22"
+
+  - limitation_id: L04
+    statement: >
+      场景目录名 s<MMDDHHMMSS> 是**启动时间**，不是内容哈希。同一份 simdf 跑两次得到
+      两个不同目录（s1129095308 / s1129095527），而同秒内启动两次会撞名。
+      所以「同一个 scenario」不能用目录名判断——要比 simdf 内容。
+    affects: ["reproducibility", "output_parsing"]
+    evidence: "out/ss3sim_det/run_a/s1129095308 与 run_b/s1129095527 的 simdf 相同、名字不同"
+
+  - limitation_id: L05
+    statement: >
+      OM 的生物学与选择性来自默认模板（数据文件注释写的是
+      “North Sea/Skagerrak/Eastern Channel Cod”），且 SS 自己报了 15 条 warning，
+      其中包含 “depletion_basis is using virgin but HCR anchor is using SSB_unf”
+      与 “minage@sel 低于最小数据箱” 这类结构问题。
+      这些不影响「正演-反演能跑通」，但会影响「偏差归因到哪个参数」。
+      逐条排查 warning 本轮没做。
+    affects: ["diagnostics", "parameter_identifiability"]
+    evidence: "models/ss3sim/validation/evidence/ss3sim_em_report_header.txt；warning.sso 共 15 条"
+
+  - limitation_id: L06
+    statement: >
+      ss3sim 给的是**基础设施**，不是「我的模型已被统计验证」。它能把已知真值喂给
+      任何估计器，但把本库的 spict/dbsra/cmsy/jabba 接到这条正演管线上（即真正的 L2）
+      一步都还没做。目前只用它验了它自带的 SS3 EM，属于自洽检验。
+    affects: ["validation_level", "coverage_of_testing"]
+    evidence: "registry/models.yaml：除 lbspr 外全部 validation_status=l1_software_repro"

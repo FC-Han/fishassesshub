@@ -1,0 +1,83 @@
+{
+  "generated_at": "2026-11-30T09:52:00+0800",
+  "rfishbase_version": "5.0.3",
+  "backend": "duckdb（rfishbase 5.x）",
+  "n_queries": 1,
+  "seconds": 276.5,
+  "results": {
+    "Gadus morhua": {
+      "query": "Gadus morhua",
+      "validated": "Gadus morhua",
+      "species": {
+        "Species": "Gadus morhua",
+        "Genus": "Gadus",
+        "Length": 200,
+        "Importance": "highly commercial",
+        "PriceCateg": "medium"
+      },
+      "length_weight": {
+        "n": 53,
+        "n_type_TL": 40,
+        "top3": [
+          {
+            "Species": "Gadus morhua",
+            "a": 0.00743,
+            "b": 3.06,
+            "Type": null,
+            "Locality": "Eastern Baltic Sea (cod-2532), Sub-Division 25-32, 2000-2011",
+            "Sex": "mixed",
+            "Number": 52546
+          },
+          {
+            "Species": "Gadus morhua",
+            "a": 0.00743,
+            "b": 3.06,
+            "Type": "TL",
+            "Locality": "Eastern Baltic Sea, Subdivision 25-32",
+            "Sex": "mixed",
+            "Number": 52546
+          },
+          {
+            "Species": "Gadus morhua",
+            "a": 0.00669,
+            "b": 3.1,
+            "Type": null,
+            "Locality": "Western Baltic Sea (cod-2224), Sub-Division 22 & 24, 2000-2011",
+            "Sex": "mixed",
+            "Number": 19139
+          }
+        ]
+      },
+      "popgrowth": [
+        {
+          "Species": "Gadus morhua",
+          "Loo": 148,
+          "K": 0.12,
+          "tmax": null,
+          "to": null,
+          "M": null,
+          "Lm": null
+        },
+        {
+          "Species": "Gadus morhua",
+          "Loo": 115,
+          "K": 0.114,
+          "tmax": null,
+          "to": -0.08,
+          "M": null,
+          "Lm": 32.2
+        },
+        {
+          "Species": "Gadus morhua",
+          "Loo": 116,
+          "K": 0.208,
+          "tmax": null,
+          "to": 0.18,
+          "M": null,
+          "Lm": 37.8
+        }
+      ]
+    }
+  },
+  "provenance_note": "FishBase 是二次汇编：它的 Lmax/K/tmax 来自各文献，FishLife 的 r 是预测值而非观测值。 所以这些数适合做先验，不适合做真值；引用时必须写明 rfishbase 版本与查询日期， 因为 FishBase 会随版本更新而改数。"
+}

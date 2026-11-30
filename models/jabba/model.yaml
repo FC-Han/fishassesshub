@@ -1,0 +1,146 @@
+model_id: jabba
+name: "JABBA (Just Another Bayesian Biomass Assessment)"
+name_zh: "JABBA（贝叶斯剩余产量评估）"
+role: assessment_model
+family: surplus_production
+engine: "R + JAGS"
+batch: 1
+source_status: verified
+# 包 DESCRIPTION 的 License 字段只写 "EUPL"，不指明版本 → 义务无法列举。
+# 与 amak 同一个问题，tools/license_audit.py 对此有硬规则：不能判 clear。
+license_status: review_required
+documentation_status: complete
+# 2026-11-29 本机实跑：JABBA 2.3.7 + rjags + JAGS 5.0（D:/JAGS）。
+# 证据：①包内 pol.sim 官方模拟数据跑通并回收已知真值；②同输入两案例逐个量对照；
+# ③Geweke 检验全部通过。见 validation.yaml。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 没有适配器、没进 assess.py 的 CSV 通道，也没有预注册判据 → 不能置 true。
+# 注意理由与 aspic 不同：aspic 是「不产区间」，这里是「还没接通道 + 未预注册判据」。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/jabbamodel/JABBA"
+  docs: "https://github.com/jabbamodel/JABBA"
+  website: "https://jabbamodel.github.io"
+  license_evidence: "library/licenses.yaml#jabba"
+
+version_pin:
+  package_version: "2.3.7"
+  # remotes::install_github 装的是 master 头。这个哈希是装包当时
+  # `git ls-remote --heads https://github.com/jabbamodel/JABBA` 的 master 头，
+  # 用于回答「当时装的是哪一版」；它不是 tag，也不是 release。
+  commit: "ae69ebd25626adbb6ee2ea89cddf8db20fb95b54"
+  accessed_on: "2026-11-29"
+
+implements_model: "状态空间剩余产量模型（Schaefer / Fox / Pella / Pella-M），JAGS 实现"
+contains_methods:
+  - "Schaefer、Fox、Pella、Pella-M（shape m）四种产量函数"
+  - "r / K / psi(B1/K) / q 的贝叶斯先验与后验估计"
+  - "过程误差（sigma.proc）与观测误差（sets.var）可分别估计"
+  - "hindcast / retrospective / Kobe / 投影（jbplot_* 系列，本入口未接）"
+  - "JABBA-Select（kobsim，带选择性）——**另一个模型，本包内只是数据集**"
+
+notes: >
+  JABBA 是「只有渔获 + 一条 CPUE」这一档里最常用的贝叶斯实现，与 dbsra / cmsy
+  同数据档位但机制完全不同：dbsra 的先验抽样用接受准则筛，cmsy 在 r-k 平面上
+  找可行域，JABBA 则是把产量模型写成 JAGS 图模型做 MCMC——所以它有后验，
+  前两个没有。它是**唯一在本机能把「有后验」这件事演示出来的纯渔获类模型**，
+  代价是多一个外部依赖（JAGS）。
+  实测在 46 年模拟数据上 19 秒收敛，Geweke 检验全过，但结论对 r 先验极敏感（见 L01）。
+
+data_requirements:
+  required:
+    - "逐年渔获（catch，data.frame: year, catch）"
+    - "至少一条相对丰度指数（cpue，data.frame: year, index）"
+    - "年份对齐、无缺口"
+  optional:
+    - "指数观测误差 se（不给则按 fixed.obsE=0.1 处理并打印提示）"
+    - "r 先验 c(中位数, CV)；K 先验；psi(B1/K) 先验"
+    - "辅助数据（auxiliary）：z / effort / bk / bbmsy / ffmsy 五类"
+    - "投影 TAC 序列（projection=TRUE）"
+
+execution:
+  # 没有 Python 适配器：这一轮只做到「官方数据能跑通、结论能解析」，
+  # 还没把 CSV 接进 assess.py。所以 adapter 填脚本路径本身，不假装存在一个 Adapter 类。
+  adapter: "models/jabba/reference/run_jabba_example.R"
+  entrypoint: "run_case(tag, r_prior, seed)（脚本内）"
+  status: "tested"
+  evidence:
+    script: "models/jabba/reference/run_jabba_example.R"
+    artifact: "models/jabba/validation/evidence/jabba_report.json"
+    checked_on: "2026-11-29"
+
+# 运行前置（不在 schema 里，写在 execution 之外的正文里，避免 schema 拒绝额外字段）：
+#   JAGS 5.x（本机 D:/JAGS）+ rjags（版本需与 JAGS 匹配）+ JABBA 及其依赖
+#   （coda, R2jags, gplots, randtests, reshape, scales）。
+#   缺 JAGS 时 library(rjags) 直接失败 → EnvironmentNotReady，不降级到 dbsra/cmsy。
+
+failure_modes:
+  - code: E_JABBA_NO_JAGS
+    symptom: "library(rjags) 报 unable to load shared object / 找不到 JAGS"
+    action: "判 EnvironmentNotReady，不降级到其它模型；JAGS 是算法依赖不是可选依赖"
+  - code: E_JABBA_THIN_ARG
+    symptom: "fit_jabba(..., thin=) → unused argument (thin = 2)"
+    action: "fit_jabba 没有 thin 参数，抽样由 ni/nb/nt 控制；写适配器时别照搬 rjags 习惯"
+  - code: E_JABBA_OBJ_NAME
+    symptom: "load() 后取 fit$pars 报 object 'fit' not found"
+    action: "save.jabba 存的对象名是 jabba；且 timeseries 是 array[年, c(mu,lci,uci), 变量] 不是 data.frame"
+
+known_limitations:
+  - limitation_id: L01
+    statement: >
+      Fmsy 基本是先验的奴隶，MSY 反而不是。实测（pol.sim 真值 Fmsy=0.1893、Bmsy=236.0、MSY=47.66）：
+      把 r 先验从默认 c(0.2, 0.5) 改成贴近真值的 c(0.38, 0.2)，Fmsy 从 0.071 跳到 0.146（+104.6%），
+      Bmsy 从 752 掉到 402（−46.6%），而 MSY 只从 53.2 变到 58.7（+10.2%）、B/Bmsy 从 0.730 变到 0.793（+8.6%）。
+      所以：引用 MSY 可以说「相对稳健」，引用 Fmsy 必须同时报先验，引用 Bmsy 基本等于在报先验。
+    affects: ["F_Fmsy", "reference_points", "management_advice", "accuracy_claims"]
+    evidence: "models/jabba/validation/evidence/jabba_report.json#prior_leverage"
+
+  - limitation_id: L02
+    statement: >
+      K 与 r 的权衡极强，K 本身不可引用。默认先验下 K=1504（95% 区间 814–2495），
+      而 Schaefer 下真值 K=2×Bmsy=472——偏 +219%。但 MSY=K·r/4 只偏 +11.7%：
+      两个量都估错但乘积对，这是剩余产量模型的经典补偿。
+      结论：能报 MSY 与 B/Bmsy，不能报 K；Bmsy 也不宜直接报（+218.7%）。
+    affects: ["reference_points", "B_Bmsy", "human_interpretation"]
+    evidence: "models/jabba/validation/evidence/jabba_report.json#cases[0]"
+
+  - limitation_id: L03
+    statement: >
+      在默认先验下资源状态被判得更差：B/Bmsy 0.730 对真值 0.943（−22.6%），F/Fmsy 0.790 对 0.677（+16.7%）。
+      方向与 spict 在官方示例上的偏差方向一致（都偏悲观），但这两次是不同数据，
+      不能据此说「两个模型同向即互证」——只能说偏差方向没有互相矛盾。
+    affects: ["B_Bmsy", "F_Fmsy", "trend_judgement", "human_interpretation"]
+    evidence: "models/jabba/validation/evidence/jabba_report.json#cases[0].status"
+
+  - limitation_id: L04
+    statement: >
+      区间是 MCMC 后验分位数，不是频率学区间：不存在「95% 覆盖率」这个量。
+      本次也没有做覆盖率校准（没有重复模拟），所以任何「95% 置信」的表述都没有依据。
+      另外本入口只跑脚本、未接 core/report.py 的渲染，产物里不会有 interval 字段。
+    affects: ["all_uncertainty_statements", "interval_interpretation"]
+    evidence: "models/jabba/reference/run_jabba_example.R 只写 JSON，不经 report.py"
+
+  - limitation_id: L05
+    statement: >
+      外部依赖 JAGS 是算法依赖，不是可选依赖：没有它就没有后验，只能退回 cmsy/dbsra
+      那种「先验抽样 + 接受准则」的思路。本机 JAGS 5.0 可用，但这意味着
+      任何换机器部署都要先过 rjags 编译这一关。
+    affects: ["selection_fitness", "deployment"]
+    evidence: "models/jabba/validation.yaml#environment"
+
+  - limitation_id: L06
+    statement: >
+      本包的 pol.sim 是 Schaefer 生成的数据。换成 Fox / Pella 时本脚本的对照表不适用，
+      需要重新正演；不要拿这次的偏差数字去套 Pella 情形。
+    affects: ["selection_fitness", "accuracy_claims"]
+    evidence: "run_jabba_example.R 只跑 model.type='Schaefer'"
+
+# L2 为什么没做（写在 notes 里而不是自造字段：schema 只认 l2_exemption，
+# 而 l2_exemption 的语义是「覆盖率对本模型不存在」——JABBA 有后验、覆盖率是做得出来的，
+# 用它就是把「没做到」包装成「不适用」。aspic 能用，这里不能用。
+#   ①判据未预注册：上面的偏差数字是先跑后记的，不足以判「通过」；
+#   ②未做多次重复下的区间覆盖率检验。
+#   下一步：判据先写进 validation.yaml（ε 与重复次数定死）→ 换独立正演数据（pol.sim 已被
+#   本轮的先验杠杆用过，再用是自证）→ 覆盖率逐量报（MSY/Bmsy/Fmsy/B/Bmsy）。

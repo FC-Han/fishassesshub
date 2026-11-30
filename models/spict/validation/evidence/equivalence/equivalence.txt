@@ -1,0 +1,9 @@
+equivalence check: official validate.spict vs FishAssessHub driver
+seed=12345 nsim=2 nobs=60
+driver detail source: validation_raw.rds (no decimal round-trip)
+tolerance: exact (0)
+official rows=2 cols=45
+driver   rows=2 cols=35
+compared columns=34 values=68
+max abs diff=0  max rel diff=0
+differences=0

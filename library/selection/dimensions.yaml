@@ -1,0 +1,293 @@
+# 选型词表（三个维度的受控术语）
+#
+# 为什么要有词表：
+# 「适用范围广」「需要体长数据」这类说法无法比较、无法机检、无法被智能体使用。
+# 选型要能变成查询，前提是每个维度先用封闭术语表达一遍。
+#
+# 三个维度分别回答：
+#   questions   —— 这个模型能回答什么科学问题（不是「输出什么数」）
+#   data_items  —— 答这个问题最少要有哪些数据
+#   scope       —— 在什么资源、什么结构、什么时间尺度上成立
+#
+# 唯一真相分工：
+#   - 本文件：术语的**含义**（人读）。
+#   - schemas/selection_profile.schema.json：术语的**枚举**（机检）。
+#   - 两者漂移由 tools/check_registry.py 报错，不靠人眼对齐。
+version: "0.1.0"
+generated_at: "2026-11-18"
+
+# ---------------------------------------------------------------------------
+# 维度一：科学问题
+#
+# 关键区分：output ≠ question。
+# 「输出 B/Bmsy」是 output；「当前资源量相对参考点处于什么位置」是 question。
+# 同一个 output 在不同问题下含义不同，所以选型必须先锁定问题，再谈数据。
+# ---------------------------------------------------------------------------
+questions:
+  - id: status_vs_reference
+    label: 资源状态相对参考点
+    definition: "当前（或指定年）生物量、捕捞死亡相对其参考点的位置，即 B/Bmsy、F/Fmsy 一类比值。"
+    typical_outputs: ["B/Bmsy", "F/Fmsy", "SPR", "B/B0"]
+    note: "比值与绝对量要分开看。SPR、B/B0 不是 B/Bmsy，不能直接互换阈值（0.4 vs 0.5 这类差别会改变结论）。"
+
+  - id: depletion_history
+    label: 开发历程与耗竭轨迹
+    definition: "生物量或亲体量随时间的变化路径，以及最低点、恢复速度等历史特征。"
+    typical_outputs: ["B 时间序列", "耗竭率序列", "最低生物量年份"]
+    note: "回答「怎么走到今天」，不回答「今天该捕多少」。趋势可信不代表水平可信。"
+
+  - id: reference_points
+    label: 参考点估计
+    definition: "MSY、Bmsy、Fmsy、Bmsy/B0 等管理参考点的数值及其不确定性。"
+    typical_outputs: ["MSY", "Bmsy", "Fmsy", "Bmsy/B0"]
+    note: "参考点对模型函数形式极敏感。区间宽度常达一个数量级，不能只报点估计。"
+
+  - id: fishing_mortality
+    label: 捕捞死亡水平
+    definition: "捕捞死亡系数 F（绝对或相对）的水平、时间序列与分龄/分选择性结构。"
+    typical_outputs: ["F 时间序列", "F/M", "分龄 F", "Z"]
+    note: "F/M、Z 与绝对 F 是三种量。把 Z 当 F 报会系统性高估捕捞压力。"
+
+  - id: age_length_structure
+    label: 年龄体长结构与选择性
+    definition: "队列强度、年龄组成、体长分布、选择性曲线形态及其随时间的变化。"
+    typical_outputs: ["年龄组成拟合", "选择性曲线", "补充量偏差", "体长分布拟合"]
+    note: "这是综合模型的独有能力。剩余产量模型给不了，硬套会得到看似合理的假结构。"
+
+  - id: recruitment_environment
+    label: 补充量与环境驱动
+    definition: "补充量（ recruitment ）的年际变异、密度依赖，以及环境协变量对补充量或分布的影响。"
+    typical_outputs: ["补充量偏差序列", "S-R 关系", "环境效应系数"]
+    note: "需要能区分「观测不到」与「真的没变化」。样本少时环境项极易过拟合。"
+
+  - id: spatial_distribution
+    label: 空间分布与区域结构
+    definition: "资源在空间上的分布、热点迁移、亚种群或区域间的连通与混合。"
+    typical_outputs: ["空间密度场", "区域生物量份额", "分布质心"]
+    note: "空间显式模型的数据门槛比单区域模型高一档：需要空间分辨的努力或调查设计信息。"
+
+  - id: index_standardization
+    label: 丰度指数标准化
+    definition: "把原始 CPUE 或调查计数转成可代表生物量趋势的指数，剥离航次、区域、 gear、环境等干扰。"
+    typical_outputs: ["标准化指数", "指数年际 CV", "设计based 生物量估计"]
+    note: "这是评估的**上游**。产出是别的模型的输入，本身不给资源状态结论。"
+
+  - id: life_history_params
+    label: 生长死亡成熟参数
+    definition: "Linf、K、M、L50/L95、a50/a95 等生活史参数的估计或校验。"
+    typical_outputs: ["Linf", "K", "M", "L50", "Z"]
+    note: "很多「评估模型」其实只做这一步。参数估计模块的产出会被下游当输入，误差会一路传下去。"
+
+  - id: mse_evaluation
+    label: 管理策略表现评估
+    definition: "在模拟的操作模型下比较管理程序（MP）或评估-管理闭环的表现，输出的是策略性能而非资源状态。"
+    typical_outputs: ["MP 性能表", "突破限值的概率", "产量稳定性", "相对 Bmsy 分布"]
+    note: "MSE 的结论是「哪个策略更稳健」，不是「资源现在有多少」。两者混淆是本领域最常见的越界。"
+
+  - id: ecosystem_interactions
+    label: 种间与生态系统效应
+    definition: "捕食、竞争、营养级联、栖息地等过程对目标种或群落的影响。"
+    typical_outputs: ["捕食死亡率", "营养级", "群落生物量", "生态系统指标"]
+    note: "参数化成本高，且结论难以用单种数据验证。多数场景下只做情景对比，不做绝对预测。"
+
+  - id: rapid_diagnosis
+    label: 数据贫乏快速诊断
+    definition: "在只有渔获或少量体长数据时，给出量级判断（是否严重过度捕捞、是否需立即减产）。"
+    typical_outputs: ["状态档位", "减产紧迫性", "结论可信区间"]
+    note: "设计目的就是「粗但快」。把它当精细评估用，是把方法的定位搞错了。"
+
+  - id: method_selection
+    label: 方法选择建议
+    definition: "根据数据条件与管理需求，在若干评估方法之间给出选择建议或决策路径。"
+    typical_outputs: ["方法建议", "决策树路径", "前置条件清单"]
+    note: "决策支持工具不产生数值结论。它的输出是「该走哪条路」，不是「资源有多少」。"
+
+# ---------------------------------------------------------------------------
+# 维度二：数据项
+#
+# 每一项都是「一种可判断有无的输入」，不是一句需求描述。
+# 只有拆到这一层，才能用「手里有什么」去反查模型，而不是靠人回忆。
+# ---------------------------------------------------------------------------
+data_items:
+  - id: catch_series
+    label: 逐年渔获量
+    definition: "按年（或更细时间步）记录的渔业移除量，单位统一。"
+    shape: "year, catch（可选：catch_cv、flag 缺失标记）"
+    note: "覆盖年限比精度更重要。只有几年零散数据不足以约束生产力参数。"
+
+  - id: abundance_index
+    label: 单条相对丰度指数
+    definition: "能反映生物量趋势的一路观测序列：CPUE 或科研调查指数。"
+    shape: "year, index（可选：index_cv）"
+    note: "「相对」意味着比例常数被 q 吸收。指数本身平直时，K 与 Bmsy 不可识别。"
+
+  - id: abundance_index_multi
+    label: 多条丰度指数
+    definition: "两路及以上来源不同的指数（不同渔业、不同调查、不同区域）。"
+    shape: "year, index_1..index_k"
+    note: "多指数能分开 q 与趋势，但彼此矛盾时首先要查标准化，而不是让模型去平均。"
+
+  - id: length_composition
+    label: 体长组成
+    definition: "有代表性样本的体长频数分布，通常按年（或按渔业/季节）给出。"
+    shape: "year, length_bin, count"
+    note: "选择性采样（只量大鱼）会让整条结论失效。这一项无法由数据量弥补。"
+
+  - id: age_composition
+    label: 年龄组成
+    definition: "经年龄鉴定的年龄频数，按年与渔业给出。"
+    shape: "year, age, count"
+    note: "成本最高的输入。年龄读取误差直接进入观测模型，需报告 CV 或 ageing error。"
+
+  - id: catch_at_age
+    label: 渔获年龄-年矩阵
+    definition: "分龄渔获量（连同捕捞努力或 F 的初值），即传统 VPA 类方法的输入。"
+    shape: "year × age 矩阵，单位一致"
+    note: "终端年的 F 无法由数据确定，必须外部假定——这是 VPA 类方法的固有软肋。"
+
+  - id: growth_params
+    label: 生长参数
+    definition: "Linf、K（必要时 t0）或年龄-体长键。"
+    shape: "标量或分布（含不确定性）"
+    note: "体长型模型对 Linf 极敏感，Linf 偏 10% 可让 SPR 结论翻转。"
+
+  - id: natural_mortality
+    label: 自然死亡系数 M
+    definition: "M 的估计值、先验分布，或可用于经验公式估算 M 的生活史参数。"
+    shape: "标量或分布"
+    note: "M 是评估里最不可验证的参数。用经验公式得到的 M 要标注来源与公式。"
+
+  - id: maturity_selectivity
+    label: 成熟与选择性参数
+    definition: "L50/L95 或 a50/a95，描述性成熟与网具选择的比例曲线。"
+    shape: "标量对或曲线参数"
+    note: "成熟与选择性是两条不同的曲线，混为一谈会同时歪曲 SPR 与 F。"
+
+  - id: recruitment_index
+    label: 补充量或幼鱼指数
+    definition: "幼鱼调查、产卵场调查等能指示补充量强弱的序列。"
+    shape: "year, recruitment_index"
+    note: "补充量信号通常噪声极大，单年异常不应直接触发管理动作。"
+
+  - id: stock_recruit_prior
+    label: 恢复力定性先验
+    definition: "按高/中/低三档给出的种群恢复力判断，用于约束内禀增长率 r 的范围。"
+    shape: "类别变量"
+    note: "这是纯渔获方法的命门。先验档位必须写进配置并随结果一起报告。"
+
+  - id: depletion_prior
+    label: 耗竭率先验
+    definition: "对当前（或某历史年）B/B0 的先验判断，通常给出区间或分布。"
+    shape: "分布或区间（如 0.3-0.6）"
+    note: "数据贫乏方法的核心约束。先验给得越窄，结论越像先验而不是数据——必须做敏感性分析。"
+
+  - id: existing_assessment
+    label: 已有评估工程或结果
+    definition: "已存在的评估工程文件（如 SS3 的 data/control/starter 三件套与 report）或历史评估结果表。"
+    shape: "工程目录或结果表"
+    note: "后处理、诊断与横向比较类工具的输入。它不能替代原始渔获与组成数据。"
+
+  - id: tagging_data
+    label: 标记重捕数据
+    definition: "标记放流与重捕记录，含释放批次、时间与重捕位置。"
+    shape: "release/recovery 表"
+    note: "能独立约束 F 与移动，但报告率与标记损失常不可知，需敏感性分析。"
+
+  - id: environmental_covariate
+    label: 环境协变量
+    definition: "温度、生产力、气候指数等与资源过程相关的时间序列。"
+    shape: "year（或更细）, value"
+    note: "先有机制假设再进模型。把能拿到的环境序列全塞进去必然过拟合。"
+
+  - id: spatial_effort
+    label: 空间分辨的捕捞或调查信息
+    definition: "带经纬度（或网格）的渔获与努力、或空间分层的调查设计。"
+    shape: "lon, lat（或 grid）, year, effort/catch"
+    note: "空间显式模型的门槛项。没有空间分辨信息时，空间结构只能靠假定。"
+
+  - id: diet_composition
+    label: 食性组成
+    definition: "胃含物分析得到的捕食者-饵料比例矩阵。"
+    shape: "predator × prey 矩阵"
+    note: "生态系统模型的骨架。缺它也能跑，但种间耦合全靠先验，结论不宜作定量用。"
+
+  - id: absolute_abundance
+    label: 绝对生物量估计
+    definition: "声学、扫面积法或标记重捕给出的绝对量估计（带 CV）。"
+    shape: "year, biomass, cv"
+    note: "有绝对量时，参考点可以不依赖 q 的假定，但不等于没有观测误差。"
+
+  - id: discard_data
+    label: 丢弃与副渔获数据
+    definition: "未上岸部分（丢弃、误捕）的数量或比率估计。"
+    shape: "year, discard_rate 或 discard_amount"
+    note: "缺它时总移除量被系统性低估，F 与耗竭率都偏乐观。这是常见的隐性偏差来源。"
+
+# ---------------------------------------------------------------------------
+# 维度三：适用范围
+#
+# 用封闭取值描述「在哪里成立」，而不是写一段泛泛的适用说明。
+# not_suitable_for 是必填项：说不清「什么时候别用」，就等于没有边界。
+# ---------------------------------------------------------------------------
+scope_facets:
+  stock_structure:
+    label: 种群结构
+    values:
+      single: "视为单一均匀种群（不分区域、不分类群）"
+      multi_area: "显式分为多个区域，区域间有移动或独立动态"
+      multispecies: "同时建模多个物种并含种间作用"
+    note: "结构假设决定了数据门槛。声明 multi_area 而没有空间分辨数据，属于假设而非事实。"
+
+  taxa:
+    label: 适用类群
+    values:
+      finfish: "硬骨鱼类"
+      invertebrate: "甲壳类、软体类等无脊椎动物"
+      elasmobranch: "鲨鳐类（生活史慢、易被常规模型高估生产力）"
+      mixed: "多类群混合渔业"
+    note: "类群影响的是生活史假定（如自然死亡、生长可塑性），不是软件功能。"
+
+  spatial:
+    label: 空间处理
+    values:
+      implicit: "空间均质化，不估计空间分布"
+      explicit: "估计空间密度场或区域生物量分配"
+    note: "implicit 不等于「空间无关」，只表示空间被压进一个平均状态。"
+
+  time_step:
+    label: 时间步长
+    values:
+      annual: "年为单位"
+      subannual: "季/月等亚年步长"
+      continuous: "连续时间（可处理渔获区间与指数时点不同语义）"
+    note: "时间语义错配是本库最常见的一类静默错误，见 SPiCT 的 R01/R02。"
+
+  equilibrium:
+    label: 平衡假设
+    values:
+      required: "要求资源处于或接近平衡态（如单年体长方法）"
+      partial: "部分环节假定平衡，其余允许变动"
+      not_required: "不要求平衡，可估非平衡轨迹"
+    note: "required 的方法用在正在剧烈变化的资源上，结果会系统性偏移而不报错。"
+
+# ---------------------------------------------------------------------------
+# 回答等级与证据等级
+#
+# 这三个字段是防止选型结论虚高的闸门，含义必须固定，不能各条自行解释。
+# ---------------------------------------------------------------------------
+answer_levels:
+  primary: "模型的设计目的就是这个；输出可直接用于该问题。"
+  conditional: "能给出与该问题相关的量，但需要额外假定或在特定条件下才成立；报告时必须写明条件。"
+  not_supported: "模型不产生该问题的答案。不填这一项，等于默认它可以被拿来回答。"
+
+confidence:
+  high: "官方文档明确 + 本项目已核对，或本项目已实跑并留证；provenance 必须是 tested_here 或 documented。"
+  medium: "文献级共识，尚未逐条对官方文档原文。"
+  low: "仅登记方法名与大致定位，输入要求由方法性质推断。"
+
+provenance:
+  tested_here: "本项目实跑过该模型并留下证据（validation.yaml 有 pass 的 check）。与 registry 的 execution_status=runs_example 绑定，由 check_registry 交叉校验。"
+  documented: "依据来自本项目已读的官方文档或手册，evidence 能指到具体位置，但未实跑。"
+  literature: "依据来自论文或综述的方法描述，未核官方实现文档。"
+  inferred: "依据由方法族性质推断，未找到该条目的具体文档。"
+

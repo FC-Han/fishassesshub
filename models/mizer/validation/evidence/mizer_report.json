@@ -1,0 +1,31 @@
+{
+  "example": "mizer NS_params (North Sea, 12 species, 100 weight classes)",
+  "package_version": "3.4.0",
+  "n_species": 12,
+  "n_w": 100,
+  "elapsed_sec": {
+    "steady": 0.38,
+    "project": 0.24
+  },
+  "valid_params": false,
+  "steady_note": "steady() d;\u000e NS_params e\u0007:e\u000f\u0011i\u001c",
+  "project_biomass_rel_change_max": 0.002328,
+  "project_biomass_rel_change_by_species": {
+    "Sprat": -0.000488,
+    "Sandeel": -0.000503,
+    "N.pout": 0.000629,
+    "Herring": 0.001198,
+    "Dab": 0.000344,
+    "Whiting": -4.8e-05,
+    "Sole": -0.001079,
+    "Gurnard": 0.002328,
+    "Plaice": 4.6e-05,
+    "Haddock": 0.000332,
+    "Cod": -0.001694,
+    "Saithe": -0.001849
+  },
+  "dt_halving_max_rel_change": 4.056e-05,
+  "total_biomass_start": 11363514489496.23,
+  "total_biomass_end": 11360780748012.359,
+  "species": ["Sprat", "Sandeel", "N.pout", "Herring", "Dab", "Whiting", "Sole", "Gurnard", "Plaice", "Haddock", "Cod", "Saithe"]
+}

@@ -1,0 +1,9 @@
+{
+  "available": true,
+  "baseline_source": "G:/assess/.vendor/wham-master/vignettes/articles/ex01_files/ex01_res.RData",
+  "skipped_reason": "",
+  "our_aic": 4840.5221372698,
+  "expected_aic": 4840.5,
+  "aic_abs_diff": 0.0221372697951665,
+  "compared": true
+}

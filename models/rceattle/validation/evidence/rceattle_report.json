@@ -1,0 +1,70 @@
+{
+  "generated_at": "2026-11-30T09:41:16+0800",
+  "rceattle_version": "5.72.1",
+  "meta": {
+    "dataset": "BS2017SS（白令海 Pollock / Cod / Arrowtooth flounder 三种）",
+    "nspp": 3,
+    "spnames": ["Pollock", "Cod", "Arrowtooth flounder"],
+    "styr": 1979,
+    "endyr": 2017,
+    "projyr": 2050,
+    "nfleets": {},
+    "nages": [12, 12, 21],
+    "nlengths": [12, 25, 25]
+  },
+  "ok": true,
+  "seconds": 3.8,
+  "convergence": {
+    "code": {},
+    "message": {},
+    "objective": {},
+    "n_par": 0
+  },
+  "objective": 10241.0304274411,
+  "by_species": [
+    {
+      "species": "Pollock",
+      "B0": 10265555.605335256,
+      "SB0": 1511792.0339794273,
+      "R0": 25810957.739390213,
+      "steepness": 0.99,
+      "ssb_endyr": 6365700.1024027476,
+      "ssb_last": 8849675.9996268041,
+      "ssb_depletion_endyr": 0.71925895205,
+      "ssb_depletion_last": 0.99992280238,
+      "F_endyr": 0.10093126808,
+      "F_last": 0
+    },
+    {
+      "species": "Cod",
+      "B0": 652466.45741199,
+      "SB0": 66075.8819121955,
+      "R0": 366873.9117104441,
+      "steepness": 0.99,
+      "ssb_endyr": 239578.2844455755,
+      "ssb_last": 587123.5636232145,
+      "ssb_depletion_endyr": 0.40804222746,
+      "ssb_depletion_last": 0.99997045745,
+      "F_endyr": 0.30210780817,
+      "F_last": 0
+    },
+    {
+      "species": "Arrowtooth flounder",
+      "B0": 234631.5297857092,
+      "SB0": 148790.4809164069,
+      "R0": 169089.7808580726,
+      "steepness": 0.99,
+      "ssb_endyr": 366061.5730105662,
+      "ssb_last": 437098.1173685729,
+      "ssb_depletion_endyr": 0.83627063081,
+      "ssb_depletion_last": 0.99855419222,
+      "F_endyr": 0.025943880974,
+      "F_last": 0
+    }
+  ],
+  "n_par": 310,
+  "steepness_estimated": false,
+  "quantities_available": ["B0", "B_eaten", "B_eaten_as_prey", "DynamicB0", "DynamicSB0", "DynamicSBF", "F_at_age", "F_flt", "F_flt_age", "F_spp", "Flimit", "Ftarget", "M1_at_age", "M2_at_age", "M2_prop", "M_at_age", "M_linkage_offset", "M_linkage_offset_nat", "NByage0", "NByageF", "N_at_age", "NbyageSPR", "R", "R0", "R_hat", "R_init", "R_sd", "SB0", "SBF", "SPR0", "SPRFinit", "SPRlimit", "SPRtarget", "Z_at_age", "age_hat", "age_obs_hat", "avail_food", "avgN_at_age", "avg_R", "beta_linkage", "beta_linkage_obs", "beta_linkage_re", "beta_linkage_re_all", "beta_linkage_re_pen", "biomass", "biomass_at_age", "biomass_depletion", "caal_hat", "caal_obs", "catch_analytical_sd", "catch_hat", "catch_sd", "comp_hat", "comp_obs", "consumption_at_age", "diet_hat", "diet_obs", "equil_catch_hat", "exploitable_biomass", "fT", "gam_a", "gam_b", "growth_linkage_offset", "growth_linkage_offset_nat", "growth_matrix", "growth_parameters", "index_hat", "index_q", "index_sd", "jnll", "jnll_comp", "length_hat", "log_R", "log_biomass", "log_catch_sd", "log_index_hat", "log_index_sd", "log_ssb", "max_catch_hat", "mort_sum", "pop_scalar", "pred_CAAL", "proj_F", "q_linkage_log_mult", "q_linkage_offset", "q_linkage_offset_nat", "rec_srr_single_density", "recruitment_linkage_offset", "recruitment_linkage_offset_nat", "sel_at_age", "sel_at_length", "spawn_output", "ssb", "ssb_depletion", "steepness", "stom_div_bio", "suit_other", "suitability", "unweighted_jnll_comp", "vulnerability", "vulnerability_other", "weight_hat"],
+  "truth_available": false,
+  "note": "没有真值：Rceattle 是评估模型，BS2017SS 是一份真实数据编成的示例，不是模拟产出。 所以这里只能检查「收敛 + 量级合理 + 参数可解释」，不能检查「偏了多少」。 要做真值回收必须用它自己的模拟模式（estimateMode 或正演再拟合），本轮未做。 另外 steepness 三个物种都是 0.99：estimateMode=0 下它是初始化值不是估计值， 所以不能把这个 0.99 当成「估出来的陡度」引用。"
+}

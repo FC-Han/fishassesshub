@@ -1,0 +1,713 @@
+# 选型档案 · 年龄结构综合评估（age_structured）
+#
+# 这一族能回答的问题最全，但成本也最高：数据门槛是「年龄或体长约组成 + 渔获 + 至少一条指数」。
+# 选型的真实问题不是「哪个功能更强」，而是：
+#   1) 有没有组成数据？没有就整族排除，不要用剩余产量模型硬凑结构结论；
+#   2) 需不需要空间/多物种/标记重捕？需要就往 multifan_cl / casal / gadget 走；
+#   3) 团队的运维能力能不能长期维护配置文件？不能就退回简单模型。
+version: "0.1.0"
+group: age_structured
+
+profiles:
+  - model_id: ss3
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["B/Bmsy", "F/Fmsy", "SSB 轨迹"]}
+      - {id: depletion_history, level: primary, outputs: ["SSB 时间序列", "耗竭率历史"]}
+      - {id: reference_points, level: primary, outputs: ["MSY", "Bmsy", "Fmsy", "SPR 类参考点"]}
+      - {id: fishing_mortality, level: primary, outputs: ["分龄 F", "F 时间序列"]}
+      - {id: age_length_structure, level: primary, outputs: ["年龄组成拟合", "选择性曲线", "补充量偏差"]}
+      - {id: recruitment_environment, level: primary, outputs: ["补充量偏差序列", "S-R 关系"]}
+      - {id: spatial_distribution, level: conditional, outputs: ["区域生物量份额", "区域间移动"], condition: "需要按区域拆分渔获、指数与组成数据；未拆时退化为单区域汇总，空间结论不成立"}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: conditional, outputs: ["生长参数", "成熟曲线"], condition: "生长与成熟可估，但通常作为输入固定；自由估计会与选择性、M 强共线"}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "功能最全的年龄结构综合模型：渔获、组成、指数、标记、生长、成熟、选择性统一进一个似然框架；配置文件本身就是模型设定。"
+      stock_structure: [single, multi_area]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual, subannual]
+      equilibrium: not_required
+      typical_use:
+        - "有 10 年以上年龄组成与指数的主力资源基准评估"
+        - "需要完整诊断（残差、回顾性、剖面似然）的正式评估"
+        - "多区域或分渔业拆分的中大型评估"
+      not_suitable_for:
+        - "没有组成数据的资源（整族排除，先用数据贫乏方法）"
+        - "无法承担配置文件维护成本的团队"
+        - "需要快速迭代出结果的探索性分析"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 15
+          quality: "按渔业/区域分列的总移除量；单位与组成数据一致"
+        - id: age_composition
+          min_years: 10
+          quality: "按年与渔业分层，样本量需报告；年龄读取误差应作为观测误差进入模型"
+        - id: growth_params
+          min_years: null
+          quality: "体长-体重关系与 von Bertalanffy 参数，需可指到来源"
+        - id: natural_mortality
+          min_years: null
+          quality: "分龄 M 或 M 的估计方法；M 与选择性、F 强共线，需敏感性分析"
+        - id: maturity_selectivity
+          min_years: null
+          quality: "成熟曲线为必需；选择性可估但需给初值与约束"
+      recommended:
+        - id: abundance_index
+          note: "没有指数时绝对尺度完全由渔获与 M 决定，参考点不可信"
+        - id: length_composition
+          note: "可作为年龄组成的补充，尤其在早期年份"
+        - id: discard_data
+          note: "缺丢弃数据会低估总移除量"
+      sufficiency: "≥10 年分渔业年龄组成 + 连续渔获 + 至少一条能反映趋势的指数，三者同时具备才够跑正式评估；缺组成数据时不要用 SS3。"
+    assumptions:
+      - "年龄读取误差可控且可量化"
+      - "渔获为总移除量（含丢弃与副渔获）"
+      - "M 与生长参数在评估期内稳定，或已知其变化"
+      - "指数可捕系数 q 的结构（恒定/时变）设定正确"
+    caveats:
+      - "成本在配置文件（data/control/starter 三件套），不在数学；配置错误常表现为「收敛但结论荒谬」"
+      - "结果解析不要手写 parser，用 r4ss；诊断用 ss3diags"
+      - "参数可识别性差时仍会收敛，必须看剖面似然与相关矩阵"
+      - "本机实测：生物学参数取模板默认时，M 从 0.10 改到 0.15 就让 B/Bmsy 变 45%、F/Fmsy 变 40%——M 不是可以随手填的常数"
+    provenance: tested_here
+    evidence: "models/ss3/model.yaml；out/ss3_smoke（官方示例 52s 收敛）；out/ss3_cli（端到端 0.407）；out/ss3_sens_M（M 敏感性）"
+    confidence: high
+
+  - model_id: sam
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["SSB/Bmsy", "F/Fmsy"]}
+      - {id: depletion_history, level: primary, outputs: ["SSB 时间序列"]}
+      - {id: reference_points, level: primary, outputs: ["MSY", "Bmsy", "Fmsy"]}
+      - {id: fishing_mortality, level: primary, outputs: ["分龄 F", "Fbar 时间序列"]}
+      - {id: age_length_structure, level: primary, outputs: ["年龄组成拟合", "补充量随机效应"]}
+      - {id: recruitment_environment, level: primary, outputs: ["补充量随机效应序列"]}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: conditional, outputs: ["生长/成熟参数"], condition: "可估但通常固定；自由估计会与 F 和补充量共线"}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "状态空间年龄结构模型：把补充量与 F 作为随机效应，用 Kalman 滤波式递推做评估；ICES 多国基准评估的主力之一。"
+      stock_structure: [single]
+      taxa: [finfish]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "ICES 区域的单种基准评估"
+        - "需要把补充量年际变异作为随机效应处理的资源"
+        - "与 XSA 做方法延续性比较"
+      not_suitable_for:
+        - "空间结构或多物种问题"
+        - "组成数据不足 10 年的资源"
+        - "需要图形化配置界面的团队（接口高度参数化）"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 15
+          quality: "按年、按渔业；单位与组成一致"
+        - id: age_composition
+          min_years: 10
+          quality: "按年与渔业分层，需报告样本量与年龄读取误差"
+        - id: abundance_index
+          min_years: 10
+          quality: "至少一条覆盖评估期的调查或商业指数，用于校准尺度"
+      recommended:
+        - id: maturity_selectivity
+          note: "成熟曲线与选择性结构直接影响 SSB 与参考点"
+        - id: natural_mortality
+          note: "分龄 M 的来源需报告"
+        - id: discard_data
+          note: "总移除量口径影响 F 的绝对水平"
+      sufficiency: "≥10 年年龄组成 + 连续渔获 + ≥10 年指数；缺指数时尺度不可识别。"
+    assumptions:
+      - "补充量随机效应的过程误差结构设定正确"
+      - "M 与生长在期内稳定"
+      - "年龄读取误差不随时间系统变化"
+    caveats:
+      - "包名是 stockassessment 而非 sam。CRAN 上确实另有一个 SAM，但那是 Sparse Additive Modelling，与本模型无关；装错不会报错，只会让 sam.fit 找不到（2026-11-21 实测踩中）"
+      - "fbarRange 写反（如 4,2 而非 2,4）时拟合照常收敛、SSB 不变，但 Fbar 整张表为零——会把人引向「没有捕捞」的相反结论；fbarRange 越界或 keyLogFpar 维度不符会让 R 进程直接崩溃（Eigen 断言），tryCatch 接不住"
+      - "只到 L1：官方示例与上游回归基准一致、两次运行逐位相同，但偏差与区间覆盖率都没测，不能据此承诺精度"
+      - "接口高度参数化（keyLogFpar 等矩阵式配置），本库尚无适配器，把自有数据接进来仍需人工配置"
+      - "不在 CRAN（CRAN 的 SAM 是另一个包），主分发为 r-universe；本机因 CDN 403 改用 GitHub 源码编译"
+    provenance: tested_here
+    evidence: "models/sam/validation.yaml（8 项检查全 pass，1 项非 gating pending）；证据在 models/sam/validation/evidence/；与上游 tests/nscod/fit.expected.Rdata 对齐到 1e-11"
+    confidence: high
+
+  - model_id: wham
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["SSB/Bmsy", "F/Fmsy"]}
+      - {id: depletion_history, level: primary, outputs: ["SSB 时间序列"]}
+      - {id: reference_points, level: primary, outputs: ["MSY", "Bmsy", "Fmsy"]}
+      - {id: fishing_mortality, level: primary, outputs: ["分龄 F", "Fbar 时间序列"]}
+      - {id: age_length_structure, level: primary, outputs: ["年龄组成拟合", "时变选择性"]}
+      - {id: recruitment_environment, level: primary, outputs: ["环境协变量对补充量的效应", "S-R 关系"]}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: conditional, outputs: ["生长/成熟参数"], condition: "通常作为输入固定；自由估计会与选择性和 F 共线"}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "与 ASAP 同源演进的状态空间年龄结构模型，特色是把环境协变量显式放进补充量与选择性等过程环节。"
+      stock_structure: [single]
+      taxa: [finfish]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "需要检验环境驱动（温度、气候指数）对补充量影响的评估"
+        - "需要时变选择性的资源"
+        - "与 ASAP 做模型结构对比"
+      not_suitable_for:
+        - "没有机制假设、只想把环境序列塞进模型的场合（必然过拟合）"
+        - "空间结构问题"
+        - "组成数据不足"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 15
+          quality: "按年按渔业，单位一致"
+        - id: age_composition
+          min_years: 10
+          quality: "按年分层，样本量与读取误差需报告"
+        - id: abundance_index
+          min_years: 10
+          quality: "覆盖评估期的指数，用于校准绝对尺度"
+      recommended:
+        - id: environmental_covariate
+          note: "必须事先有机制假设与足够年限；协变量短于渔获史时只能覆盖后期"
+        - id: maturity_selectivity
+          note: "影响 SSB 与参考点换算"
+      sufficiency: "≥10 年年龄组成 + 连续渔获 + ≥10 年指数；要做环境效应还需协变量覆盖足够年份。"
+    assumptions:
+      - "环境协变量与资源过程的关系形式（线性/非线性、滞后）设定正确"
+      - "M 与生长稳定"
+      - "补充量过程误差可加"
+    caveats:
+      - "环境项极易过拟合：协变量一多，模型会「解释」掉本属于噪声的变异"
+      - "Wham 不支持空间结构，多区域问题要换模型"
+      - "配置比 SS3 轻但仍需逐块指定，自动生成配置前要先跑通官方示例"
+      - "**选择性设定是模型定义的一部分，不是绘图选项**：官方 m1（age-specific，三 block 固定部分年龄）与「同样收敛的默认 logistic 版本」目标函数差 141.7（AIC 差 141.7），却在收敛码与 Hessian 上完全看不出区别。换设定后拿结果与文献对比，比的是两个模型"
+      - "区间名义 95% 但**未做覆盖率校准**（本库只到 L1）；且它的倍率是 qnorm(0.975)=1.96，与 SAM 的 2×sd（名义 0.9545）不同，跨模型比宽度前必须换算"
+    provenance: tested_here
+    evidence: "models/wham/validation.yaml（L1：官方示例 ex1_SNEMAYT 收敛、AIC 4840.522 与上游 vignette 存档 4840.5 一致、两次运行逐字节一致）；models/wham/model.yaml#known_limitations；https://timjmiller.github.io/wham/ 官方教程"
+    confidence: high
+
+  - model_id: asap
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["SSB/Bmsy", "F/Fmsy"]}
+      - {id: depletion_history, level: primary, outputs: ["SSB 时间序列"]}
+      - {id: reference_points, level: primary, outputs: ["MSY", "Bmsy", "Fmsy"]}
+      - {id: fishing_mortality, level: primary, outputs: ["分龄 F", "Fbar"]}
+      - {id: age_length_structure, level: primary, outputs: ["年龄组成拟合", "选择性曲线"]}
+      - {id: recruitment_environment, level: conditional, outputs: ["补充量偏差", "S-R 关系"], condition: "只给补充量偏差的经验估计；环境驱动需外部协变量模型，ASAP 本身不建模环境效应"}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: conditional, outputs: ["生长/成熟参数"], condition: "通常固定为输入；自由估计会与 F 共线"}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "NOAA 大西洋侧主力年龄结构模型：配置比 SS3 轻，输出与诊断链路（ASAPplots）成熟，适合中等复杂度的单种评估。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "中等复杂度、团队规模有限的单种正式评估"
+        - "从 VPA 类方法迁移到统计年龄结构模型的过渡"
+      not_suitable_for:
+        - "需要空间结构或多种群"
+        - "需要环境协变量进入过程模型（改用 WHAM）"
+        - "组成数据不足"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 15
+          quality: "按年按渔业；总移除量口径"
+        - id: age_composition
+          min_years: 10
+          quality: "按年分层，样本量需报告"
+        - id: abundance_index
+          min_years: 10
+          quality: "至少一条覆盖评估期的指数"
+      recommended:
+        - id: maturity_selectivity
+          note: "成熟与选择性结构决定 SSB 与参考点"
+      sufficiency: "≥10 年年龄组成 + 连续渔获 + ≥10 年指数；缺指数时绝对尺度不可识别。"
+    assumptions:
+      - "年龄读取误差可控"
+      - "M 与生长稳定"
+      - "渔获为总移除量"
+    caveats:
+      - "协议上只吃自有 dat 格式（asap3.dat），不能把渔获 CSV 直接喂进去；转格式本身是一次建模决策"
+      - "与 WHAM 同源，选型时二者择一即可，不要两套并行维护"
+    provenance: tested_here
+    evidence: "models/asap/validation.yaml（L1：官方 Simple.dat 2.85 s 跑完、Hessian 61/61、obj_fun 984.405、双跑逐字一致）；models/asap/model.yaml#failure_modes；https://nmfs-ost.github.io/noaa-fit/ASAP"
+    confidence: high
+
+  - model_id: multifan_cl
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["区域生物量", "B/Bmsy", "F/Fmsy"]}
+      - {id: depletion_history, level: primary, outputs: ["区域与全域生物量序列"]}
+      - {id: reference_points, level: primary, outputs: ["MSY", "Bmsy", "Fmsy"]}
+      - {id: fishing_mortality, level: primary, outputs: ["分区域分渔业 F"]}
+      - {id: age_length_structure, level: primary, outputs: ["体长组成拟合", "年龄-体长转换", "选择性"]}
+      - {id: recruitment_environment, level: primary, outputs: ["区域补充量偏差"]}
+      - {id: spatial_distribution, level: primary, outputs: ["区域生物量份额", "区域间移动率"]}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: conditional, outputs: ["生长参数"], condition: "可从体长组成估，但与选择性、M 强共线，需约束"}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "空间分解的体长型年龄结构模型，整合标记重捕；为高度洄游种的多渔业、多区域评估设计（WCPFC 金枪鱼主力）。"
+      stock_structure: [single, multi_area]
+      taxa: [finfish]
+      spatial: explicit
+      time_step: [subannual, annual]
+      equilibrium: not_required
+      typical_use:
+        - "跨国家、多渔业、多区域的高度洄游种评估"
+        - "有标记重捕数据、需要估移动率的资源"
+        - "体长数据为主、年龄数据稀缺的大洋性种类"
+      not_suitable_for:
+        - "单区域小型资源（成本与收益不成比例）"
+        - "没有空间分辨渔获与努力的数据"
+        - "需要快速出结果的场景"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 10
+          quality: "必须按区域与渔业拆分；区域定义需与模型结构一致"
+        - id: length_composition
+          min_years: 5
+          quality: "按区域、渔业、时间分层；样本代表性直接决定结论"
+        - id: tagging_data
+          min_years: null
+          quality: "释放-重捕记录需含批次、时间、位置；报告率假定必须显式"
+      recommended:
+        - id: age_composition
+          note: "有年龄数据时可替代部分体长信息，改善生长与选择性估计"
+        - id: spatial_effort
+          note: "空间分辨努力能约束区域可捕系数"
+      sufficiency: "≥10 年分区域渔获 + ≥5 年分层体长组成 + 可用的标记重捕数据；三项缺一则空间结构只能靠假定。"
+    assumptions:
+      - "区域划分与种群实际结构一致"
+      - "标记报告率与标记损失已知或可估"
+      - "生长与自然死亡在区域内稳定"
+    caveats:
+      - "2025 年才转 BSD 开源，仓库活跃度低，第三方复现资料稀缺，适配成本预计最高"
+      - "空间结构与移动率高度依赖标记数据，缺标记时结论不稳"
+      - "官方文档入口未核实，registry 只保留仓库地址"
+    provenance: literature
+    evidence: "Fournier, Hampton & Sibert 1998 方法描述；https://github.com/PacificCommunity/multifan-cl README"
+    confidence: medium
+
+  - model_id: sporc
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["区域生物量", "B/Bmsy"]}
+      - {id: depletion_history, level: primary, outputs: ["生物量时间序列"]}
+      - {id: reference_points, level: conditional, outputs: ["Bmsy", "Fmsy"], condition: "参考点由模型参数派生，需自行验证其定义与不确定性；包本身未提供成熟的参考点报告工具"}
+      - {id: fishing_mortality, level: primary, outputs: ["分区域分渔业 F"]}
+      - {id: age_length_structure, level: primary, outputs: ["年龄组成拟合", "性别结构", "选择性"]}
+      - {id: recruitment_environment, level: primary, outputs: ["补充量偏差"]}
+      - {id: spatial_distribution, level: primary, outputs: ["区域生物量份额", "移动率"]}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: conditional, outputs: ["生长/成熟参数"], condition: "可估但需约束；生态极新，参数化惯例尚未稳定"}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "新一代 R+TMB 平台，同时支持空间、年龄与性别结构；生态很新，适合跟踪而非首批落地。"
+      stock_structure: [single, multi_area]
+      taxa: [finfish, invertebrate]
+      spatial: explicit
+      time_step: [annual, subannual]
+      equilibrium: not_required
+      typical_use:
+        - "需要同时处理空间、年龄与性别结构的资源"
+        - "跟踪新一代开源评估平台的技术储备"
+      not_suitable_for:
+        - "需要经过社区检验的成熟工作流（生态太新）"
+        - "单区域简单资源（杀鸡用牛刀）"
+        - "没有空间分辨数据的资源"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 10
+          quality: "按区域与渔业拆分"
+        - id: age_composition
+          min_years: 5
+          quality: "按年、区域、渔业分层；性别信息视模型配置而定"
+      recommended:
+        - id: spatial_effort
+          note: "空间结构需要空间分辨努力或调查设计支撑"
+        - id: abundance_index
+          note: "缺指数时绝对尺度不可识别"
+        - id: length_composition
+          note: "可作为年龄数据的补充"
+      sufficiency: "≥10 年分区域渔获 + ≥5 年年龄组成 + 空间分辨信息；缺空间信息时空间结构只是假定。"
+    assumptions:
+      - "区域划分与种群结构一致"
+      - "性别特异性过程的参数化正确"
+      - "移动率可从数据识别（否则需强先验）"
+    caveats:
+      - "生态极新：接口、默认值与参数化惯例都可能变（本轮就踩到：vignette 对的是旧版 API），不适合作为生产流水线的唯一依赖"
+      - "**包内 vignette 不可运行**：chunk 4 引用了 rtmb_data / ageing_dat 三个从未定义的变量，且所有 chunk 都是 eval=FALSE，CI 抓不到。要看示例只能读 tests/testthat/"
+      - "fit_model() 返回 RTMB 的 AD 对象，nll 在 $optim$objective；写成 $objective(...) 会得到「attempt to apply non-function」"
+      - "实测（单区域 sablefish，65 年）：与包内测试硬编码期望值吻合到 3.6e-7（SSB）/ 8e-8（Rec），pdHess=TRUE"
+      - "收敛码可能是 1（nlminb 迭代上限）而结果仍与期望值吻合 —— 收敛码不能单独当判据"
+      - "只验了单区域 + 无移动 + 无标记重捕；多区域是它相对单区模型的存在理由，本轮未验"
+      - "数据权重是写死的定值，来源随包无说明，「结论对权重不敏感」在本库无证据"
+    provenance: tested_here
+    evidence: "models/sporc/validation/evidence/sporc_report.json（2026-11-29 本机实跑 SPoRC 1.1.1 + RTMB 2.0，官方测试期望值逐点对照）"
+    confidence: medium
+
+  - model_id: amak
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["SSB/Bmsy", "F/Fmsy"]}
+      - {id: depletion_history, level: primary, outputs: ["SSB 时间序列"]}
+      - {id: reference_points, level: primary, outputs: ["MSY", "Bmsy", "Fmsy"]}
+      - {id: fishing_mortality, level: primary, outputs: ["分龄 F"]}
+      - {id: age_length_structure, level: primary, outputs: ["时变选择性曲线", "年龄组成拟合"]}
+      - {id: recruitment_environment, level: primary, outputs: ["补充量偏差", "S-R 关系"]}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: conditional, outputs: ["生长/成熟参数"], condition: "通常固定为输入；自由估计与 F 共线"}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "阿拉斯加渔业科学中心维护的年龄结构模型，优势是灵活的时间变化选择性设定。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "选择性随时间明显变化的资源"
+        - "NOAA 北太平洋体系的评估复现"
+      not_suitable_for:
+        - "空间结构问题"
+        - "没有选择性变化证据、只是想让拟合更好看的场合（时变选择性会吸收过程误差）"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 15
+          quality: "按年、按渔业分列，单位与组成数据一致"
+        - id: age_composition
+          min_years: 10
+          quality: "按年分层，样本量需报告；时变选择性依赖多年组成数据"
+        - id: abundance_index
+          min_years: 10
+          quality: "至少一条覆盖评估期的指数"
+      recommended:
+        - id: maturity_selectivity
+          note: "成熟曲线影响 SSB 换算"
+      sufficiency: "≥10 年年龄组成 + 连续渔获 + ≥10 年指数；要估时变选择性还需组成数据在年份间连续。"
+    assumptions:
+      - "时变选择性的函数形式（随机游走/分段）设定正确"
+      - "M 与生长稳定"
+      - "年龄读取误差受控"
+    caveats:
+      - "时变选择性极易吸收其他过程误差，导致「拟合变好但结论更差」"
+      - "偏 NOAA 北太平洋场景，配置习惯与 SS3 不同，迁移成本不低"
+    provenance: tested_here
+    evidence: "https://github.com/afsc-assessments/AMAK 仓库；NOAA 评估报告中的应用"
+    confidence: low
+
+  - model_id: casal
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["B/Bmsy", "F/Fmsy"]}
+      - {id: depletion_history, level: primary, outputs: ["生物量时间序列"]}
+      - {id: reference_points, level: primary, outputs: ["MSY", "Bmsy", "Fmsy"]}
+      - {id: fishing_mortality, level: primary, outputs: ["分区域分渔业 F"]}
+      - {id: age_length_structure, level: primary, outputs: ["年龄/体长组成拟合", "选择性"]}
+      - {id: recruitment_environment, level: primary, outputs: ["补充量偏差", "S-R 关系"]}
+      - {id: spatial_distribution, level: primary, outputs: ["区域生物量", "区域间移动"]}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: conditional, outputs: ["生长/成熟参数"], condition: "可估但需约束；与选择性、M 共线"}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "新西兰 NIWA 的通用评估框架，支持空间结构、多渔业与标记重捕，配置语言表达力强（现名 CASAL2）。"
+      stock_structure: [single, multi_area]
+      taxa: [finfish, invertebrate]
+      spatial: explicit
+      time_step: [annual, subannual]
+      equilibrium: not_required
+      typical_use:
+        - "需要空间结构与标记重捕联合分析的资源"
+        - "南半球（新西兰、澳大利亚）体系的评估复现"
+      not_suitable_for:
+        - "简单单区域资源（配置成本高于收益）"
+        - "没有空间或标记数据却想估移动率"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 10
+          quality: "按区域与渔业拆分"
+        - id: age_composition
+          min_years: 5
+          quality: "按年、区域分层；样本量需报告"
+      recommended:
+        - id: tagging_data
+          note: "空间结构与移动率的主要数据来源"
+        - id: spatial_effort
+          note: "约束区域可捕系数"
+        - id: abundance_index
+          note: "缺指数时绝对尺度依赖渔获与 M"
+      sufficiency: "≥10 年分区域渔获 + ≥5 年组成数据；要估移动率还需标记重捕或空间分辨努力。"
+    assumptions:
+      - "区域划分与种群结构一致"
+      - "移动过程的形式（交换矩阵/扩散）设定正确"
+      - "M 与生长稳定"
+    caveats:
+      - "配置语言表达力强但学习曲线陡，错误配置常静默产生「合理」结果"
+      - "CASAL 为历史名称，检索时需同时用 CASAL2"
+      - "官方 Examples 与本机 v26.06 二进制不完全兼容：Simple 的 profile 上下界写反（需交换两行）、2stock/LengthBasedModel 的 `+` 合并类别语法在新版被当成枚举而报错"
+      - "它没有「吃 CSV 就能跑」的入口：输入是四份互相引用的 DSL 配置，接一个具体资源等于重新建模"
+      - "本机实测：官方 Simple 示例里 2011/2012 两年的 recruitment_multiplier 都估到 3 且贴在上界（CASAL2 自己输出 within 1e-4 of the upper bound），末两年补充量是被边界截住的，不是估出来的——看末世代的补充量先查这条"
+      - "只跑 MPD 时没有区间：Hessian 只能做收敛诊断，不能当后验。要区间必须另跑 MCMC"
+    provenance: tested_here
+    evidence: "models/casal/validation.yaml（6 条检查，含 113 字段重跑一致性）+ out/casal2/simple_result.json（v26.06，B0=52706.6，38 年 SSB，末 SSB/SSB0=50.9%）"
+    confidence: medium
+
+  - model_id: gadget2
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["区域生物量", "B/Bmsy"]}
+      - {id: depletion_history, level: primary, outputs: ["生物量与补充量序列"]}
+      - {id: reference_points, level: conditional, outputs: ["Bmsy", "Fmsy"], condition: "参考点需在单种模式下推导；含捕食项时参考点随群落状态变化，不是固定值"}
+      - {id: fishing_mortality, level: primary, outputs: ["分区域分渔业 F"]}
+      - {id: age_length_structure, level: primary, outputs: ["年龄/体长组成拟合", "选择性", "生长"]}
+      - {id: recruitment_environment, level: primary, outputs: ["补充量序列", "环境效应"]}
+      - {id: spatial_distribution, level: primary, outputs: ["区域分布", "迁移"]}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: conditional, outputs: ["生长/成熟参数"], condition: "可在模型内估计，但需足够组成数据支撑"}
+      - {id: mse_evaluation, level: conditional, outputs: ["策略情景对比"], condition: "可做闭环模拟，但不是专用 MSE 工具；策略比较需自行搭建外层循环"}
+      - {id: ecosystem_interactions, level: primary, outputs: ["捕食死亡率", "饵料供给约束"]}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "冰岛 MFRI 体系的多区域、多物种评估框架：把捕食、生长、迁移与渔业放进同一个基于个体的过程模型。"
+      stock_structure: [single, multi_area, multispecies]
+      taxa: [finfish, invertebrate, mixed]
+      spatial: explicit
+      time_step: [annual, subannual]
+      equilibrium: not_required
+      typical_use:
+        - "需要显式捕食关系或多物种耦合的评估"
+        - "区域迁移与混合渔业问题"
+        - "冰岛/北欧体系的评估复现"
+      not_suitable_for:
+        - "没有食性数据的多物种建模（耦合全靠先验，结论不宜定量用）"
+        - "快速出结果的单种评估"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 10
+          quality: "按区域、渔业、物种拆分"
+        - id: age_composition
+          min_years: 5
+          quality: "按年分层；多物种时每个物种都要有"
+      recommended:
+        - id: diet_composition
+          note: "多物种模式的骨架；缺它时捕食项只能靠先验"
+        - id: length_composition
+          note: "补充年龄数据的不足"
+        - id: abundance_index
+          note: "校准绝对尺度"
+      sufficiency: "≥10 年分区域渔获 + ≥5 年组成数据；要做多物种还需食性数据，否则种间耦合不可验证。"
+    assumptions:
+      - "捕食函数形式（Holling 型等）与饵料供给规则设定正确"
+      - "区域划分与迁移模式符合实际"
+      - "生长可塑性建模方式适当"
+    caveats:
+      - "参数化成本极高，且捕食项结论难以用单种数据验证"
+      - "gadget2 与 gadget3 并存，选型必须锁定版本，否则结果不可比"
+    provenance: literature
+    evidence: "https://github.com/gadget-framework/gadget2 仓库与文档；MFRI 评估报告中的应用"
+    confidence: low
+
+  - model_id: gadget3
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["区域生物量", "B/Bmsy"]}
+      - {id: depletion_history, level: primary, outputs: ["生物量与补充量序列"]}
+      - {id: reference_points, level: conditional, outputs: ["Bmsy", "Fmsy"], condition: "参考点在单种模式下才有稳定定义；含捕食项时随群落状态变化"}
+      - {id: fishing_mortality, level: primary, outputs: ["分区域分渔业 F"]}
+      - {id: age_length_structure, level: primary, outputs: ["年龄/体长组成拟合", "选择性"]}
+      - {id: recruitment_environment, level: primary, outputs: ["补充量序列", "环境效应"]}
+      - {id: spatial_distribution, level: primary, outputs: ["区域分布", "迁移"]}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: conditional, outputs: ["生长/成熟参数"], condition: "可在模型内估计；新框架的参数化惯例仍在演进"}
+      - {id: mse_evaluation, level: conditional, outputs: ["策略情景对比"], condition: "可搭闭环模拟，但非专用 MSE 工具"}
+      - {id: ecosystem_interactions, level: primary, outputs: ["捕食死亡率", "饵料供给约束"]}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "Gadget 的下一代重构，面向 ICES 场景，接口与参数化方式相较 gadget2 有实质变化。"
+      stock_structure: [single, multi_area, multispecies]
+      taxa: [finfish, invertebrate, mixed]
+      spatial: explicit
+      time_step: [annual, subannual]
+      equilibrium: not_required
+      typical_use:
+        - "新项目若确定走 Gadget 路线，优先从 gadget3 起步"
+        - "ICES 体系下的多物种/区域评估探索"
+      not_suitable_for:
+        - "需要长期稳定接口的生产流水线（框架仍在演进）"
+        - "没有食性数据的多物种建模"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 10
+          quality: "按区域、渔业、物种拆分"
+        - id: age_composition
+          min_years: 5
+          quality: "按年分层，样本量需报告；多物种时每个物种都要有"
+      recommended:
+        - id: diet_composition
+          note: "多物种耦合的骨架"
+        - id: abundance_index
+          note: "校准绝对尺度"
+        - id: length_composition
+          note: "补充组成信息"
+      sufficiency: "与 gadget2 同档：≥10 年分区域渔获 + ≥5 年组成数据；多物种另需食性数据。"
+    assumptions:
+      - "新版参数化方式与旧版不通用——沿用 gadget2 经验会出错"
+      - "捕食与迁移过程设定正确"
+    caveats:
+      - "与 gadget2 并存且不向下兼容，选型必须锁定版本"
+      - "生态较新，教程与第三方案例少于 gadget2"
+    provenance: literature
+    evidence: "https://github.com/gadget-framework/gadget3 仓库；Lentin et al. 2025 方法描述"
+    confidence: low
+
+  - model_id: gmacs
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["B/Bmsy", "F/Fmsy"]}
+      - {id: depletion_history, level: primary, outputs: ["生物量时间序列"]}
+      - {id: reference_points, level: primary, outputs: ["MSY", "Bmsy", "Fmsy"]}
+      - {id: fishing_mortality, level: primary, outputs: ["分渔业 F"]}
+      - {id: age_length_structure, level: primary, outputs: ["蜕壳/体长结构", "选择性"]}
+      - {id: recruitment_environment, level: primary, outputs: ["补充量偏差"]}
+      - {id: spatial_distribution, level: conditional, outputs: ["区域生物量"], condition: "需按区域拆分渔获与调查数据；未拆时只有全域结果"}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: primary, outputs: ["蜕壳生长参数", "成熟参数"]}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "为甲壳类设计的年龄/体长结构模型：用蜕壳与体长结构替代鱼类式年龄，最初为帝王蟹开发。"
+      stock_structure: [single]
+      taxa: [invertebrate]
+      spatial: implicit
+      time_step: [annual, subannual]
+      equilibrium: not_required
+      typical_use:
+        - "蟹类、虾类等以蜕壳生长的资源"
+        - "阿拉斯加甲壳类评估的复现"
+      not_suitable_for:
+        - "硬骨鱼类（生长与死亡过程参数化不对口）"
+        - "没有体长组成或蜕壳信息的资源"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 10
+          quality: "按渔业与性别拆分；甲壳类常需分性别"
+        - id: length_composition
+          min_years: 5
+          quality: "按年、性别、渔业分层；需能反映蜕壳组结构"
+      recommended:
+        - id: maturity_selectivity
+          note: "成熟与选择性对甲壳类参考点影响大"
+        - id: abundance_index
+          note: "调查指数是绝对尺度的主要来源"
+        - id: growth_params
+          note: "蜕壳增量与间隔的参数化需外部信息支撑"
+      sufficiency: "≥10 年分性别渔获 + ≥5 年体长组成 + 调查指数；缺体长结构时模型退化为粗糙产量模型。"
+    assumptions:
+      - "蜕壳生长过程可用体长结构近似"
+      - "性别特异性成熟与捕捞过程设定正确"
+      - "M 与生长参数可指到来源"
+    caveats:
+      - "专为甲壳类设计，移植到鱼类会把生长过程搞错"
+      - "配套 GMR 包做输入输出，版本需与模型本体匹配"
+    provenance: tested_here
+    evidence: "https://gmacs-project.github.io/gmr/ 文档；https://github.com/GMACS-project/GMACStpl-cpp_code"
+    confidence: low
+
+  - model_id: xsa
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["SSB 轨迹", "Fbar 轨迹"]}
+      - {id: depletion_history, level: primary, outputs: ["SSB 时间序列"]}
+      - {id: reference_points, level: conditional, outputs: ["Fmsy 类参考点"], condition: "参考点由 YPR/SPR 分析派生，不是模型内估计；依赖生长、M 与选择性假定"}
+      - {id: fishing_mortality, level: primary, outputs: ["分龄 F", "Fbar"]}
+      - {id: age_length_structure, level: primary, outputs: ["年龄组成调谐", "选择性"]}
+      - {id: recruitment_environment, level: conditional, outputs: ["补充量估计"], condition: "给出补充量序列但无过程模型；不能据此判断环境驱动"}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: conditional, outputs: ["生长/成熟参数"], condition: "作为输入固定，不由 XSA 估计"}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "扩展 Survivors Analysis：以 VPA 为骨架，用多路调谐指数约束终端 F；ICES 的历史主力方法，现多由 SAM 取代。"
+      stock_structure: [single]
+      taxa: [finfish]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "历史评估复现与方法延续性比较"
+        - "教学：理解 VPA 与调谐指数的关系"
+      not_suitable_for:
+        - "新评估首选（已被 SAM 等统计模型取代）"
+        - "组成数据不足或指数无法调谐"
+        - "需要不确定性完整表述"
+    data_requirements:
+      essential:
+        - id: catch_at_age
+          min_years: 10
+          quality: "分龄渔获矩阵，单位与努力口径一致"
+        - id: abundance_index
+          min_years: 5
+          quality: "用于调谐的指数需覆盖终端年份，否则终端 F 无法约束"
+        - id: natural_mortality
+          min_years: null
+          quality: "分龄 M 的来源需报告；M 直接决定 F 的绝对水平"
+      recommended:
+        - id: maturity_selectivity
+          note: "换算 SSB 与参考点时需要"
+      sufficiency: "≥10 年分龄渔获 + 能覆盖终端年的调谐指数；缺后者时终端 F 只能靠假定。"
+    assumptions:
+      - "分龄渔获矩阵准确（VPA 对输入误差极敏感）"
+      - "M 已知且恒定"
+      - "调谐指数与 F 的关系（q）稳定"
+    caveats:
+      - "VPA 类方法对渔获矩阵的误差有放大效应（误差累积）"
+      - "终端年 F 无法由数据确定，必须外部假定——这是结构性软肋"
+      - "已被 SAM 等模型取代，保留价值主要在复现与教学"
+      - "本库实测：截断重估时 FLXSA 抛 negative length vectors are not allowed，回溯一致性检验做不成，因此终端年估计的稳定性无法自查"
+    provenance: tested_here
+    evidence: "models/xsa/validation/evidence/xsa_report.json（2.44 秒；终端 SSB 257,705 / Fbar 0.418；5 套索引 975 点 RMS 0.7605）；实现见 https://github.com/flr/FLXSA"
+    confidence: medium

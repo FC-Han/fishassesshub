@@ -1,0 +1,113 @@
+model_id: mizer
+name: "mizer"
+name_zh: "mizer（大小谱多物种群落模型）"
+role: framework
+family: ecosystem
+engine: "R（连续大小谱动力学，非个体模型）"
+batch: 3
+source_status: verified
+license_status: clear
+documentation_status: in_progress
+# 2026-11-29 本机实跑：NS_params（北海 12 物种 / 100 体重档），
+# steady() 0.38 s、project 10 年 0.24 s。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 没有适配器：它的输入是 MizerParams 对象（几十个 slot：捕食核、生长、繁殖、
+# 选择性、相互作用矩阵），不是表。从 CSV 造 MizerParams 等于替调用方定
+# 捕食核形状与种间作用强度 —— 那是生态学假设，不是数据整理。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/sizespectrum/mizer"
+  docs: "https://sizespectrum.org/mizer/"
+  website: null
+  license_evidence: "library/licenses.yaml#mizer"
+
+version_pin:
+  package_version: "3.4.0"
+  commit: "tarball-sha256:22dbfb9bace190b6e98bdb47aad6bf656c6bf60e62a4f072725011f25c18d086"
+  accessed_on: "2026-11-29"
+
+implements_model: "基于个体大小谱的多物种群落模型（捕食、生长、繁殖、自然死亡与捕捞死亡在同一体重谱上耦合）"
+contains_methods:
+  - "大小谱动力学：捕食核、生长、繁殖、自然死亡与捕捞死亡"
+  - "steady()：平衡态自洽求解"
+  - "project()：时间积分投影（可带 effort 情景）"
+  - "calibrateBiomass / matchBiomasses：把模型拉到观测生物量"
+
+notes: >
+  mizer 与 Atlantis/gadget 的根本区别：它**不是**按物种-年龄离散建模，而是把
+  所有生物放进一个连续体重谱，捕食由体型决定（大鱼吃小鱼）。好处是参数少、
+  能刻画「捕捞改变体型结构」；坏处是物种身份被弱化，难对单种给管理建议。
+  2026-11-29 实测：steady() 0.38 秒收敛、project 10 年 0.24 秒；从稳态投影 10 年
+  生物量最大相对变化 0.23%（逐种见证据），积分步长减半后变化 4.1e-5。
+  **但 validParams(NS_params) 返回 FALSE** —— 见 L01。
+
+data_requirements:
+  required:
+    - "每个物种的 w_inf / w_mat / k_vb / beta / sigma（生长与繁殖参数）"
+    - "捕食核类型与参数（h、k、ks、gamma 等）"
+    - "种间相互作用矩阵（谁吃谁）"
+    - "捕捞选择性（knife_edge 或自定义函数）与 effort 情景"
+  optional:
+    - "观测生物量（用于 calibrateBiomass）"
+    - "资源谱（background resource）参数"
+
+execution:
+  adapter: "models/mizer/reference/run_mizer_example.R"
+  entrypoint: "Rscript models/mizer/reference/run_mizer_example.R"
+  status: "tested"
+  evidence:
+    script: "models/mizer/reference/run_mizer_example.R"
+    artifact: "models/mizer/validation/evidence/mizer_report.json"
+    checked_on: "2026-11-29"
+
+failure_modes:
+  - code: E_MIZER_OBJECT_SYSTEM
+    symptom: "NS_sim 的 slotNames 为空、@time 为 numeric(0)、n_w 为 0"
+    action: >-
+      mizer 3.x 换了对象系统：MizerParams 不再是 S4（isS4 = FALSE，
+      但 class() 仍返回 "MizerParams"），而包内 NS_sim 仍是旧的 S4 MizerSim。
+      两者不兼容，别拿 NS_sim 当参照 —— 用 NS_params 自己跑投影再自检。
+  - code: E_MIZER_VALIDPARAMS
+    symptom: "validParams(NS_params) 为 FALSE；warning: Sprat requires an unrealistic value greater than 1 for erepro"
+    action: >-
+      这是官方参数集自身的问题，不是调用错误。NS_params 是演示参数，
+      要当生产参数必须先修 erepro 或换参数集。
+
+known_limitations:
+  - limitation_id: L01
+    statement: >
+      **官方 NS_params 通不过 mizer 自己的 validParams()**：Sprat 的 erepro 大于 1，
+      包会提示 "requires an unrealistic value greater than 1 for erepro"。
+      这意味着 NS_params 是演示参数，不是可用参数集。
+      报 mizer 结论时必须说清「用的是演示参数」，否则「北海 12 物种」听起来像一次真实评估。
+    affects: ["credibility", "human_interpretation", "all_outputs"]
+    evidence: "models/mizer/validation/evidence/mizer_report.json#valid_params = false"
+
+  - limitation_id: L02
+    statement: >
+      NS_params 不是严格平衡态：steady() 从它出发需要 3 年才达到容差，
+      期间生物量年变化达 0.0028（包自己打印的）。所以「NS_params 就是稳态」
+      这句话不成立；用它做基线前必须先 steady() 一次。
+    affects: ["baseline_state", "comparability"]
+    evidence: "out/mizer_probe.log 的 steady() 提示"
+
+  - limitation_id: L03
+    statement: >
+      本入口只验了「稳态 → 无 effort 变化投影 10 年」这一条路径。
+      effort 情景、捕捞策略比较、calibrateBiomass 的标定流程全部未验 ——
+      而 mizer 的实际用途正是这些。
+    affects: ["coverage_of_testing", "management_use"]
+    evidence: "run_mizer_example.R 只调用了 steady() + project()（effort 缺省）"
+
+  - limitation_id: L04
+    statement: >
+      模型没有真值可比，也没有观测数据拟合（NS_params 是别人的标定结果）。
+      所以本轮的「通过」全部是自洽性：稳态可解、投影守恒、步长收敛。
+      这些能抓到实现/使用错误，但不能证明 mizer 对北海生态的描述是对的。
+    affects: ["accuracy_claims", "validation_level"]
+    evidence: "models/mizer/validation.yaml#observation_fit 为 pending"
+
+# L2 没做：mizer 是确定性模型，没有「区间」可谈覆盖率 → 与 aspic 同类，
+# 但这里不写 l2_exemption，因为正确做法是有观测拟合（calibrateBiomass）后再谈。

@@ -1,0 +1,15 @@
+{
+  "question": "碎屑组给 B 还是给 P/B？两种输入方式给出的数含义不同",
+  "with_B_30": {
+    "detritus_biomass": 30.0,
+    "detritus_pb_solved": 24.059733
+  },
+  "with_PB_only": {
+    "detritus_pb_input": 0.5,
+    "detritus_biomass_solved": 1443.584,
+    "detritus_ee_solved": 0.2194538039
+  },
+  "living_biomass_total": 44.2,
+  "ratio_solved_detritus_over_living": 32.66,
+  "note": "给 P/B 时 B 由「流入量 ÷ 周转率」反推；这个数是周转的产物，不是观测到的碎屑存量"
+}

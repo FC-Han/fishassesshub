@@ -1,0 +1,71 @@
+{
+  "model": "GMACS (General Model for Assessing Crustacean Stocks)",
+  "version": "v2.10.01 源码编译（gmacsbase.TPL + personal.TPL + 7 个 .cpp）",
+  "engine": "ADMB 13.2 + Rtools45 g++14（静态链接 libadmb-contrib）",
+  "dataset": "testing/wtsGMACS/input_files/TannerCrab24_02 —— 2024 年白令海 Tanner 蟹评估输入",
+  "elapsed_sec": 145.07,
+  "runtime_text": "0h2m25s",
+  "convergence": {
+    "function_evaluations": 1467,
+    "stopped_by": "gmacs.dat 的 Maximum phase = 10（官方示例设定）",
+    "hessian": "未跑（-nohess，官方 zz_run_win.bat 的默认方式）"
+  },
+  "reference_points": {
+    "spr_rbar": 372.721,
+    "proj_rbar": 335.6522,
+    "spr_cofl_ret": 19.681,
+    "spr_fofl": 1.0,
+    "data_years": [
+      1982.0,
+      2022.0
+    ]
+  },
+  "neg_log_likelihood": {
+    "Catches_like": -6893.72,
+    "Index_like": 310.85,
+    "Size_comp_like": 22759.41,
+    "Recruit_pen": 73.12,
+    "Growth_like": 0.0,
+    "MeanF_pen": 11.14,
+    "Rec_dev": 0.0,
+    "Sex_ratio": 0.0
+  },
+  "nll_total": 16260.8,
+  "not_available": {
+    "ssb_timeseries": "GMACS 把 SSB/F 时序输出挂在 mceval_phase() 上（gmacsbase.TPL:4966），普通模式不写；mcoutSSB.rep 为 0 字节。要拿到需跑 MCMC，本轮未跑。",
+    "depletion": "同上，依赖 SSB 时序。"
+  },
+  "patches": [
+    {
+      "line": "SSB",
+      "before": "0 # SSB",
+      "after": "1 # SSB",
+      "reason": "打开官方数据输出开关，用于确认输出链路（不改算法）"
+    },
+    {
+      "line": "Recruits",
+      "before": "0 # Recruits",
+      "after": "1 # Recruits",
+      "reason": "打开官方数据输出开关，用于确认输出链路（不改算法）"
+    },
+    {
+      "line": "Fbar",
+      "before": "0 # Fbar",
+      "after": "1 # Fbar",
+      "reason": "打开官方数据输出开关，用于确认输出链路（不改算法）"
+    }
+  ],
+  "_artifacts": [
+    "checkfile.rep",
+    "gmacs.par",
+    "gmacs.rep",
+    "mcout.rep",
+    "mcoutDIAG.rep",
+    "mcoutPROJCAT.rep",
+    "mcoutPROJSSB.rep",
+    "mcoutREC.rep",
+    "mcoutREF.rep",
+    "mcoutSSB.rep",
+    "personal.rep"
+  ]
+}

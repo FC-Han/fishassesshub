@@ -1,0 +1,11 @@
+{
+  "_comment": "FishAssessHub R 运行时配置。由 core/r_env.py 读取；环境变量 FISHASSESS_RSCRIPT / FISHASSESS_R_LIBS 优先级更高。留空则自动探测。",
+  "rscript": "D:/R-4.6.1/bin/x64/Rscript.exe",
+  "r_libs": "G:/assess/.rlib",
+  "rtools_home": "D:/rtools45",
+  "notes": [
+    "r_libs 指向项目私有库，刻意不指向 R_HOME/library 或 Documents/R/win-library。",
+    "R 4.6.1 的 Makeconf 已将 LOCAL_SOFT 指向 D:/rtools45/x86_64-w64-mingw32.static.posix，编译可直接复用。",
+    "SPiCT 不在 CRAN，只能从 GitHub 源码安装，因此 Rtools 是硬依赖。"
+  ]
+}

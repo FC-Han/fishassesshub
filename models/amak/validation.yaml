@@ -1,0 +1,116 @@
+model_id: amak
+plan_version: "0.1.0"
+
+# 参考示例：AFSC 官方 `examples/atka/2022` —— 2022 年白令海 Atka 鲭鱼评估输入
+# （am2022.dat 26,810 B + mod22/amak1.dat 2,191 B，数据年 1977–2022）。
+# 选它的理由：这是仓库里唯一「tpl 与 ctl 成对、数据完整、能直接跑」的组合，
+# 且是真实评估而非模拟数据。
+reference_example:
+  name: "AFSC 2022 Atka mackerel assessment（examples/atka/2022）"
+  dataset: "am2022.dat + mod22/amak1.dat，均来自 afsc-assessments/AMAK@master"
+  script: "models/amak/reference/run_amak_example.py"
+  expected:
+    - metric: n_parameters
+      value: 578
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "个（ADMB Hessian 维数）"
+    - metric: B100
+      value: 265432
+      tolerance_abs: 1
+      tolerance_rel: null
+      unit: "t（平衡态可捕生物量参考点）"
+    - metric: MSY
+      value: 57187.9
+      tolerance_abs: 0.5
+      tolerance_rel: null
+      unit: "t/yr（repl_yld）"
+    - metric: total_biomass_terminal
+      value: 532393
+      tolerance_abs: 1
+      tolerance_rel: null
+      unit: "t（2023 年）"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "不适用（ADMB 二进制 + Python 包装器）"
+  package_version: "AMAK Model_16.0b"
+  commit: "afsc-assessments/AMAK@master，2026-11-30 拉取"
+  locked_at: "2026-11-30T17:00:00+08:00"
+  lockfile: >-
+    ADMB 13.2（admb-13.2-windows.zip，innoextract 不需要，直接解压可用）+ 
+    Rtools45 的 g++ 14.3.0。ADMB 官方只带 g++13 的预编译静态库，
+    本机把 libadmb*-mingw64-g++13.a 复制为 g++14 命名后链接成功
+    （GCC 13→14 的 libstdc++ 向后兼容），这也是编译期唯一的环境适配。
+
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: "AFSC 2022 Atka 评估在官方 ctl 下跑完，Hessian 反演完成。"
+    method: "python models/amak/reference/run_amak_example.py <outdir>"
+    pass_criteria: "退出码 0；amak.rep 非空；amak.cor 非空"
+    status: pass
+    gating: true
+    evidence: "models/amak/validation/evidence/amak_report.json"
+    notes: >-
+      实测 18.76 秒，578 个参数，Hessian 反演 3.4 s、标准误 4.2 s、
+      另做了一次 F 的 profile。
+
+  - check_id: requires_aligned_tpl_ctl
+    benchmark: software_repro
+    category: diagnostics
+    description: "证实 tpl/ctl 必须配对：用仓库里 2014 年的 mod1.1.ctl 配同一 exe 会失败。"
+    method: "分别用 2014 与 2022 两代 ctl 跑同一个 exe"
+    pass_criteria: "2014 ctl → 'Control file not read in correctly'；2022 ctl → 收敛"
+    status: pass
+    gating: true
+    evidence: "models/amak/validation/evidence/amak_report.json#dataset"
+    notes: >-
+      这条不是为了证明模型好，是为了把「换个人怎么又跑不起来」的坑固化下来。
+      2014 版 ctl 配 2022 版 tpl，input.log 里从 SrType 之后就开始错位
+      （surv_dwnwt 读到 Steepness 的 0.8、cv_inc 读到 300），
+      最后哨兵读到 0 而非 123456789。
+
+  - check_id: reference_points_sane
+    benchmark: software_repro
+    category: diagnostics
+    description: "参考点量级合理：B100 > MSY，终端生物量为 B100 的 1~3 倍。"
+    method: "检查报告里的 reference_points 与终端生物量"
+    pass_criteria: "MSY > 0 且 B100 > 0 且 终端生物量/B100 ∈ [0.3, 3]"
+    status: pass
+    gating: true
+    evidence: "models/amak/validation/evidence/amak_report.json"
+    notes: >-
+      MSY 57,187.9 与 B100 265,432 之比 0.215，符合生产模型 MSY≈0.2·B0 的常识；
+      终端生物量 532,393 是 B100 的 2.0 倍 —— 因为 B100 是可捕平衡生物量，
+      与总生物量口径不同，所以本库**不报 depletion**，只并排给出两个原值。
+
+  - check_id: retrospective
+    benchmark: software_repro
+    category: statistical_validation
+    description: "截断终端年重估，比较同年生物量（Mohn's rho）。"
+    method: "未做"
+    pass_criteria: "|rho| < 0.2"
+    status: pending
+    gating: false
+    evidence: "models/amak/model.yaml"
+    notes: "需要从 am2022.dat 里裁年份并重建 ctl，属于改输入而非换参数；本轮未做。"
+
+  - check_id: truth_recovery
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "已知真值 → 生成数据 → AMAK 反演 → 比对。"
+    method: "未做"
+    pass_criteria: "不适用"
+    status: pending
+    gating: false
+    evidence: "models/amak/model.yaml"
+    notes: >-
+      examples/sim（s1/s2/s3）可能是模拟场景，但本轮未验证其结构；
+      即便可用，也需要配套真值表才能算回收误差。
+
+# L1 = 官方真实评估跑通 + 收敛证据完整 + 陷阱固化 + 参考点量级合理。
+# 为什么不是 L2：无真值、无回溯；且不能吃用户数据。
+# 为什么 agent_ready=false：repro_only，只能证明「本库跑得通 AMAK」。
+overall_status: l1_software_repro

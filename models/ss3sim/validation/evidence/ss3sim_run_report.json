@@ -1,0 +1,10 @@
+{
+  "example": "ss3sim 1.24.0 setup_scenarios_defaults() + run_ss3sim(iterations = 1)",
+  "package_version": "1.24.0",
+  "source": "GitHub mastero<\bCRAN e\u000f*e\b0 1.0.3o<\fd8\u000e SS 3.30 d8\re\u0005<e.9o<\t",
+  "ss3_bin": "G:/assess/SS3",
+  "elapsed_sec": 125.6,
+  "ok": true,
+  "n_files": 85,
+  "key_files": ["s1129092552/1/em/CompReport.sso", "s1129092552/1/em/CumReport.sso", "s1129092552/1/em/Report.sso", "s1129092552/1/em/em.ctl", "s1129092552/1/em/ss_summary.sso", "s1129092552/1/om/CompReport.sso", "s1129092552/1/om/CumReport.sso", "s1129092552/1/om/Report.sso", "s1129092552/1/om/om.ctl", "s1129092552/1/om/ss_summary.sso"]
+}

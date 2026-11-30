@@ -1,0 +1,422 @@
+# 选型档案 · 剩余产量模型族（surplus_production）
+#
+# 这一族的共同点：只用一个（或少数）状态变量描述资源量，靠产量函数把捕捞与生产力联系起来。
+# 选型上真正的分水岭不是「哪个更准」，而是「有没有丰度指数」：
+#   有指数 → SPiCT / JABBA / ASPIC（能估 K、能识别参考点）
+#   没指数 → CMSY++ / CMSY / DB-SRA / DCAC（靠先验约束，结论量级化）
+version: "0.1.0"
+group: surplus_production
+
+profiles:
+  - model_id: spict
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["B/Bmsy", "F/Fmsy"]}
+      - {id: depletion_history, level: primary, outputs: ["B/Bmsy 时间轨迹", "耗竭率历史"]}
+      - {id: reference_points, level: primary, outputs: ["MSY", "Bmsy", "Fmsy", "Bmsy/K"]}
+      - {id: fishing_mortality, level: primary, outputs: ["F 时间序列", "F/Fmsy"]}
+      - {id: age_length_structure, level: not_supported, outputs: []}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "单一资源、连续时间、随机剩余产量；只吃渔获与丰度指数，不要求平衡态，能同时容纳渔获的区间观测与指数的时点观测。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual, continuous]
+      equilibrium: not_required
+      typical_use:
+        - "区域渔业组织的中型单种资源基准评估"
+        - "20 年以上渔获、10 年以上 CPUE 的资源"
+        - "需要 F/Fmsy 与 B/Bmsy 轨迹而非单年诊断的场景"
+      not_suitable_for:
+        - "需要分龄结论（队列强度、年龄别选择性）"
+        - "空间分解或多渔业混合的资源"
+        - "完全没有丰度指数，只有渔获"
+        - "渔获量本身不可信且无丢弃数据"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 20
+          quality: "覆盖开发全过程，含高产年与低谷；年份必须连续并按区间观测处理（20 年为本库门槛，非官方硬性规定）"
+        - id: abundance_index
+          min_years: 10
+          quality: "需能反映生物量趋势；指数平直时 K 与 Bmsy 不可识别，参考点会退化为先验"
+      recommended:
+        - id: abundance_index_multi
+          note: "多条指数可把 q 与趋势分开，降低单一 CPUE 标准化的误差"
+        - id: discard_data
+          note: "缺丢弃数据时总移除量被低估，F 与耗竭率都会偏乐观"
+      sufficiency: "渔获 ≥20 年且指数 ≥10 年、趋势可辨，才谈得上估参考点；否则区间会宽到无法支撑管理决策。"
+    assumptions:
+      - "剩余产量函数（默认 Pella-Tomlinson，形状参数可估）能代表该资源的生产力"
+      - "指数可捕系数 q 在时间上恒定，或仅在已知断点处变化"
+      - "渔获统计覆盖全部移除量（含丢弃与非法渔获）"
+      - "过程误差与观测误差可由模型设定的方差结构近似"
+    caveats:
+      - "官方示例存在方向性回顾偏差：B/Bmsy 系统性低估、F/Fmsy 系统性高估（Mohn's rho 约 -0.37 / +0.74）"
+      - "模拟-重估显示名义 95% 区间实际覆盖率仅 0.78-0.92，不能按「95% 置信」对外表述"
+      - "Bmsy 区间在官方示例中跨越约 15 倍，不足以支撑精细 TAC 设定"
+      - "对 ss3sim 造的外部真值（Bmsy/B0=0.3472、MSY=1.642e8）回收（n=5）：MSY +12.1%、K +60.8%、Bmsy/B0 −48.9%（5/5 同号）、末年 B/B0 −20.5%。K 与末端生物量最不稳：末年 B/Bmsy 五次从 −59.5% 到 +286.9%（sd 130%）。两次都是 convergence=0、pdHess=TRUE，不稳来自似然面近等价解（r 0.025–0.076、K 3.6–7.7e9 互换），不是收敛失败。n=1 时那组 −40.5%/−28.1% 是抽样运气"
+    provenance: tested_here
+    evidence: "models/spict/validation.yaml（7 项检查 9 pass / 2 fail）；证据在 models/spict/validation/evidence/；文档依据 spict_handbook.pdf 第 2-3 章"
+    confidence: high
+
+  - model_id: jabba
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["B/Bmsy", "F/Fmsy"]}
+      - {id: depletion_history, level: primary, outputs: ["B 轨迹", "耗竭率历史", "hindcast 检验"]}
+      - {id: reference_points, level: primary, outputs: ["MSY", "Bmsy", "Fmsy", "Bmsy/K"]}
+      - {id: fishing_mortality, level: primary, outputs: ["F 时间序列", "F/Fmsy"]}
+      - {id: age_length_structure, level: not_supported, outputs: []}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "单一资源的贝叶斯状态空间剩余产量模型；支持 Fox / Schaefer / Pella-Tomlinson 与多条 CPUE，输出完整后验分布而不只是点估计。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "数据中等、需要显式不确定性表述的单种评估"
+        - "与 SPiCT 交叉验证（两者假设相近，一致不代表正确）"
+        - "需要 hindcast 与回顾性检验的场合"
+      not_suitable_for:
+        - "需要年龄结构结论的资源"
+        - "只有渔获、没有任何丰度指数（应改用 CMSY++）"
+        - "计算环境不允许安装 JAGS"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 15
+          quality: "年份连续、单位统一；总移除量口径需与指数对应的渔业一致"
+        - id: abundance_index
+          min_years: 10
+          quality: "需覆盖开发中后期；只有早期数据时 Bmsy 先验会主导结果"
+      recommended:
+        - id: abundance_index_multi
+          note: "多指数可估各自 q，缓解单一指数标准化残留的偏差"
+        - id: depletion_prior
+          note: "对初始 B/K 的独立判断能显著收紧 Bmsy 区间"
+      sufficiency: "渔获 ≥15 年、指数 ≥10 年且覆盖开发后期；仅早期有指数时结论等于在复述先验。"
+    assumptions:
+      - "产量函数形式（含形状参数）可代表该资源"
+      - "指数的可捕系数 q 恒定或分段恒定"
+      - "先验与数据不冲突——冲突时后验会被先验拉走，必须先做先验敏感性"
+      - "渔获序列反映真实移除量"
+    caveats:
+      - "实测（pol.sim 46 年、真值 MSY 47.66）：默认 r 先验 c(0.2,0.5) 下 MSY +11.7%、Bmsy +218.7%、Fmsy −62.4%、B/Bmsy −22.6%"
+      - "Fmsy 基本是先验的奴隶：把 r 先验移到真值附近，Fmsy 从 0.071 跳到 0.146（+104.6%），而 MSY 只 +10.2%"
+      - "K 与 r 权衡极强（K=1504 对隐含 472），K 与 Bmsy 都不可单独引用；能报的是 MSY 与 B/Bmsy 的方向"
+      - "状态被判得更差（B/Bmsy 0.730 对真值 0.943）——与 spict 的悲观方向一致，但那是不同数据，不能当互证"
+      - "依赖 JAGS：不是可选依赖，缺它就没有后验，只能退回 cmsy/dbsra 的思路"
+      - "与 SPiCT 结论一致只能说明两者假设相容，不能作为正确性证据"
+      - "同一份外部真值上（n=5）：Schaefer 的 Bmsy/B0 恒偏 +44.0%，5 次连 8 位小数都相同（sd=0.0%），因为 Bmsy=K/2 是写死的、与数据无关。改用 Pella 只有 +15.2%，且同样方差为零——`build_jabba` 的 Pella 是用 BmsyK（默认 0.4）反解形状，不估形状。只有 Pella_m 才估 m：Bmsy/B0 +4.0%、K −7.7%、MSY +3.9%，两个都保住。所以「形状与 K 只能保一个」是错的，前提是把 Pella 当成了估形状"
+    provenance: tested_here
+    evidence: "models/jabba/validation/evidence/jabba_report.json（2026-11-29 本机实跑，2.3.7 + JAGS 5.0）"
+    confidence: high
+
+  - model_id: cmsy
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["B/Bmsy"]}
+      - {id: depletion_history, level: primary, outputs: ["B/B0 轨迹（可行解集合）"]}
+      - {id: reference_points, level: primary, outputs: ["MSY", "Bmsy", "Fmsy"]}
+      - {id: fishing_mortality, level: conditional, outputs: ["F/Fmsy"], condition: "只给相对比值；绝对 F 取决于 r 与 K 的联合后验，不能当绝对捕捞死亡使用"}
+      - {id: age_length_structure, level: not_supported, outputs: []}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: primary, outputs: ["状态档位", "是否已严重过度捕捞"]}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "纯渔获方法：只用历年渔获与恢复力档位，在 r-K 先验网格里搜索可行解，给出 B/Bmsy 的分布而非唯一值。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "完全没有丰度指数、只有渔获序列的资源"
+        - "数据贫乏资源的快速筛查与优先级排序"
+        - "为是否需要投入更多采样提供判断依据"
+      not_suitable_for:
+        - "已有可用丰度指数（应改用 CMSY++ 或 SPiCT，信息量差一个档）"
+        - "渔获年际剧烈波动且无解释"
+        - "需要绝对生物量或绝对 F 的场合"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 20
+          quality: "必须覆盖从开发初期到现在的整个过程；缺少早期低渔获年会让初始耗竭无法约束"
+        - id: stock_recruit_prior
+          min_years: null
+          quality: "恢复力档位需有依据（同属种或生活史参数），不能凭印象填"
+      recommended: []
+      sufficiency: "渔获覆盖完整开发史（≥20 年）且恢复力档位有依据，才能给出可用量级；否则可行解集合会覆盖几乎全部状态。"
+    assumptions:
+      - "资源遵循 logistic 型产量关系（形状固定，不由数据估计）"
+      - "r 的可行域由恢复力档位决定，且真实 r 落在该域内"
+      - "渔获序列反映真实总移除量"
+      - "资源在时段内未被环境 regime shift 重置"
+    caveats:
+      - "状态比值主要由生物量窗口决定，绝对量主要由 r 先验决定——这两件事常被混为一谈。实测（anb-78ab）：r 先验 Low→High 时 K 变 3.64 倍而 B/Bmsy 只变 7%；反过来只换窗口（专家值→默认推断）B/Bmsy 变 -20% 而 K 几乎不动"
+      - "输出是分布而非点估计，只报中位数等于隐瞒不确定性"
+      - "三处生物量窗口未给时由渔获形状推断，不是观测"
+      - "仓库未见 LICENSE 声明，再分发范围不明"
+      - "同一份外部真值上（n=5）：绝对 MSY 很准（Low +1.2%、Medium +8.4%），但末年 B/B0 稳定偏低一半（Low −55.2%、Medium −55.8%，均 5/5 同号），而 K（Low −3.4%）与 r（0.14–0.35，真值 0.228）都不差。即「产量对不对」与「还剩多少对不对」在这份数据上分离了，偏差在轨迹形状不在参数。High 档 5/5 全部被自己的守卫拒绝（可行轨迹 <5 条）——能拒绝的实现比硬给一个数的可信，但意味着 High 档不可评估"
+    provenance: tested_here
+    evidence: "2026-11-28 本机实测：与官方脚本同种子逐位比对（可行轨迹 10123、r-k 对 2140 相同；B/Bmsy 0.901、F/Fmsy 1.359、Fmsy 0.247、B/B0 0.451 一致），见 out/cmsy_bench 与 out/cmsy_sens"
+    confidence: medium
+
+  - model_id: cmsypp
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["B/Bmsy", "F/Fmsy"]}
+      - {id: depletion_history, level: primary, outputs: ["B/B0 轨迹", "B/Bmsy 轨迹"]}
+      - {id: reference_points, level: primary, outputs: ["MSY", "Bmsy", "Fmsy"]}
+      - {id: fishing_mortality, level: conditional, outputs: ["F/Fmsy"], condition: "绝对 F 仍依赖 r 与 K 的后验；有指数时可比纯 CMSY 稳定，但仍不宜作绝对量使用"}
+      - {id: age_length_structure, level: not_supported, outputs: []}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: primary, outputs: ["状态档位", "减产紧迫性"]}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "CMSY 的贝叶斯状态空间扩展；有 CPUE 时把指数纳入观测模型，无指数时退化为纯渔获模式，因此同一套代码可覆盖两种数据档位。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "渔获完整但指数缺失或不完整的资源"
+        - "需要在同一框架内比较「有指数/无指数」两种结论的稳健性"
+        - "区域性数据贫乏资源的批量筛查"
+      not_suitable_for:
+        - "指数质量高、值得上完整状态空间模型（应改用 SPiCT / JABBA）"
+        - "需要年龄结构或空间结构结论"
+        - "渔获统计口径在时间上发生不明变化"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 20
+          quality: "覆盖完整开发史；渔获口径变化需作为断点显式处理"
+        - id: stock_recruit_prior
+          min_years: null
+          quality: "恢复力档位需有生活史依据；有指数时该先验影响下降但不消失"
+      recommended:
+        - id: abundance_index
+          note: "有指数时优先用带指数模式，信息量接近状态空间模型"
+        - id: abundance_index_multi
+          note: "多指数可分别估 q，减少单一指数偏差"
+      sufficiency: "渔获 ≥20 年且有恢复力依据即可运行；有 ≥10 年指数时可给出较稳定的 B/Bmsy 轨迹。"
+    assumptions:
+      - "logistic 型产量关系成立"
+      - "指数的可捕系数 q 恒定"
+      - "恢复力先验覆盖真实 r"
+      - "渔获在时间上口径一致"
+    caveats:
+      - "有指数时不应退回纯 CMSY 模式，否则白白丢掉信息"
+      - "随包发布的神经网络权重文件（ffnn.bin）与代码是两类资产，许可证需分开核"
+      - "先验与数据冲突时后验会被先验主导，必须报告先验敏感性"
+      - "实测（ple.27.7d，31 年 CPUE）：**同一台机器连跑两遍 MSY 就差 4.86%、Bmsy 差 7.39%**，因为 BSM 是 MCMC。报这个数必须带运行次数/seed"
+      - "F/Fmsy 最稳（重跑差 0.50%），k 与 Bmsy 最不稳（7.39%）—— 引用参考点的绝对值等于引用先验的一半，与 JABBA 的规律一致"
+      - "CMSY 那一半（网格搜索）稳定在 1% 量级，BSM 那一半 5-7%；要可复现就报 CMSY，要区间就得接受 BSM 的抖动"
+      - "与作者随包参考输出的差（MSY 6.1%）和同机重跑噪声同量级，不能据此判「实现有错」"
+      - "输出 csv 是 append 语义（表头也 append），重复运行会得到 [header][row][header][row]"
+    provenance: tested_here
+    evidence: "models/cmsypp/validation/evidence/cmsypp_compare.json（2026-11-29 本机实跑，CMSY++16 + JAGS 5.0，连跑两遍 + 作者参考输出三方对照）"
+    confidence: high
+
+  - model_id: aspic
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["B/Bmsy", "F/Fmsy"]}
+      - {id: depletion_history, level: primary, outputs: ["B 轨迹", "耗竭率历史"]}
+      - {id: reference_points, level: primary, outputs: ["MSY", "Bmsy", "Fmsy"]}
+      - {id: fishing_mortality, level: primary, outputs: ["F 时间序列"]}
+      - {id: age_length_structure, level: not_supported, outputs: []}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "非平衡剩余产量模型，用渔获加相对丰度指数拟合，可含协变量；Prager 体系的经典实现，输出含投影能力。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "有渔获与单一相对指数、需要快速出结果的单种评估"
+        - "历史评估的复现与对比（大西洋与地中海多个资源用过）"
+      not_suitable_for:
+        - "需要不确定性完整表述（频率学派框架，区间依赖近似）"
+        - "需要年龄结构结论"
+        - "指数只有短短几年——q 与 K 会共线"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 15
+          quality: "年份连续；缺失年需显式标记而非补零"
+        - id: abundance_index
+          min_years: 10
+          quality: "需覆盖开发中后期；仅早年有指数时参考点不可识别"
+      recommended:
+        - id: discard_data
+          note: "总移除量口径直接影响 F 与耗竭率"
+      sufficiency: "渔获 ≥15 年、指数 ≥10 年且覆盖开发后期；否则参考点估计会漂。"
+    assumptions:
+      - "产量函数形式（含形状参数）可代表该资源"
+      - "相对指数的 q 恒定"
+      - "渔获为总移除量"
+    caveats:
+      - "B1/K 杠杆极大：实测固定 0.30 / 0.50 时 MSY 撞上界、B/Bmsy 顶到 2.0（等于 B=K）；固定 0.70 得 0.687、0.90 得 0.744（真值 0.711）"
+      - "序列长度改变量级而非精度：真值 0.711，21 年得 0.698、12 年得 0.598、8 年得 0.909，三者诊断都判 usable"
+      - "形状（LOGISTIC vs FOX）在本组数据上只差 1.19%；主要风险不是形状，是 B1/K"
+      - "SSE 模式不产区间；区间要另跑 BOT 模式（bootstrap），本适配器未接"
+      - "与 spict 的差异在误差归属：ASPIC 无过程误差，对指数坏点更敏感"
+    provenance: tested_here
+    evidence: "models/aspic/validation.yaml（8 项检查）；models/aspic/validation/evidence/synth_report.json；正演脚本 models/aspic/reference/synth_validate.py"
+    confidence: high
+
+  - model_id: dbsra
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["B/B0", "耗竭率"], condition: null}
+      - {id: depletion_history, level: primary, outputs: ["B/B0 轨迹"]}
+      - {id: reference_points, level: conditional, outputs: ["MSY", "Fmsy", "Bmsy"], condition: "参考点由产量函数形式与耗竭先验派生，不是独立估计；实测耗竭先验均值 0.10→0.40 时 OFL 中位数变 2.35 倍"}
+      - {id: fishing_mortality, level: conditional, outputs: ["F/Fmsy"], condition: "只给比值；绝对 F 需外部给定 M 与可捕系数尺度，且 M 在本实现里是被抽样的先验而非固定值"}
+      - {id: age_length_structure, level: not_supported, outputs: []}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: primary, outputs: ["耗竭程度档位", "过度捕捞判断"]}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "基于耗竭的 stock reduction analysis：用渔获、自然死亡与对末端耗竭率的先验，反解能产生这段渔获史的未开发承载量 K，再派生 MSY 与 OFL。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: not_required
+      typical_use:
+        - "只有渔获序列、且专家能对末端耗竭程度给出可辩护区间的资源"
+        - "数据贫乏资源的过度捕捞初判与可持续产量量级"
+      not_suitable_for:
+        - "无法对耗竭率给出任何先验的场合（无约束则无解；包的默认 unif(0,1) 等于没有先验，实测 OFL 因此放大 3.25 倍）"
+        - "手里有可用丰度指数的场合（应该走 SPiCT：本模型不读指数，喂进去也不会用）"
+        - "需要绝对生物量的精细 TAC（区间是先验分位数，实测 OFL 的 p975/p025 达 25.6 倍）"
+        - "渔获史短于 20 年"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 20
+          quality: "需覆盖开发全过程、年际连续；缺失早期渔获会直接导致 K 低估。断档会被按「逐年递推」处理，故本库把年份断档列为 flag。"
+        - id: natural_mortality
+          min_years: null
+          quality: "**以分布形式给出**（如 lnorm(mean=-2.90, sd=0.4)，中位 0.055/yr），不是固定值——实现里 M 每次模拟都重新抽取。只给点估计等于人为把先验宽度压到零。"
+        - id: depletion_prior
+          min_years: null
+          quality: "末端耗竭率 B/B0 的分布，必须给 dist + 区间 + 参考年份 refyr（须落在 [min(year), max(year)+1]）。实测这条先验就是结论：均值 0.10/0.20/0.30/0.40 对应 OFL 中位数 42.3/54.7/73.5/99.5。"
+        - id: maturity_selectivity
+          min_years: null
+          quality: "只需要成熟年龄 agemat（实现里是产量函数的滞后项 P[t]∝B[t-agemat]），不需要完整成熟曲线。**必填**：传 NULL 不报错，但会静默去掉滞后项。"
+      recommended:
+        - id: catch_series
+          note: "若渔获含丢弃，需先补成总移除量；本模型把 catch 当总移除（R08 之外没有别的入口）"
+        - id: growth_params
+          note: "用于构造 Fmsy/M 与 Bmsy/K 先验的更窄分布；不填则用文档示例的 lnorm(mean=-0.223) / beta(mean=0.4)"
+      sufficiency: "渔获 ≥20 年且连续、M 以分布形式给出、耗竭先验区间可辩护且给得出参考年份——四条同时成立才可用。缺耗竭先验不是「结论变弱」，是「没有模型」。"
+    assumptions:
+      - "产量函数形式正确（延迟差分 + Pella-Tomlinson 型形状，形状参数 n 由搜索确定）"
+      - "M 在时间上恒定（但允许其先验有分布）"
+      - "耗竭先验区间覆盖真实值，且参考年份的语义正确"
+      - "渔获为总移除量（含丢弃与副渔获）"
+      - "接受准则筛出的可行解集合能代表「与渔获史自洽的种群状态」——实测这条有偏，见 caveats"
+    caveats:
+      - "结论对耗竭先验极敏感，且是先验决定结论、不是数据决定：先验均值 0.10→0.40（4 倍）→ OFL 中位数 42.3→99.5（2.35 倍）；结构参数 agemat 11→5 只 +8%；蒙特卡洛噪声（3 种子）6.15%。"
+      - "接受准则不是中性筛子：实测文档先验下抽到的耗竭率中位数 0.081，接受样本里变成 0.185（2.28 倍）；先验 0.40 时才中性（1.00）。含义是「你越认为资源被耗尽，模型越把耗竭率往回调」。汇报必须带 accept_rate 与筛选倍数。"
+      - "区间语义与似然模型不同：p025-p975 是先验分位数，不是置信区间，本模型不存在覆盖率这个量。文档先验下 OFL 的 p975/p025 = 25.6 倍（6.04~154.5 MT）。"
+      - "实现必须锁定 fishmethods::dbsra。DLMtool 的 DBSRA 是管理程序包装，其文档自述与原方法不完全一致，两者数值不可互换。"
+      - "dbsra() 会无条件往 getwd() 写 Biotraj-dbsra.csv（grout=0 也写，单次约 2.5MB），调用方必须先切目录。"
+      - "同一份外部真值上（n=5）：用无信息耗竭先验 + 生活史 M 先验时，MSY +39.5%、K +116.2%、MSY/B0 −34.8%、Bmsy/B0 +10.8%、末年 B/B0 +38.7%——6 个量全部 5/5 同号，是全表最「稳定地错」的变体（末年 B/B0 的 sd 仅 12.7%）。换回包默认耗竭先验（β 均值 0.1）末年 B/B0 变 −64.8%，103 个百分点全来自先验。回收检验不连先验一起报就没有意义"
+    provenance: tested_here
+    evidence: "models/dbsra/（model.yaml R01-R09、validation.yaml 9 项检查全 pass、evidence/official/ 与 evidence/prior_sensitivity/）；实现 fishmethods 1.13.1，官方示例 cowcod 1900-2008，同种子两次运行逐字节一致"
+    confidence: high
+
+  - model_id: dcac
+    questions:
+      - {id: status_vs_reference, level: conditional, outputs: ["B/B0 近似"], condition: "只给平均渔获对应的耗竭水平，B/B0 是从平均渔获与 M 推导的量，不是状态估计"}
+      - {id: depletion_history, level: not_supported, outputs: []}
+      - {id: reference_points, level: conditional, outputs: ["MSY 近似"], condition: "MSY 由平均渔获加耗竭修正得到，仅在产量长期稳定的前提下有意义"}
+      - {id: fishing_mortality, level: conditional, outputs: ["F/MSY 比值"], condition: "仅作相对判断，绝对值不可用"}
+      - {id: age_length_structure, level: not_supported, outputs: []}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: primary, outputs: ["可持续产量量级", "过度捕捞判断"]}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "最粗的一档：用一段稳定期的平均渔获、自然死亡与耗竭先验，直接推出可持续产量量级。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: required
+      typical_use:
+        - "只有渔获、且渔获在近 decade 内相对稳定的极贫乏数据资源"
+        - "为是否需要投入评估资源做初筛"
+      not_suitable_for:
+        - "渔获年际波动大的资源（平均渔获失去意义）"
+        - "开发史很短或渔业刚起步"
+        - "任何需要趋势判断的场合"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 20
+          quality: "需存在一段渔获相对稳定的时期；剧烈波动时该方法不适用"
+        - id: natural_mortality
+          min_years: null
+          quality: "需有来源并报告公式；M 直接进入产量换算"
+        - id: depletion_prior
+          min_years: null
+          quality: "可给区间；不给则无法把平均渔获换算成可持续产量"
+      recommended: []
+      sufficiency: "渔获 ≥20 年且其中一段相对稳定、M 有依据、耗竭有区间判断；三条缺一条就该换方法。"
+    assumptions:
+      - "渔获在该时段内接近可持续水平（这是方法的核心假定，也是最难验证的一条）"
+      - "自然死亡系数 M 在时段内恒定且估计来源可追溯"
+      - "耗竭先验可辩护，且不是从平均渔获反推出来的"
+    caveats:
+      - "平衡假定最强，用在正在变化的资源上会系统性偏乐观"
+      - "输出是量级不是估计，只能支撑「大概还能捕多少」这类判断"
+      - "与 DB-SRA 假设不同，二者结论不可互换"
+    provenance: literature
+    evidence: "MacCall 2009 方法描述；DLMtool 中的 DCAC 实现文档（未逐条核对）"
+    confidence: low

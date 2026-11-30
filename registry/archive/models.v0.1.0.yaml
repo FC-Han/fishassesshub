@@ -1,0 +1,558 @@
+schema_version: "0.1.0"
+registry_kind: "candidate_inventory"
+description: "FishAssessHub 模型总目录（候选清单，非生产级注册表）。仅登记身份、角色、来源与链接核实状态，不包含参数级深描。"
+generated_at: "2026-11-18"
+maintainer: "Han"
+verification_policy:
+  - "link_status=verified：仓库或文档 URL 在 2026-11-18 实际访问/检索命中，且为官方或官方组织名下。"
+  - "link_status=unverified：只确认了名称、文献或所属机构，未确认官方 URL；repo 一律留 null，禁止下游按猜测访问。"
+  - "license 为 null 表示未核实，不得视为无许可证；再分发第三方软件与示例数据前必须逐个核实。"
+  - "maturity 不在本文件判定。L0-L3 只能由实际跑通（文档完成 / 跑通官方示例 / 复现参考结果 / 规则可机检）决定。"
+
+vocabularies:
+  role:
+    assessment_model: "资源状态估计模型本体（输出 B、F、参考点）"
+    estimation_module: "参数或生活史估算模块（增长、死亡、选择性），本身不算资源评估"
+    mse_toolkit: "管理策略评估与闭环模拟工具"
+    framework: "承载多个模型的框架或下一代平台"
+    interface: "后处理、诊断、报表接口（不自带评估模型）"
+    index_model: "丰度指数标准化或时空分布模型"
+    data_source: "基准数据或生活史参数来源"
+  family:
+    - surplus_production
+    - length_based
+    - age_structured_integrated
+    - age_structured_vpa
+    - delay_difference
+    - ecosystem
+    - mse
+    - framework
+    - tooling
+    - data
+
+models:
+  - id: spict
+    name: "Stochastic Production model in Continuous Time (SPiCT)"
+    family: surplus_production
+    role: assessment_model
+    engine: "R + TMB"
+    batch: 1
+    repo: "https://github.com/DTUAqua/spict"
+    docs: "https://github.com/DTUAqua/spict/raw/master/spict/inst/doc/spict_handbook.pdf"
+    license: null
+    link_status: verified
+    notes: "连续时间随机剩余产量模型，参考点带不确定性，可做短期预报与 MSE。CRAN 上无此包（CRAN 包页已确认 404），须 remotes::install_github(DTUAqua/spict/spict)，Windows 需 Rtools。关键文档除 handbook 外还有 spict_guidelines.pdf，内含可接受性检查清单，是 L3 规则的直接来源。"
+
+  - id: jabba
+    name: "Just Another Bayesian Biomass Assessment (JABBA)"
+    family: surplus_production
+    role: assessment_model
+    engine: "R + JAGS"
+    batch: 1
+    repo: "https://github.com/jabbamodel/JABBA"
+    docs: "https://github.com/jabbamodel/JABBA"
+    license: null
+    link_status: verified
+    notes: "贝叶斯状态空间剩余产量模型，支持 Fox / Schaefer / Pella-Tomlinson、多 CPUE 序列、回顾性与 hindcast。仓库活跃（2026 年仍有提交）。陷阱：检索会同时命中 JustBayle/JABBA、efletcherPIFSC/JABBA 等同名镜像或 fork，只认 jabbamodel 组织。仓库页未见 LICENSE。"
+
+  - id: cmsy
+    name: "Catch-MSY / CMSY (Monte Carlo MSY)"
+    family: surplus_production
+    role: assessment_model
+    engine: "R"
+    batch: 1
+    repo: "https://github.com/SISTA16/cmsy"
+    docs: "https://github.com/SISTA16/cmsy"
+    license: null
+    link_status: verified
+    notes: "仅需历史渔获量 + 定性资源状态，用 r-K 先验蒙特卡洛搜索可行解。仓库自称 official CMSY method，含 2019 版用户指南与示例渔获数据。Froese et al. 2017 方法本体。"
+
+  - id: cmsypp
+    name: "CMSY++"
+    family: surplus_production
+    role: assessment_model
+    engine: "R"
+    batch: 1
+    repo: null
+    docs: null
+    license: null
+    link_status: unverified
+    notes: "CMSY 的贝叶斯状态空间扩展，可纳入 CPUE 指数。用户指南见 Froese, Demirel & Coro 2021（DOI 10.13140/RG.2.2.28088.26886）。官方代码分发渠道未确认，需向作者或 Helmholtz 项目页核实后再登记。"
+
+  - id: aspic
+    name: "ASPIC (A Stock Production Model Incorporating Covariates)"
+    family: surplus_production
+    role: assessment_model
+    engine: "独立可执行程序 (C)"
+    batch: 3
+    repo: null
+    docs: null
+    license: null
+    link_status: unverified
+    notes: "Prager 1995 的非平衡剩余产量模型，仅用渔获 + 相对丰度。老牌工具，代码托管与许可需核实。"
+
+  - id: dbsra
+    name: "Depletion-Based Stock Reduction Analysis (DB-SRA)"
+    family: surplus_production
+    role: assessment_model
+    engine: "R 实现（版本分散）"
+    batch: 2
+    repo: null
+    docs: null
+    license: null
+    link_status: unverified
+    notes: "Dick & MacCall 2011，基于渔获量与耗竭假设的减产分析。无单一权威包，需确认参考实现。"
+
+  - id: dcac
+    name: "Depletion Corrected Average Catch (DCAC)"
+    family: surplus_production
+    role: assessment_model
+    engine: "R 实现（版本分散）"
+    batch: 3
+    repo: null
+    docs: null
+    license: null
+    link_status: unverified
+    notes: "MacCall 2009，平均渔获法的耗竭校正版。常与 DB-SRA 同处 data-limited 工具箱，需确认实现来源。"
+
+  - id: lbspr
+    name: "Length-Based Spawning Potential Ratio (LBSPR)"
+    family: length_based
+    role: assessment_model
+    engine: "R"
+    batch: 1
+    repo: null
+    docs: "https://cran.r-project.org/package=LBSPR"
+    license: null
+    link_status: verified
+    notes: "Hordyk et al. 2014/2015。输入体长频率 + M/K、Linf、L50、L95，极大似然估计 F/M 与选择性，输出 SPR。稳态假设强，对非平衡补充量敏感。CRAN 在架（文献引用版本 0.1.6）。GitHub 主仓地址未确认，故 repo 留空。"
+
+  - id: lbb
+    name: "Length-Based Bayesian Biomass estimator (LBB)"
+    family: length_based
+    role: assessment_model
+    engine: "R + JAGS"
+    batch: 2
+    repo: null
+    docs: null
+    license: null
+    link_status: unverified
+    notes: "Froese et al. 2018/2019，估计 B/B0 与 F/M，生活史参数要求比 LBSPR 宽松。社区多用 R2jags 自行实现，官方参考实现需确认。"
+
+  - id: tropfishr
+    name: "TropFishR"
+    family: length_based
+    role: estimation_module
+    engine: "R"
+    batch: 2
+    repo: "https://github.com/tokami/TropFishR"
+    docs: "https://cran.r-project.org/package=TropFishR"
+    license: null
+    link_status: verified
+    notes: "基于 FAO Sparre & Venema 手册的方法集合：ELEFAN、体长转年龄、经验自然死亡率、VPA、YPR、选择性。CRAN 在架（1.6.6）。定位是参数估算与产量模型模块，不是综合评估模型；但它同时是 LBSPR/LBB 的输入参数来源，接入优先级应高于其角色暗示。"
+
+  - id: mlz
+    name: "MLZ (Mortality from Length-based Z)"
+    family: length_based
+    role: estimation_module
+    engine: "R"
+    batch: 3
+    repo: null
+    docs: null
+    license: null
+    link_status: unverified
+    notes: "Mildenberger et al.，由体长组成估计总死亡系数 Z 与选择性。与 LBSPR 同作者体系，需确认 CRAN 状态与仓库。"
+
+  - id: ss_dl_tool
+    name: "Stock Assessment Continuum Tool (SS-DL)"
+    family: length_based
+    role: assessment_model
+    engine: "R + Shiny（基于 SS3 框架）"
+    batch: 2
+    repo: "https://github.com/shcaba/SS-DL-tool"
+    docs: null
+    license: null
+    link_status: verified
+    notes: "Cope 2024。用 SS3 框架做数据缺乏的体长型评估，输出 B/B0 与 SPR/SPR0，带 Shiny 界面。是 SS3 生态向 data-limited 延伸的桥，适合作为 SS3 适配器的第二个用例。"
+
+  - id: lfda
+    name: "LFDA / CEDA (MRAG 工具箱)"
+    family: length_based
+    role: estimation_module
+    engine: "独立可执行程序"
+    batch: 3
+    repo: null
+    docs: null
+    license: null
+    link_status: unverified
+    notes: "英国 DFID 渔业管理科学计划产物，体长分布与渔获努力分析。历史软件，维护状态与可获取性存疑，登记前需确认是否仍可合法获取。"
+
+  - id: fisat
+    name: "FiSAT II"
+    family: length_based
+    role: estimation_module
+    engine: "Windows 桌面程序"
+    batch: 3
+    repo: null
+    docs: null
+    license: null
+    link_status: unverified
+    notes: "FAO 体长频率分析经典工具。闭源桌面软件，无统一接口，自动化适配成本高，建议只做文档层（L0）。"
+
+  - id: ss3
+    name: "Stock Synthesis 3 (SS3)"
+    family: age_structured_integrated
+    role: assessment_model
+    engine: "ADMB (C++)"
+    batch: 1
+    repo: "https://github.com/nmfs-ost/ss3-source-code"
+    docs: "https://github.com/nmfs-ost/ss3-doc"
+    license: "CC0-1.0（第三方索引显示，待以仓库 LICENSE 文件为准）"
+    link_status: verified
+    notes: "Methot & Wetzel 2013。美国西海岸与多个 RFMO 的主力综合评估模型，功能最全也最复杂（控制文件即配置语言）。配套：ss3-user-examples 官方示例、r4ss 后处理、ss3diags 诊断。适配器应驱动编译好的可执行文件而非源码。"
+
+  - id: sam
+    name: "State-space Assessment Model (SAM, R 包 stockassessment)"
+    family: age_structured_integrated
+    role: assessment_model
+    engine: "R + C++"
+    batch: 1
+    repo: "https://github.com/fishfollower/SAM"
+    docs: "https://fishfollower.r-universe.dev/stockassessment"
+    license: null
+    link_status: verified
+    notes: "Nielsen 等，ICES 多国基准评估在用。随机状态空间年龄结构模型，接口高度参数化（keyLogFpar 等矩阵式配置）。从 r-universe 安装，包名是 stockassessment 而非 sam。最近提交 2025 年中，维护中低。"
+
+  - id: wham
+    name: "WHAM (Woods Hole Assessment Model)"
+    family: age_structured_integrated
+    role: assessment_model
+    engine: "R + TMB"
+    batch: 2
+    repo: null
+    docs: null
+    license: null
+    link_status: unverified
+    notes: "NOAA NEFSC/GARFO 体系，状态空间年龄结构模型，支持环境协变量进入过程和观测模型。与 ASAP 同源演进。仓库地址未在本次检索中确认。"
+
+  - id: asap
+    name: "ASAP (Age Structured Assessment Program)"
+    family: age_structured_integrated
+    role: assessment_model
+    engine: "ADMB"
+    batch: 2
+    repo: null
+    docs: null
+    license: null
+    link_status: unverified
+    notes: "NOAA 大西洋侧主力评估模型，配置比 SS3 轻。中国学术界对大西洋长鳍金枪鱼等评估中有使用记录。官方仓库与文档入口需确认，注意不要与同名非渔业项目混淆。"
+
+  - id: amak
+    name: "AMAK"
+    family: age_structured_integrated
+    role: assessment_model
+    engine: "ADMB"
+    batch: 3
+    repo: null
+    docs: null
+    license: null
+    link_status: unverified
+    notes: "NOAA Fisheries Toolbox 成员，优势是灵活的时间变化选择性设定。工具箱整体维护状态需核实。"
+
+  - id: casal
+    name: "CASAL"
+    family: age_structured_integrated
+    role: assessment_model
+    engine: "C++ (ADOL-C)"
+    batch: 3
+    repo: null
+    docs: null
+    license: null
+    link_status: unverified
+    notes: "新西兰 NIWA 开发，通用性最强的评估包之一，支持空间结构与标记重捕。文献描述充分（Bull et al. 2005），但代码与文档入口需核实。"
+
+  - id: multifan_cl
+    name: "MULTIFAN-CL"
+    family: age_structured_integrated
+    role: assessment_model
+    engine: "C++ (ADMB/AUTODIF)"
+    batch: 2
+    repo: "https://github.com/PacificCommunity/multifan-cl"
+    docs: "http://www.multifan-cl.org"
+    license: "Simplified BSD"
+    link_status: verified
+    notes: "Fournier, Hampton & Sibert 1998。空间分解、体长型、年龄结构，整合标记重捕，WCPFC 金枪鱼评估主力。2025 年才开源并发布 2.2.7.6，仓库仅数次提交。开源历史短意味着第三方复现资料稀缺，做适配器前要先确认可编译性。"
+
+  - id: gadget2
+    name: "Gadget2"
+    family: age_structured_integrated
+    role: assessment_model
+    engine: "C++"
+    batch: 3
+    repo: "https://github.com/gadget-framework/gadget2"
+    docs: null
+    license: null
+    link_status: verified
+    notes: "冰岛 Marine & Freshwater Research Institute 体系，区域分解、多物种、生态系统式评估工具箱。配置为文本文件 + R 分析包。"
+
+  - id: gadget3
+    name: "Gadget3"
+    family: age_structured_integrated
+    role: assessment_model
+    engine: "C++"
+    batch: 3
+    repo: "https://github.com/gadget-framework/gadget3"
+    docs: null
+    license: null
+    link_status: verified
+    notes: "Gadget 的下一代重构（Lentin et al. 2025），面向 ICES 使用场景。与 gadget2 并存，选型时需明确版本。"
+
+  - id: gmacs
+    name: "GMACS (General Model for Assessing Crustacean Stocks)"
+    family: age_structured_integrated
+    role: assessment_model
+    engine: "ADMB (tpl)"
+    batch: 3
+    repo: "https://github.com/GMACS-project/GMACS_tpl-cpp_code"
+    docs: "https://gmacs-project.github.io/gmr/"
+    license: null
+    link_status: verified
+    notes: "阿拉斯加甲壳类专用（最初为帝王蟹设计），配套 GMR 做 R 侧输入输出。是「非鱼类资源」评估的代表，扩展覆盖面时有价值。"
+
+  - id: sporc
+    name: "SPoRC"
+    family: age_structured_integrated
+    role: assessment_model
+    engine: "R + TMB"
+    batch: 3
+    repo: "https://github.com/chengmatt/SPoRC"
+    docs: "https://chengmatt.github.io/SPoRC/articles/index.html"
+    license: null
+    link_status: verified
+    notes: "新一代平台，同时支持空间、年龄与性别结构，面向 NOAA 数据条件。2026 年论文与 1.0.0 版本，生态很新，适合跟踪而非首批落地。"
+
+  - id: fims
+    name: "FIMS (Fisheries Integrated Modeling System)"
+    family: framework
+    role: framework
+    engine: "C++ + R 绑定"
+    batch: 1
+    repo: null
+    docs: null
+    license: null
+    link_status: unverified
+    notes: "NOAA 下一代模块化评估框架，目标是替代 SS3 的长期演进路径。项目尚在建设中，模块覆盖不全，短期不具备 L3 条件。建议只做文档跟踪 + 季度复查，不进第一批执行库。"
+
+  - id: xsa
+    name: "XSA (Extended Survivors Analysis)"
+    family: age_structured_vpa
+    role: assessment_model
+    engine: "R (FLR) / 历史独立程序"
+    batch: 3
+    repo: null
+    docs: null
+    license: null
+    link_status: unverified
+    notes: "ICES 历史主力 VPA 类方法，现多由 SAM 取代。保留价值在于历史结果复现与教学；作为新评估入口意义有限。"
+
+  - id: flr
+    name: "FLR (Fisheries Library in R)"
+    family: framework
+    role: framework
+    engine: "R"
+    batch: 2
+    repo: "https://github.com/flr/FLAssess"
+    docs: "https://flrproject.org"
+    license: "GPL（FLR 团队声明）"
+    link_status: verified
+    notes: "欧盟 ICES 圈子的评估与 MSE 基础设施，含 FLStock/FLAssess/FLSAM/FLife/mse/diags。FLSAM 是 SAM 的 FLR 封装（版本 2.1.1，2020）。许可为 GPL 系，若 FishAssessHub 采用宽松许可需注意传染性。"
+
+  - id: rceattle
+    name: "CEATTLE (Rceattle)"
+    family: ecosystem
+    role: assessment_model
+    engine: "R + TMB"
+    batch: 3
+    repo: "https://github.com/grantdadams/Rceattle"
+    docs: null
+    license: null
+    link_status: verified
+    notes: "气候增强、年龄结构、含温度相关营养关系与能量学的多物种模型（Holsman et al. 2016；Adams et al. 2022），白令海底层鱼类应用。属多物种评估，不与单种模型混放。"
+
+  - id: vast
+    name: "VAST (Vector Autoregressive Spatio-Temporal)"
+    family: framework
+    role: index_model
+    engine: "R + TMD"
+    batch: 3
+    repo: "https://github.com/James-Thorson-NOAA/VAST"
+    docs: null
+    license: null
+    link_status: verified
+    notes: "Thorson 2019。空间 delta-GLM 混合模型，做 CPUE 标准化与分布指标。它产出的是评估的输入指数，不是资源状态结论，角色必须标清，否则智能体会误用。与用户的 SDM 方向高度相关。"
+
+  - id: sdmtmb
+    name: "sdmTMB"
+    family: framework
+    role: index_model
+    engine: "R + TMB"
+    batch: 3
+    repo: "https://github.com/pbs-assess/sdmTMB"
+    docs: "https://pbs-assess.github.io/sdmTMB"
+    license: null
+    link_status: verified
+    notes: "Anderson et al. 2024，加拿大 DFO/PBS 体系，快速时空 GLMM，常用于调查指数标准化与分布建模。与 VAST 功能重叠，二者择一即可，不必都进第一批。"
+
+  - id: atlantis
+    name: "Atlantis"
+    family: ecosystem
+    role: framework
+    engine: "C++"
+    batch: 3
+    repo: "https://github.com/Atlantis-Ecosystem-Model"
+    docs: null
+    license: null
+    link_status: verified
+    notes: "Fulton et al. 2011，端到端生态系统模型。参数化成本极高，与单种资源评估不在同一层级，只登记不排期。"
+
+  - id: rpath
+    name: "Rpath"
+    family: ecosystem
+    role: framework
+    engine: "R"
+    batch: 3
+    repo: null
+    docs: "https://noaa-edab.github.io/Rpath/articles/Rpath.html"
+    license: null
+    link_status: verified
+    notes: "Lucey et al. 2020，Ecopath with Ecosim 的 R 实现，食物网质量平衡。作为生态系统背景层登记。"
+
+  - id: mizer
+    name: "mizer"
+    family: ecosystem
+    role: framework
+    engine: "R"
+    batch: 3
+    repo: null
+    docs: null
+    license: null
+    link_status: unverified
+    notes: "基于体谱的多物种生态模型。出现在 GitHub fisheries 主题榜单，具体主仓地址未逐一核实。"
+
+  - id: openmse
+    name: "openMSE (MSEtool + DLMtool + SAMtool)"
+    family: mse
+    role: mse_toolkit
+    engine: "R"
+    batch: 1
+    repo: "https://github.com/Blue-Matter/openMSE"
+    docs: "https://openmse.openmse.com"
+    license: "GPL-3（SAMtool 已确认 GPL-3，openMSE 家族一致）"
+    link_status: verified
+    notes: "关键区分：DLMtool 里是管理程序（MP），不是资源状态模型；SAMtool 里才有评估模型与 RCM。用户强调的「模型 / 软件 / 管理程序不要混」在这一个包里同时出现，是最容易出错的边界。SAMtool 在 CRAN 上为 1.9.1。"
+
+  - id: ss3sim
+    name: "ss3sim"
+    family: mse
+    role: mse_toolkit
+    engine: "R"
+    batch: 2
+    repo: "https://github.com/ss3sim/ss3sim"
+    docs: null
+    license: null
+    link_status: verified
+    notes: "Anderson et al. 2014，基于 SS3 的模拟测试框架，用于评估方法性能。可作为 L2 验证的模拟数据生成器。"
+
+  - id: ssmse
+    name: "SSMSE"
+    family: mse
+    role: mse_toolkit
+    engine: "R"
+    batch: 3
+    repo: "https://github.com/nmfs-ost/SSMSE"
+    docs: "https://nmfs-fish-tools.github.io/SSMSE/"
+    license: "MIT（GitHub 组织索引显示）"
+    link_status: verified
+    notes: "Doering et al. 2023，用 SS3 做闭环 MSE。与 ss3sim 功能接近但目标不同（MSE vs 模拟测试），选型时按用途区分。"
+
+  - id: fishpath
+    name: "FishPath"
+    family: mse
+    role: mse_toolkit
+    engine: "Web 决策支持工具"
+    batch: 3
+    repo: null
+    docs: "https://fishpath.org"
+    license: null
+    link_status: verified
+    notes: "Dowling et al. 2023，问卷式决策支持，帮用户选择评估方法与管理程序。它是方法选择的参照物，未来模型选择智能体的设计可对标其决策树。"
+
+  - id: frdc_toolbox
+    name: "Stock Assessment Toolbox (FRDC)"
+    family: mse
+    role: mse_toolkit
+    engine: "Web 决策支持工具"
+    batch: 3
+    repo: null
+    docs: "https://toolbox.frdc.com.au"
+    license: null
+    link_status: verified
+    notes: "Dichmont et al. 2021，澳大利亚 FRDC，用于在多种评估工具间做选择的决策支持。同上，作选型参照。"
+
+  - id: r4ss
+    name: "r4ss"
+    family: tooling
+    role: interface
+    engine: "R"
+    batch: 1
+    repo: "https://github.com/r4ss/r4ss"
+    docs: null
+    license: null
+    link_status: verified
+    notes: "Taylor et al. 2021，SS3 的官方 R 后处理接口：读 report 文件、画图、跑回顾性、做敏感性。SS3 适配器应优先复用 r4ss 的输出解析，不要自己解析 report.sso。"
+
+  - id: ss3diags
+    name: "ss3diags"
+    family: tooling
+    role: interface
+    engine: "R"
+    batch: 2
+    repo: "https://github.com/jabbamodel/ss3diags"
+    docs: null
+    license: null
+    link_status: partial
+    notes: "Carvalho et al. 2021，SS3 高级诊断：残差、hindcast、交叉验证、回顾性。注意：nmfs-ost 组织下也有同名仓库，主仓归属需确认后再定 repo。"
+
+  - id: ramlegacy
+    name: "RAM Legacy Stock Assessment Database (ramlegacy)"
+    family: data
+    role: data_source
+    engine: "R"
+    batch: 2
+    repo: "https://github.com/ropensci/ramlegacy"
+    docs: null
+    license: "MIT"
+    link_status: verified
+    notes: "全球已评估种群的评估结果汇编，rOpenSci 维护。是基准数据与交叉验证的核心来源，也是 benchmarks 目录的首选填充物。"
+
+  - id: fishbase_fishlife
+    name: "FishBase / FishLife"
+    family: data
+    role: data_source
+    engine: "数据库 + R (rfishbase)"
+    batch: 2
+    repo: null
+    docs: null
+    license: null
+    link_status: unverified
+    notes: "生活史参数（Linf、K、M、成熟体长）的来源，LBSPR/LBB/CMSY 的 r 与 M 先验都依赖它。许可与再分发条款需单独核实，尤其 FishLife 的预测值。"
+
+candidate_watchlist:
+  - id: ocom
+    note: "Only Catch data method，仅渔获量方法，与 CMSY 同族，需确认参考实现。"
+  - id: catch_msy_legacy
+    note: "Catch-MSY 原始脚本（Martell & Froese 2013），已被 CMSY 覆盖，只登记不复刻。"
+  - id: lime
+    note: "LIME（Length-based Integrated Mixed Effects），体长型混合效应模型，未在本次检索中确认来源。"
+  - id: jabh
+    note: "若需 CPUE 标准化与产量模型一体化，评估 JABBA 与 VAST 的组合而非新增模型。"

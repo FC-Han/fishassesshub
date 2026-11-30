@@ -1,0 +1,181 @@
+model_id: ss3
+plan_version: "0.1.0"
+
+# 参考示例：SS3 官方 simple 模型（models/ss3/examples/model_files/simple）。
+# 1971-2001，31 年渔获 + 9 个指数 + 31 年年龄组成，54 个参数。
+#
+# 为什么容差取 1e-10 而不是 0：Report.sso 不是逐位可复现的——它的
+# Growth_Parameters 表里 natM_amin / natM_max 两列是未初始化内存（约 1e-311），
+# 每次运行内容不同，导致 sha256 每次都变。用 compare_rerun.py 把这些排除后，
+# 实质数值才在 1e-10 内一致。把容差写成 0 会得到一个永远失败或永远被忽略的检查。
+#
+# 单位提醒：下面全是「官方示例原样」的产物（含两条 survey 指数），
+# 与 out/ss3_cli（只留 SURVEY1）不是同一配置，B_Bmsy 0.345 vs 0.407 的差别是 L04 的证据。
+reference_example:
+  name: "SS3 官方 simple 模型（1971-2001，两条 survey 指数）"
+  dataset: "models/ss3/examples/model_files/simple（SS3 官方 user-examples 随包分发）"
+  script: "models/ss3/bin/ss3_win.exe（cwd 含 data.ss/control.ss/forecast.ss/starter.ss）"
+  expected:
+    - metric: B_Bmsy
+      value: 0.345165
+      tolerance_abs: null
+      tolerance_rel: 1.0e-06
+      unit: "比值（末年）；与 Bratio 同值"
+    - metric: F_Fmsy
+      value: 2.69698549
+      tolerance_abs: null
+      tolerance_rel: 1.0e-06
+      unit: "比值（末年）"
+    - metric: MSY
+      value: 3017.14
+      tolerance_abs: null
+      tolerance_rel: 1.0e-06
+      unit: "t/yr"
+    - metric: Bmsy
+      value: 16256.1
+      tolerance_abs: null
+      tolerance_rel: 1.0e-06
+      unit: "t"
+    - metric: Fmsy
+      value: 0.094012
+      tolerance_abs: null
+      tolerance_rel: 1.0e-06
+      unit: "1/yr"
+    - metric: SSB_unfished
+      value: 49766.2
+      tolerance_abs: null
+      tolerance_rel: 1.0e-06
+      unit: "t"
+    - metric: n_estimated_params
+      value: 54
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "个"
+    - metric: max_gradient
+      value: 1.77039e-05
+      tolerance_abs: null
+      tolerance_rel: 1.0e-06
+      unit: "无量纲（收敛判据）"
+
+environment:
+  os: "Windows 11 (10.0.22621) x64"
+  r_version: "4.6.1"
+  package_version: "3.30.26"
+  commit: "94cea415b5861104289c6fa80e2737c94b090487"
+  locked_at: "2026-11-29T10:40:00+08:00"
+  lockfile: "models/ss3/validation/ENVIRONMENT.md"
+
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: >-
+      官方 simple 模型能被本机 ss3_win.exe 读完、收敛并写出完整 Report.sso。
+      判据不止「跑完」：还要看收敛（最大梯度 < 1e-4）、Hessian 正定、无不贴界参数。
+    method: >-
+      models/ss3/reference/ss3_extract.R 用 r4ss::SS_output 读取 Report.sso，
+      抽取 maximum_gradient_component / hessian_ok / params_at_bound / Final_phase。
+    pass_criteria: "max_gradient < 1e-4；hessian_ok == true；n_params_at_bound == 0；reached_final_phase == true"
+    status: pass
+    gating: true
+    evidence: "out/ss3_extract/diagnostics.json（最大梯度 1.77e-05、Hessian 正定、0 贴界、phase 收敛）"
+    notes: >-
+      实测 54 个参数、最大梯度 1.77e-05。warning.sso 里有 2 条 warning + 2 条 note，
+      其中 'ssb(endyr)/ssb(styr)=0.00316507; suggest start with larger R0' 是
+      官方示例自身的特点（渔获从 R0 附近一路打到很低），不是本机配置问题。
+
+  - check_id: key_quantities_parsable
+    benchmark: software_repro
+    category: output_completeness
+    description: >-
+      参考点与状态量能从 Report.sso 稳定提取，且内部一致（B_Bmsy == Bratio）。
+    method: >-
+      ss3_extract.R 从 derived_quants 取 Bratio / F / MSY / Bmsy / Fmsy / SPR_MSY，
+      depletion 另由 SpawnBio / SSB_Virgin 计算。
+    pass_criteria: "B_Bmsy 与 Bratio 相等（差 < 1e-9）；MSY/Bmsy/Fmsy/SPR_MSY 均非空"
+    status: pass
+    gating: true
+    evidence: "out/ss3_extract/key_quantities.json"
+    notes: >-
+      这条拦的是「取错量」：3.30 的 Report.sso 里没有名为 depletion 的列，
+      也没有 SPB_OFL。depletion 必须由 SpawnBio / SSB_Virgin 算，
+      而不是「除以自身峰值」——后者会把峰值年强行定成 1，且 OM/EM 不可比。
+      本库在 ss3sim 的 OM/EM 对照里踩过这个坑，此处固化成判据。
+
+  - check_id: rerun_numerically_identical
+    benchmark: software_repro
+    category: reproducibility
+    description: >-
+      同一份 data/control/forecast/starter 连跑两遍，实质数值一致。
+    method: >-
+      python models/ss3/reference/compare_rerun.py out/ss3_smoke out/ss3_rerun。
+      跳过 StartTime/EndTime/'This run took' 三类行；把 < 1e-300 的值按 denormal 排除；
+      其余按 rtol=1e-10 / atol=1e-12 判定。
+    pass_criteria: "有实质差异的行数 == 0"
+    status: pass
+    gating: true
+    evidence: "out/ss3_smoke vs out/ss3_rerun（6473 行，0 行实质差异）"
+    notes: >-
+      2026-11-29 实测：6473 行、跳过 3 行时间戳/耗时、0 行实质差异。
+      **不写成「逐位相同」**：Report.sso 的 sha256 两次不同（b00144e3… vs 另一值），
+      Growth_Parameters 表的 natM_amin/natM_max 是未初始化内存（1.4251e-311 vs 1.3033e-311）。
+      把「数值一致」说成「逐字节一致」是本库明确要避免的那类包装——
+      前者可复核，后者只是听起来更强。
+
+  - check_id: data_roundtrip_identical
+    benchmark: software_repro
+    category: reproducibility
+    description: >-
+      把 catch / index / age_comp 从 Report.sso 读出、重新写成 data.ss 再跑，
+      结果应与原跑一致。这条检验的是适配器的读写契约，不是 SS3 本身。
+    method: >-
+      models/ss3/reference/ss3_data.py 读出观测 → 写回 → 重跑 → compare_rerun.py 比对。
+    pass_criteria: "有实质差异的行数 == 0"
+    status: pass
+    gating: true
+    evidence: "out/ss3_smoke vs out/ss3_roundtrip2（6473 行，0 行实质差异）"
+    notes: >-
+      实测 0 行实质差异。这条的价值在于：适配器写回的数据与原始 data.ss 等价，
+      所以「用 CLI 喂数据」和「用官方示例原样跑」在同一坐标系里。
+
+  - check_id: year_window_shift
+    benchmark: software_repro
+    category: reproducibility
+    description: >-
+      把年份窗口从 1971-2001 搬到 1990-2020（数据整体平移），归一化后的关键量应不变。
+      检验的是「模型对绝对年份没有隐式依赖」。
+    method: >-
+      models/ss3/reference/ss3_years.py 做平移，重跑后比对 key_quantities 的归一化字段。
+    pass_criteria: "归一化字段相对差 < 1e-6"
+    status: pending
+    gating: false
+    evidence: "out/ss3_shift5（已重跑出 Report.sso，但本轮未用 ss3_extract.R 重新提取）"
+    notes: >-
+      **状态是 pending，不是 pass**。model.yaml 里记录了历史结论（73 个归一化字段一致），
+      但本轮没有重跑提取步骤来复核它。compare_rerun.py 也不适用于这条：
+      年份搬家后行内容整体改变，逐行比对必然报差异，必须比归一化后的量。
+      补做方式：对 out/ss3_shift5 跑一次 ss3_extract.R，再与 out/ss3_extract 比对。
+      非 gating 的理由：它检验的是适配器的年份处理，不检验 SS3 能否复现。
+
+  - check_id: point_estimate_only
+    benchmark: not_applicable
+    category: statistical_validation
+    description: >-
+      B_Bmsy / F_Fmsy / depletion 只有点估计，没有标准误。SS3 只为参数与参考点
+      （MSY/Bmsy/Fmsy/SPR_MSY）输出 StdDev，Bratio 本身不带。
+      这条是本模型 l2_exemption 的依据：要区间必须另做 MCMC 或剖面似然，
+      不是「区间算得不准」，而是「这个产物里没有区间」。
+    method: >-
+      检查 key_quantities.json：B_Bmsy.se / F_Fmsy.se / depletion_B_B0.se 必须为 null，
+      而 MSY.se / Bmsy.se / Fmsy.se 必须非空（证明 SS3 确实在给参考点标准误，
+      只是没给状态比值）。
+    pass_criteria: "三个状态比值的 se 均为 null，且三个参考点的 se 均非空"
+    status: pass
+    gating: true
+    evidence: "out/ss3_extract/key_quantities.json（B_Bmsy.se=null、MSY.se=555.833、Bmsy.se=1828.34、Fmsy.se=0.0266924）"
+    notes: >-
+      这条同时证明了 SS3 的输出能力边界在哪：它给 MSY 的标准误（555.833，相对 18%），
+      却不给 Bratio 的。所以「B/Bmsy 显著低于 1」这类说法在本产物上不成立——
+      不是区间宽，是没有区间。
+
+overall_status: l1_software_repro

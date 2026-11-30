@@ -1,0 +1,144 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""model.schema.json 的纪律守卫必须有测试。
+
+起因：`agent_ready` 的 if/then 从 2026-11-18 就写在 schema 里，但**从来没有任何测试验证过它真的
+会拦人**，而且它当时漏了最关键的一条——适配器有没有跑通。项目里反复出现的那句话在这里同样成立：
+检查项存在 ≠ 检查有效。一个从未触发过的 if/then，和一句注释没有区别。
+
+这组测试做的事很简单：拿真实的 model.yaml 改一个字段，看 schema 是否拒绝。
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import jsonschema  # noqa: E402
+import yaml  # noqa: E402
+
+MODEL_SCHEMA = json.loads((ROOT / "schemas" / "model.schema.json").read_text(encoding="utf-8"))
+MODEL_IDS = ("spict", "lbspr", "sam", "dbsra")
+
+
+def load(model_id: str) -> dict:
+    return yaml.safe_load((ROOT / "models" / model_id / "model.yaml").read_text(encoding="utf-8"))
+
+
+def errors(doc: dict) -> list[str]:
+    return [f"{list(e.path)}: {e.message}" for e in jsonschema.Draft7Validator(MODEL_SCHEMA).iter_errors(doc)]
+
+
+def ready_doc() -> dict:
+    """造一份「三个状态全达标」的 model.yaml，用来单独检验第四条（执行链）。"""
+    doc = copy.deepcopy(load("lbspr"))
+    doc["agent_ready"] = True
+    doc["license_status"] = "clear"
+    doc["sources"]["license_evidence"] = "https://example.invalid/LICENSE"
+    doc["execution_status"] = "runs_example"
+    doc["validation_status"] = "l2_statistical_validated"
+    doc["execution"] = {
+        "adapter": "adapters/lbsp_adapter.py",
+        "entrypoint": "LbspAdapter.run",
+        "status": "tested",
+        # 纪律九：tested 必须带 evidence。schema 只查字段在场，
+        # 文件是否存在由 tools/check_registry.py 查（见 tests/test_execution_evidence.py）。
+        "evidence": {"script": "scripts/run_lbsp_official.py", "artifact": "runs/lbsp_official_results.json"},
+    }
+    return doc
+
+
+class TestModelSchemaGate(unittest.TestCase):
+    def test_current_model_yamls_are_valid(self) -> None:
+        for model_id in MODEL_IDS:
+            self.assertEqual(errors(load(model_id)), [], f"models/{model_id}/model.yaml 不合 schema")
+
+    def test_agent_ready_requires_clear_license(self) -> None:
+        doc = ready_doc()
+        doc["license_status"] = "unknown"
+        doc["sources"]["license_evidence"] = None
+        errs = errors(doc)
+        self.assertTrue(errs, "许可证未清就置 agent_ready=true 必须被拒")
+        self.assertTrue(any("license_status" in e for e in errs), f"报错理由不对: {errs}")
+
+    def test_agent_ready_requires_l2(self) -> None:
+        doc = ready_doc()
+        doc["validation_status"] = "l1_software_repro"
+        self.assertTrue(errors(doc), "只做到 L1 就置 agent_ready=true 必须被拒")
+
+    # ---------------- l2_exemption：L2 在方法上不可达时的唯一合法出口 ----------------
+    def test_l1_with_documented_exemption_passes(self) -> None:
+        """反证：有理由、有依据的豁免必须放行，否则 DB-SRA 这类无似然模型永远进不了 agent_ready。
+
+        这不是降低标准：它要求一条 gating 检查把「区间语义」变成机检项，
+        由 tools/check_registry.py 跨文件核对（schema 看不见 validation.yaml）。
+        """
+        doc = ready_doc()
+        doc["validation_status"] = "l1_software_repro"
+        doc["l2_exemption"] = {
+            "reason": "该模型没有似然，区间是先验分位数，覆盖率这个量不存在，L2 的分母为零。",
+            "evidence": "models/dbsra/validation.yaml#interval_semantics_declared",
+        }
+        self.assertEqual(errors(doc), [], "有理由有依据的豁免不该被拒")
+
+    def test_exemption_reason_too_short_rejected(self) -> None:
+        """「效果不好」不是豁免理由。少于 30 字说明它没写清「为什么这个量不存在」。"""
+        doc = ready_doc()
+        doc["validation_status"] = "l1_software_repro"
+        doc["l2_exemption"] = {"reason": "做不到", "evidence": "models/dbsra/validation.yaml#x"}
+        self.assertTrue(errors(doc), "豁免理由过短必须被拒")
+
+    def test_exemption_without_evidence_rejected(self) -> None:
+        doc = ready_doc()
+        doc["validation_status"] = "l1_software_repro"
+        doc["l2_exemption"] = {"reason": "该模型没有似然，区间是先验分位数，覆盖率这个量不存在。"}
+        self.assertTrue(errors(doc), "豁免必须指向一条具体的 gating 检查，否则只是口头声明")
+
+    def test_exemption_contradicts_l2_claim(self) -> None:
+        """既说「L2 不适用」又说「L2 已验证」是自相矛盾，两份记录必须二选一。"""
+        doc = ready_doc()
+        doc["l2_exemption"] = {
+            "reason": "该模型没有似然，区间是先验分位数，覆盖率这个量不存在，L2 的分母为零。",
+            "evidence": "models/dbsra/validation.yaml#interval_semantics_declared",
+        }
+        self.assertTrue(errors(doc), "同时声明 L2 通过和 L2 不适用必须被拒")
+
+    def test_real_dbsra_passes_with_exemption(self) -> None:
+        """真实文件层面的反证：dbsra 是唯一使用这条出口的模型，它必须通过。"""
+        self.assertEqual(errors(load("dbsra")), [], "dbsra 的 agent_ready + l2_exemption 组合不合规")
+        self.assertIsNone(load("spict").get("l2_exemption"), "spict 不该用豁免——它有似然，L2 可达")
+
+    def test_agent_ready_requires_tested_execution_chain(self) -> None:
+        """纪律七：适配器写完（implemented）不等于跑通（tested）。"""
+        doc = ready_doc()
+        doc["execution"]["status"] = "implemented"
+        self.assertTrue(errors(doc), "execution.status=implemented 时不许置 agent_ready=true")
+
+    def test_agent_ready_without_execution_block_is_rejected(self) -> None:
+        doc = ready_doc()
+        doc["execution"] = None
+        self.assertTrue(errors(doc), "没有 execution 块的模型谈不上 agent_ready")
+
+    def test_fully_qualified_doc_passes(self) -> None:
+        """反证：三个状态 + 执行链全达标时必须通过，否则这条纪律等于「永远为 false」。"""
+        self.assertEqual(errors(ready_doc()), [])
+
+    def test_unknown_limitation_id_pattern_rejected(self) -> None:
+        doc = copy.deepcopy(load("spict"))
+        doc["known_limitations"][0]["limitation_id"] = "X1"
+        self.assertTrue(errors(doc), "limitation_id 必须匹配 L##，否则限制台账按 id 索引会失效")
+
+    def test_limitation_statement_too_short_rejected(self) -> None:
+        doc = copy.deepcopy(load("lbspr"))
+        doc["known_limitations"][0]["statement"] = "太短"
+        self.assertTrue(errors(doc), "限制陈述少于 20 字说明它没写清楚")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

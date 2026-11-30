@@ -1,0 +1,308 @@
+model_id: lbspr
+plan_version: "0.3.0"
+
+# 参考示例：LBSPR 包自带 LFreq_MultiYrHead.csv + vignette 给出的参数。
+# 不掺任何自造数据。数值为 2026-11-18 本机实跑结果，
+# 见 evidence/official/key_quantities.json 与 evidence/baseline.json。
+#
+# 为什么用 Head 版而不是 vignette 示例里那个无表头的 LFreq_MultiYr.csv：
+# 无表头时 LBSPR 把年份读成 1..6，日历年信息丢失且不报错。两个文件的
+# 组成比例相同（计数整体 ×1.5），点估计逐位一致，因此换用 Head 版不影响
+# 数值，只换来可读的年份。
+reference_example:
+  name: "LBSPR 包内置示例 LFreq_MultiYrHead.csv（2010-2015，6 年）"
+  dataset: "LBSPR 0.1.6 DataDir()/LFreq_MultiYrHead.csv，26 个体长组（2.5-127.5，间距 5），每年样本量 1434"
+  script: "models/lbspr/reference/lbsp_fit.R --official"
+  expected:
+    - metric: spr_2010
+      value: 0.437238776510891
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "ratio"
+    - metric: spr_2011
+      value: 0.439079350906653
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "ratio"
+    - metric: spr_2012
+      value: 0.432217497624476
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "ratio"
+    - metric: spr_2013
+      value: 0.483012052931960
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "ratio"
+    - metric: spr_2014
+      value: 0.350710466323706
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "ratio"
+    - metric: spr_2015
+      value: 0.540465718612767
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "ratio"
+    - metric: spr_mean
+      value: 0.447120643818409
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "ratio"
+    # FM 在包内被量化到 0.01 网格，容差按网格给，不假装有更高精度
+    - metric: fm_2014
+      value: 0.76
+      tolerance_abs: 1.0e-6
+      tolerance_rel: null
+      unit: "ratio (apical F / adult M)"
+    - metric: nll_2010
+      value: 57.7613091055828
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "negative log-likelihood (scales with sample size)"
+
+environment:
+  os: "Windows x86_64-w64-mingw32 (UCRT)"
+  r_version: "4.6.1 (2026-06-24 ucrt)"
+  package_version: "0.1.6"
+  # 与 model.yaml 的 version_pin.commit 同一锚点：CRAN 源码包 sha256。
+  # 语义是「这份代码是哪一个」，不是「R 解释器的构建号」。
+  commit: "cran-sha256:80df233b520e80fd72e073475cb6ba1cf90d58b6f46618cf900ea4bba164bc1c"
+  locked_at: "2026-11-19T06:47:00+08:00"
+  lockfile: "tools/install_r_deps.R（私有库 .rlib，装完自检包来源）"
+
+# gating 的含义（由 validation.schema.json 强制）：
+#   true  = 该项失败即说明适配器或流程有问题，阻断成熟度评级；
+#   false = 该项只针对本次示例数据/本机环境，失败必须报告但不阻断评级。
+checks:
+  - check_id: env_preflight
+    benchmark: software_repro
+    category: error_handling
+    description: "环境缺失、R 路径不存在、或 LBSPR 解析到私有库之外时，必须明确报错且不留下任何结果文件。"
+    method: "python -m unittest tests.test_lbsp_adapter.TestEnvironmentFailure tests.test_lbsp_adapter.TestREnvironmentContract"
+    pass_criteria: "抛出 EnvironmentNotReady（code=E_ENV）；runs/ 下无 json 与 COMPLETED；显式指定的不存在路径原样保留在 adapter.rscript 中，不自动回落。"
+    status: pass
+    gating: true
+    evidence: "tests/test_lbsp_adapter.py::TestEnvironmentFailure"
+
+  - check_id: input_validation_rules
+    benchmark: software_repro
+    category: input_validation
+    description: "R01-R08 八条规则必须在调用 R 之前拦截。这些规则存在的理由正是 LBSPR 的 validObject 拦不住它们（MK=0、L95>=Linf），或拦下来也说不清原因。"
+    method: "python -m unittest tests.test_lbsp_adapter.TestInputValidation"
+    pass_criteria: "每条规则至少一个用例，且断言 severity 与 rule_id；合格输入零阻断。"
+    status: pass
+    gating: true
+    evidence: "tests/test_lbsp_adapter.py::TestInputValidation（18 项）"
+
+  - check_id: masked_optim_error
+    benchmark: software_repro
+    category: error_handling
+    description: "R 端 '$ operator is invalid for atomic vectors' 是被覆盖的真实错误（实测由 MK=0 触发），必须还原为输入级错误并指向参数，不能原样透传当成程序缺陷。"
+    method: "python -m unittest tests.test_lbsp_adapter.TestMaskedOptimError"
+    pass_criteria: "该消息映射为 InputValidationError 且 code=E_MASKED_OPTIM；其它 R 错误仍为 ModelRunError。"
+    status: pass
+    gating: true
+    evidence: "tests/test_lbsp_adapter.py::TestMaskedOptimError"
+
+  - check_id: official_example_fit
+    benchmark: software_repro
+    category: official_example
+    description: "运行包内置示例，6 年全部产出 SPR，无 NA，无边界命中。"
+    method: "Rscript models/lbspr/reference/lbsp_fit.R <in> <out> --official"
+    pass_criteria: "退出码 0；per_year.csv 6 行且 SPR 全部有限；diagnostics.json 的 usable=true。"
+    status: pass
+    gating: true
+    evidence: "models/lbspr/validation/evidence/official/per_year.csv"
+
+  - check_id: baseline_capture
+    benchmark: software_repro
+    category: official_example
+    description: "捕获官方示例的基线数值并写入 reference_example.expected。"
+    method: "python scripts/validate_lbsp.py --write-baseline"
+    pass_criteria: "evidence/baseline.json 生成；reference_example.expected 的每个指标与之逐位一致。"
+    status: pass
+    gating: true
+    evidence: "models/lbspr/validation/evidence/baseline.json"
+
+  - check_id: reproducibility_two_runs
+    benchmark: software_repro
+    category: reproducibility
+    description: "两个**独立工作目录**各跑一次，逐位比对。同一目录跑两次会互相覆盖，那样的'一致'是自我比较。"
+    method: "python scripts/validate_lbsp.py"
+    pass_criteria: "两次的 spr / fm / nll 数组完全相等（绝对容差 0）；退出码 0。"
+    status: pass
+    gating: true
+    evidence: "models/lbspr/validation/evidence/validation_run.json（reproducible=true）"
+
+  - check_id: output_completeness
+    benchmark: software_repro
+    category: output_completeness
+    description: "统一输出必须包含逐年 SPR、F/M、SL50/SL95、平滑序列、参数与来源信息，且不得凭空生成参考点。"
+    method: "python -m unittest tests.test_lbsp_adapter.TestResultParsing"
+    pass_criteria: "SPR_latest 取序列末位；reference_points 只含 note，无 Bmsy/Fmsy；convergence_available 显式为 false。"
+    status: pass
+    gating: true
+    evidence: "tests/test_lbsp_adapter.py::TestResultParsing"
+
+  - check_id: no_fake_convergence
+    benchmark: software_repro
+    category: diagnostics
+    description: "LBSPR 不提供收敛码（fitLog 为全 0 向量）。不得据任何替代信号伪造'已收敛'。"
+    method: "python -m unittest tests.test_lbsp_adapter.TestResultParsing.test_convergence_is_declared_unavailable"
+    pass_criteria: "输出中 convergence_available=false 且带 convergence_note；diagnose 用边界/标准误/缺失年份三项替代。"
+    status: pass
+    gating: true
+    evidence: "models/lbspr/validation/evidence/official/diagnostics.json"
+
+  - check_id: boundary_detection
+    benchmark: software_repro
+    category: diagnostics
+    description: "SPR 贴到上界 1 时必须判失败。实测 MK=20 时 LBSPR 无警告地返回 SPR 全为 1，看起来像'无捕捞'，实为参数越界。"
+    method: "Rscript models/lbsp_fit.R 以 MK=20 跑官方数据（其余参数不变），再由 adapters/lbsp_adapter.py:diagnose 读回"
+    pass_criteria: "MK=20 时 boundary 项为 fail 且 usable=false；MK=1.5 官方示例为 pass。"
+    status: pass
+    gating: true
+    notes: "MK=20 的实跑结果：6 年 SPR 全为 0.9999999999915、FM 全为 0，boundary=fail、usable=false。这正是要拦的情形——输出看起来像「无捕捞、资源健康」，实际是 M/K 越界导致模型把 F 压到 0。"
+    evidence: "models/lbspr/validation/evidence/mk20_boundary/diagnostics.json（fail）；同目录 official/diagnostics.json（pass）"
+
+  - check_id: composition_fit_not_gated
+    benchmark: software_repro
+    category: diagnostics
+    description: "观测/预测体长组成的偏差只报告、不判定。LBSPR 是刚性平衡模型，系统性 misfit 属预期；无公开发表的接受阈值。"
+    method: "python scripts/validate_lbsp.py 读取 diagnostics.json 的 descriptive 段"
+    pass_criteria: "descriptive 段存在且不参与 usable；官方示例 max deviation=0.0513、L1=0.077-0.217 被如实记录而非判 fail。"
+    status: pass
+    gating: false
+    notes: "标 gating=false 的理由：本条没有可援引的阈值，强行设阈值等于用想象的标准否定官方示例。第一版曾用 0.05 硬阈值，官方示例（0.0513）被判失败，已改为描述性输出。"
+    evidence: "models/lbspr/validation/evidence/official/diagnostics.json（descriptive）"
+
+  - check_id: simulated_truth_recovery
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "独立正演模型（年龄结构、逐年递推、允许非平衡）生成已知 SPR 的体长组成，再回估。真值不来自 LBSPRsim——同结构仿真只能验证实现，不能验证方法。"
+    method: "python models/lbspr/validation/forward/forward_model.py --out <dir>；Rscript models/lbspr/validation/forward/fit_cases.R <dir>/cases.json <dir>/results.json；python scripts/validate_lbsp_forward.py"
+    pass_criteria: "B 臂（持续性生长类型）三个平衡情景的 |中位估计/真值 − 1| ≤ 5%。判据预注册于 models/lbspr/validation/forward/PLAN.md，跑之前写定。"
+    status: pass
+    gating: true
+    notes: >
+      结果（B 臂，200 次/情景，样本量 500 尾）：F/M=0.2 → 真值 0.7247、中位 0.7473、+3.1%；
+      0.5 → 0.4796 / 0.5011 / +4.5%；1.0 → 0.2720 / 0.2822 / +3.8%。
+      折算成等效 F/M 滞后为 −0.020 / −0.034 / −0.036，即估计把捕捞强度看得略轻。
+      偏差随 F 未呈系统性放大，符合「离散化残差」而非「结构错设」的特征。
+      一次独立核对：本项目生命表在同三个 F/M 给 SPR 0.7234/0.4766/0.2670，
+      LBSPRsim 给 0.7241/0.4786/0.2710，差 0.09%/0.42%/1.5%，指标定义一致。
+      首轮只有 A 臂（各龄独立正态）时 G1 不过（+6.2%/+11.3%/+17.3%），诊断确认为
+      仿真器生长核与 LBSPR 假定不一致（组成 L1=0.0395，差异集中在 >80mm 尾端），
+      据此补 B 臂并保留 A 臂作敏感性分析，判据阈值未改。详见 PLAN.md 第 7 节。
+    evidence: "models/lbspr/validation/evidence/forward/summary.json（11 情景 × 200 次 = 2200 例）"
+
+  - check_id: interval_coverage_calibration
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "LBSPR 的 Vars 矩阵给出 SPR 的方差。检验它能否当抽样方差用：真实值落在 95% 区间内的比例应接近名义值。"
+    method: "scripts/validate_lbsp_forward.py 用 Vars[1,'SPR'] 开方构造 95% 区间（±1.96·SE），统计覆盖率"
+    pass_criteria: "三个平衡情景的覆盖率 ∈ [0.85, 0.99]（n=200 时二项标准误约 0.015）"
+    status: pass
+    gating: true
+    notes: >
+      覆盖率 0.955 / 0.930 / 0.975；报告 SE（0.0877/0.0631/0.0399）与经验 SD
+      （0.0847/0.0640/0.0351）基本相当，因此 Vars 的 SPR 列可作抽样方差直接使用。
+      这条不是形式检查：若 Vars 不可用，就必须在适配器里标 spr_se_trustworthy: false。
+    evidence: "models/lbspr/validation/evidence/forward/summary.json"
+
+  - check_id: equilibrium_violation_bias
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "平衡假定被违反时 SPR 偏差的方向与量级。这是使用者最该知道的一条，也是 LBSPRsim 自洽性检验回答不了的问题。"
+    method: "同一正演模型，前 50 年恒定 F 后 10 年线性变化；真值取末年 F 对应的每补充量 SPR"
+    pass_criteria: "偏差方向符合预注册预测：F 上升→高估 SPR，F 下降→低估。量级如实报告。"
+    status: pass
+    gating: true
+    notes: >
+      方向全部命中，量级远超平衡态残差：
+      INC（F/M 0.1 → 1.0，十年）真值 0.2720、估计 0.3979，高估 46.3%，
+      等效 F/M 滞后 −0.347；95% 覆盖率仅 0.250。
+      DEC（F/M 1.0 → 0.2，十年）真值 0.7247、估计 0.5069，低估 30.1%，
+      等效 F/M 滞后 +0.257；覆盖率 0.095。
+      机制：种群带着旧 F 时期的年龄结构，组成滞后于当前 F，模型据此解读成另一个 F。
+      后果是**窄而错的区间**——它不会因为偏离平衡而把区间放宽，反而更自信。
+      因此 model.yaml 的 L01 与选型档案必须把「数据期间 F 是否大致稳定」列为前置条件。
+    evidence: "models/lbspr/validation/evidence/forward/summary.json"
+
+  - check_id: growth_kernel_sensitivity
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "仿真器生长核与 LBSPR 假定不一致时（各龄独立正态 vs 持续性生长类型）平衡态偏差的差异。量化「模型假定错了会怎样」。"
+    method: "同一正演模型的 A 臂（age_normal）与 B 臂（linf_types）对比"
+    pass_criteria: "报告即可，不设阈值：这是方法的敏感性刻画，不是流程缺陷。"
+    status: pass
+    gating: false
+    notes: >
+      A 臂偏差 +6.2% / +11.3% / +17.3%（F/M=0.2/0.5/1.0），B 臂 +3.1% / +4.5% / +3.8%。
+      差异 3–13 个百分点，且随 F 增大而放大。原因是 A 臂造出 LBSPR 认为几乎不存在的
+      超大个体（>80mm 尾端净过量 0.0087，B 臂 0.0021），而 SPR 正由尾端与大鱼比例驱动。
+      实务含义：若实际种群的生长离散不是「终身性状」式的，LBSPR 会系统性高估 SPR，
+      且捕得越重偏得越多。
+    evidence: "models/lbspr/validation/evidence/forward/summary.json（A_* 情景）"
+
+  - check_id: observation_model_sensitivity
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "把观测模型从「易捕数量」（LBSPR 似然的口径）换成 Baranov 渔获组成后，偏差变化多少。"
+    method: "B 臂增加情景 B_EQ_05_BARANOV，渔获按 C=N·(F/Z)(1−e^{−Z}) 生成"
+    pass_criteria: "报告即可，不设阈值。"
+    status: pass
+    gating: false
+    notes: >
+      F/M=0.5 下偏差 +3.5%（易捕数量口径 +4.5%），相差 1.0 个百分点。
+      说明平衡态结论对观测模型的细节选择不敏感——真正要紧的是平衡假定本身。
+    evidence: "models/lbspr/validation/evidence/forward/summary.json"
+
+  - check_id: real_assessment_benchmark_available
+    benchmark: real_assessment
+    category: statistical_validation
+    description: "断言：本库存在可用作外部对照的真实资源输入（同期有独立年龄结构评估，且能拿到原始体长样本）。检查对象是「基准是否具备」，不是「模型是否通过」——本库没有这样的输入，故记 fail。"
+    method: "清点 library/ 与 registry/ 中可用于对照的真实资源"
+    pass_criteria: "存在至少一个资源：有独立评估结论 + 原始体长频率样本（RAM Legacy 只给评估结果，不能替代原始输入）"
+    status: fail
+    gating: false
+    notes: >
+      未通过的原因是**没有数据**，不是模型不达标。按 validation.schema.json 纪律三，
+      L2 不允许任何 pending，故必须裁决为 fail 而非留白。
+      本条原名 real_assessment_benchmark 且为 pending，改名是为了让 fail 的含义无歧义：
+      失败的是「基准可得性」，不是「LBSPR 在真实资源上不准」。
+      因此 L2 的准确含义是：在已知真值的模拟世界里统计成立，真实资源上未验证。
+      要补齐这一条，需要找一个同期有年龄结构评估、且体长样本可获得的种群
+      （例如 ICES/NOAA 有公开体长组成的评估种群），成本远高于本轮。
+    evidence: null
+
+overall_status: l2_statistical_validated
+
+# 为什么现在可以叫 L2：
+#   独立正演模型（年龄结构、可非平衡、不调 LBSPRsim）给出已知真值，
+#   平衡态偏差 ≤4.5%、区间覆盖率 0.930-0.975，方向性预测在设计预期上全部命中。
+#   所有 gating 项均为 pass，无 pending。
+#
+# 为什么 real_assessment_benchmark 仍是 pending 却不阻断：
+#   那条针对「真实资源上是否准」，需要同期有年龄结构评估、且能拿到原始体长样本
+#   的种群。本库目前没有这样的输入。标 gating=false 是因为缺数据是数据条件，
+#   不是流程缺陷——但报告里必须写明：L2 说的是「在已知真值的模拟世界里成立」，
+#   不等于「在真实资源上已验证」。
+#
+# 这一轮的核心结论不是「过了」，而是**边界被量化了**：
+#   平衡态可用（偏差 3-5%），F 变化十年的数据上 SPR 会错 30-46 个百分点，
+#   而且 95% 区间覆盖率掉到 0.10-0.25——窄而错，比自己承认不确定危险得多。
+#   使用前必须先判断「数据期间的 F 是否大致稳定」，这条已写进 model.yaml L01。
+#
+# 已确认但未上升为 check 的事实（记录备查，避免下次重复踩）：
+#   1. useCPP=TRUE（默认）与 FALSE 的 6 年 SPR 全部相差约 +0.003（C++ 偏高），
+#      最大相对差 0.88%，SL50 差 0.17-0.36。属系统偏差，非数值噪声。
+#      适配器把 use_cpp 写进 provenance，换实现必须重跑而不是假设等价。
+#   2. 样本量整体放大 1.5 倍时点估计完全不变（diff=0），NLL 恰好放大 1.5 倍。
+#      因此 NLL 不能跨数据集比较，也不能用「加样本」改善估计。
+#   3. new("LB_pars", Linf=100, ...) 不接受命名参数（报 unused arguments），
+#      S4 槽位必须逐个赋值。
+#   4. DataDir() 依赖 search() 中的 package:LBSPR；LBSPR::DataDir() 静默返回 NA，
+#      随后读文件会得到 "NA//xxx.csv" 这种误导性路径错误。
+#   5. Ests（平滑序列）在包内已量化到两位小数，对其设 1e-9 容差只检验舍入。

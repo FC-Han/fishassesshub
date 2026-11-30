@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模型评估对话记录 · 2026-11-30 15:06</title>
+<style>
+:root{
+  --bg:#f7f8fa; --card:#fff; --ink:#1a1d21; --muted:#6b7280; --line:#e5e7eb;
+  --accent:#1f6feb; --ok:#0f7b3f; --warn:#9a6700; --bad:#b42318; --code:#f3f4f6;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.7 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:32px 20px 64px}
+header{margin-bottom:24px}
+h1{font-size:22px;margin:0 0 6px;letter-spacing:-.2px}
+.sub{color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:18px 20px;margin:14px 0}
+.card h2{font-size:14px;margin:0 0 12px;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--muted);font-weight:600}
+dl{margin:0;display:grid;grid-template-columns:130px 1fr;gap:6px 14px}
+dt{color:var(--muted);font-size:13px}
+dd{margin:0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+td.num{font-variant-numeric:tabular-nums;font-weight:600}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;
+  border:1px solid var(--line);color:var(--muted)}
+.tag.ok{color:var(--ok);border-color:#bfe3cd;background:#f2fbf5}
+.tag.warn{color:var(--warn);border-color:#f0dca8;background:#fdf8ea}
+.tag.bad{color:var(--bad);border-color:#f5c2bd;background:#fdf3f2}
+.notice{border-left:3px solid var(--accent);background:#f2f6fd;padding:10px 14px;
+  border-radius:0 8px 8px 0;font-size:14px;margin:12px 0}
+.notice.warn{border-color:#d4a72c;background:#fdf8ea}
+.notice b{display:block;margin-bottom:4px}
+ul{margin:6px 0;padding-left:20px}
+li{margin:3px 0}
+pre{background:var(--code);padding:12px;border-radius:8px;overflow:auto;font-size:12px;
+  line-height:1.5;max-height:360px}
+details summary{cursor:pointer;color:var(--accent);font-size:13px;margin:8px 0}
+.answer{white-space:pre-wrap;font-size:15px;line-height:1.75}
+footer{color:var(--muted);font-size:12px;margin-top:32px;border-top:1px solid var(--line);
+  padding-top:14px}
+</style></head>
+<body><div class="wrap">
+<header>
+  <h1>模型评估对话记录</h1>
+  <div class="sub">2026-11-30 15:06:36　·　FishAssessHub</div>
+</header>
+
+<div class="card"><h2>你问的</h2>
+  <div class="answer">这数据什么状态</div>
+</div>
+
+<div class="card"><h2>答复</h2>
+  <div class="answer">aspic 跑完了（1.6 秒），但**诊断没通过，这些数不能用**。
+
+没通过的检查：
+  · parameters_at_bound：无参数估计贴在上下界（ASPIC 自身以 error code 10-19 报此类），实测 [&#x27;B1/K&#x27;, &#x27;Fmsy&#x27;]
+  · converged：ASPIC 内部 error code = 0，实测 31
+  · fit_quality：所有序列 R² &gt; 0（模型至少优于用均值预测），实测 per_series={&#x27;index&#x27;: -0.066}、worst=-0.066
+  · contrast：contrast index ≥ 0.2（低于 0.2 表示生物量轨迹几乎不跨越 Bmsy，尺度不可识别），实测 0.0004
+
+所以这里不列关键量——一个未通过诊断的点估计会被当成结论引用，比不给结果更糟。
+
+这份数据：渔获 75 年（1926–2000），指数 75 年，识别到 2 项（catch_series、abundance_index）。
+
+同一条通道上还能试：spict。换模型不是为了让结果好看，是为了看结论稳不稳——如果换了两三个都过不了诊断，问题多半在数据（序列太短、捕捞强度几乎没变化、或指数不反映资源量），不在模型。</div>
+</div>
+
+<div class="card"><h2>数据体检</h2><dl><dt>检查结果</dt><dd><span class="tag ok">通过</span>　渔获 75 年（1926–2000），指数 75 年</dd><dt>识别到的数据项</dt><dd>逐年渔获(75年)、丰度指数(75年)</dd></dl></div>
+<div class="card"><h2>选型依据</h2><dl><dt>选中</dt><dd><b>aspic</b>　ASPIC 7 (A Stock Production Model Incorporating Covariates)</dd><dt>为什么</dt><dd>aspic 直接满足条件（推荐档位 high），且吃你手里的数据（丰度指数、逐年渔获）。</dd><dt>被排除</dt><dd><ul><li><b>ss3</b>：缺必需数据：年龄组成(≥10年)、生长参数、自然死亡系数、成熟与选择性</li></ul></dd></dl></div>
+<div class="card"><h2>结果 · aspic · <span class="tag bad">资源评估</span> · 1.6s</h2><div class="notice warn" style="border-color:#b42318;background:#fdf3f2"><b>诊断未通过，本页不展示关键量</b>这个模型确实跑完了，但下面这些检查没过，点估计不可引用：<ul><li><b>parameters_at_bound</b>：无参数估计贴在上下界（ASPIC 自身以 error code 10-19 报此类）　实测 [&quot;B1/K&quot;, &quot;Fmsy&quot;]</li><li><b>converged</b>：ASPIC 内部 error code = 0　实测 31</li><li><b>fit_quality</b>：所有序列 R² &gt; 0（模型至少优于用均值预测）　实测 {&quot;per_series&quot;: {&quot;index&quot;: -0.066}, &quot;worst&quot;: -0.066}</li><li><b>contrast</b>：contrast index ≥ 0.2（低于 0.2 表示生物量轨迹几乎不跨越 Bmsy，尺度不可识别）　实测 0.0004</li></ul>未通过诊断仍被展示的数，最容易被当成结论抄走——所以这里一律不摆。</div><details><summary>模型原始报告（未加工）</summary><pre>{
+  &quot;status&quot;: &quot;ok&quot;,
+  &quot;model_id&quot;: &quot;aspic&quot;,
+  &quot;quantities&quot;: {
+    &quot;stock_status&quot;: {
+      &quot;B_over_Bmsy&quot;: {
+        &quot;name&quot;: &quot;B/Bmsy（末年）&quot;,
+        &quot;value&quot;: 1.999,
+        &quot;unit&quot;: &quot;ratio&quot;,
+        &quot;interval&quot;: null,
+        &quot;sd&quot;: null,
+        &quot;sd_source&quot;: &quot;SSE 模式不产出参数标准误；区间需另跑 BOT 模式（v1 未接）&quot;
+      },
+      &quot;F_over_Fmsy&quot;: {
+        &quot;name&quot;: &quot;F/Fmsy（末年）&quot;,
+        &quot;value&quot;: 0.0002669,
+        &quot;unit&quot;: &quot;ratio&quot;,
+        &quot;interval&quot;: null,
+        &quot;sd&quot;: null,
+        &quot;sd_source&quot;: &quot;SSE 模式不产出参数标准误；区间需另跑 BOT 模式（v1 未接）&quot;
+      },
+      &quot;depletion&quot;: null
+    },
+    &quot;reference_points&quot;: {
+      &quot;MSY&quot;: {
+        &quot;name&quot;: &quot;MSY&quot;,
+        &quot;value&quot;: 152600000000.0,
+        &quot;unit&quot;: &quot;biomass/time&quot;,
+        &quot;interval&quot;: null,
+        &quot;sd&quot;: null,
+        &quot;sd_source&quot;: &quot;SSE 模式不产出参数标准误；区间需另跑 BOT 模式（v1 未接）&quot;
+      },
+      &quot;Fmsy&quot;: {
+        &quot;name&quot;: &quot;Fmsy&quot;,
+        &quot;value&quot;: 1.5,
+        &quot;unit&quot;: &quot;1/time&quot;,
+        &quot;interval&quot;: null,
+        &quot;sd&quot;: null,
+        &quot;sd_source&quot;: &quot;SSE 模式不产出参数标准误；区间需另跑 BOT 模式（v1 未接）&quot;
+      },
+      &quot;Bmsy&quot;: {
+        &quot;name&quot;: &quot;Bmsy&quot;,
+        &quot;value&quot;: 101700000000.0,
+        &quot;unit&quot;: &quot;biomass&quot;,
+        &quot;interval&quot;: null,
+        &quot;sd&quot;: null,
+        &quot;sd_source&quot;: &quot;SSE 模式不产出参数标准误；区间需另跑 BOT 模式（v1 未接）&quot;
+      },
+      &quot;K&quot;: {
+        &quot;name&quot;: &quot;K&quot;,
+        &quot;value&quot;: 203500000000.0,
+        &quot;unit&quot;: &quot;biomass&quot;,
+        &quot;interval&quot;: null,
+        &quot;sd&quot;: null,
+        &quot;sd_source&quot;: &quot;SSE 模式不产出参数标准误；区间需另跑 BOT 模式（v1 未接）&quot;
+      }
+    }
+  },
+  &quot;parameters&quot;: [
+    {
+      &quot;name&quot;: &quot;B1/K&quot;,
+      &quot;estimate&quot;: 1.0
+    },
+    {
+      &quot;name&quot;: &quot;MSY&quot;,
+      &quot;estimate&quot;: 152600000000.0
+    },
+    {
+      &quot;name&quot;: &quot;Fmsy&quot;,
+      &quot;estimate&quot;: 1.5
+    },
+    {
+      &quot;name&quot;: &quot;phi&quot;,
+      &quot;estimate&quot;: null
+    },
+    {
+      &quot;name&quot;: &quot;q(1)&quot;,
+      &quot;estimate&quot;: 0.006894
+    }
+  ],
+  &quot;series&quot;: [
+    {
+      &quot;year&quot;: 1926,
+      &quot;F&quot;: 0.0,
+      &quot;biomass_start&quot;: 203500000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 80590000.0,
+      &quot;catch_model&quot;: 80590000.0,
+      &quot;production&quot;: 55100000.0,
+      &quot;F_over_Fmsy&quot;: 0.0002641,
+      &quot;B_over_Bmsy&quot;: 2.0
+    },
+    {
+      &quot;year&quot;: 1927,
+      &quot;F&quot;: 0.0,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 99390000.0,
+      &quot;catch_model&quot;: 99390000.0,
+      &quot;production&quot;: 92160000.0,
+      &quot;F_over_Fmsy&quot;: 0.0003257,
+      &quot;B_over_Bmsy&quot;: 2.0
+    },
+    {
+      &quot;year&quot;: 1928,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 116600000.0,
+      &quot;catch_model&quot;: 116600000.0,
+      &quot;production&quot;: 110800000.0,
+      &quot;F_over_Fmsy&quot;: 0.0003823,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1929,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 132100000.0,
+      &quot;catch_model&quot;: 132100000.0,
+      &quot;production&quot;: 126900000.0,
+      &quot;F_over_Fmsy&quot;: 0.0004329,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1930,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 147100000.0,
+      &quot;catch_model&quot;: 147100000.0,
+      &quot;production&quot;: 142100000.0,
+      &quot;F_over_Fmsy&quot;: 0.0004821,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1931,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 161600000.0,
+      &quot;catch_model&quot;: 161600000.0,
+      &quot;production&quot;: 156800000.0,
+      &quot;F_over_Fmsy&quot;: 0.0005298,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1932,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 174900000.0,
+      &quot;catch_model&quot;: 174900000.0,
+      &quot;production&quot;: 170500000.0,
+      &quot;F_over_Fmsy&quot;: 0.0005733,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1933,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 185400000.0,
+      &quot;catch_model&quot;: 185400000.0,
+      &quot;production&quot;: 181900000.0,
+      &quot;F_over_Fmsy&quot;: 0.0006079,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1934,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 194900000.0,
+      &quot;catch_model&quot;: 194900000.0,
+      &quot;production&quot;: 191700000.0,
+      &quot;F_over_Fmsy&quot;: 0.0006389,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1935,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 203900000.0,
+      &quot;catch_model&quot;: 203900000.0,
+      &quot;production&quot;: 200900000.0,
+      &quot;F_over_Fmsy&quot;: 0.0006683,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1936,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 211200000.0,
+      &quot;catch_model&quot;: 211200000.0,
+      &quot;production&quot;: 208800000.0,
+      &quot;F_over_Fmsy&quot;: 0.0006924,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1937,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 214200000.0,
+      &quot;catch_model&quot;: 214200000.0,
+      &quot;production&quot;: 213100000.0,
+      &quot;F_over_Fmsy&quot;: 0.000702,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1938,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 217800000.0,
+      &quot;catch_model&quot;: 217800000.0,
+      &quot;production&quot;: 216600000.0,
+      &quot;F_over_Fmsy&quot;: 0.000714,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1939,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 218000000.0,
+      &quot;catch_model&quot;: 218000000.0,
+      &quot;production&quot;: 217900000.0,
+      &quot;F_over_Fmsy&quot;: 0.0007145,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1940,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 219400000.0,
+      &quot;catch_model&quot;: 219400000.0,
+      &quot;production&quot;: 218900000.0,
+      &quot;F_over_Fmsy&quot;: 0.0007192,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1941,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 217700000.0,
+      &quot;catch_model&quot;: 217700000.0,
+      &quot;production&quot;: 218200000.0,
+      &quot;F_over_Fmsy&quot;: 0.0007136,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1942,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 214100000.0,
+      &quot;catch_model&quot;: 214100000.0,
+      &quot;production&quot;: 215300000.0,
+      &quot;F_over_Fmsy&quot;: 0.0007018,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1943,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 208500000.0,
+      &quot;catch_model&quot;: 208500000.0,
+      &quot;production&quot;: 210300000.0,
+      &quot;F_over_Fmsy&quot;: 0.0006835,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1944,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 213200000.0,
+      &quot;catch_model&quot;: 213200000.0,
+      &quot;production&quot;: 211800000.0,
+      &quot;F_over_Fmsy&quot;: 0.0006989,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1945,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 213400000.0,
+      &quot;catch_model&quot;: 213400000.0,
+      &quot;production&quot;: 213300000.0,
+      &quot;F_over_Fmsy&quot;: 0.0006996,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1946,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 208600000.0,
+      &quot;catch_model&quot;: 208600000.0,
+      &quot;production&quot;: 210100000.0,
+      &quot;F_over_Fmsy&quot;: 0.0006838,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1947,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 207400000.0,
+      &quot;catch_model&quot;: 207400000.0,
+      &quot;production&quot;: 207900000.0,
+      &quot;F_over_Fmsy&quot;: 0.0006799,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1948,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 207100000.0,
+      &quot;catch_model&quot;: 207100000.0,
+      &quot;production&quot;: 207200000.0,
+      &quot;F_over_Fmsy&quot;: 0.0006789,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1949,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 203100000.0,
+      &quot;catch_model&quot;: 203100000.0,
+      &quot;production&quot;: 204400000.0,
+      &quot;F_over_Fmsy&quot;: 0.0006657,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1950,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 198700000.0,
+      &quot;catch_model&quot;: 198700000.0,
+      &quot;production&quot;: 200200000.0,
+      &quot;F_over_Fmsy&quot;: 0.0006514,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1951,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 197300000.0,
+      &quot;catch_model&quot;: 197300000.0,
+      &quot;production&quot;: 197800000.0,
+      &quot;F_over_Fmsy&quot;: 0.0006466,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1952,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 192300000.0,
+      &quot;catch_model&quot;: 192300000.0,
+      &quot;production&quot;: 193900000.0,
+      &quot;F_over_Fmsy&quot;: 0.0006305,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1953,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 187400000.0,
+      &quot;catch_model&quot;: 187400000.0,
+      &quot;production&quot;: 189000000.0,
+      &quot;F_over_Fmsy&quot;: 0.0006142,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1954,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 182400000.0,
+      &quot;catch_model&quot;: 182400000.0,
+      &quot;production&quot;: 184000000.0,
+      &quot;F_over_Fmsy&quot;: 0.0005978,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1955,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 176400000.0,
+      &quot;catch_model&quot;: 176400000.0,
+      &quot;production&quot;: 178400000.0,
+      &quot;F_over_Fmsy&quot;: 0.0005781,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1956,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 175000000.0,
+      &quot;catch_model&quot;: 175000000.0,
+      &quot;production&quot;: 175500000.0,
+      &quot;F_over_Fmsy&quot;: 0.0005737,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1957,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 176100000.0,
+      &quot;catch_model&quot;: 176100000.0,
+      &quot;production&quot;: 175800000.0,
+      &quot;F_over_Fmsy&quot;: 0.0005772,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1958,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 176400000.0,
+      &quot;catch_model&quot;: 176400000.0,
+      &quot;production&quot;: 176300000.0,
+      &quot;F_over_Fmsy&quot;: 0.0005783,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1959,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 172200000.0,
+      &quot;catch_model&quot;: 172200000.0,
+      &quot;production&quot;: 173500000.0,
+      &quot;F_over_Fmsy&quot;: 0.0005643,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1960,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 203400000000.0,
+      &quot;biomass_mean&quot;: 203400000000.0,
+      &quot;catch_observed&quot;: 168300000.0,
+      &quot;catch_model&quot;: 168300000.0,
+      &quot;production&quot;: 169600000.0,
+      &quot;F_over_Fmsy&quot;: 0.0005516,
+      &quot;B_over_Bmsy&quot;: 1.999
+    },
+    {
+      &quot;year&quot;: 1961,
+      &quot;F&quot;: 0.001,
+      &quot;biomass_start&quot;: 2034000</pre></details></div>
+<div class="card"><h2>这一步怎么来的</h2><ul><li><b>接待</b> · interpret<br><span class='sub'>{&quot;kind&quot;: &quot;assess&quot;, &quot;question&quot;: &quot;status_vs_reference&quot;, &quot;catch_path&quot;: &quot;web/examples/sim_catch.csv&quot;, &quot;index_path&quot;: &quot;web/examples/sim_index.csv&quot;, &quot;model_id&quot;: null, &quot;params&quot;: {}, &quot;rationale&quot;: &quot;用户提供了数据文件，按评估处理&quot;, &quot;confidence&quot;: 0.9, &quot;missing&quot;: []}</span></li><li><b>数据管家</b> · inspect<br><span class='sub'>{&quot;ok&quot;: true, &quot;items&quot;: {&quot;catch_series&quot;: 75, &quot;abundance_index&quot;: 75}, &quot;blocking&quot;: [], &quot;summary&quot;: &quot;渔获 75 年（1926–2000），指数 75 年&quot;}</span></li><li><b>选型</b> · choose<br><span class='sub'>{&quot;model_id&quot;: &quot;aspic&quot;, &quot;ok&quot;: true, &quot;why&quot;: &quot;aspic 直接满足条件（推荐档位 high），且吃你手里的数据（丰度指数、逐年渔获）。&quot;}</span></li><li><b>执行</b> · execute<br><span class='sub'>{&quot;ok&quot;: true, &quot;seconds&quot;: 1.6, &quot;error&quot;: &quot;&quot;, &quot;trace_id&quot;: &quot;&quot;}</span></li></ul><dl></dl></div>
+
+<footer>
+  本页所有数字取自模型输出或工具检查结果，未经润色。判断结论是否可用，请连同
+  「数据体检」与「选型依据」一起看——结论成立的前提是数据成立。<br>
+  生成于 2026-11-30T15:06:36
+</footer>
+</div></body></html>

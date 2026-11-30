@@ -1,0 +1,121 @@
+model_id: openmse
+plan_version: "0.1.0"
+
+# 参考示例：MSEtool 官方示例 OM（Example_Chile_hake.xlsx，由 OMexample() 导出、
+# XL2OM() 读回），配 DLMtool 的 4 个管理策略。
+# 选它的理由：它是包里唯一「表 → OM 对象」的官方通路，不需要自己 new("OM", ...)，
+# 能在最短路径上把引擎跑起来——先把引擎跑通，再谈数值是否可信。
+reference_example:
+  name: "openMSE 官方示例 OM（Chile hake 模板）× 4 个管理策略"
+  dataset: "MSEtool::OMexample() 导出的 Example_Chile_hake.xlsx（包内，零外部依赖）"
+  script: "models/openmse/reference/run_openmse_example.R"
+  expected:
+    - metric: n_available_mps
+      value: 110
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "个 MP"
+    - metric: fmsyref_sb_sbmsy_last
+      value: 0.605
+      tolerance_abs: 0.15
+      tolerance_rel: null
+      unit: "SB/SBMSY（末年，仅记录现状，不是期望值）"
+    - metric: n_mp_rows
+      value: 4
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "条策略性能记录"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "4.6.1"
+  package_version: "MSEtool 3.7.6 + DLMtool 6.0.7 + openxlsx 4.2.9"
+  commit: "file-sha256:6e38b1ed0beb282f1a74da68351e4c4cf6ed7c2e7f304478e1b4bc54988b0af2"
+  locked_at: "2026-11-30T10:22:09+08:00"
+  lockfile: >-
+    R 4.6.1 + MSEtool 3.7.6 + DLMtool 6.0.7 + openxlsx 4.2.9 + jsonlite。
+    version_pin.commit 记的是 MSEtool 的 DESCRIPTION sha256；DLMtool 的是
+    b75ef97373a29ebdbb6ab26be7db7bae03a43468f99245565d734a294c1728f9（schema 只允许一个哈希）。
+    openxlsx 是 XL2OM 读 xlsx 的硬依赖，本轮才装；缺它只报一句 package needed。
+    注意 DLMtool 6.0.7 是在 R 4.6.2 下编译的（启动时报 built under R version 4.6.2），
+    在本机 4.6.1 上能跑但属于跨小版本使用。
+
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: "官方示例表经 XL2OM 读成 OM，4 个 MP × 8 次实现 × 10 年投影跑出 MSE 对象。"
+    method: "Rscript models/openmse/reference/run_openmse_example.R out/openmse_probe"
+    pass_criteria: "退出码 0；返回对象 is(mse,'MSE') 为真；4 条 MP 性能记录齐全"
+    status: pass
+    gating: true
+    evidence: "models/openmse/validation/evidence/openmse_report.json"
+    notes: >-
+      实测 5.5 秒。110 个 MP 可用，挑了 4 个能吃「只有渔获+体长」数据的：
+      FMSYref（参照）、AvC（平均渔获）、DCAC（衰减修正平均渔获）、matlenlim（体长限制）。
+      这是 openmse 在本库首次跑通（上一轮判为「装好但组装不出 OM」，本轮找到官方通路）。
+
+  - check_id: reference_mp_self_consistent
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "FMSYref 用真值 F_MSY，若 OM 与参考点自洽，SB/SBMSY 应稳定在 1 附近。"
+    method: "读 performance[mp=FMSYref] 的末年 SB/SBMSY 与 F/FMSY"
+    pass_criteria: "末年 |SB/SBMSY − 1| ≤ 0.2 且 |F/FMSY − 1| ≤ 0.2"
+    status: fail
+    gating: true
+    evidence: "models/openmse/validation/evidence/openmse_report.json#performance"
+    notes: >-
+      实测末年 SB/SBMSY=0.605、F/FMSY=1.315——参照策略实际捕捞强度比 F_MSY 高 31%，
+      种群还在往下走。**这条判 fail 直接否掉了本轮全部 MP 排序的可用性**（见 L01）。
+      最可能的原因：官方 xlsx 里 M2/Mexp/Period/Amplitude/Kgrad/Linfgrad 与 SelYears 一族
+      在当前 MSEtool 版本已不是合法槽，XL2OM 静默忽略，于是 OM ≠ 表里那个 OM。
+      要修必须先对齐表与包的版本，而不是调 nsim 或换个 MP 再看。
+
+  - check_id: slot_mismatch_reported
+    benchmark: software_repro
+    category: error_handling
+    description: "XL2OM 丢弃列时必须把 warning 收下来写进报告，不能静默。"
+    method: "withCallingHandlers 捕获 warning 并入 xl2om_warnings 字段"
+    pass_criteria: "报告里能逐条读出被忽略的槽名"
+    status: pass
+    gating: true
+    evidence: "models/openmse/validation/evidence/openmse_report.json#xl2om_warnings"
+    notes: >-
+      捕获到 6 条：Stock 类 7 个槽、Fleet 类 8 个槽、Obs 类 2 个槽不合法，
+      另有 Size_area_1 长度不足与非数值强制转换。这条检查的价值在于：
+      正因为这些 warning 被记下来，才有了 L01 那套解释——否则「参照策略跑偏」
+      会变成一个查不出原因的怪现象。
+
+  - check_id: hist_is_not_mse
+    benchmark: software_repro
+    category: error_handling
+    description: "MP 名找不到时 runMSE 返回 Hist 而不是 MSE，且不抛错，必须拦住。"
+    method: "判 is(mse,'MSE')，否则 stop()"
+    pass_criteria: "返回对象不是 MSE 时脚本以非零状态退出"
+    status: pass
+    gating: true
+    evidence: "models/openmse/reference/run_openmse_example.R"
+    notes: >-
+      实测复现过：只 attach MSEtool 时 runMSE(om, MPs=c("AvC",...)) 只 warning
+      "object 'AvC' not found"，返回 Hist，调用方看不到任何错误。
+      这类「失败伪装成成功」比直接报错危险得多，所以脚本把类检查写成硬断言（L03）。
+
+  - check_id: truth_recovery
+    benchmark: not_applicable
+    category: statistical_validation
+    description: "真值回收与覆盖率。"
+    method: "不适用（nsim=8，且无错配设计）"
+    pass_criteria: "不适用"
+    status: pending
+    gating: false
+    evidence: "models/openmse/model.yaml#L02"
+    notes: >-
+      MSE 的「真值」是 OM 自己，所以它不需要外部真值；它需要的是
+      nsim 足够大（≥100）与 MP 之间的真实差异。本轮 nsim=8，
+      任何一个实现翻过来 P(<0.1) 就跳 12.5 个百分点，读不出分布。
+
+# L1 = 官方通路跑通、模型组装链路可复现、两个「失败伪装成成功」的坑做了机检。
+# 为什么不是 L2：reference_mp_self_consistent 判 fail——连参照策略都不自洽，
+#   此时谈统计验证没有意义；而且 nsim=8 给不出分布。
+# 为什么 agent_ready=false：无 adapter；许可 review_required；L01 未解决前不可用于排序。
+overall_status: l1_software_repro

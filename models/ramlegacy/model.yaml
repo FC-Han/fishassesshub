@@ -1,0 +1,100 @@
+model_id: ramlegacy
+name: "RAM Legacy Stock Assessment Database (ramlegacy)"
+name_zh: "RAM Legacy 评估结果数据库（ramlegacy）"
+role: data_source
+family: data
+engine: "R（ramlegacy 0.2.0）"
+batch: 2
+source_status: verified
+license_status: clear
+documentation_status: complete
+# 2026-11-30 本机实跑：v4.44，56 张表、1,372 个 stock、951,775 行时间序列。
+# load_ramlegacy() 因 RDS 含 NUL 字节失败，回退到同包内的 DBdata.RData 成功。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 它是数据源不是模型：没有「估计量」可言，也没有 adapter 的必要。
+# 但「能不能用它的数当真值」这个判断必须由人来做，所以不给 agent_ready。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/ropensci/ramlegacy"
+  docs: "https://docs.ropensci.org/ramlegacy/"
+  website: "https://www.ramlegacy.org/"
+  license_evidence: "library/licenses.yaml#ramlegacy"
+
+version_pin:
+  package_version: "0.2.0"
+  commit: "file-sha256:e5b30c5b0eff48933ecead1bd33eff94c0e7a3ab3cc5e9df2b9e2e0580680d62"
+  accessed_on: "2026-11-30"
+
+implements_model: null
+contains_methods:
+  - "download_ramlegacy()：按版本下载（0.2.0 只认 4.40 / 4.41 / 4.44）"
+  - "load_ramlegacy()：载入为 56 张表的 list"
+  - "逐年时间序列：SSB / F / 捕捞量 / 补充量 / 参考点，按 tsid 编码（如 SSB-MT）"
+
+notes: >
+  定位必须说清楚：RAM 是**评估结果汇编**，不是模型、也不是真值。
+  它给的是别人评估出来的逐年 SSB/F/捕捞量与参考点，以及评估方法、评估者与文献；
+  它**不含**原始输入、参数配置与可执行工程。
+  所以它能支撑的比较是「结论层」的（例如把本库算出的 B/Bmsy 与已发表评估并列），
+  不能用来复现别人的评估，也不能当作真值——别人的评估本身也有误差，且不同 stock
+  的评估方法与数据质量差异极大。
+
+data_requirements:
+  required:
+    - "网络（首次下载，上百 MB）或已缓存的本地数据库"
+  optional:
+    - "指定版本：4.40 / 4.41 / 4.44"
+
+execution:
+  adapter: ""
+  entrypoint: "Rscript models/ramlegacy/reference/run_ramlegacy_example.R <out_dir>"
+  status: "tested"
+  evidence:
+    script: "models/ramlegacy/reference/run_ramlegacy_example.R"
+    artifact: "models/ramlegacy/validation/evidence/ramlegacy_report.json"
+    checked_on: "2026-11-30"
+
+# 运行前置：R 4.6.1 + ramlegacy 0.2.0 + jsonlite。
+# 首次下载约 1–3 分钟；之后载入约 1.7 秒。
+# 注意：ramlegacy 已从 CRAN 下架（"not available for this version of R"），
+# 必须从 GitHub ropensci/ramlegacy 安装。
+
+failure_modes:
+  - code: E_RAM_VERSION
+    symptom: "Error : Invalid version number."
+    action: "0.2.0 只接受 4.40/4.41/4.44。传 4.65 会报这个，不是网络问题"
+  - code: E_RAM_EMBEDDED_NUL
+    symptom: "Error in readRDS(rds_path) : embedded nul in string: 'http://www.ices.dk/...\\0...'"
+    action: "v4.44 的 v4.44.rds 里某条 URL 字符串含 NUL 字节，readRDS 拒绝。回退到同目录的 DBdata.RData（load() 能读，1.7 秒，56 个对象）"
+  - code: E_RAM_TSID_UNIT
+    symptom: "按 tsid == 'SSB' 过滤得到 0 行"
+    action: "4.44 的 tsid 带单位后缀，实际是 'SSB-MT'。要按 '^SSB-' 匹配或直接写全名"
+
+known_limitations:
+  - limitation_id: L01
+    statement: >
+      **不是真值，也不能当基准。** RAM 收录的是各国/各机构自己的评估结果，
+      方法与数据质量差异极大（从状态空间模型到剩余产量法都有）。
+      把它当「真值」去算本库模型的回收误差，等于用另一套估计去校准这一套估计。
+      正确用法是「量级对照」与「趋势对照」，且必须注明每个 stock 的评估方法。
+    affects: ["accuracy_claims", "cross_model_comparison", "selection_fitness"]
+    evidence: "models/ramlegacy/validation/evidence/ramlegacy_report.json#note"
+
+  - limitation_id: L02
+    statement: >
+      **load_ramlegacy() 在 v4.44 上是坏的**，必须回退到 DBdata.RData。
+      根因是 RDS 里含 NUL 字节（某条 URL），readRDS 直接拒绝。
+      这是包的问题不是本库的，但如果不写下来，下一个人会以为是网络或版本问题，
+      然后花半小时重下。
+    affects: ["reproducibility", "input_validation"]
+    evidence: "models/ramlegacy/reference/run_ramlegacy_example.R 的两级回退"
+
+  - limitation_id: L03
+    statement: >
+      只做了「结构盘点 + 一个 stock 的 SSB 序列」。没有做任何与本库模型的对照，
+      也没有检查数据质量（重复评估、单位混用、评估年份重叠）。
+      所以本条 validation 只证明「能下载、能载入、能按 stock 取到连续序列」。
+    affects: ["diagnostics", "reproducibility"]
+    evidence: "models/ramlegacy/validation.yaml#checks"

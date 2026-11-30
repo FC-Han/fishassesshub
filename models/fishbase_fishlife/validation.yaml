@@ -1,0 +1,144 @@
+model_id: fishbase_fishlife
+plan_version: "0.1.0"
+
+# 参考示例：大西洋鳕 Gadus morhua。选它的理由不是「它特别」，而是它被引用最多、
+# 参数最全（53 条体长-体重关系、3 组生长参数），最能暴露「多来源并列」这个问题。
+# 只查 1 个物种是刻意的：冷启动 276 秒，逐物种循环不是这个包的正确用法。
+reference_example:
+  name: "Gadus morhua（大西洋鳕）单物种查询"
+  dataset: "FishBase 在线快照（经 rfishbase 5.0.3 拉取并本地缓存）"
+  script: "models/fishbase_fishlife/reference/run_fishbase_example.R"
+  expected:
+    - metric: n_length_weight_rows
+      value: 53
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "条体长-体重关系"
+    - metric: n_length_weight_TL
+      value: 40
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "条（显式 Type=TL）"
+    - metric: max_length_cm
+      value: 200
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "cm（Species.Length）"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "4.6.1"
+  package_version: "rfishbase 5.0.3"
+  commit: "file-sha256:a3a329f30d0b6b4ea04535a099471e254b758709d2ec5e250b7deb318ef3cbf9"
+  locked_at: "2026-11-30T09:52:00+08:00"
+  lockfile: >-
+    R 4.6.1 + rfishbase 5.0.3 + duckdb + jsonlite。数据不在包里：首次调用会下载
+    整份 FishBase 快照到本地缓存目录，所以同一个结果在另一台机器上首次跑会更慢；
+    数值本身也可能随 FishBase 版本更新而变，引用时必须带查询日期。
+
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: "四个接口（validate_names / species / length_weight / popgrowth）在单物种上全部返回非空。"
+    method: "Rscript models/fishbase_fishlife/reference/run_fishbase_example.R out/fishbase_probe"
+    pass_criteria: "退出码 0；四个接口都返回非空对象；耗时如实记录"
+    status: pass
+    gating: true
+    evidence: "models/fishbase_fishlife/validation/evidence/fishbase_report.json"
+    notes: >-
+      实测 276.5 秒（冷启动，含快照下载）。四个接口都有返回：
+      53 条体长-体重关系、3 组生长参数、Species.Length=200、Importance=highly commercial。
+      这是 fishbase_fishlife 在本库首次跑通（此前 not_tested）。
+
+  - check_id: cold_start_latency
+    benchmark: software_repro
+    category: reproducibility
+    description: "单物种查询的延迟应能放进交互链路。"
+    method: "记录单次脚本墙钟时间"
+    pass_criteria: "单物种 ≤ 5 秒"
+    status: fail
+    gating: true
+    evidence: "models/fishbase_fishlife/validation/evidence/fishbase_report.json#seconds"
+    notes: >-
+      实测 276.5 秒，是判定阈值的 55 倍。原因是 rfishbase 5.x 改用 duckdb 后端，
+      首次调用拉整份快照。**这条判 fail 直接决定了 agent_ready=false**：
+      智能体在对话里等 4 分半不可接受。可行做法是离线预取 + 本地缓存后再接，
+      本轮没做，见 L01。
+
+  - check_id: parameter_dispersion_reported
+    benchmark: software_repro
+    category: output_completeness
+    description: "同一物种多套参数并存时，必须报出全部行与离散度，而不是取一行。"
+    method: "检查 popgrowth 返回行数，并计算 Linf/K 的极差比"
+    pass_criteria: "行数 ≥ 2 时，报告里保留全部行，且极差比被显式算出"
+    status: pass
+    gating: true
+    evidence: "models/fishbase_fishlife/validation/evidence/fishbase_report.json#popgrowth"
+    notes: >-
+      Gadus morhua 返回 3 组：Loo 148/115/116（极差比 1.29）、K 0.12/0.114/0.208（极差比 1.82）。
+      JSON 里保留全部三行，并在 L02 里写明「取第一个等于随机挑一份研究」。
+      这一条是本库对 data_source 的通用要求：**并列值不能被静默压成一个数**。
+
+  - check_id: length_type_separated
+    benchmark: software_repro
+    category: input_validation
+    description: "体长-体重关系里 Type 为 null 的行不能与 Type=TL 的行混算。"
+    method: "分别计数 n 与 n_type_TL"
+    pass_criteria: "两个计数都报出；若不等，必须在报告里说明差额来源"
+    status: pass
+    gating: true
+    evidence: "models/fishbase_fishlife/validation/evidence/fishbase_report.json#length_weight"
+    notes: >-
+      53 条里只有 40 条显式标 Type=TL，其余 13 条 Type 为 null。
+      null 不代表「不是 TL」，也不代表「是 TL」——它代表口径未声明。
+      报告里两个数分开写，不合并成「53 条关系」，否则 a/b 会被跨口径平均。
+
+  - check_id: no_data_redistribution
+    benchmark: not_applicable
+    category: reproducibility
+    description: "许可 unknown 期间，不得把 FishBase 数据落进仓库。"
+    method: "检查 evidence 文件内容与体积"
+    pass_criteria: "证据里只有少量摘录行，不含可用作重建的批量数据"
+    status: pass
+    gating: true
+    evidence: "models/fishbase_fishlife/validation/evidence/fishbase_report.json"
+    notes: >-
+      台账 verdict=unknown（有条款但非软件许可证）。证据 JSON 2.3 KB，
+      只留了 3 行 length_weight 与 3 行 popgrowth 摘录用于复核数值，
+      不含全库导出。要升 license_status，必须先拿到条款原文摘录，见 L03。
+
+  - check_id: truth_recovery
+    benchmark: not_applicable
+    category: statistical_validation
+    description: "真值回收。"
+    method: "不适用"
+    pass_criteria: "不适用"
+    status: pending
+    gating: false
+    evidence: "models/fishbase_fishlife/model.yaml#L02"
+    notes: >-
+      这一条是 data_source，不是模型：它不产生估计量，所以「真值回收」这个概念不适用。
+      它的等价问题是「这里面的数有多可信」，而那个问题没有外部真值可对——
+      FishBase 自己就是汇编。可行的近似检验是拿有独立评估的种群（如 ICES 的鳕鱼）
+      比较 FishBase 的 K/M 与评估报告里实际用的值，看差多少。本轮没做。
+
+  - check_id: fishlife_not_covered
+    benchmark: not_applicable
+    category: output_completeness
+    description: "FishLife 那半边是否跑过。"
+    method: "检查脚本调用的接口集合"
+    pass_criteria: "如实声明覆盖范围"
+    status: fail
+    gating: false
+    evidence: "models/fishbase_fishlife/model.yaml#L04"
+    notes: >-
+      脚本只调 rfishbase，没装也没跑 FishLife 包。所以「fishbase_fishlife 已跑通」
+      严格说只覆盖 FishBase 半边。判 fail 而不是 pending，是因为它不是一个待做的检查，
+      而是覆盖范围的**已知缺口**，必须显示在结论里。
+
+# L1 = 官方接口跑通、多来源并列与口径混用两个坑都做了机检、许可红线守住了。
+# 为什么不是 L2：没有真值可对（data_source 无估计量），且 FishLife 半边完全没跑。
+# 为什么 agent_ready=false：cold_start_latency 判 fail（276.5 秒），
+#   加上 license_status=unknown——两条里任一条都足以不让智能体自动调它。
+overall_status: l1_software_repro

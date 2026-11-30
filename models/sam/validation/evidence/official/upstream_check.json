@@ -1,0 +1,21 @@
+{
+  "available": true,
+  "expected_objective": 145.516678075519,
+  "objective_abs_diff": 1.22781784739345e-10,
+  "ssb": {
+    "ok": true,
+    "max_abs_diff": 6.23450614511967e-06,
+    "max_rel_diff": 2.49951184377236e-11
+  },
+  "fbar": {
+    "ok": true,
+    "max_abs_diff": 5.13389331047165e-12,
+    "max_rel_diff": 7.96115332908274e-12
+  },
+  "recruitment": {
+    "ok": true,
+    "max_abs_diff": 3.05739231407642e-05,
+    "max_rel_diff": 8.41456857487163e-12
+  },
+  "compared": true
+}

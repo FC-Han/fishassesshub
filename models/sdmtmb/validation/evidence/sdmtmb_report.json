@@ -1,0 +1,42 @@
+{
+  "example": "sdmTMB pcod (Pacific cod trawl survey, 2003-2017)",
+  "package_version": "1.2.0",
+  "n_row": 2143,
+  "year_range": [2003, 2017],
+  "formula": "density ~ 0 + depth_scaled + depth_scaled2 (tweedie, spatial on)",
+  "elapsed_sec": {
+    "fit": 3.5,
+    "mesh_sens": 4.2
+  },
+  "convergence": 0,
+  "convergence_message": "relative convergence (4)",
+  "pdHess": true,
+  "aic": 12812.336,
+  "logLik": -6400.167946,
+  "mesh": {
+    "cutoff8_nodes": 285,
+    "cutoff15_nodes": 111
+  },
+  "fixed_effects_cutoff8": {
+    "b_j": -1.995478,
+    "b_j.1": -1.518951
+  },
+  "fixed_effects_cutoff15": {
+    "b_j": -2.078708,
+    "b_j.1": -1.381388
+  },
+  "deterministic_rerun": true,
+  "sanity_all_pass": true,
+  "sanity_detail": {
+    "hessian_ok": true,
+    "eigen_values_ok": true,
+    "nlminb_ok": true,
+    "range_ok": true,
+    "gradients_ok": true,
+    "se_magnitude_ok": true,
+    "se_na_ok": true,
+    "sigmas_ok": true,
+    "all_ok": true
+  },
+  "mesh_sensitivity_max_rel": 0.090564
+}

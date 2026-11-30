@@ -1,0 +1,166 @@
+model_id: casal
+plan_version: "0.1.0"
+
+# 参考示例：官方 Casal2_Win64.zip 内的 Examples/Simple（Chatham Rise hake HAK4）。
+# 为什么期望值敢写成精确数：CASAL2 的 MPD 是确定性优化（ADOL-C 梯度 + nlminb），
+# 无随机初值、无 MCMC。实测同配置连跑两遍 113 个字段 0 差异，因此容差可以取到 1e-9。
+# 这不是「精度高」，而是「确定性算法同输入必然同输出」——和 CMSY++ 的 BSM 完全不同，
+# 后者同机重跑就能差 4.86%，那里容差必须按噪声定。
+reference_example:
+  name: "CASAL2 Examples/Simple（Chatham Rise hake HAK4，单性单区，30 年龄组，1975-2012）"
+  dataset: "官方 Casal2_Win64.zip → Examples/Simple（原样解压，仅修发布包的上下界笔误）"
+  script: "models/casal/reference/run_casal2_demo.py"
+  expected:
+    - metric: b0
+      value: 52706.6
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "t（未开发平衡 SSB）"
+    - metric: ssb_first_year
+      value: 52631.0
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "t（1975 年 SSB）"
+    - metric: ssb_last_year
+      value: 26199.1
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "t（2012 年 SSB）"
+    - metric: ssb_percent_last
+      value: 50.9042
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "%（末 SSB / SSB0）"
+    - metric: objective
+      value: 1367.2756933466
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "负对数后验之和"
+    - metric: ssb_series_len
+      value: 38
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "年（1975-2012）"
+    - metric: n_parameters
+      value: 47
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "个（MPD_run.dat 里 *estimate_value[summary] 的行数）"
+
+environment:
+  os: "Windows 11 (10.0.22621) x64"
+  r_version: null
+  package_version: "26.06"
+  commit: "file-sha256:0ddb52442eb2d14a184c8f0b2dd2c369167f8bd66f0ec9c66a0b5ee90111df7a"
+  locked_at: "2026-11-29T10:20:00+08:00"
+  lockfile: "models/casal/validation/ENVIRONMENT.md"
+
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: >-
+      官方 Examples/Simple 能被 v26.06 读完、估出参数并写出 MPD_run.dat。
+      这是最低门槛：连官方示例都跑不起来时，后面所有检查都没有对象。
+    method: >-
+      python models/casal/reference/run_casal2_demo.py；以 MPD_run.dat 是否存在、
+      进程退出码是否为 0 为判定。
+    pass_criteria: "MPD_run.dat 生成且 n_parameters > 0"
+    status: pass
+    gating: true
+    evidence: "out/casal2/simple_result.json"
+    notes: >-
+      跑通的前提是修掉发布包的上下界笔误（C_E_CASAL_BOUNDS）。
+      脚本把这次改动写进产物的 patches 字段，连同前后值一起，避免以后被误读成
+      「CASAL2 需要改配置才能用」。
+
+  - check_id: output_parsable
+    benchmark: software_repro
+    category: output_completeness
+    description: >-
+      B0、38 年 SSB 轨迹、末 SSB/SSB0、目标函数四个量都能从 stdout 里解析出来，
+      且数值合理（B0 与首年 SSB 同量级、SSB 轨迹无 NaN、目标函数有限）。
+    method: >-
+      解析 *estimate_value[summary]（两行：表头 + 数值）、*derived_quantity[__SSB__]
+      的 values 向量、*objective_function[objective]、recruit_event_SSB_percent。
+    pass_criteria: "四项全部非空；ssb_series_len == 38；objective 为有限正数"
+    status: pass
+    gating: true
+    evidence: "out/casal2/simple_result.json"
+    notes: >-
+      这条看起来只是「能不能解析」，实际拦住的是另一类错误：CASAL2 的致命错误写在
+      stderr，stdout 仍可能有一大段合法文本。只按「能解析出数」判会漏，所以这里同时要求
+      SSB 长度等于 38——解析出半截不算通过。
+
+  - check_id: rerun_bitwise_identical
+    benchmark: software_repro
+    category: reproducibility
+    description: >-
+      同配置连跑两遍，产物 JSON 的 113 个字段逐位相同。MPD 是确定性优化，
+      重跑差异意味着有未记录的随机源（初值、并行求和顺序、时间戳混入数值）。
+    method: >-
+      连跑 run_casal2_demo.py 两次，展平两份 simple_result.json（排除 mpd_file 路径字段）
+      后逐键比对。
+    pass_criteria: "不同字段数 == 0"
+    status: pass
+    gating: true
+    evidence: "out/casal2/tmp/run1.json vs out/casal2/tmp/run2.json（113 字段，0 差异）"
+    notes: >-
+      2026-11-29 实测：113 个字段、0 个不同。
+      这条与 CMSY++ 的 L01 是同一类检验的两端——那边同机重跑差 4.86%（MCMC），
+      这边是 0（确定性优化）。同样的检验，结论相反，因为算法性质不同。
+
+  - check_id: bound_warnings_parsed
+    benchmark: software_repro
+    category: diagnostics
+    description: >-
+      CASAL2 在参数贴边界时会在 stdout 打出 'within 1e-4 of the upper bound' 警告。
+      这些警告必须被解析并随结果报出，否则「贴界的估计值」会被当成正常估计值。
+    method: >-
+      parse_bound_warnings() 逐行匹配含 'within' 与 'bound' 的行。
+    pass_criteria: "警告条数与产物 bound_warnings 长度一致（实测 2 条）"
+    status: pass
+    gating: false
+    evidence: "out/casal2/simple_result.json#bound_warnings"
+    notes: >-
+      实测 2 条，均为 process[Recruitment].recruitment_multipliers{2011..2012}
+      贴在上界 3。这就是 L02 的来源：末两年补充量是被边界截住的，不是估出来的。
+      非 gating 的理由：警告存在不影响「软件能跑」这个结论，但影响「末两年数能不能用」。
+
+  - check_id: mpd_has_no_interval
+    benchmark: not_applicable
+    category: statistical_validation
+    description: >-
+      产物中不含任何区间字段。本包只跑 MPD，未跑 MCMC，因此它对任何量都只能给点估计。
+      这条检查的作用是**把这个缺失变成机检项**：只要哪天有人往产物里塞了区间，
+      或者有人引用本包结果时写「±」，这条就会失效。
+    method: >-
+      对 simple_result.json 全文做键名扫描，检查是否出现 ci / std_dev / std_error /
+      confidence / credible / quantile 一类区间字段。
+    pass_criteria: "命中数 == 0"
+    status: pass
+    gating: true
+    evidence: "out/casal2/tmp/run1.json（全文扫描，区间类字段命中 0）"
+    notes: >-
+      这条是 model.yaml 里 l2_exemption 的锚点。它证明的不是「区间很好」，
+      而是「本包确实没有区间」——两者必须分清：前者是质量，后者是能力边界。
+      实测 113 个字段里没有一个是区间或标准误。
+
+  - check_id: unrun_examples_recorded
+    benchmark: not_applicable
+    category: error_handling
+    description: >-
+      官方另外两个示例（2stock / LengthBasedModel）在 v26.06 下跑不起来，这件事被如实记录，
+      而不是从「官方示例已跑通」这句话里被省略掉。
+    method: >-
+      人工核对 registry/models.yaml#casal 的 notes 与 model.yaml#L04 是否都写了这两个示例
+      的具体失败原因（categories 的 `+` 合并语法语义变更）。
+    pass_criteria: "两处记录一致，且未把这两个示例计为可跑"
+    status: pass
+    gating: false
+    evidence: "registry/models.yaml#casal（notes）；models/casal/model.yaml#L04"
+    notes: >-
+      写成 pass 而不是 pending：这条检验的对象是「记录是否做了」，不是「示例是否跑通」。
+      把没跑通的示例说成跑通，才是这里要拦的错误。
+
+overall_status: l1_software_repro

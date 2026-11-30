@@ -1,0 +1,151 @@
+model_id: cmsy
+name: "Catch-MSY (CMSY)"
+name_zh: "蒙特卡洛最大可持续产量法"
+role: assessment_model
+family: surplus_production
+engine: "R（官方 CMSY_2019_9f.R 的 Schaefer 随机搜索，串行化）"
+batch: 3
+source_status: verified
+license_status: unknown
+documentation_status: complete
+# 2026-11-28 本机实跑（R 4.6.1，私有库 .rlib）：
+#   官方示例 anb-78ab（1997-2015，19 年渔获）走 user_input 路径，
+#   与官方脚本同种子逐位比对：可行轨迹 10123 条、r-k 对 2140 个，两处完全相同；
+#   B/Bmsy 0.901 [0.712, 1.199] 对官方 0.901 [0.71, 1.20]，F/Fmsy 1.359 对 1.360，
+#   Fmsy 0.247 对 0.247，B/B0 0.451 对 0.451。
+#   绝对量 MSY/K 正好差 1000 倍，原因是官方把吨换成千吨、本适配器不换（见 notes）。
+#   同种子两次运行：数值逐字段一致，仅 elapsed_seconds 不同。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 纪律六要求 agent_ready=true 时 license_status=clear。CMSY 仓库无 LICENSE 文件，
+# 法律上「未声明」= 保留所有权利，不能读成 clear。所以这里必须 false：
+# 技术上能跑（execution_status=runs_example），权力上有保留（不可作为自动调用件分发）。
+agent_ready: false
+
+l2_exemption:
+  reason: >-
+    CMSY 没有似然，也没有目标函数。它做的事是：在 r-k 平面上撒点，用 Schaefer
+    递推把每个点向前推过整条渔获序列，保留那些「不撞地板、并且穿过给定生物量窗口」的轨迹，
+    再对这些可行解取分位数。所以 2.5%-97.5% 是可行解的分位区间，不是置信区间——
+    覆盖率的定义在这里不成立，L2 的分母为零。
+  evidence: "models/cmsy/validation.yaml#interval_semantics"
+
+sources:
+  repo: "https://github.com/SISTA16/cmsy"
+  docs: "models/cmsy/src/CMSY_2019_9f_UserGuide.pdf"
+  website: "http://www.fishbase.de/rfroese/CMSY/"
+  license_evidence: "library/licenses.yaml#cmsy"
+  # 核对结果：仓库根目录无 LICENSE / COPYING / LICENCE 任何文件（2026-11-28 实地核对）。
+  # README 也未声明许可。因此 license_status 记 unknown，不是 clear。
+
+version_pin:
+  package_version: null
+  commit: "897ba714a47d0a2ed7f1126c87047e0affe63422"
+  accessed_on: "2026-11-28"
+
+implements_model: "Froese et al. (2017) Catch-MSY；r-k 先验与窗口规则随后续版本调整"
+contains_methods:
+  - "r-k 联合对数正态采样（multivariate normal，log 尺度，经验相关 -0.607）"
+  - "Schaefer 递推可行性筛选：逐年前推，剔除撞地板或穿不出生物量窗口的组合"
+  - "生物量窗口的启发式推断（startbio / intbio / endbio 三处，可由专家值覆盖）"
+  - "可行解分位数：r 取 75 分位、k 取 25 分位、MSY 取区间内 r·k/4 的中位数"
+
+data_requirements:
+  required:
+    - "catch_series：逐年总移除量，年份必须连续（CMSY 按年递推，断档不会报错）"
+    - "r 先验：resilience 档位（High/Medium/Low/Very low）或专家区间 r_range，二者必给其一"
+  optional:
+    - "startbio / intbio / endbio：三处生物量窗口，不给则由内置规则按渔获形状推断"
+    - "int_yr：中间检查年，默认由规则选（本例落在 2011）"
+    - "sigR（默认 0.1）、dataUncert（默认 0.3）、bw（默认 3）、ni（默认 3）、n（采样点数）"
+
+applicability_rules:
+  - rule_id: R01
+    severity: block
+    statement: "r 先验必须给（resilience 或 r_range）。只凭渔获序列，r 与 k 在 r-k 平面上是一条等值线，不是一点：无数 (r,k) 组合能穿出同一条轨迹。缺先验时 CMSY 不是「结果更宽」，而是「没有结果」。"
+    machine_check: "adapters/cmsy_adapter.py:validate_input → E_R_PRIOR_MISSING"
+  - rule_id: R02
+    severity: block
+    statement: "年份必须连续。CMSY 逐年递推（P[t-1] → P[t]），断档不会被识别成年份跳跃，只会被当成相邻两年，结论静默偏移。"
+    machine_check: "validate_input → E_YEAR_GAP"
+  - rule_id: R03
+    severity: block
+    statement: "渔获不得有缺失值，也不得为负。缺一年不等于 0 渔获；补 0 会告诉模型「那一年没有捕捞」，这正是 CMSY 用来推断生物量回升的证据。"
+    machine_check: "validate_input → E_CATCH_MISSING / E_CATCH_INVALID"
+  - rule_id: R04
+    severity: block
+    statement: "全序列渔获为 0 时无定义：没有移除量，K 无法被反解。"
+    machine_check: "validate_input → E_CATCH_ALL_ZERO"
+  - rule_id: R05
+    severity: block
+    statement: "生物量窗口若由用户给出，必须落在 [0,1] 且 low < high。窗口是比例（B/K），不是生物量绝对值；写成绝对量会得到空区间，而搜索只会返回 0 个可行解，看起来像「数据不支持」。"
+    machine_check: "validate_input → E_WINDOW_OUT_OF_RANGE / E_WINDOW_EMPTY"
+  - rule_id: R06
+    severity: block
+    statement: "int_yr 必须落在序列年份范围内，且与 intbio 同时给。只给年份不给区间，或反之，都会让中间检查被静默跳过。"
+    machine_check: "validate_input → E_INT_WINDOW_PARTIAL / E_INT_YEAR_OUT_OF_RANGE"
+  - rule_id: R07
+    severity: warn
+    statement: "序列短于 20 年时结论不稳。CMSY 要靠早期低渔获年识别「未开发起点」，序列越短，起点越依赖窗口假设而非数据。实测 anb-78ab 只有 19 年（1997-2015），官方示例本身就在这条线以下。"
+    machine_check: "validate_input → W_SERIES_SHORT"
+
+execution:
+  adapter: "adapters/cmsy_adapter.py"
+  entrypoint: "models/cmsy/reference/cmsy_run.R"
+  # kernel 是官方三个函数（SchaeferParallelSearch / SchaeferMC / mvn）逐字复制，
+  # 唯一改动是 %dopar% → %do%（可复现），改因写在文件头。
+  # 官方脚本本身不能 source：顶层 rm(list=ls())、setwd(rstudioapi::...)、直接跑 stocks 循环。
+  status: tested
+  evidence:
+    script: "models/cmsy/reference/cmsy_run.R"
+    # artifact 只能是一个路径。官方脚本的原始输出与打补丁后的副本都在 out/cmsy_bench，
+    # 但能证明「本适配器跑出什么」的是 run 目录里的 key_quantities.json。
+    artifact: "out/cmsy_smoke/run/key_quantities.json"
+    checked_on: "2026-11-29"
+  # 对照证据（仓库内）：
+  #   out/cmsy_bench/official_result.csv   官方脚本原样跑出的 CSV 行（含重复表头的追加 bug）
+  #   out/cmsy_bench/CMSY_official_patched.R  打补丁后可直接跑的官方脚本副本
+  #   out/cmsy_smoke/run2                  同种子重跑（184 字段 0 差异）
+
+failure_modes:
+  - code: "E_R_PRIOR_MISSING"
+    symptom: "没有 resilience 也没有 r_range"
+    action: "问用户要恢复力档位（同属种生活史或 FishBase），不要用默认值硬跑——默认值不是中性的，它直接决定结论。"
+  - code: "E_TOO_FEW_VIABLE"
+    symptom: "可行轨迹 < 5，R 端 stop"
+    action: "先查生物量窗口是否自相矛盾（例如 startbio 高而 endbio 也高、但渔获一路下滑），再看 r 先验是否窄到穿不出序列。"
+  - code: "E_YEAR_GAP"
+    symptom: "R 端不报错，但轨迹在断档后失真"
+    action: "补齐或截断到连续区间，不要插值冒充观测。"
+  - code: "E_OFFICIAL_SCRIPT_R42"
+    symptom: "官方 CMSY_2019_9f.R 在 R ≥ 4.2 上崩于 `'length = 10123' in coercion to 'logical(1)'`"
+    action: "这是官方第 586 行的向量化条件写错（length(vector && vector)），在旧 R 上该分支也永远为 FALSE。本适配器的驱动层不含这个分支，行为等价。"
+
+known_limitations:
+  - limitation_id: L01
+    statement: "状态比值由生物量窗口决定，绝对量由 r 先验决定——这两件事常被混为一谈。实测（anb-78ab，resilience 固定 Low，窗口固定 [0.35,0.65]）：r 先验从 Low 换到 High 时，K 从 119769 变到 32887（3.64 倍），MSY 从 7619 变到 9052（1.19 倍），而 B/Bmsy 只从 0.878 变到 0.941（+7%）。反过来，r 先验不动、只把窗口从专家值 [0.35,0.65] 换成默认推断 [0.2,0.6]：B/Bmsy 从 0.878 掉到 0.706（-20%），K 几乎不动（119769 → 121555）。所以要给 B/Bmsy，先问窗口从哪来；要报 MSY 或配额，先问 r 先验从哪来。"
+    affects: ["B_Bmsy", "F_Fmsy", "reference_points", "stock_status_advice", "management_advice", "selection_fitness"]
+    evidence: "out/cmsy_sens（resilience Low/Medium/High 三臂 + 默认窗口臂）"
+  - limitation_id: L02
+    statement: "三处生物量窗口默认是由渔获形状猜的，不是观测。规则只看「首年渔获 / 最大渔获」的比值（0.1/0.25/0.33/0.66 四档）来定起点，末端则看「末年渔获 / 最大渔获」。因此同一份数据，只要用户补一个窗口，结论就会显著移动（见 L01）。适配器把 defaulted 标记随产物输出，报告必须显示哪些窗口是猜的。"
+    affects: ["B_Bmsy", "human_interpretation", "stock_status_advice"]
+    evidence: "out/cmsy_sens/default_Low/key_quantities.json"
+  - limitation_id: L03
+    statement: "输出的 2.5%-97.5% 是可行解分位数，不是置信区间。它衡量「在给定窗口与 r 先验下，哪些轨迹穿得过去」，不衡量「真值落在里面的概率」。把它读成 95% 置信区间会高估信息量，而且高估得毫无痕迹——因为数字本身长得像置信区间。"
+    affects: ["B_Bmsy", "F_Fmsy", "interval_interpretation", "all_uncertainty_statements", "reference_points"]
+    evidence: "models/cmsy/reference/cmsy_run.R#dd（interval_semantics=prior_quantile）"
+  - limitation_id: L04
+    statement: "r 取 75 分位、k 取 25 分位的规则不是「最优估计」，是官方为偏保守而定的取舍：r 取高分位、k 取低分位，合起来偏向「较低生产力、较小规模」的一侧。换用中位数会得到不同的 MSY，且没有对错之分。报参考点时必须说明用的是哪条规则。"
+    affects: ["reference_points", "management_advice", "TAC_setting", "absolute_quota"]
+    evidence: "models/cmsy/src/CMSY_2019_9f.R:636-646（q75/q25 规则）"
+  - limitation_id: L05
+    statement: "K、Bmsy、MSY、F 的单位沿用输入渔获的单位，不做任何换算。官方脚本把吨折成千吨（第 352 行除以 1000），本适配器不折，因为无法确认用户给的是吨、千吨还是尾数。与官方数值比对时，绝对量会差 1000 倍，这是设计选择、不是偏差；B/Bmsy 与 F/Fmsy 是比值，不受影响。"
+    affects: ["reference_points", "management_advice", "absolute_quota"]
+    evidence: "out/cmsy_bench（官方千吨 vs 本方原始单位，比值一致、绝对量差 1000 倍）"
+
+notes: >-
+  适配器的驱动层自己写，只复用官方三个数学函数（逐字复制，%dopar% 改 %do% 以保证同种子可复现）。
+  这样做的直接后果是可审计：想核对「是不是官方算法」，diff 一下 cmsy_functions.R 与
+  CMSY_2019_9f.R 的第 88-204 行即可。CMSY 本身不需要 JAGS——官方脚本顶层 library(R2jags)
+  只是因为同一份文件里还装着 BSM（带观察误差的贝叶斯版），那部分才要 JAGS。
+  BSM 未接入本适配器：本次只做 CMSY，避免把两种方法的结论混在一个产物里。

@@ -1,0 +1,4940 @@
+{
+  "generated_at": "2026-11-30T08:58:51+0800",
+  "r4ss_version": "1.56.0",
+  "model_root": "G:\\assess\\out\\ss3sim_truth5\\s1129160833",
+  "n_models": 10,
+  "n_ok": 10,
+  "models": {
+    "G:_assess_out_ss3sim_truth5_s1129160833_1_em": {
+      "name": "G:_assess_out_ss3sim_truth5_s1129160833_1_em",
+      "dir": "G:\\assess\\out\\ss3sim_truth5\\s1129160833/1/em",
+      "ok": true,
+      "seconds": 2.2,
+      "n_derived_quants": 410,
+      "refpoints": {
+        "SSB_Virgin": {
+          "value": 4153720000,
+          "sd": 87806000
+        },
+        "SSB_Initial": {
+          "value": 4153720000,
+          "sd": 87806000
+        },
+        "SSB_MSY": {
+          "value": 1441690000,
+          "sd": 36212200
+        },
+        "Dead_Catch_MSY": {
+          "value": 166643000,
+          "sd": 3727630
+        },
+        "SPR_MSY": {
+          "value": 0.434977,
+          "sd": 0.00301954
+        }
+      },
+      "gradient": 8.23987e-05,
+      "nll": {},
+      "params": {
+        "SR_LN": {
+          "label": "SR_LN(R0)",
+          "value": 18.7416,
+          "phase": 1
+        },
+        "SR_BH_steep": {
+          "label": "SR_BH_steep",
+          "value": 0.65,
+          "phase": -4
+        }
+      },
+      "series": [
+        {
+          "year": 26,
+          "spawnbio": 4144920000,
+          "recruit": 109216000
+        },
+        {
+          "year": 27,
+          "spawnbio": 4156990000,
+          "recruit": 134316000
+        },
+        {
+          "year": 28,
+          "spawnbio": 4090940000,
+          "recruit": 214083000
+        },
+        {
+          "year": 29,
+          "spawnbio": 3980180000,
+          "recruit": 164291000
+        },
+        {
+          "year": 30,
+          "spawnbio": 3869170000,
+          "recruit": 124883000
+        },
+        {
+          "year": 31,
+          "spawnbio": 3788240000,
+          "recruit": 144848000
+        },
+        {
+          "year": 32,
+          "spawnbio": 3701610000,
+          "recruit": 158935000
+        },
+        {
+          "year": 33,
+          "spawnbio": 3597650000,
+          "recruit": 192768000
+        },
+        {
+          "year": 34,
+          "spawnbio": 3492360000,
+          "recruit": 111695000
+        },
+        {
+          "year": 35,
+          "spawnbio": 3401740000,
+          "recruit": 49959800
+        },
+        {
+          "year": 36,
+          "spawnbio": 3316500000,
+          "recruit": 174361000
+        },
+        {
+          "year": 37,
+          "spawnbio": 3181540000,
+          "recruit": 68437900
+        },
+        {
+          "year": 38,
+          "spawnbio": 3017130000,
+          "recruit": 146100000
+        },
+        {
+          "year": 39,
+          "spawnbio": 2856680000,
+          "recruit": 68364700
+        },
+        {
+          "year": 40,
+          "spawnbio": 2680730000,
+          "recruit": 74551100
+        },
+        {
+          "year": 41,
+          "spawnbio": 2513450000,
+          "recruit": 73121000
+        },
+        {
+          "year": 42,
+          "spawnbio": 2327750000,
+          "recruit": 252358000
+        },
+        {
+          "year": 43,
+          "spawnbio": 2133420000,
+          "recruit": 42574700
+        },
+        {
+          "year": 44,
+          "spawnbio": 1994120000,
+          "recruit": 53042800
+        },
+        {
+          "year": 45,
+          "spawnbio": 1917980000,
+          "recruit": 135937000
+        },
+        {
+          "year": 46,
+          "spawnbio": 1797440000,
+          "recruit": 127005000
+        },
+        {
+          "year": 47,
+          "spawnbio": 1679300000,
+          "recruit": 56618800
+        },
+        {
+          "year": 48,
+          "spawnbio": 1592730000,
+          "recruit": 100934000
+        },
+        {
+          "year": 49,
+          "spawnbio": 1508340000,
+          "recruit": 131009000
+        },
+        {
+          "year": 50,
+          "spawnbio": 1412570000,
+          "recruit": 83567900
+        },
+        {
+          "year": 51,
+          "spawnbio": 1341400000,
+          "recruit": 100981000
+        },
+        {
+          "year": 52,
+          "spawnbio": 1284470000,
+          "recruit": 71373500
+        },
+        {
+          "year": 53,
+          "spawnbio": 1230990000,
+          "recruit": 85459400
+        },
+        {
+          "year": 54,
+          "spawnbio": 1178440000,
+          "recruit": 129341000
+        },
+        {
+          "year": 55,
+          "spawnbio": 1116290000,
+          "recruit": 97670300
+        },
+        {
+          "year": 56,
+          "spawnbio": 1071700000,
+          "recruit": 100163000
+        },
+        {
+          "year": 57,
+          "spawnbio": 1051240000,
+          "recruit": 58007100
+        },
+        {
+          "year": 58,
+          "spawnbio": 1031000000,
+          "recruit": 101639000
+        },
+        {
+          "year": 59,
+          "spawnbio": 1002870000,
+          "recruit": 148004000
+        },
+        {
+          "year": 60,
+          "spawnbio": 963329000,
+          "recruit": 55951200
+        },
+        {
+          "year": 61,
+          "spawnbio": 950965000,
+          "recruit": 74560300
+        },
+        {
+          "year": 62,
+          "spawnbio": 947108000,
+          "recruit": 95739600
+        },
+        {
+          "year": 63,
+          "spawnbio": 913429000,
+          "recruit": 99090600
+        },
+        {
+          "year": 64,
+          "spawnbio": 873613000,
+          "recruit": 69054700
+        },
+        {
+          "year": 65,
+          "spawnbio": 839959000,
+          "recruit": 101366000
+        },
+        {
+          "year": 66,
+          "spawnbio": 808706000,
+          "recruit": 81550600
+        },
+        {
+          "year": 67,
+          "spawnbio": 775285000,
+          "recruit": 82889600
+        },
+        {
+          "year": 68,
+          "spawnbio": 749911000,
+          "recruit": 92788700
+        },
+        {
+          "year": 69,
+          "spawnbio": 722995000,
+          "recruit": 89659800
+        },
+        {
+          "year": 70,
+          "spawnbio": 704555000,
+          "recruit": 54823900
+        },
+        {
+          "year": 71,
+          "spawnbio": 698700000,
+          "recruit": 195313000
+        },
+        {
+          "year": 72,
+          "spawnbio": 693042000,
+          "recruit": 37322000
+        },
+        {
+          "year": 73,
+          "spawnbio": 712955000,
+          "recruit": 141548000
+        },
+        {
+          "year": 74,
+          "spawnbio": 758966000,
+          "recruit": 70232900
+        },
+        {
+          "year": 75,
+          "spawnbio": 782253000,
+          "recruit": 51102100
+        },
+        {
+          "year": 76,
+          "spawnbio": 816587000,
+          "recruit": 79032100
+        },
+        {
+          "year": 77,
+          "spawnbio": 819144000,
+          "recruit": 98812900
+        },
+        {
+          "year": 78,
+          "spawnbio": 804342000,
+          "recruit": 62868400
+        },
+        {
+          "year": 79,
+          "spawnbio": 801345000,
+          "recruit": 56655300
+        },
+        {
+          "year": 80,
+          "spawnbio": 803931000,
+          "recruit": 79919400
+        },
+        {
+          "year": 81,
+          "spawnbio": 796161000,
+          "recruit": 92157200
+        },
+        {
+          "year": 82,
+          "spawnbio": 788780000,
+          "recruit": 74836800
+        },
+        {
+          "year": 83,
+          "spawnbio": 794868000,
+          "recruit": 133839000
+        },
+        {
+          "year": 84,
+          "spawnbio": 811131000,
+          "recruit": 75128100
+        },
+        {
+          "year": 85,
+          "spawnbio": 845980000,
+          "recruit": 55350000
+        },
+        {
+          "year": 86,
+          "spawnbio": 900399000,
+          "recruit": 215663000
+        },
+        {
+          "year": 87,
+          "spawnbio": 935020000,
+          "recruit": 197452000
+        },
+        {
+          "year": 88,
+          "spawnbio": 993946000,
+          "recruit": 94575300
+        },
+        {
+          "year": 89,
+          "spawnbio": 1132680000,
+          "recruit": 61995300
+        },
+        {
+          "year": 90,
+          "spawnbio": 1289050000,
+          "recruit": 94600000
+        },
+        {
+          "year": 91,
+          "spawnbio": 1397650000,
+          "recruit": 138721000
+        },
+        {
+          "year": 92,
+          "spawnbio": 1461420000,
+          "recruit": 94260000
+        },
+        {
+          "year": 93,
+          "spawnbio": 1517130000,
+          "recruit": 81167000
+        },
+        {
+          "year": 94,
+          "spawnbio": 1575270000,
+          "recruit": 161710000
+        },
+        {
+          "year": 95,
+          "spawnbio": 1616320000,
+          "recruit": 60652500
+        },
+        {
+          "year": 96,
+          "spawnbio": 1664280000,
+          "recruit": 110638000
+        },
+        {
+          "year": 97,
+          "spawnbio": 1726360000,
+          "recruit": 198197000
+        },
+        {
+          "year": 98,
+          "spawnbio": 1769780000,
+          "recruit": 195995000
+        },
+        {
+          "year": 99,
+          "spawnbio": 1849080000,
+          "recruit": 123347000
+        },
+        {
+          "year": 100,
+          "spawnbio": 1996120000,
+          "recruit": 119138000
+        }
+      ],
+      "ss_version": "3.30.24.2;_safe;_compile_date:_Mar  9 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2"
+    },
+    "G:_assess_out_ss3sim_truth5_s1129160833_1_om": {
+      "name": "G:_assess_out_ss3sim_truth5_s1129160833_1_om",
+      "dir": "G:\\assess\\out\\ss3sim_truth5\\s1129160833/1/om",
+      "ok": true,
+      "seconds": 1.9,
+      "n_derived_quants": 460,
+      "refpoints": {
+        "SSB_Virgin": {
+          "value": 4084180000,
+          "sd": 0
+        },
+        "SSB_Initial": {
+          "value": 4084180000,
+          "sd": 0
+        },
+        "SSB_MSY": {
+          "value": 1417980000,
+          "sd": 0
+        },
+        "Dead_Catch_MSY": {
+          "value": 164172000,
+          "sd": 0
+        },
+        "SPR_MSY": {
+          "value": 0.435066,
+          "sd": 0
+        }
+      },
+      "gradient": 3.13908e-14,
+      "nll": {},
+      "params": {
+        "SR_LN": {
+          "label": "SR_LN(R0)",
+          "value": 18.7,
+          "phase": -1
+        },
+        "SR_BH_steep": {
+          "label": "SR_BH_steep",
+          "value": 0.65,
+          "phase": -3
+        }
+      },
+      "series": [
+        {
+          "year": 1,
+          "spawnbio": 4084180000,
+          "recruit": 166353000
+        },
+        {
+          "year": 2,
+          "spawnbio": 4084200000,
+          "recruit": 165984000
+        },
+        {
+          "year": 3,
+          "spawnbio": 4094570000,
+          "recruit": 79230200
+        },
+        {
+          "year": 4,
+          "spawnbio": 4130510000,
+          "recruit": 77004500
+        },
+        {
+          "year": 5,
+          "spawnbio": 4161830000,
+          "recruit": 135344000
+        },
+        {
+          "year": 6,
+          "spawnbio": 4143720000,
+          "recruit": 154678000
+        },
+        {
+          "year": 7,
+          "spawnbio": 4095910000,
+          "recruit": 93890600
+        },
+        {
+          "year": 8,
+          "spawnbio": 4057420000,
+          "recruit": 161729000
+        },
+        {
+          "year": 9,
+          "spawnbio": 4024270000,
+          "recruit": 119830000
+        },
+        {
+          "year": 10,
+          "spawnbio": 3991760000,
+          "recruit": 101985000
+        },
+        {
+          "year": 11,
+          "spawnbio": 3981540000,
+          "recruit": 82242600
+        },
+        {
+          "year": 12,
+          "spawnbio": 3964520000,
+          "recruit": 105730000
+        },
+        {
+          "year": 13,
+          "spawnbio": 3926280000,
+          "recruit": 175535000
+        },
+        {
+          "year": 14,
+          "spawnbio": 3865580000,
+          "recruit": 98699700
+        },
+        {
+          "year": 15,
+          "spawnbio": 3819120000,
+          "recruit": 64949000
+        },
+        {
+          "year": 16,
+          "spawnbio": 3799990000,
+          "recruit": 132499000
+        },
+        {
+          "year": 17,
+          "spawnbio": 3760530000,
+          "recruit": 140821000
+        },
+        {
+          "year": 18,
+          "spawnbio": 3706980000,
+          "recruit": 157490000
+        },
+        {
+          "year": 19,
+          "spawnbio": 3675220000,
+          "recruit": 112640000
+        },
+        {
+          "year": 20,
+          "spawnbio": 3673700000,
+          "recruit": 121174000
+        },
+        {
+          "year": 21,
+          "spawnbio": 3695470000,
+          "recruit": 151517000
+        },
+        {
+          "year": 22,
+          "spawnbio": 3716460000,
+          "recruit": 182858000
+        },
+        {
+          "year": 23,
+          "spawnbio": 3745890000,
+          "recruit": 163391000
+        },
+        {
+          "year": 24,
+          "spawnbio": 3803270000,
+          "recruit": 180531000
+        },
+        {
+          "year": 25,
+          "spawnbio": 3892830000,
+          "recruit": 85129600
+        },
+        {
+          "year": 26,
+          "spawnbio": 4003560000,
+          "recruit": 124788000
+        },
+        {
+          "year": 27,
+          "spawnbio": 4026430000,
+          "recruit": 124723000
+        },
+        {
+          "year": 28,
+          "spawnbio": 3983870000,
+          "recruit": 184440000
+        },
+        {
+          "year": 29,
+          "spawnbio": 3901440000,
+          "recruit": 163895000
+        },
+        {
+          "year": 30,
+          "spawnbio": 3804930000,
+          "recruit": 136840000
+        },
+        {
+          "year": 31,
+          "spawnbio": 3724530000,
+          "recruit": 97970200
+        },
+        {
+          "year": 32,
+          "spawnbio": 3643430000,
+          "recruit": 153976000
+        },
+        {
+          "year": 33,
+          "spawnbio": 3538330000,
+          "recruit": 157461000
+        },
+        {
+          "year": 34,
+          "spawnbio": 3411260000,
+          "recruit": 125939000
+        },
+        {
+          "year": 35,
+          "spawnbio": 3294630000,
+          "recruit": 61708400
+        },
+        {
+          "year": 36,
+          "spawnbio": 3181230000,
+          "recruit": 176987000
+        },
+        {
+          "year": 37,
+          "spawnbio": 3039800000,
+          "recruit": 64839300
+        },
+        {
+          "year": 38,
+          "spawnbio": 2884030000,
+          "recruit": 164815000
+        },
+        {
+          "year": 39,
+          "spawnbio": 2739990000,
+          "recruit": 65759800
+        },
+        {
+          "year": 40,
+          "spawnbio": 2588890000,
+          "recruit": 93757900
+        },
+        {
+          "year": 41,
+          "spawnbio": 2454230000,
+          "recruit": 71408000
+        },
+        {
+          "year": 42,
+          "spawnbio": 2298810000,
+          "recruit": 261874000
+        },
+        {
+          "year": 43,
+          "spawnbio": 2139300000,
+          "recruit": 34283600
+        },
+        {
+          "year": 44,
+          "spawnbio": 2028710000,
+          "recruit": 49480900
+        },
+        {
+          "year": 45,
+          "spawnbio": 1975730000,
+          "recruit": 158141000
+        },
+        {
+          "year": 46,
+          "spawnbio": 1868290000,
+          "recruit": 113276000
+        },
+        {
+          "year": 47,
+          "spawnbio": 1761850000,
+          "recruit": 59219400
+        },
+        {
+          "year": 48,
+          "spawnbio": 1690660000,
+          "recruit": 96216300
+        },
+        {
+          "year": 49,
+          "spawnbio": 1612010000,
+          "recruit": 128805000
+        },
+        {
+          "year": 50,
+          "spawnbio": 1519050000,
+          "recruit": 53987500
+        },
+        {
+          "year": 51,
+          "spawnbio": 1444250000,
+          "recruit": 92045200
+        },
+        {
+          "year": 52,
+          "spawnbio": 1376260000,
+          "recruit": 83614100
+        },
+        {
+          "year": 53,
+          "spawnbio": 1295010000,
+          "recruit": 68873200
+        },
+        {
+          "year": 54,
+          "spawnbio": 1221840000,
+          "recruit": 122938000
+        },
+        {
+          "year": 55,
+          "spawnbio": 1148730000,
+          "recruit": 104813000
+        },
+        {
+          "year": 56,
+          "spawnbio": 1089370000,
+          "recruit": 86109900
+        },
+        {
+          "year": 57,
+          "spawnbio": 1059240000,
+          "recruit": 51244900
+        },
+        {
+          "year": 58,
+          "spawnbio": 1035280000,
+          "recruit": 86375400
+        },
+        {
+          "year": 59,
+          "spawnbio": 996552000,
+          "recruit": 161444000
+        },
+        {
+          "year": 60,
+          "spawnbio": 944086000,
+          "recruit": 61492300
+        },
+        {
+          "year": 61,
+          "spawnbio": 921768000,
+          "recruit": 81332200
+        },
+        {
+          "year": 62,
+          "spawnbio": 920718000,
+          "recruit": 93771000
+        },
+        {
+          "year": 63,
+          "spawnbio": 896451000,
+          "recruit": 88218900
+        },
+        {
+          "year": 64,
+          "spawnbio": 869429000,
+          "recruit": 71573300
+        },
+        {
+          "year": 65,
+          "spawnbio": 843628000,
+          "recruit": 100168000
+        },
+        {
+          "year": 66,
+          "spawnbio": 812589000,
+          "recruit": 67649400
+        },
+        {
+          "year": 67,
+          "spawnbio": 781776000,
+          "recruit": 83371800
+        },
+        {
+          "year": 68,
+          "spawnbio": 754549000,
+          "recruit": 74051400
+        },
+        {
+          "year": 69,
+          "spawnbio": 722153000,
+          "recruit": 97521100
+        },
+        {
+          "year": 70,
+          "spawnbio": 695348000,
+          "recruit": 58529800
+        },
+        {
+          "year": 71,
+          "spawnbio": 680788000,
+          "recruit": 204405000
+        },
+        {
+          "year": 72,
+          "spawnbio": 674169000,
+          "recruit": 32762900
+        },
+        {
+          "year": 73,
+          "spawnbio": 701246000,
+          "recruit": 138733000
+        },
+        {
+          "year": 74,
+          "spawnbio": 757217000,
+          "recruit": 67107400
+        },
+        {
+          "year": 75,
+          "spawnbio": 788515000,
+          "recruit": 43783200
+        },
+        {
+          "year": 76,
+          "spawnbio": 826072000,
+          "recruit": 66026100
+        },
+        {
+          "year": 77,
+          "spawnbio": 828167000,
+          "recruit": 106108000
+        },
+        {
+          "year": 78,
+          "spawnbio": 806925000,
+          "recruit": 65480300
+        },
+        {
+          "year": 79,
+          "spawnbio": 795086000,
+          "recruit": 57797800
+        },
+        {
+          "year": 80,
+          "spawnbio": 797968000,
+          "recruit": 80179500
+        },
+        {
+          "year": 81,
+          "spawnbio": 793889000,
+          "recruit": 90756200
+        },
+        {
+          "year": 82,
+          "spawnbio": 790616000,
+          "recruit": 76067700
+        },
+        {
+          "year": 83,
+          "spawnbio": 801700000,
+          "recruit": 143563000
+        },
+        {
+          "year": 84,
+          "spawnbio": 823790000,
+          "recruit": 68023300
+        },
+        {
+          "year": 85,
+          "spawnbio": 867755000,
+          "recruit": 59263500
+        },
+        {
+          "year": 86,
+          "spawnbio": 932846000,
+          "recruit": 200998000
+        },
+        {
+          "year": 87,
+          "spawnbio": 974864000,
+          "recruit": 185906000
+        },
+        {
+          "year": 88,
+          "spawnbio": 1037740000,
+          "recruit": 88777300
+        },
+        {
+          "year": 89,
+          "spawnbio": 1171710000,
+          "recruit": 63253700
+        },
+        {
+          "year": 90,
+          "spawnbio": 1318550000,
+          "recruit": 82685500
+        },
+        {
+          "year": 91,
+          "spawnbio": 1419390000,
+          "recruit": 134574000
+        },
+        {
+          "year": 92,
+          "spawnbio": 1474820000,
+          "recruit": 95751100
+        },
+        {
+          "year": 93,
+          "spawnbio": 1518650000,
+          "recruit": 86238800
+        },
+        {
+          "year": 94,
+          "spawnbio": 1568920000,
+          "recruit": 138650000
+        },
+        {
+          "year": 95,
+          "spawnbio": 1608210000,
+          "recruit": 54045100
+        },
+        {
+          "year": 96,
+          "spawnbio": 1653660000,
+          "recruit": 113223000
+        },
+        {
+          "year": 97,
+          "spawnbio": 1703990000,
+          "recruit": 193105000
+        },
+        {
+          "year": 98,
+          "spawnbio": 1738210000,
+          "recruit": 168100000
+        },
+        {
+          "year": 99,
+          "spawnbio": 1812790000,
+          "recruit": 100646000
+        },
+        {
+          "year": 100,
+          "spawnbio": 1950520000,
+          "recruit": 72785600
+        }
+      ],
+      "ss_version": "3.30.24.2;_safe;_compile_date:_Mar  9 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2"
+    },
+    "G:_assess_out_ss3sim_truth5_s1129160833_2_em": {
+      "name": "G:_assess_out_ss3sim_truth5_s1129160833_2_em",
+      "dir": "G:\\assess\\out\\ss3sim_truth5\\s1129160833/2/em",
+      "ok": true,
+      "seconds": 2.1,
+      "n_derived_quants": 410,
+      "refpoints": {
+        "SSB_Virgin": {
+          "value": 3980500000,
+          "sd": 82209500
+        },
+        "SSB_Initial": {
+          "value": 3980500000,
+          "sd": 82209500
+        },
+        "SSB_MSY": {
+          "value": 1382130000,
+          "sd": 34231200
+        },
+        "Dead_Catch_MSY": {
+          "value": 160242000,
+          "sd": 3491530
+        },
+        "SPR_MSY": {
+          "value": 0.4351,
+          "sd": 0.00310715
+        }
+      },
+      "gradient": 4.77895e-05,
+      "nll": {},
+      "params": {
+        "SR_LN": {
+          "label": "SR_LN(R0)",
+          "value": 18.6768,
+          "phase": 1
+        },
+        "SR_BH_steep": {
+          "label": "SR_BH_steep",
+          "value": 0.65,
+          "phase": -4
+        }
+      },
+      "series": [
+        {
+          "year": 26,
+          "spawnbio": 3749570000,
+          "recruit": 133523000
+        },
+        {
+          "year": 27,
+          "spawnbio": 3647920000,
+          "recruit": 244767000
+        },
+        {
+          "year": 28,
+          "spawnbio": 3562580000,
+          "recruit": 132843000
+        },
+        {
+          "year": 29,
+          "spawnbio": 3516720000,
+          "recruit": 245132000
+        },
+        {
+          "year": 30,
+          "spawnbio": 3518890000,
+          "recruit": 177248000
+        },
+        {
+          "year": 31,
+          "spawnbio": 3534240000,
+          "recruit": 87960600
+        },
+        {
+          "year": 32,
+          "spawnbio": 3586080000,
+          "recruit": 180466000
+        },
+        {
+          "year": 33,
+          "spawnbio": 3591030000,
+          "recruit": 92587800
+        },
+        {
+          "year": 34,
+          "spawnbio": 3540510000,
+          "recruit": 48196200
+        },
+        {
+          "year": 35,
+          "spawnbio": 3453230000,
+          "recruit": 75365800
+        },
+        {
+          "year": 36,
+          "spawnbio": 3282990000,
+          "recruit": 155422000
+        },
+        {
+          "year": 37,
+          "spawnbio": 3046540000,
+          "recruit": 154530000
+        },
+        {
+          "year": 38,
+          "spawnbio": 2808800000,
+          "recruit": 116613000
+        },
+        {
+          "year": 39,
+          "spawnbio": 2621820000,
+          "recruit": 100174000
+        },
+        {
+          "year": 40,
+          "spawnbio": 2476460000,
+          "recruit": 142476000
+        },
+        {
+          "year": 41,
+          "spawnbio": 2342470000,
+          "recruit": 105766000
+        },
+        {
+          "year": 42,
+          "spawnbio": 2224350000,
+          "recruit": 164714000
+        },
+        {
+          "year": 43,
+          "spawnbio": 2124060000,
+          "recruit": 167334000
+        },
+        {
+          "year": 44,
+          "spawnbio": 2040160000,
+          "recruit": 77428600
+        },
+        {
+          "year": 45,
+          "spawnbio": 1997720000,
+          "recruit": 121959000
+        },
+        {
+          "year": 46,
+          "spawnbio": 1956750000,
+          "recruit": 217478000
+        },
+        {
+          "year": 47,
+          "spawnbio": 1884410000,
+          "recruit": 77402600
+        },
+        {
+          "year": 48,
+          "spawnbio": 1841300000,
+          "recruit": 128507000
+        },
+        {
+          "year": 49,
+          "spawnbio": 1817640000,
+          "recruit": 87296800
+        },
+        {
+          "year": 50,
+          "spawnbio": 1755540000,
+          "recruit": 115057000
+        },
+        {
+          "year": 51,
+          "spawnbio": 1683140000,
+          "recruit": 54346100
+        },
+        {
+          "year": 52,
+          "spawnbio": 1592900000,
+          "recruit": 59004900
+        },
+        {
+          "year": 53,
+          "spawnbio": 1489710000,
+          "recruit": 77939400
+        },
+        {
+          "year": 54,
+          "spawnbio": 1358440000,
+          "recruit": 105056000
+        },
+        {
+          "year": 55,
+          "spawnbio": 1226610000,
+          "recruit": 109931000
+        },
+        {
+          "year": 56,
+          "spawnbio": 1120270000,
+          "recruit": 104051000
+        },
+        {
+          "year": 57,
+          "spawnbio": 1050590000,
+          "recruit": 103495000
+        },
+        {
+          "year": 58,
+          "spawnbio": 1012080000,
+          "recruit": 178973000
+        },
+        {
+          "year": 59,
+          "spawnbio": 990175000,
+          "recruit": 82582900
+        },
+        {
+          "year": 60,
+          "spawnbio": 1001350000,
+          "recruit": 43727200
+        },
+        {
+          "year": 61,
+          "spawnbio": 1034030000,
+          "recruit": 74747000
+        },
+        {
+          "year": 62,
+          "spawnbio": 1017190000,
+          "recruit": 40110000
+        },
+        {
+          "year": 63,
+          "spawnbio": 966355000,
+          "recruit": 96960500
+        },
+        {
+          "year": 64,
+          "spawnbio": 897045000,
+          "recruit": 73345000
+        },
+        {
+          "year": 65,
+          "spawnbio": 825889000,
+          "recruit": 124749000
+        },
+        {
+          "year": 66,
+          "spawnbio": 773810000,
+          "recruit": 61981700
+        },
+        {
+          "year": 67,
+          "spawnbio": 746933000,
+          "recruit": 70969800
+        },
+        {
+          "year": 68,
+          "spawnbio": 735644000,
+          "recruit": 95174700
+        },
+        {
+          "year": 69,
+          "spawnbio": 710731000,
+          "recruit": 122476000
+        },
+        {
+          "year": 70,
+          "spawnbio": 691824000,
+          "recruit": 66551700
+        },
+        {
+          "year": 71,
+          "spawnbio": 698644000,
+          "recruit": 107965000
+        },
+        {
+          "year": 72,
+          "spawnbio": 717032000,
+          "recruit": 51241200
+        },
+        {
+          "year": 73,
+          "spawnbio": 733288000,
+          "recruit": 63373500
+        },
+        {
+          "year": 74,
+          "spawnbio": 746558000,
+          "recruit": 45610800
+        },
+        {
+          "year": 75,
+          "spawnbio": 737382000,
+          "recruit": 89091500
+        },
+        {
+          "year": 76,
+          "spawnbio": 717178000,
+          "recruit": 135051000
+        },
+        {
+          "year": 77,
+          "spawnbio": 699362000,
+          "recruit": 59935800
+        },
+        {
+          "year": 78,
+          "spawnbio": 716549000,
+          "recruit": 68861600
+        },
+        {
+          "year": 79,
+          "spawnbio": 754558000,
+          "recruit": 112145000
+        },
+        {
+          "year": 80,
+          "spawnbio": 775512000,
+          "recruit": 110239000
+        },
+        {
+          "year": 81,
+          "spawnbio": 800654000,
+          "recruit": 51867100
+        },
+        {
+          "year": 82,
+          "spawnbio": 845857000,
+          "recruit": 69928000
+        },
+        {
+          "year": 83,
+          "spawnbio": 885172000,
+          "recruit": 63902800
+        },
+        {
+          "year": 84,
+          "spawnbio": 900902000,
+          "recruit": 40555800
+        },
+        {
+          "year": 85,
+          "spawnbio": 906944000,
+          "recruit": 99293100
+        },
+        {
+          "year": 86,
+          "spawnbio": 899088000,
+          "recruit": 96011400
+        },
+        {
+          "year": 87,
+          "spawnbio": 890171000,
+          "recruit": 53731700
+        },
+        {
+          "year": 88,
+          "spawnbio": 909811000,
+          "recruit": 88715300
+        },
+        {
+          "year": 89,
+          "spawnbio": 936036000,
+          "recruit": 77691400
+        },
+        {
+          "year": 90,
+          "spawnbio": 959641000,
+          "recruit": 74570300
+        },
+        {
+          "year": 91,
+          "spawnbio": 994301000,
+          "recruit": 80067900
+        },
+        {
+          "year": 92,
+          "spawnbio": 1027750000,
+          "recruit": 108212000
+        },
+        {
+          "year": 93,
+          "spawnbio": 1063860000,
+          "recruit": 55942900
+        },
+        {
+          "year": 94,
+          "spawnbio": 1112120000,
+          "recruit": 53332200
+        },
+        {
+          "year": 95,
+          "spawnbio": 1165460000,
+          "recruit": 93648400
+        },
+        {
+          "year": 96,
+          "spawnbio": 1199810000,
+          "recruit": 65389800
+        },
+        {
+          "year": 97,
+          "spawnbio": 1228340000,
+          "recruit": 125743000
+        },
+        {
+          "year": 98,
+          "spawnbio": 1263090000,
+          "recruit": 173038000
+        },
+        {
+          "year": 99,
+          "spawnbio": 1310690000,
+          "recruit": 100688000
+        },
+        {
+          "year": 100,
+          "spawnbio": 1413110000,
+          "recruit": 104201000
+        }
+      ],
+      "ss_version": "3.30.24.2;_safe;_compile_date:_Mar  9 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2"
+    },
+    "G:_assess_out_ss3sim_truth5_s1129160833_2_om": {
+      "name": "G:_assess_out_ss3sim_truth5_s1129160833_2_om",
+      "dir": "G:\\assess\\out\\ss3sim_truth5\\s1129160833/2/om",
+      "ok": true,
+      "seconds": 2.1,
+      "n_derived_quants": 460,
+      "refpoints": {
+        "SSB_Virgin": {
+          "value": 4084180000,
+          "sd": 0
+        },
+        "SSB_Initial": {
+          "value": 4084180000,
+          "sd": 0
+        },
+        "SSB_MSY": {
+          "value": 1417980000,
+          "sd": 0
+        },
+        "Dead_Catch_MSY": {
+          "value": 164172000,
+          "sd": 0
+        },
+        "SPR_MSY": {
+          "value": 0.435066,
+          "sd": 0
+        }
+      },
+      "gradient": 3.13908e-14,
+      "nll": {},
+      "params": {
+        "SR_LN": {
+          "label": "SR_LN(R0)",
+          "value": 18.7,
+          "phase": -1
+        },
+        "SR_BH_steep": {
+          "label": "SR_BH_steep",
+          "value": 0.65,
+          "phase": -3
+        }
+      },
+      "series": [
+        {
+          "year": 1,
+          "spawnbio": 4084180000,
+          "recruit": 65960600
+        },
+        {
+          "year": 2,
+          "spawnbio": 4084150000,
+          "recruit": 197560000
+        },
+        {
+          "year": 3,
+          "spawnbio": 4064100000,
+          "recruit": 117206000
+        },
+        {
+          "year": 4,
+          "spawnbio": 4033920000,
+          "recruit": 206074000
+        },
+        {
+          "year": 5,
+          "spawnbio": 4036070000,
+          "recruit": 145713000
+        },
+        {
+          "year": 6,
+          "spawnbio": 4056390000,
+          "recruit": 153346000
+        },
+        {
+          "year": 7,
+          "spawnbio": 4118910000,
+          "recruit": 78044500
+        },
+        {
+          "year": 8,
+          "spawnbio": 4187540000,
+          "recruit": 121233000
+        },
+        {
+          "year": 9,
+          "spawnbio": 4237460000,
+          "recruit": 179493000
+        },
+        {
+          "year": 10,
+          "spawnbio": 4240950000,
+          "recruit": 105193000
+        },
+        {
+          "year": 11,
+          "spawnbio": 4239990000,
+          "recruit": 145407000
+        },
+        {
+          "year": 12,
+          "spawnbio": 4243390000,
+          "recruit": 56651800
+        },
+        {
+          "year": 13,
+          "spawnbio": 4231270000,
+          "recruit": 272812000
+        },
+        {
+          "year": 14,
+          "spawnbio": 4200700000,
+          "recruit": 126592000
+        },
+        {
+          "year": 15,
+          "spawnbio": 4176150000,
+          "recruit": 73710900
+        },
+        {
+          "year": 16,
+          "spawnbio": 4220620000,
+          "recruit": 114808000
+        },
+        {
+          "year": 17,
+          "spawnbio": 4239840000,
+          "recruit": 187836000
+        },
+        {
+          "year": 18,
+          "spawnbio": 4221660000,
+          "recruit": 50996900
+        },
+        {
+          "year": 19,
+          "spawnbio": 4206780000,
+          "recruit": 115239000
+        },
+        {
+          "year": 20,
+          "spawnbio": 4189920000,
+          "recruit": 76991100
+        },
+        {
+          "year": 21,
+          "spawnbio": 4127940000,
+          "recruit": 102730000
+        },
+        {
+          "year": 22,
+          "spawnbio": 4048590000,
+          "recruit": 137121000
+        },
+        {
+          "year": 23,
+          "spawnbio": 3945580000,
+          "recruit": 145364000
+        },
+        {
+          "year": 24,
+          "spawnbio": 3851120000,
+          "recruit": 102679000
+        },
+        {
+          "year": 25,
+          "spawnbio": 3789400000,
+          "recruit": 139209000
+        },
+        {
+          "year": 26,
+          "spawnbio": 3752230000,
+          "recruit": 140202000
+        },
+        {
+          "year": 27,
+          "spawnbio": 3654840000,
+          "recruit": 281124000
+        },
+        {
+          "year": 28,
+          "spawnbio": 3571230000,
+          "recruit": 143558000
+        },
+        {
+          "year": 29,
+          "spawnbio": 3539890000,
+          "recruit": 274663000
+        },
+        {
+          "year": 30,
+          "spawnbio": 3574870000,
+          "recruit": 191833000
+        },
+        {
+          "year": 31,
+          "spawnbio": 3631950000,
+          "recruit": 105168000
+        },
+        {
+          "year": 32,
+          "spawnbio": 3732330000,
+          "recruit": 205300000
+        },
+        {
+          "year": 33,
+          "spawnbio": 3787390000,
+          "recruit": 85364100
+        },
+        {
+          "year": 34,
+          "spawnbio": 3783620000,
+          "recruit": 40220700
+        },
+        {
+          "year": 35,
+          "spawnbio": 3735090000,
+          "recruit": 60351500
+        },
+        {
+          "year": 36,
+          "spawnbio": 3581550000,
+          "recruit": 140891000
+        },
+        {
+          "year": 37,
+          "spawnbio": 3338270000,
+          "recruit": 144015000
+        },
+        {
+          "year": 38,
+          "spawnbio": 3071250000,
+          "recruit": 149288000
+        },
+        {
+          "year": 39,
+          "spawnbio": 2841400000,
+          "recruit": 100688000
+        },
+        {
+          "year": 40,
+          "spawnbio": 2659500000,
+          "recruit": 123122000
+        },
+        {
+          "year": 41,
+          "spawnbio": 2511330000,
+          "recruit": 109952000
+        },
+        {
+          "year": 42,
+          "spawnbio": 2375500000,
+          "recruit": 176170000
+        },
+        {
+          "year": 43,
+          "spawnbio": 2254950000,
+          "recruit": 161631000
+        },
+        {
+          "year": 44,
+          "spawnbio": 2159860000,
+          "recruit": 100725000
+        },
+        {
+          "year": 45,
+          "spawnbio": 2109600000,
+          "recruit": 118357000
+        },
+        {
+          "year": 46,
+          "spawnbio": 2066020000,
+          "recruit": 200079000
+        },
+        {
+          "year": 47,
+          "spawnbio": 2003250000,
+          "recruit": 99916700
+        },
+        {
+          "year": 48,
+          "spawnbio": 1956830000,
+          "recruit": 126926000
+        },
+        {
+          "year": 49,
+          "spawnbio": 1926780000,
+          "recruit": 84707300
+        },
+        {
+          "year": 50,
+          "spawnbio": 1871960000,
+          "recruit": 110387000
+        },
+        {
+          "year": 51,
+          "spawnbio": 1799450000,
+          "recruit": 58736800
+        },
+        {
+          "year": 52,
+          "spawnbio": 1704920000,
+          "recruit": 48927300
+        },
+        {
+          "year": 53,
+          "spawnbio": 1595710000,
+          "recruit": 81777600
+        },
+        {
+          "year": 54,
+          "spawnbio": 1457760000,
+          "recruit": 83913800
+        },
+        {
+          "year": 55,
+          "spawnbio": 1315090000,
+          "recruit": 108470000
+        },
+        {
+          "year": 56,
+          "spawnbio": 1193430000,
+          "recruit": 104831000
+        },
+        {
+          "year": 57,
+          "spawnbio": 1102520000,
+          "recruit": 98534300
+        },
+        {
+          "year": 58,
+          "spawnbio": 1046830000,
+          "recruit": 173020000
+        },
+        {
+          "year": 59,
+          "spawnbio": 1012320000,
+          "recruit": 85533400
+        },
+        {
+          "year": 60,
+          "spawnbio": 1010210000,
+          "recruit": 37378000
+        },
+        {
+          "year": 61,
+          "spawnbio": 1030330000,
+          "recruit": 70753400
+        },
+        {
+          "year": 62,
+          "spawnbio": 1008660000,
+          "recruit": 44276500
+        },
+        {
+          "year": 63,
+          "spawnbio": 949364000,
+          "recruit": 99220300
+        },
+        {
+          "year": 64,
+          "spawnbio": 874854000,
+          "recruit": 73810800
+        },
+        {
+          "year": 65,
+          "spawnbio": 802487000,
+          "recruit": 130080000
+        },
+        {
+          "year": 66,
+          "spawnbio": 753497000,
+          "recruit": 58956800
+        },
+        {
+          "year": 67,
+          "spawnbio": 728948000,
+          "recruit": 69585000
+        },
+        {
+          "year": 68,
+          "spawnbio": 721967000,
+          "recruit": 100263000
+        },
+        {
+          "year": 69,
+          "spawnbio": 698065000,
+          "recruit": 106363000
+        },
+        {
+          "year": 70,
+          "spawnbio": 680671000,
+          "recruit": 78693500
+        },
+        {
+          "year": 71,
+          "spawnbio": 685440000,
+          "recruit": 102272000
+        },
+        {
+          "year": 72,
+          "spawnbio": 698913000,
+          "recruit": 53951800
+        },
+        {
+          "year": 73,
+          "spawnbio": 713774000,
+          "recruit": 64649700
+        },
+        {
+          "year": 74,
+          "spawnbio": 724699000,
+          "recruit": 39549600
+        },
+        {
+          "year": 75,
+          "spawnbio": 716629000,
+          "recruit": 96457400
+        },
+        {
+          "year": 76,
+          "spawnbio": 695873000,
+          "recruit": 138702000
+        },
+        {
+          "year": 77,
+          "spawnbio": 676576000,
+          "recruit": 69670600
+        },
+        {
+          "year": 78,
+          "spawnbio": 698176000,
+          "recruit": 66362200
+        },
+        {
+          "year": 79,
+          "spawnbio": 744196000,
+          "recruit": 116225000
+        },
+        {
+          "year": 80,
+          "spawnbio": 774861000,
+          "recruit": 101315000
+        },
+        {
+          "year": 81,
+          "spawnbio": 807219000,
+          "recruit": 47451700
+        },
+        {
+          "year": 82,
+          "spawnbio": 855691000,
+          "recruit": 71624000
+        },
+        {
+          "year": 83,
+          "spawnbio": 891710000,
+          "recruit": 63952300
+        },
+        {
+          "year": 84,
+          "spawnbio": 903285000,
+          "recruit": 42245000
+        },
+        {
+          "year": 85,
+          "spawnbio": 906863000,
+          "recruit": 100530000
+        },
+        {
+          "year": 86,
+          "spawnbio": 896869000,
+          "recruit": 106067000
+        },
+        {
+          "year": 87,
+          "spawnbio": 888781000,
+          "recruit": 53512100
+        },
+        {
+          "year": 88,
+          "spawnbio": 912433000,
+          "recruit": 86796200
+        },
+        {
+          "year": 89,
+          "spawnbio": 947126000,
+          "recruit": 91818000
+        },
+        {
+          "year": 90,
+          "spawnbio": 976778000,
+          "recruit": 66410400
+        },
+        {
+          "year": 91,
+          "spawnbio": 1018080000,
+          "recruit": 83821000
+        },
+        {
+          "year": 92,
+          "spawnbio": 1061560000,
+          "recruit": 109150000
+        },
+        {
+          "year": 93,
+          "spawnbio": 1100600000,
+          "recruit": 72192100
+        },
+        {
+          "year": 94,
+          "spawnbio": 1151790000,
+          "recruit": 56337900
+        },
+        {
+          "year": 95,
+          "spawnbio": 1212690000,
+          "recruit": 111976000
+        },
+        {
+          "year": 96,
+          "spawnbio": 1259550000,
+          "recruit": 75984800
+        },
+        {
+          "year": 97,
+          "spawnbio": 1304700000,
+          "recruit": 135830000
+        },
+        {
+          "year": 98,
+          "spawnbio": 1363510000,
+          "recruit": 198992000
+        },
+        {
+          "year": 99,
+          "spawnbio": 1435560000,
+          "recruit": 136086000
+        },
+        {
+          "year": 100,
+          "spawnbio": 1566260000,
+          "recruit": 76536900
+        }
+      ],
+      "ss_version": "3.30.24.2;_safe;_compile_date:_Mar  9 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2"
+    },
+    "G:_assess_out_ss3sim_truth5_s1129160833_3_em": {
+      "name": "G:_assess_out_ss3sim_truth5_s1129160833_3_em",
+      "dir": "G:\\assess\\out\\ss3sim_truth5\\s1129160833/3/em",
+      "ok": true,
+      "seconds": 1.9,
+      "n_derived_quants": 410,
+      "refpoints": {
+        "SSB_Virgin": {
+          "value": 3924040000,
+          "sd": 79355700
+        },
+        "SSB_Initial": {
+          "value": 3924040000,
+          "sd": 79355700
+        },
+        "SSB_MSY": {
+          "value": 1361310000,
+          "sd": 34053700
+        },
+        "Dead_Catch_MSY": {
+          "value": 158829000,
+          "sd": 3497950
+        },
+        "SPR_MSY": {
+          "value": 0.434832,
+          "sd": 0.00340981
+        }
+      },
+      "gradient": 3.15478e-05,
+      "nll": {},
+      "params": {
+        "SR_LN": {
+          "label": "SR_LN(R0)",
+          "value": 18.6565,
+          "phase": 1
+        },
+        "SR_BH_steep": {
+          "label": "SR_BH_steep",
+          "value": 0.65,
+          "phase": -4
+        }
+      },
+      "series": [
+        {
+          "year": 26,
+          "spawnbio": 3576940000,
+          "recruit": 165958000
+        },
+        {
+          "year": 27,
+          "spawnbio": 3422310000,
+          "recruit": 73687600
+        },
+        {
+          "year": 28,
+          "spawnbio": 3277080000,
+          "recruit": 135034000
+        },
+        {
+          "year": 29,
+          "spawnbio": 3157920000,
+          "recruit": 94054800
+        },
+        {
+          "year": 30,
+          "spawnbio": 3037270000,
+          "recruit": 71079500
+        },
+        {
+          "year": 31,
+          "spawnbio": 2931970000,
+          "recruit": 68633400
+        },
+        {
+          "year": 32,
+          "spawnbio": 2810990000,
+          "recruit": 57298800
+        },
+        {
+          "year": 33,
+          "spawnbio": 2667600000,
+          "recruit": 248569000
+        },
+        {
+          "year": 34,
+          "spawnbio": 2502870000,
+          "recruit": 62314700
+        },
+        {
+          "year": 35,
+          "spawnbio": 2379540000,
+          "recruit": 86464100
+        },
+        {
+          "year": 36,
+          "spawnbio": 2327470000,
+          "recruit": 68993600
+        },
+        {
+          "year": 37,
+          "spawnbio": 2251500000,
+          "recruit": 60440800
+        },
+        {
+          "year": 38,
+          "spawnbio": 2164210000,
+          "recruit": 120161000
+        },
+        {
+          "year": 39,
+          "spawnbio": 2048840000,
+          "recruit": 76487300
+        },
+        {
+          "year": 40,
+          "spawnbio": 1929740000,
+          "recruit": 142658000
+        },
+        {
+          "year": 41,
+          "spawnbio": 1828310000,
+          "recruit": 88328400
+        },
+        {
+          "year": 42,
+          "spawnbio": 1744460000,
+          "recruit": 55375300
+        },
+        {
+          "year": 43,
+          "spawnbio": 1692530000,
+          "recruit": 87388300
+        },
+        {
+          "year": 44,
+          "spawnbio": 1630760000,
+          "recruit": 99640800
+        },
+        {
+          "year": 45,
+          "spawnbio": 1555610000,
+          "recruit": 115222000
+        },
+        {
+          "year": 46,
+          "spawnbio": 1486950000,
+          "recruit": 69325400
+        },
+        {
+          "year": 47,
+          "spawnbio": 1437610000,
+          "recruit": 86071600
+        },
+        {
+          "year": 48,
+          "spawnbio": 1395840000,
+          "recruit": 62312300
+        },
+        {
+          "year": 49,
+          "spawnbio": 1345870000,
+          "recruit": 95935500
+        },
+        {
+          "year": 50,
+          "spawnbio": 1291700000,
+          "recruit": 101487000
+        },
+        {
+          "year": 51,
+          "spawnbio": 1230670000,
+          "recruit": 56821200
+        },
+        {
+          "year": 52,
+          "spawnbio": 1186030000,
+          "recruit": 148901000
+        },
+        {
+          "year": 53,
+          "spawnbio": 1140350000,
+          "recruit": 80449600
+        },
+        {
+          "year": 54,
+          "spawnbio": 1103410000,
+          "recruit": 141480000
+        },
+        {
+          "year": 55,
+          "spawnbio": 1094630000,
+          "recruit": 32295100
+        },
+        {
+          "year": 56,
+          "spawnbio": 1093110000,
+          "recruit": 66196900
+        },
+        {
+          "year": 57,
+          "spawnbio": 1088580000,
+          "recruit": 107075000
+        },
+        {
+          "year": 58,
+          "spawnbio": 1044460000,
+          "recruit": 118255000
+        },
+        {
+          "year": 59,
+          "spawnbio": 998112000,
+          "recruit": 111073000
+        },
+        {
+          "year": 60,
+          "spawnbio": 975870000,
+          "recruit": 119451000
+        },
+        {
+          "year": 61,
+          "spawnbio": 970092000,
+          "recruit": 91160400
+        },
+        {
+          "year": 62,
+          "spawnbio": 972395000,
+          "recruit": 73940200
+        },
+        {
+          "year": 63,
+          "spawnbio": 971188000,
+          "recruit": 153220000
+        },
+        {
+          "year": 64,
+          "spawnbio": 947242000,
+          "recruit": 127197000
+        },
+        {
+          "year": 65,
+          "spawnbio": 928425000,
+          "recruit": 176633000
+        },
+        {
+          "year": 66,
+          "spawnbio": 937206000,
+          "recruit": 150038000
+        },
+        {
+          "year": 67,
+          "spawnbio": 966611000,
+          "recruit": 175689000
+        },
+        {
+          "year": 68,
+          "spawnbio": 1015860000,
+          "recruit": 132564000
+        },
+        {
+          "year": 69,
+          "spawnbio": 1067580000,
+          "recruit": 108049000
+        },
+        {
+          "year": 70,
+          "spawnbio": 1114850000,
+          "recruit": 105907000
+        },
+        {
+          "year": 71,
+          "spawnbio": 1132940000,
+          "recruit": 73431400
+        },
+        {
+          "year": 72,
+          "spawnbio": 1124250000,
+          "recruit": 128841000
+        },
+        {
+          "year": 73,
+          "spawnbio": 1089950000,
+          "recruit": 221661000
+        },
+        {
+          "year": 74,
+          "spawnbio": 1049570000,
+          "recruit": 71387700
+        },
+        {
+          "year": 75,
+          "spawnbio": 1060470000,
+          "recruit": 125109000
+        },
+        {
+          "year": 76,
+          "spawnbio": 1100540000,
+          "recruit": 125726000
+        },
+        {
+          "year": 77,
+          "spawnbio": 1115050000,
+          "recruit": 65269100
+        },
+        {
+          "year": 78,
+          "spawnbio": 1131300000,
+          "recruit": 82092900
+        },
+        {
+          "year": 79,
+          "spawnbio": 1134720000,
+          "recruit": 95797700
+        },
+        {
+          "year": 80,
+          "spawnbio": 1110420000,
+          "recruit": 88401700
+        },
+        {
+          "year": 81,
+          "spawnbio": 1081660000,
+          "recruit": 87718200
+        },
+        {
+          "year": 82,
+          "spawnbio": 1060660000,
+          "recruit": 170477000
+        },
+        {
+          "year": 83,
+          "spawnbio": 1045070000,
+          "recruit": 76012100
+        },
+        {
+          "year": 84,
+          "spawnbio": 1065250000,
+          "recruit": 81852600
+        },
+        {
+          "year": 85,
+          "spawnbio": 1115850000,
+          "recruit": 60548200
+        },
+        {
+          "year": 86,
+          "spawnbio": 1148550000,
+          "recruit": 90605700
+        },
+        {
+          "year": 87,
+          "spawnbio": 1163050000,
+          "recruit": 104364000
+        },
+        {
+          "year": 88,
+          "spawnbio": 1163850000,
+          "recruit": 116197000
+        },
+        {
+          "year": 89,
+          "spawnbio": 1174930000,
+          "recruit": 158383000
+        },
+        {
+          "year": 90,
+          "spawnbio": 1205990000,
+          "recruit": 90775800
+        },
+        {
+          "year": 91,
+          "spawnbio": 1271990000,
+          "recruit": 78256600
+        },
+        {
+          "year": 92,
+          "spawnbio": 1363090000,
+          "recruit": 102527000
+        },
+        {
+          "year": 93,
+          "spawnbio": 1433650000,
+          "recruit": 106293000
+        },
+        {
+          "year": 94,
+          "spawnbio": 1488600000,
+          "recruit": 89343900
+        },
+        {
+          "year": 95,
+          "spawnbio": 1541420000,
+          "recruit": 71528200
+        },
+        {
+          "year": 96,
+          "spawnbio": 1591770000,
+          "recruit": 138725000
+        },
+        {
+          "year": 97,
+          "spawnbio": 1628470000,
+          "recruit": 72905900
+        },
+        {
+          "year": 98,
+          "spawnbio": 1667700000,
+          "recruit": 58735300
+        },
+        {
+          "year": 99,
+          "spawnbio": 1723220000,
+          "recruit": 89172000
+        },
+        {
+          "year": 100,
+          "spawnbio": 1758450000,
+          "recruit": 105069000
+        }
+      ],
+      "ss_version": "3.30.24.2;_safe;_compile_date:_Mar  9 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2"
+    },
+    "G:_assess_out_ss3sim_truth5_s1129160833_3_om": {
+      "name": "G:_assess_out_ss3sim_truth5_s1129160833_3_om",
+      "dir": "G:\\assess\\out\\ss3sim_truth5\\s1129160833/3/om",
+      "ok": true,
+      "seconds": 1.7,
+      "n_derived_quants": 460,
+      "refpoints": {
+        "SSB_Virgin": {
+          "value": 4084180000,
+          "sd": 0
+        },
+        "SSB_Initial": {
+          "value": 4084180000,
+          "sd": 0
+        },
+        "SSB_MSY": {
+          "value": 1417980000,
+          "sd": 0
+        },
+        "Dead_Catch_MSY": {
+          "value": 164172000,
+          "sd": 0
+        },
+        "SPR_MSY": {
+          "value": 0.435066,
+          "sd": 0
+        }
+      },
+      "gradient": 3.13908e-14,
+      "nll": {},
+      "params": {
+        "SR_LN": {
+          "label": "SR_LN(R0)",
+          "value": 18.7,
+          "phase": -1
+        },
+        "SR_BH_steep": {
+          "label": "SR_BH_steep",
+          "value": 0.65,
+          "phase": -3
+        }
+      },
+      "series": [
+        {
+          "year": 1,
+          "spawnbio": 4084180000,
+          "recruit": 145133000
+        },
+        {
+          "year": 2,
+          "spawnbio": 4084190000,
+          "recruit": 88099800
+        },
+        {
+          "year": 3,
+          "spawnbio": 4088080000,
+          "recruit": 169243000
+        },
+        {
+          "year": 4,
+          "spawnbio": 4084460000,
+          "recruit": 89620800
+        },
+        {
+          "year": 5,
+          "spawnbio": 4070690000,
+          "recruit": 125316000
+        },
+        {
+          "year": 6,
+          "spawnbio": 4063700000,
+          "recruit": 150463000
+        },
+        {
+          "year": 7,
+          "spawnbio": 4035360000,
+          "recruit": 134215000
+        },
+        {
+          "year": 8,
+          "spawnbio": 4014800000,
+          "recruit": 89655900
+        },
+        {
+          "year": 9,
+          "spawnbio": 4009250000,
+          "recruit": 87718700
+        },
+        {
+          "year": 10,
+          "spawnbio": 3997290000,
+          "recruit": 238010000
+        },
+        {
+          "year": 11,
+          "spawnbio": 3957310000,
+          "recruit": 180219000
+        },
+        {
+          "year": 12,
+          "spawnbio": 3936330000,
+          "recruit": 124338000
+        },
+        {
+          "year": 13,
+          "spawnbio": 3989470000,
+          "recruit": 99645100
+        },
+        {
+          "year": 14,
+          "spawnbio": 4064620000,
+          "recruit": 110897000
+        },
+        {
+          "year": 15,
+          "spawnbio": 4121000000,
+          "recruit": 159990000
+        },
+        {
+          "year": 16,
+          "spawnbio": 4143090000,
+          "recruit": 126875000
+        },
+        {
+          "year": 17,
+          "spawnbio": 4149880000,
+          "recruit": 73032200
+        },
+        {
+          "year": 18,
+          "spawnbio": 4158140000,
+          "recruit": 170174000
+        },
+        {
+          "year": 19,
+          "spawnbio": 4139230000,
+          "recruit": 124048000
+        },
+        {
+          "year": 20,
+          "spawnbio": 4102280000,
+          "recruit": 72813300
+        },
+        {
+          "year": 21,
+          "spawnbio": 4084670000,
+          "recruit": 96951400
+        },
+        {
+          "year": 22,
+          "spawnbio": 4049050000,
+          "recruit": 111557000
+        },
+        {
+          "year": 23,
+          "spawnbio": 3982440000,
+          "recruit": 97174400
+        },
+        {
+          "year": 24,
+          "spawnbio": 3905270000,
+          "recruit": 119548000
+        },
+        {
+          "year": 25,
+          "spawnbio": 3824700000,
+          "recruit": 85076100
+        },
+        {
+          "year": 26,
+          "spawnbio": 3746150000,
+          "recruit": 163599000
+        },
+        {
+          "year": 27,
+          "spawnbio": 3602040000,
+          "recruit": 58786000
+        },
+        {
+          "year": 28,
+          "spawnbio": 3463080000,
+          "recruit": 162033000
+        },
+        {
+          "year": 29,
+          "spawnbio": 3337270000,
+          "recruit": 76498700
+        },
+        {
+          "year": 30,
+          "spawnbio": 3205350000,
+          "recruit": 74021800
+        },
+        {
+          "year": 31,
+          "spawnbio": 3092570000,
+          "recruit": 58630000
+        },
+        {
+          "year": 32,
+          "spawnbio": 2954040000,
+          "recruit": 48316100
+        },
+        {
+          "year": 33,
+          "spawnbio": 2790660000,
+          "recruit": 280115000
+        },
+        {
+          "year": 34,
+          "spawnbio": 2599600000,
+          "recruit": 50915800
+        },
+        {
+          "year": 35,
+          "spawnbio": 2458000000,
+          "recruit": 85350200
+        },
+        {
+          "year": 36,
+          "spawnbio": 2400840000,
+          "recruit": 67764400
+        },
+        {
+          "year": 37,
+          "spawnbio": 2316310000,
+          "recruit": 81597900
+        },
+        {
+          "year": 38,
+          "spawnbio": 2218810000,
+          "recruit": 110223000
+        },
+        {
+          "year": 39,
+          "spawnbio": 2102470000,
+          "recruit": 72316600
+        },
+        {
+          "year": 40,
+          "spawnbio": 1989130000,
+          "recruit": 138691000
+        },
+        {
+          "year": 41,
+          "spawnbio": 1884540000,
+          "recruit": 69709300
+        },
+        {
+          "year": 42,
+          "spawnbio": 1793980000,
+          "recruit": 56797200
+        },
+        {
+          "year": 43,
+          "spawnbio": 1726080000,
+          "recruit": 71362400
+        },
+        {
+          "year": 44,
+          "spawnbio": 1640610000,
+          "recruit": 122899000
+        },
+        {
+          "year": 45,
+          "spawnbio": 1542230000,
+          "recruit": 112797000
+        },
+        {
+          "year": 46,
+          "spawnbio": 1458350000,
+          "recruit": 56346000
+        },
+        {
+          "year": 47,
+          "spawnbio": 1408230000,
+          "recruit": 92526900
+        },
+        {
+          "year": 48,
+          "spawnbio": 1362900000,
+          "recruit": 66341500
+        },
+        {
+          "year": 49,
+          "spawnbio": 1307150000,
+          "recruit": 108655000
+        },
+        {
+          "year": 50,
+          "spawnbio": 1251710000,
+          "recruit": 116582000
+        },
+        {
+          "year": 51,
+          "spawnbio": 1198380000,
+          "recruit": 52957200
+        },
+        {
+          "year": 52,
+          "spawnbio": 1169360000,
+          "recruit": 134035000
+        },
+        {
+          "year": 53,
+          "spawnbio": 1141790000,
+          "recruit": 72522300
+        },
+        {
+          "year": 54,
+          "spawnbio": 1111830000,
+          "recruit": 130038000
+        },
+        {
+          "year": 55,
+          "spawnbio": 1096020000,
+          "recruit": 35001200
+        },
+        {
+          "year": 56,
+          "spawnbio": 1079050000,
+          "recruit": 73113800
+        },
+        {
+          "year": 57,
+          "spawnbio": 1057130000,
+          "recruit": 116849000
+        },
+        {
+          "year": 58,
+          "spawnbio": 1002220000,
+          "recruit": 135821000
+        },
+        {
+          "year": 59,
+          "spawnbio": 957566000,
+          "recruit": 110074000
+        },
+        {
+          "year": 60,
+          "spawnbio": 945537000,
+          "recruit": 126768000
+        },
+        {
+          "year": 61,
+          "spawnbio": 955262000,
+          "recruit": 93002900
+        },
+        {
+          "year": 62,
+          "spawnbio": 970452000,
+          "recruit": 58057000
+        },
+        {
+          "year": 63,
+          "spawnbio": 981530000,
+          "recruit": 154844000
+        },
+        {
+          "year": 64,
+          "spawnbio": 961591000,
+          "recruit": 135756000
+        },
+        {
+          "year": 65,
+          "spawnbio": 936355000,
+          "recruit": 169706000
+        },
+        {
+          "year": 66,
+          "spawnbio": 942547000,
+          "recruit": 146767000
+        },
+        {
+          "year": 67,
+          "spawnbio": 968559000,
+          "recruit": 169408000
+        },
+        {
+          "year": 68,
+          "spawnbio": 1009870000,
+          "recruit": 155259000
+        },
+        {
+          "year": 69,
+          "spawnbio": 1050690000,
+          "recruit": 115307000
+        },
+        {
+          "year": 70,
+          "spawnbio": 1094040000,
+          "recruit": 109015000
+        },
+        {
+          "year": 71,
+          "spawnbio": 1122670000,
+          "recruit": 76468700
+        },
+        {
+          "year": 72,
+          "spawnbio": 1124330000,
+          "recruit": 141819000
+        },
+        {
+          "year": 73,
+          "spawnbio": 1099750000,
+          "recruit": 212765000
+        },
+        {
+          "year": 74,
+          "spawnbio": 1069910000,
+          "recruit": 73844200
+        },
+        {
+          "year": 75,
+          "spawnbio": 1090510000,
+          "recruit": 126485000
+        },
+        {
+          "year": 76,
+          "spawnbio": 1132930000,
+          "recruit": 130414000
+        },
+        {
+          "year": 77,
+          "spawnbio": 1147010000,
+          "recruit": 69743000
+        },
+        {
+          "year": 78,
+          "spawnbio": 1166490000,
+          "recruit": 82033300
+        },
+        {
+          "year": 79,
+          "spawnbio": 1172540000,
+          "recruit": 86010100
+        },
+        {
+          "year": 80,
+          "spawnbio": 1150660000,
+          "recruit": 95084600
+        },
+        {
+          "year": 81,
+          "spawnbio": 1120910000,
+          "recruit": 80864100
+        },
+        {
+          "year": 82,
+          "spawnbio": 1094840000,
+          "recruit": 164680000
+        },
+        {
+          "year": 83,
+          "spawnbio": 1076060000,
+          "recruit": 83246600
+        },
+        {
+          "year": 84,
+          "spawnbio": 1085070000,
+          "recruit": 81850900
+        },
+        {
+          "year": 85,
+          "spawnbio": 1127150000,
+          "recruit": 53087800
+        },
+        {
+          "year": 86,
+          "spawnbio": 1155800000,
+          "recruit": 95682100
+        },
+        {
+          "year": 87,
+          "spawnbio": 1165410000,
+          "recruit": 115209000
+        },
+        {
+          "year": 88,
+          "spawnbio": 1161150000,
+          "recruit": 112520000
+        },
+        {
+          "year": 89,
+          "spawnbio": 1174090000,
+          "recruit": 168605000
+        },
+        {
+          "year": 90,
+          "spawnbio": 1210310000,
+          "recruit": 101772000
+        },
+        {
+          "year": 91,
+          "spawnbio": 1281150000,
+          "recruit": 62803100
+        },
+        {
+          "year": 92,
+          "spawnbio": 1381950000,
+          "recruit": 111846000
+        },
+        {
+          "year": 93,
+          "spawnbio": 1460150000,
+          "recruit": 127848000
+        },
+        {
+          "year": 94,
+          "spawnbio": 1515300000,
+          "recruit": 77017000
+        },
+        {
+          "year": 95,
+          "spawnbio": 1578140000,
+          "recruit": 84035000
+        },
+        {
+          "year": 96,
+          "spawnbio": 1640270000,
+          "recruit": 156941000
+        },
+        {
+          "year": 97,
+          "spawnbio": 1683160000,
+          "recruit": 84656700
+        },
+        {
+          "year": 98,
+          "spawnbio": 1737630000,
+          "recruit": 45440300
+        },
+        {
+          "year": 99,
+          "spawnbio": 1814840000,
+          "recruit": 107534000
+        },
+        {
+          "year": 100,
+          "spawnbio": 1866600000,
+          "recruit": 75806400
+        }
+      ],
+      "ss_version": "3.30.24.2;_safe;_compile_date:_Mar  9 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2"
+    },
+    "G:_assess_out_ss3sim_truth5_s1129160833_4_em": {
+      "name": "G:_assess_out_ss3sim_truth5_s1129160833_4_em",
+      "dir": "G:\\assess\\out\\ss3sim_truth5\\s1129160833/4/em",
+      "ok": true,
+      "seconds": 2,
+      "n_derived_quants": 410,
+      "refpoints": {
+        "SSB_Virgin": {
+          "value": 4551270000,
+          "sd": 96279400
+        },
+        "SSB_Initial": {
+          "value": 4551270000,
+          "sd": 96279400
+        },
+        "SSB_MSY": {
+          "value": 1580470000,
+          "sd": 40132900
+        },
+        "Dead_Catch_MSY": {
+          "value": 182705000,
+          "sd": 4139670
+        },
+        "SPR_MSY": {
+          "value": 0.435128,
+          "sd": 0.00310622
+        }
+      },
+      "gradient": 0.000170481,
+      "nll": {},
+      "params": {
+        "SR_LN": {
+          "label": "SR_LN(R0)",
+          "value": 18.7919,
+          "phase": 1
+        },
+        "SR_BH_steep": {
+          "label": "SR_BH_steep",
+          "value": 0.65,
+          "phase": -4
+        }
+      },
+      "series": [
+        {
+          "year": 26,
+          "spawnbio": 4635090000,
+          "recruit": 95777600
+        },
+        {
+          "year": 27,
+          "spawnbio": 4682090000,
+          "recruit": 144147000
+        },
+        {
+          "year": 28,
+          "spawnbio": 4648690000,
+          "recruit": 93514300
+        },
+        {
+          "year": 29,
+          "spawnbio": 4542630000,
+          "recruit": 112938000
+        },
+        {
+          "year": 30,
+          "spawnbio": 4383160000,
+          "recruit": 208718000
+        },
+        {
+          "year": 31,
+          "spawnbio": 4171540000,
+          "recruit": 91494900
+        },
+        {
+          "year": 32,
+          "spawnbio": 3970260000,
+          "recruit": 65467900
+        },
+        {
+          "year": 33,
+          "spawnbio": 3795410000,
+          "recruit": 129543000
+        },
+        {
+          "year": 34,
+          "spawnbio": 3585630000,
+          "recruit": 105680000
+        },
+        {
+          "year": 35,
+          "spawnbio": 3358620000,
+          "recruit": 130704000
+        },
+        {
+          "year": 36,
+          "spawnbio": 3148430000,
+          "recruit": 169610000
+        },
+        {
+          "year": 37,
+          "spawnbio": 2954450000,
+          "recruit": 209524000
+        },
+        {
+          "year": 38,
+          "spawnbio": 2801990000,
+          "recruit": 118820000
+        },
+        {
+          "year": 39,
+          "spawnbio": 2717160000,
+          "recruit": 92552400
+        },
+        {
+          "year": 40,
+          "spawnbio": 2671720000,
+          "recruit": 102872000
+        },
+        {
+          "year": 41,
+          "spawnbio": 2604480000,
+          "recruit": 136603000
+        },
+        {
+          "year": 42,
+          "spawnbio": 2506440000,
+          "recruit": 111966000
+        },
+        {
+          "year": 43,
+          "spawnbio": 2399600000,
+          "recruit": 132831000
+        },
+        {
+          "year": 44,
+          "spawnbio": 2297170000,
+          "recruit": 89286800
+        },
+        {
+          "year": 45,
+          "spawnbio": 2199060000,
+          "recruit": 151043000
+        },
+        {
+          "year": 46,
+          "spawnbio": 2102650000,
+          "recruit": 95081600
+        },
+        {
+          "year": 47,
+          "spawnbio": 2009600000,
+          "recruit": 82442400
+        },
+        {
+          "year": 48,
+          "spawnbio": 1928870000,
+          "recruit": 178993000
+        },
+        {
+          "year": 49,
+          "spawnbio": 1834090000,
+          "recruit": 123778000
+        },
+        {
+          "year": 50,
+          "spawnbio": 1752530000,
+          "recruit": 118787000
+        },
+        {
+          "year": 51,
+          "spawnbio": 1706890000,
+          "recruit": 147045000
+        },
+        {
+          "year": 52,
+          "spawnbio": 1659340000,
+          "recruit": 72852800
+        },
+        {
+          "year": 53,
+          "spawnbio": 1616230000,
+          "recruit": 49778700
+        },
+        {
+          "year": 54,
+          "spawnbio": 1562750000,
+          "recruit": 153757000
+        },
+        {
+          "year": 55,
+          "spawnbio": 1464290000,
+          "recruit": 101528000
+        },
+        {
+          "year": 56,
+          "spawnbio": 1360420000,
+          "recruit": 76418600
+        },
+        {
+          "year": 57,
+          "spawnbio": 1287830000,
+          "recruit": 66843500
+        },
+        {
+          "year": 58,
+          "spawnbio": 1210940000,
+          "recruit": 182114000
+        },
+        {
+          "year": 59,
+          "spawnbio": 1124870000,
+          "recruit": 48177800
+        },
+        {
+          "year": 60,
+          "spawnbio": 1069350000,
+          "recruit": 219724000
+        },
+        {
+          "year": 61,
+          "spawnbio": 1042810000,
+          "recruit": 48152600
+        },
+        {
+          "year": 62,
+          "spawnbio": 1030520000,
+          "recruit": 75880300
+        },
+        {
+          "year": 63,
+          "spawnbio": 1045100000,
+          "recruit": 124608000
+        },
+        {
+          "year": 64,
+          "spawnbio": 1010250000,
+          "recruit": 155304000
+        },
+        {
+          "year": 65,
+          "spawnbio": 971543000,
+          "recruit": 59814200
+        },
+        {
+          "year": 66,
+          "spawnbio": 956637000,
+          "recruit": 87314800
+        },
+        {
+          "year": 67,
+          "spawnbio": 942306000,
+          "recruit": 172511000
+        },
+        {
+          "year": 68,
+          "spawnbio": 898110000,
+          "recruit": 43956400
+        },
+        {
+          "year": 69,
+          "spawnbio": 875053000,
+          "recruit": 64892500
+        },
+        {
+          "year": 70,
+          "spawnbio": 862846000,
+          "recruit": 77040400
+        },
+        {
+          "year": 71,
+          "spawnbio": 821074000,
+          "recruit": 117093000
+        },
+        {
+          "year": 72,
+          "spawnbio": 778046000,
+          "recruit": 100764000
+        },
+        {
+          "year": 73,
+          "spawnbio": 757196000,
+          "recruit": 82300800
+        },
+        {
+          "year": 74,
+          "spawnbio": 762257000,
+          "recruit": 48443200
+        },
+        {
+          "year": 75,
+          "spawnbio": 776312000,
+          "recruit": 97774800
+        },
+        {
+          "year": 76,
+          "spawnbio": 777976000,
+          "recruit": 71736100
+        },
+        {
+          "year": 77,
+          "spawnbio": 772656000,
+          "recruit": 70233700
+        },
+        {
+          "year": 78,
+          "spawnbio": 778903000,
+          "recruit": 63311900
+        },
+        {
+          "year": 79,
+          "spawnbio": 782344000,
+          "recruit": 146381000
+        },
+        {
+          "year": 80,
+          "spawnbio": 783825000,
+          "recruit": 190759000
+        },
+        {
+          "year": 81,
+          "spawnbio": 808451000,
+          "recruit": 123195000
+        },
+        {
+          "year": 82,
+          "spawnbio": 896800000,
+          "recruit": 78291900
+        },
+        {
+          "year": 83,
+          "spawnbio": 1025470000,
+          "recruit": 72572800
+        },
+        {
+          "year": 84,
+          "spawnbio": 1132930000,
+          "recruit": 119137000
+        },
+        {
+          "year": 85,
+          "spawnbio": 1197800000,
+          "recruit": 86794400
+        },
+        {
+          "year": 86,
+          "spawnbio": 1239320000,
+          "recruit": 76492700
+        },
+        {
+          "year": 87,
+          "spawnbio": 1276670000,
+          "recruit": 130800000
+        },
+        {
+          "year": 88,
+          "spawnbio": 1295430000,
+          "recruit": 62619700
+        },
+        {
+          "year": 89,
+          "spawnbio": 1317880000,
+          "recruit": 64107600
+        },
+        {
+          "year": 90,
+          "spawnbio": 1346110000,
+          "recruit": 98335200
+        },
+        {
+          "year": 91,
+          "spawnbio": 1351320000,
+          "recruit": 138337000
+        },
+        {
+          "year": 92,
+          "spawnbio": 1354660000,
+          "recruit": 115845000
+        },
+        {
+          "year": 93,
+          "spawnbio": 1384990000,
+          "recruit": 172339000
+        },
+        {
+          "year": 94,
+          "spawnbio": 1451740000,
+          "recruit": 174294000
+        },
+        {
+          "year": 95,
+          "spawnbio": 1552980000,
+          "recruit": 108839000
+        },
+        {
+          "year": 96,
+          "spawnbio": 1707670000,
+          "recruit": 158813000
+        },
+        {
+          "year": 97,
+          "spawnbio": 1881030000,
+          "recruit": 116469000
+        },
+        {
+          "year": 98,
+          "spawnbio": 2049050000,
+          "recruit": 90424300
+        },
+        {
+          "year": 99,
+          "spawnbio": 2216290000,
+          "recruit": 98068000
+        },
+        {
+          "year": 100,
+          "spawnbio": 2351830000,
+          "recruit": 126472000
+        }
+      ],
+      "ss_version": "3.30.24.2;_safe;_compile_date:_Mar  9 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2"
+    },
+    "G:_assess_out_ss3sim_truth5_s1129160833_4_om": {
+      "name": "G:_assess_out_ss3sim_truth5_s1129160833_4_om",
+      "dir": "G:\\assess\\out\\ss3sim_truth5\\s1129160833/4/om",
+      "ok": true,
+      "seconds": 1.7,
+      "n_derived_quants": 460,
+      "refpoints": {
+        "SSB_Virgin": {
+          "value": 4084180000,
+          "sd": 0
+        },
+        "SSB_Initial": {
+          "value": 4084180000,
+          "sd": 0
+        },
+        "SSB_MSY": {
+          "value": 1417980000,
+          "sd": 0
+        },
+        "Dead_Catch_MSY": {
+          "value": 164172000,
+          "sd": 0
+        },
+        "SPR_MSY": {
+          "value": 0.435066,
+          "sd": 0
+        }
+      },
+      "gradient": 3.13908e-14,
+      "nll": {},
+      "params": {
+        "SR_LN": {
+          "label": "SR_LN(R0)",
+          "value": 18.7,
+          "phase": -1
+        },
+        "SR_BH_steep": {
+          "label": "SR_BH_steep",
+          "value": 0.65,
+          "phase": -3
+        }
+      },
+      "series": [
+        {
+          "year": 1,
+          "spawnbio": 4084180000,
+          "recruit": 99062500
+        },
+        {
+          "year": 2,
+          "spawnbio": 4084170000,
+          "recruit": 187582000
+        },
+        {
+          "year": 3,
+          "spawnbio": 4074150000,
+          "recruit": 211141000
+        },
+        {
+          "year": 4,
+          "spawnbio": 4065960000,
+          "recruit": 99619700
+        },
+        {
+          "year": 5,
+          "spawnbio": 4110280000,
+          "recruit": 109780000
+        },
+        {
+          "year": 6,
+          "spawnbio": 4179110000,
+          "recruit": 101318000
+        },
+        {
+          "year": 7,
+          "spawnbio": 4215870000,
+          "recruit": 123061000
+        },
+        {
+          "year": 8,
+          "spawnbio": 4220450000,
+          "recruit": 275023000
+        },
+        {
+          "year": 9,
+          "spawnbio": 4195100000,
+          "recruit": 86982400
+        },
+        {
+          "year": 10,
+          "spawnbio": 4202480000,
+          "recruit": 167390000
+        },
+        {
+          "year": 11,
+          "spawnbio": 4261240000,
+          "recruit": 291875000
+        },
+        {
+          "year": 12,
+          "spawnbio": 4300130000,
+          "recruit": 111952000
+        },
+        {
+          "year": 13,
+          "spawnbio": 4394720000,
+          "recruit": 78768600
+        },
+        {
+          "year": 14,
+          "spawnbio": 4537810000,
+          "recruit": 142786000
+        },
+        {
+          "year": 15,
+          "spawnbio": 4621130000,
+          "recruit": 170134000
+        },
+        {
+          "year": 16,
+          "spawnbio": 4647110000,
+          "recruit": 174456000
+        },
+        {
+          "year": 17,
+          "spawnbio": 4655890000,
+          "recruit": 177669000
+        },
+        {
+          "year": 18,
+          "spawnbio": 4668080000,
+          "recruit": 150852000
+        },
+        {
+          "year": 19,
+          "spawnbio": 4693600000,
+          "recruit": 76830800
+        },
+        {
+          "year": 20,
+          "spawnbio": 4727680000,
+          "recruit": 60790100
+        },
+        {
+          "year": 21,
+          "spawnbio": 4733020000,
+          "recruit": 136127000
+        },
+        {
+          "year": 22,
+          "spawnbio": 4669550000,
+          "recruit": 248286000
+        },
+        {
+          "year": 23,
+          "spawnbio": 4560060000,
+          "recruit": 247844000
+        },
+        {
+          "year": 24,
+          "spawnbio": 4486240000,
+          "recruit": 170206000
+        },
+        {
+          "year": 25,
+          "spawnbio": 4508840000,
+          "recruit": 116214000
+        },
+        {
+          "year": 26,
+          "spawnbio": 4599360000,
+          "recruit": 86383100
+        },
+        {
+          "year": 27,
+          "spawnbio": 4599170000,
+          "recruit": 168154000
+        },
+        {
+          "year": 28,
+          "spawnbio": 4531770000,
+          "recruit": 87798900
+        },
+        {
+          "year": 29,
+          "spawnbio": 4408060000,
+          "recruit": 122115000
+        },
+        {
+          "year": 30,
+          "spawnbio": 4252350000,
+          "recruit": 215663000
+        },
+        {
+          "year": 31,
+          "spawnbio": 4050060000,
+          "recruit": 92228700
+        },
+        {
+          "year": 32,
+          "spawnbio": 3864090000,
+          "recruit": 53998400
+        },
+        {
+          "year": 33,
+          "spawnbio": 3706260000,
+          "recruit": 115242000
+        },
+        {
+          "year": 34,
+          "spawnbio": 3507780000,
+          "recruit": 127459000
+        },
+        {
+          "year": 35,
+          "spawnbio": 3281370000,
+          "recruit": 132563000
+        },
+        {
+          "year": 36,
+          "spawnbio": 3068850000,
+          "recruit": 178274000
+        },
+        {
+          "year": 37,
+          "spawnbio": 2882440000,
+          "recruit": 206293000
+        },
+        {
+          "year": 38,
+          "spawnbio": 2740820000,
+          "recruit": 111277000
+        },
+        {
+          "year": 39,
+          "spawnbio": 2666580000,
+          "recruit": 93026200
+        },
+        {
+          "year": 40,
+          "spawnbio": 2626240000,
+          "recruit": 90186500
+        },
+        {
+          "year": 41,
+          "spawnbio": 2557340000,
+          "recruit": 127622000
+        },
+        {
+          "year": 42,
+          "spawnbio": 2452380000,
+          "recruit": 108701000
+        },
+        {
+          "year": 43,
+          "spawnbio": 2329120000,
+          "recruit": 139547000
+        },
+        {
+          "year": 44,
+          "spawnbio": 2208200000,
+          "recruit": 94260400
+        },
+        {
+          "year": 45,
+          "spawnbio": 2096470000,
+          "recruit": 179876000
+        },
+        {
+          "year": 46,
+          "spawnbio": 1997250000,
+          "recruit": 82963300
+        },
+        {
+          "year": 47,
+          "spawnbio": 1915700000,
+          "recruit": 82978500
+        },
+        {
+          "year": 48,
+          "spawnbio": 1857190000,
+          "recruit": 216103000
+        },
+        {
+          "year": 49,
+          "spawnbio": 1772130000,
+          "recruit": 128124000
+        },
+        {
+          "year": 50,
+          "spawnbio": 1709700000,
+          "recruit": 120307000
+        },
+        {
+          "year": 51,
+          "spawnbio": 1694930000,
+          "recruit": 160203000
+        },
+        {
+          "year": 52,
+          "spawnbio": 1671430000,
+          "recruit": 71164600
+        },
+        {
+          "year": 53,
+          "spawnbio": 1648730000,
+          "recruit": 68946700
+        },
+        {
+          "year": 54,
+          "spawnbio": 1613530000,
+          "recruit": 136992000
+        },
+        {
+          "year": 55,
+          "spawnbio": 1530290000,
+          "recruit": 120713000
+        },
+        {
+          "year": 56,
+          "spawnbio": 1438110000,
+          "recruit": 60080300
+        },
+        {
+          "year": 57,
+          "spawnbio": 1369280000,
+          "recruit": 62023800
+        },
+        {
+          "year": 58,
+          "spawnbio": 1295970000,
+          "recruit": 183346000
+        },
+        {
+          "year": 59,
+          "spawnbio": 1199490000,
+          "recruit": 43232300
+        },
+        {
+          "year": 60,
+          "spawnbio": 1129820000,
+          "recruit": 234586000
+        },
+        {
+          "year": 61,
+          "spawnbio": 1089970000,
+          "recruit": 39292300
+        },
+        {
+          "year": 62,
+          "spawnbio": 1069270000,
+          "recruit": 76927000
+        },
+        {
+          "year": 63,
+          "spawnbio": 1081540000,
+          "recruit": 138941000
+        },
+        {
+          "year": 64,
+          "spawnbio": 1039730000,
+          "recruit": 159031000
+        },
+        {
+          "year": 65,
+          "spawnbio": 999611000,
+          "recruit": 57787000
+        },
+        {
+          "year": 66,
+          "spawnbio": 991885000,
+          "recruit": 80532400
+        },
+        {
+          "year": 67,
+          "spawnbio": 982160000,
+          "recruit": 174892000
+        },
+        {
+          "year": 68,
+          "spawnbio": 936565000,
+          "recruit": 38716200
+        },
+        {
+          "year": 69,
+          "spawnbio": 908465000,
+          "recruit": 65013600
+        },
+        {
+          "year": 70,
+          "spawnbio": 892948000,
+          "recruit": 72661100
+        },
+        {
+          "year": 71,
+          "spawnbio": 844556000,
+          "recruit": 129097000
+        },
+        {
+          "year": 72,
+          "spawnbio": 795279000,
+          "recruit": 100281000
+        },
+        {
+          "year": 73,
+          "spawnbio": 769808000,
+          "recruit": 71407600
+        },
+        {
+          "year": 74,
+          "spawnbio": 777968000,
+          "recruit": 49684800
+        },
+        {
+          "year": 75,
+          "spawnbio": 787970000,
+          "recruit": 91150700
+        },
+        {
+          "year": 76,
+          "spawnbio": 781257000,
+          "recruit": 79347400
+        },
+        {
+          "year": 77,
+          "spawnbio": 767980000,
+          "recruit": 60452500
+        },
+        {
+          "year": 78,
+          "spawnbio": 766391000,
+          "recruit": 65532300
+        },
+        {
+          "year": 79,
+          "spawnbio": 763989000,
+          "recruit": 135797000
+        },
+        {
+          "year": 80,
+          "spawnbio": 757026000,
+          "recruit": 193782000
+        },
+        {
+          "year": 81,
+          "spawnbio": 771925000,
+          "recruit": 121039000
+        },
+        {
+          "year": 82,
+          "spawnbio": 849312000,
+          "recruit": 86881900
+        },
+        {
+          "year": 83,
+          "spawnbio": 969580000,
+          "recruit": 72080300
+        },
+        {
+          "year": 84,
+          "spawnbio": 1072020000,
+          "recruit": 117512000
+        },
+        {
+          "year": 85,
+          "spawnbio": 1136820000,
+          "recruit": 87949000
+        },
+        {
+          "year": 86,
+          "spawnbio": 1178370000,
+          "recruit": 76713800
+        },
+        {
+          "year": 87,
+          "spawnbio": 1214940000,
+          "recruit": 134672000
+        },
+        {
+          "year": 88,
+          "spawnbio": 1234270000,
+          "recruit": 53906800
+        },
+        {
+          "year": 89,
+          "spawnbio": 1257030000,
+          "recruit": 65419600
+        },
+        {
+          "year": 90,
+          "spawnbio": 1286130000,
+          "recruit": 84065200
+        },
+        {
+          "year": 91,
+          "spawnbio": 1289130000,
+          "recruit": 130953000
+        },
+        {
+          "year": 92,
+          "spawnbio": 1285910000,
+          "recruit": 106499000
+        },
+        {
+          "year": 93,
+          "spawnbio": 1302480000,
+          "recruit": 148054000
+        },
+        {
+          "year": 94,
+          "spawnbio": 1351130000,
+          "recruit": 140928000
+        },
+        {
+          "year": 95,
+          "spawnbio": 1427200000,
+          "recruit": 84493100
+        },
+        {
+          "year": 96,
+          "spawnbio": 1540480000,
+          "recruit": 142586000
+        },
+        {
+          "year": 97,
+          "spawnbio": 1659170000,
+          "recruit": 89993900
+        },
+        {
+          "year": 98,
+          "spawnbio": 1769730000,
+          "recruit": 88890700
+        },
+        {
+          "year": 99,
+          "spawnbio": 1881640000,
+          "recruit": 114622000
+        },
+        {
+          "year": 100,
+          "spawnbio": 1968170000,
+          "recruit": 132547000
+        }
+      ],
+      "ss_version": "3.30.24.2;_safe;_compile_date:_Mar  9 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2"
+    },
+    "G:_assess_out_ss3sim_truth5_s1129160833_5_em": {
+      "name": "G:_assess_out_ss3sim_truth5_s1129160833_5_em",
+      "dir": "G:\\assess\\out\\ss3sim_truth5\\s1129160833/5/em",
+      "ok": true,
+      "seconds": 1.9,
+      "n_derived_quants": 410,
+      "refpoints": {
+        "SSB_Virgin": {
+          "value": 3877870000,
+          "sd": 83303900
+        },
+        "SSB_Initial": {
+          "value": 3877870000,
+          "sd": 83303900
+        },
+        "SSB_MSY": {
+          "value": 1347020000,
+          "sd": 34170600
+        },
+        "Dead_Catch_MSY": {
+          "value": 154936000,
+          "sd": 3522170
+        },
+        "SPR_MSY": {
+          "value": 0.435216,
+          "sd": 0.00316593
+        }
+      },
+      "gradient": 4.55024e-05,
+      "nll": {},
+      "params": {
+        "SR_LN": {
+          "label": "SR_LN(R0)",
+          "value": 18.6687,
+          "phase": 1
+        },
+        "SR_BH_steep": {
+          "label": "SR_BH_steep",
+          "value": 0.65,
+          "phase": -4
+        }
+      },
+      "series": [
+        {
+          "year": 26,
+          "spawnbio": 3351890000,
+          "recruit": 168631000
+        },
+        {
+          "year": 27,
+          "spawnbio": 3305990000,
+          "recruit": 77937500
+        },
+        {
+          "year": 28,
+          "spawnbio": 3285370000,
+          "recruit": 226389000
+        },
+        {
+          "year": 29,
+          "spawnbio": 3257770000,
+          "recruit": 65702700
+        },
+        {
+          "year": 30,
+          "spawnbio": 3222020000,
+          "recruit": 155397000
+        },
+        {
+          "year": 31,
+          "spawnbio": 3198250000,
+          "recruit": 349968000
+        },
+        {
+          "year": 32,
+          "spawnbio": 3134240000,
+          "recruit": 234598000
+        },
+        {
+          "year": 33,
+          "spawnbio": 3136000000,
+          "recruit": 136163000
+        },
+        {
+          "year": 34,
+          "spawnbio": 3239690000,
+          "recruit": 104732000
+        },
+        {
+          "year": 35,
+          "spawnbio": 3335960000,
+          "recruit": 170925000
+        },
+        {
+          "year": 36,
+          "spawnbio": 3361300000,
+          "recruit": 138761000
+        },
+        {
+          "year": 37,
+          "spawnbio": 3321380000,
+          "recruit": 104829000
+        },
+        {
+          "year": 38,
+          "spawnbio": 3247410000,
+          "recruit": 47348600
+        },
+        {
+          "year": 39,
+          "spawnbio": 3129640000,
+          "recruit": 60551400
+        },
+        {
+          "year": 40,
+          "spawnbio": 2951510000,
+          "recruit": 112973000
+        },
+        {
+          "year": 41,
+          "spawnbio": 2719170000,
+          "recruit": 101253000
+        },
+        {
+          "year": 42,
+          "spawnbio": 2477220000,
+          "recruit": 200734000
+        },
+        {
+          "year": 43,
+          "spawnbio": 2263600000,
+          "recruit": 91502200
+        },
+        {
+          "year": 44,
+          "spawnbio": 2105970000,
+          "recruit": 259898000
+        },
+        {
+          "year": 45,
+          "spawnbio": 2009310000,
+          "recruit": 336094000
+        },
+        {
+          "year": 46,
+          "spawnbio": 1958760000,
+          "recruit": 84190100
+        },
+        {
+          "year": 47,
+          "spawnbio": 2033510000,
+          "recruit": 168505000
+        },
+        {
+          "year": 48,
+          "spawnbio": 2149980000,
+          "recruit": 79283000
+        },
+        {
+          "year": 49,
+          "spawnbio": 2193110000,
+          "recruit": 117320000
+        },
+        {
+          "year": 50,
+          "spawnbio": 2180190000,
+          "recruit": 88625000
+        },
+        {
+          "year": 51,
+          "spawnbio": 2092340000,
+          "recruit": 70898100
+        },
+        {
+          "year": 52,
+          "spawnbio": 1968300000,
+          "recruit": 111975000
+        },
+        {
+          "year": 53,
+          "spawnbio": 1809720000,
+          "recruit": 86459700
+        },
+        {
+          "year": 54,
+          "spawnbio": 1647930000,
+          "recruit": 43109700
+        },
+        {
+          "year": 55,
+          "spawnbio": 1504590000,
+          "recruit": 122331000
+        },
+        {
+          "year": 56,
+          "spawnbio": 1361400000,
+          "recruit": 108025000
+        },
+        {
+          "year": 57,
+          "spawnbio": 1234670000,
+          "recruit": 61130900
+        },
+        {
+          "year": 58,
+          "spawnbio": 1150360000,
+          "recruit": 76018600
+        },
+        {
+          "year": 59,
+          "spawnbio": 1079470000,
+          "recruit": 73338700
+        },
+        {
+          "year": 60,
+          "spawnbio": 1006170000,
+          "recruit": 99153200
+        },
+        {
+          "year": 61,
+          "spawnbio": 937304000,
+          "recruit": 62858400
+        },
+        {
+          "year": 62,
+          "spawnbio": 882388000,
+          "recruit": 83364800
+        },
+        {
+          "year": 63,
+          "spawnbio": 838800000,
+          "recruit": 177781000
+        },
+        {
+          "year": 64,
+          "spawnbio": 797069000,
+          "recruit": 97258900
+        },
+        {
+          "year": 65,
+          "spawnbio": 791152000,
+          "recruit": 37634800
+        },
+        {
+          "year": 66,
+          "spawnbio": 821605000,
+          "recruit": 64164100
+        },
+        {
+          "year": 67,
+          "spawnbio": 820491000,
+          "recruit": 76313000
+        },
+        {
+          "year": 68,
+          "spawnbio": 780377000,
+          "recruit": 100546000
+        },
+        {
+          "year": 69,
+          "spawnbio": 734409000,
+          "recruit": 61787700
+        },
+        {
+          "year": 70,
+          "spawnbio": 701216000,
+          "recruit": 92485600
+        },
+        {
+          "year": 71,
+          "spawnbio": 682050000,
+          "recruit": 38839800
+        },
+        {
+          "year": 72,
+          "spawnbio": 669281000,
+          "recruit": 55222100
+        },
+        {
+          "year": 73,
+          "spawnbio": 657927000,
+          "recruit": 89074400
+        },
+        {
+          "year": 74,
+          "spawnbio": 632259000,
+          "recruit": 65834500
+        },
+        {
+          "year": 75,
+          "spawnbio": 616349000,
+          "recruit": 65666300
+        },
+        {
+          "year": 76,
+          "spawnbio": 616464000,
+          "recruit": 107834000
+        },
+        {
+          "year": 77,
+          "spawnbio": 618683000,
+          "recruit": 80046700
+        },
+        {
+          "year": 78,
+          "spawnbio": 634897000,
+          "recruit": 84103800
+        },
+        {
+          "year": 79,
+          "spawnbio": 669429000,
+          "recruit": 94071700
+        },
+        {
+          "year": 80,
+          "spawnbio": 703863000,
+          "recruit": 111465000
+        },
+        {
+          "year": 81,
+          "spawnbio": 743100000,
+          "recruit": 67681300
+        },
+        {
+          "year": 82,
+          "spawnbio": 793628000,
+          "recruit": 79742400
+        },
+        {
+          "year": 83,
+          "spawnbio": 843637000,
+          "recruit": 121277000
+        },
+        {
+          "year": 84,
+          "spawnbio": 877678000,
+          "recruit": 122012000
+        },
+        {
+          "year": 85,
+          "spawnbio": 914963000,
+          "recruit": 134788000
+        },
+        {
+          "year": 86,
+          "spawnbio": 974232000,
+          "recruit": 76729400
+        },
+        {
+          "year": 87,
+          "spawnbio": 1053650000,
+          "recruit": 103436000
+        },
+        {
+          "year": 88,
+          "spawnbio": 1136070000,
+          "recruit": 56710500
+        },
+        {
+          "year": 89,
+          "spawnbio": 1200040000,
+          "recruit": 66625700
+        },
+        {
+          "year": 90,
+          "spawnbio": 1247980000,
+          "recruit": 160244000
+        },
+        {
+          "year": 91,
+          "spawnbio": 1267620000,
+          "recruit": 49484900
+        },
+        {
+          "year": 92,
+          "spawnbio": 1297850000,
+          "recruit": 204649000
+        },
+        {
+          "year": 93,
+          "spawnbio": 1347370000,
+          "recruit": 58904900
+        },
+        {
+          "year": 94,
+          "spawnbio": 1409080000,
+          "recruit": 99773400
+        },
+        {
+          "year": 95,
+          "spawnbio": 1507470000,
+          "recruit": 75521500
+        },
+        {
+          "year": 96,
+          "spawnbio": 1577600000,
+          "recruit": 65349400
+        },
+        {
+          "year": 97,
+          "spawnbio": 1636330000,
+          "recruit": 110346000
+        },
+        {
+          "year": 98,
+          "spawnbio": 1668230000,
+          "recruit": 102239000
+        },
+        {
+          "year": 99,
+          "spawnbio": 1690910000,
+          "recruit": 72027200
+        },
+        {
+          "year": 100,
+          "spawnbio": 1727570000,
+          "recruit": 106887000
+        }
+      ],
+      "ss_version": "3.30.24.2;_safe;_compile_date:_Mar  9 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2"
+    },
+    "G:_assess_out_ss3sim_truth5_s1129160833_5_om": {
+      "name": "G:_assess_out_ss3sim_truth5_s1129160833_5_om",
+      "dir": "G:\\assess\\out\\ss3sim_truth5\\s1129160833/5/om",
+      "ok": true,
+      "seconds": 1.9,
+      "n_derived_quants": 460,
+      "refpoints": {
+        "SSB_Virgin": {
+          "value": 4084180000,
+          "sd": 0
+        },
+        "SSB_Initial": {
+          "value": 4084180000,
+          "sd": 0
+        },
+        "SSB_MSY": {
+          "value": 1417980000,
+          "sd": 0
+        },
+        "Dead_Catch_MSY": {
+          "value": 164172000,
+          "sd": 0
+        },
+        "SPR_MSY": {
+          "value": 0.435066,
+          "sd": 0
+        }
+      },
+      "gradient": 3.13908e-14,
+      "nll": {},
+      "params": {
+        "SR_LN": {
+          "label": "SR_LN(R0)",
+          "value": 18.7,
+          "phase": -1
+        },
+        "SR_BH_steep": {
+          "label": "SR_BH_steep",
+          "value": 0.65,
+          "phase": -3
+        }
+      },
+      "series": [
+        {
+          "year": 1,
+          "spawnbio": 4084180000,
+          "recruit": 195284000
+        },
+        {
+          "year": 2,
+          "spawnbio": 4084220000,
+          "recruit": 67626100
+        },
+        {
+          "year": 3,
+          "spawnbio": 4103290000,
+          "recruit": 101374000
+        },
+        {
+          "year": 4,
+          "spawnbio": 4131260000,
+          "recruit": 176106000
+        },
+        {
+          "year": 5,
+          "spawnbio": 4113770000,
+          "recruit": 129319000
+        },
+        {
+          "year": 6,
+          "spawnbio": 4093450000,
+          "recruit": 250532000
+        },
+        {
+          "year": 7,
+          "spawnbio": 4092910000,
+          "recruit": 132346000
+        },
+        {
+          "year": 8,
+          "spawnbio": 4127380000,
+          "recruit": 149881000
+        },
+        {
+          "year": 9,
+          "spawnbio": 4217670000,
+          "recruit": 119582000
+        },
+        {
+          "year": 10,
+          "spawnbio": 4300890000,
+          "recruit": 148731000
+        },
+        {
+          "year": 11,
+          "spawnbio": 4370380000,
+          "recruit": 145112000
+        },
+        {
+          "year": 12,
+          "spawnbio": 4413610000,
+          "recruit": 134245000
+        },
+        {
+          "year": 13,
+          "spawnbio": 4444340000,
+          "recruit": 196325000
+        },
+        {
+          "year": 14,
+          "spawnbio": 4460030000,
+          "recruit": 109554000
+        },
+        {
+          "year": 15,
+          "spawnbio": 4478600000,
+          "recruit": 85788400
+        },
+        {
+          "year": 16,
+          "spawnbio": 4505820000,
+          "recruit": 87432400
+        },
+        {
+          "year": 17,
+          "spawnbio": 4491980000,
+          "recruit": 165935000
+        },
+        {
+          "year": 18,
+          "spawnbio": 4430590000,
+          "recruit": 73718300
+        },
+        {
+          "year": 19,
+          "spawnbio": 4352380000,
+          "recruit": 64094000
+        },
+        {
+          "year": 20,
+          "spawnbio": 4275570000,
+          "recruit": 84466900
+        },
+        {
+          "year": 21,
+          "spawnbio": 4159600000,
+          "recruit": 140160000
+        },
+        {
+          "year": 22,
+          "spawnbio": 4016250000,
+          "recruit": 188521000
+        },
+        {
+          "year": 23,
+          "spawnbio": 3879880000,
+          "recruit": 75515000
+        },
+        {
+          "year": 24,
+          "spawnbio": 3798600000,
+          "recruit": 91186500
+        },
+        {
+          "year": 25,
+          "spawnbio": 3761660000,
+          "recruit": 174597000
+        },
+        {
+          "year": 26,
+          "spawnbio": 3714270000,
+          "recruit": 183236000
+        },
+        {
+          "year": 27,
+          "spawnbio": 3613860000,
+          "recruit": 71863600
+        },
+        {
+          "year": 28,
+          "spawnbio": 3556280000,
+          "recruit": 225816000
+        },
+        {
+          "year": 29,
+          "spawnbio": 3504730000,
+          "recruit": 62347900
+        },
+        {
+          "year": 30,
+          "spawnbio": 3449130000,
+          "recruit": 149820000
+        },
+        {
+          "year": 31,
+          "spawnbio": 3408990000,
+          "recruit": 319533000
+        },
+        {
+          "year": 32,
+          "spawnbio": 3326170000,
+          "recruit": 245329000
+        },
+        {
+          "year": 33,
+          "spawnbio": 3300030000,
+          "recruit": 130394000
+        },
+        {
+          "year": 34,
+          "spawnbio": 3373660000,
+          "recruit": 109174000
+        },
+        {
+          "year": 35,
+          "spawnbio": 3452770000,
+          "recruit": 136222000
+        },
+        {
+          "year": 36,
+          "spawnbio": 3464370000,
+          "recruit": 105044000
+        },
+        {
+          "year": 37,
+          "spawnbio": 3407250000,
+          "recruit": 116128000
+        },
+        {
+          "year": 38,
+          "spawnbio": 3294850000,
+          "recruit": 54649500
+        },
+        {
+          "year": 39,
+          "spawnbio": 3134180000,
+          "recruit": 53987100
+        },
+        {
+          "year": 40,
+          "spawnbio": 2933760000,
+          "recruit": 97855300
+        },
+        {
+          "year": 41,
+          "spawnbio": 2686950000,
+          "recruit": 116534000
+        },
+        {
+          "year": 42,
+          "spawnbio": 2431920000,
+          "recruit": 206483000
+        },
+        {
+          "year": 43,
+          "spawnbio": 2210340000,
+          "recruit": 85181500
+        },
+        {
+          "year": 44,
+          "spawnbio": 2061790000,
+          "recruit": 235996000
+        },
+        {
+          "year": 45,
+          "spawnbio": 1977930000,
+          "recruit": 307137000
+        },
+        {
+          "year": 46,
+          "spawnbio": 1932140000,
+          "recruit": 91082600
+        },
+        {
+          "year": 47,
+          "spawnbio": 1996910000,
+          "recruit": 194584000
+        },
+        {
+          "year": 48,
+          "spawnbio": 2095280000,
+          "recruit": 83004000
+        },
+        {
+          "year": 49,
+          "spawnbio": 2139810000,
+          "recruit": 117523000
+        },
+        {
+          "year": 50,
+          "spawnbio": 2146010000,
+          "recruit": 79870800
+        },
+        {
+          "year": 51,
+          "spawnbio": 2079310000,
+          "recruit": 56640300
+        },
+        {
+          "year": 52,
+          "spawnbio": 1969390000,
+          "recruit": 107846000
+        },
+        {
+          "year": 53,
+          "spawnbio": 1814190000,
+          "recruit": 80146900
+        },
+        {
+          "year": 54,
+          "spawnbio": 1645940000,
+          "recruit": 37774200
+        },
+        {
+          "year": 55,
+          "spawnbio": 1495490000,
+          "recruit": 133865000
+        },
+        {
+          "year": 56,
+          "spawnbio": 1343850000,
+          "recruit": 102381000
+        },
+        {
+          "year": 57,
+          "spawnbio": 1212380000,
+          "recruit": 63812100
+        },
+        {
+          "year": 58,
+          "spawnbio": 1133010000,
+          "recruit": 68449900
+        },
+        {
+          "year": 59,
+          "spawnbio": 1066480000,
+          "recruit": 67105100
+        },
+        {
+          "year": 60,
+          "spawnbio": 996036000,
+          "recruit": 94528900
+        },
+        {
+          "year": 61,
+          "spawnbio": 926289000,
+          "recruit": 59597000
+        },
+        {
+          "year": 62,
+          "spawnbio": 867390000,
+          "recruit": 85477400
+        },
+        {
+          "year": 63,
+          "spawnbio": 819704000,
+          "recruit": 167703000
+        },
+        {
+          "year": 64,
+          "spawnbio": 774941000,
+          "recruit": 102066000
+        },
+        {
+          "year": 65,
+          "spawnbio": 769214000,
+          "recruit": 37952500
+        },
+        {
+          "year": 66,
+          "spawnbio": 799931000,
+          "recruit": 58650500
+        },
+        {
+          "year": 67,
+          "spawnbio": 802140000,
+          "recruit": 73442600
+        },
+        {
+          "year": 68,
+          "spawnbio": 764426000,
+          "recruit": 96647400
+        },
+        {
+          "year": 69,
+          "spawnbio": 716264000,
+          "recruit": 54962200
+        },
+        {
+          "year": 70,
+          "spawnbio": 681452000,
+          "recruit": 100875000
+        },
+        {
+          "year": 71,
+          "spawnbio": 659790000,
+          "recruit": 39477800
+        },
+        {
+          "year": 72,
+          "spawnbio": 646358000,
+          "recruit": 56077800
+        },
+        {
+          "year": 73,
+          "spawnbio": 640663000,
+          "recruit": 84613600
+        },
+        {
+          "year": 74,
+          "spawnbio": 620515000,
+          "recruit": 61612700
+        },
+        {
+          "year": 75,
+          "spawnbio": 609370000,
+          "recruit": 66660800
+        },
+        {
+          "year": 76,
+          "spawnbio": 610533000,
+          "recruit": 109367000
+        },
+        {
+          "year": 77,
+          "spawnbio": 613066000,
+          "recruit": 79199200
+        },
+        {
+          "year": 78,
+          "spawnbio": 632445000,
+          "recruit": 69017600
+        },
+        {
+          "year": 79,
+          "spawnbio": 671284000,
+          "recruit": 92519400
+        },
+        {
+          "year": 80,
+          "spawnbio": 705747000,
+          "recruit": 113575000
+        },
+        {
+          "year": 81,
+          "spawnbio": 738862000,
+          "recruit": 70041300
+        },
+        {
+          "year": 82,
+          "spawnbio": 785987000,
+          "recruit": 86001400
+        },
+        {
+          "year": 83,
+          "spawnbio": 837445000,
+          "recruit": 117193000
+        },
+        {
+          "year": 84,
+          "spawnbio": 876837000,
+          "recruit": 98155800
+        },
+        {
+          "year": 85,
+          "spawnbio": 923407000,
+          "recruit": 120961000
+        },
+        {
+          "year": 86,
+          "spawnbio": 981935000,
+          "recruit": 69166200
+        },
+        {
+          "year": 87,
+          "spawnbio": 1046800000,
+          "recruit": 82786000
+        },
+        {
+          "year": 88,
+          "spawnbio": 1109690000,
+          "recruit": 54873000
+        },
+        {
+          "year": 89,
+          "spawnbio": 1150750000,
+          "recruit": 70317700
+        },
+        {
+          "year": 90,
+          "spawnbio": 1173500000,
+          "recruit": 155807000
+        },
+        {
+          "year": 91,
+          "spawnbio": 1176040000,
+          "recruit": 58708000
+        },
+        {
+          "year": 92,
+          "spawnbio": 1199350000,
+          "recruit": 206394000
+        },
+        {
+          "year": 93,
+          "spawnbio": 1250780000,
+          "recruit": 67201800
+        },
+        {
+          "year": 94,
+          "spawnbio": 1325350000,
+          "recruit": 99061600
+        },
+        {
+          "year": 95,
+          "spawnbio": 1442620000,
+          "recruit": 87801900
+        },
+        {
+          "year": 96,
+          "spawnbio": 1534680000,
+          "recruit": 68269700
+        },
+        {
+          "year": 97,
+          "spawnbio": 1615710000,
+          "recruit": 127514000
+        },
+        {
+          "year": 98,
+          "spawnbio": 1673780000,
+          "recruit": 92775300
+        },
+        {
+          "year": 99,
+          "spawnbio": 1723660000,
+          "recruit": 87757400
+        },
+        {
+          "year": 100,
+          "spawnbio": 1787120000,
+          "recruit": 68711200
+        }
+      ],
+      "ss_version": "3.30.24.2;_safe;_compile_date:_Mar  9 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2"
+    }
+  },
+  "summary": {
+    "grouped_by": "g\u001b.e=\u0015e\u0010\rf\u001c+f.5",
+    "groups": {
+      "em": {
+        "n_replists": 5,
+        "quants": {
+          "SSB_Virgin": {
+            "label": "SSB_Virgin",
+            "mean": 4097480000,
+            "sd": 274354974.34892631,
+            "cv": 0.066957001462,
+            "min": 3877870000,
+            "max": 4551270000
+          },
+          "SSB_Initial": {
+            "label": "SSB_Initial",
+            "mean": 4097480000,
+            "sd": 274354974.34892631,
+            "cv": 0.066957001462,
+            "min": 3877870000,
+            "max": 4551270000
+          },
+          "SSB_MSY": {
+            "label": "SSB_MSY",
+            "mean": 1422524000,
+            "sd": 95386002.012873992,
+            "cv": 0.067054054633,
+            "min": 1347020000,
+            "max": 1580470000
+          },
+          "SPR_MSY": {
+            "label": "SPR_MSY",
+            "mean": 0.4350506,
+            "sd": 0.0001491569643,
+            "cv": 0.0003428496922,
+            "min": 0.434832,
+            "max": 0.435216
+          },
+          "Dead_Catch_MSY": {
+            "label": "Dead_Catch_MSY",
+            "mean": 164671000,
+            "sd": 10927364.389458237,
+            "cv": 0.066358766203,
+            "min": 154936000,
+            "max": 182705000
+          }
+        }
+      },
+      "om": {
+        "n_replists": 5,
+        "quants": {
+          "SSB_Virgin": {
+            "label": "SSB_Virgin",
+            "mean": 4084180000,
+            "sd": 0,
+            "cv": 0,
+            "min": 4084180000,
+            "max": 4084180000
+          },
+          "SSB_Initial": {
+            "label": "SSB_Initial",
+            "mean": 4084180000,
+            "sd": 0,
+            "cv": 0,
+            "min": 4084180000,
+            "max": 4084180000
+          },
+          "SSB_MSY": {
+            "label": "SSB_MSY",
+            "mean": 1417980000,
+            "sd": 0,
+            "cv": 0,
+            "min": 1417980000,
+            "max": 1417980000
+          },
+          "SPR_MSY": {
+            "label": "SPR_MSY",
+            "mean": 0.435066,
+            "sd": 0,
+            "cv": 0,
+            "min": 0.435066,
+            "max": 0.435066
+          },
+          "Dead_Catch_MSY": {
+            "label": "Dead_Catch_MSY",
+            "mean": 164172000,
+            "sd": 0,
+            "cv": 0,
+            "min": 164172000,
+            "max": 164172000
+          }
+        }
+      }
+    }
+  },
+  "n_plots": {}
+}

@@ -1,0 +1,116 @@
+model_id: fishbase_fishlife
+name: "FishBase / FishLife"
+name_zh: "FishBase / FishLife（生活史参数库）"
+role: data_source
+family: data
+engine: "数据库 + R（rfishbase 5.0.3，duckdb 后端）"
+batch: 2
+# 只核实了 rfishbase 这一条通道（CRAN 上有、DESCRIPTION 拿到、真查出数据）；
+# FishLife 那半边（Thorson 的生长/自然死亡预测模型）本轮没有碰，所以不是 verified。
+source_status: partial
+# 台账 verdict=unknown：FishBase 的条款限制商业性批量使用、要求署名，
+# 它不是软件许可证，塞不进四档里的 clear。装得上、查得通，不等于能随便用。
+license_status: unknown
+documentation_status: complete
+# 2026-11-30 本机实跑：查 Gadus morhua，4 个接口（validate_names / species /
+# length_weight / popgrowth）全部返回，单物种 276.5 秒。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 无适配器；更关键的是许可 unknown 与首查 276 秒这两条，任一条都足以挡住自动调用。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/ropensci/rfishbase"
+  docs: "https://docs.ropensci.org/rfishbase/"
+  website: "https://www.fishbase.se/"
+  license_evidence: "library/licenses.yaml#fishbase_fishlife"
+
+version_pin:
+  package_version: "rfishbase 5.0.3"
+  commit: "file-sha256:a3a329f30d0b6b4ea04535a099471e254b758709d2ec5e250b7deb318ef3cbf9"
+  accessed_on: "2026-11-30"
+
+implements_model: null
+contains_methods:
+  - "validate_names()：学名同义名解析，把俗称/旧名收敛到当前有效名"
+  - "species()：分类、最大体长、重要性、价格档"
+  - "length_weight()：体长-体重关系 a/b（可多达数十条，按水域与年份并列）"
+  - "popgrowth()：Linf/K/t0/tmax/Lm 的生长参数集合（多来源并列）"
+  - "FishLife（本轮未跑）：用生命之树回归预测 r、K、Linf、M，给的是预测值"
+
+notes: >
+  这一条是 data_source，不是模型：它不估任何东西，只提供别人要用的生活史参数。
+  实测 Gadus morhua：53 条体长-体重关系（其中 40 条显式标 Type=TL）、
+  3 组生长参数（Loo 148/115/116，K 0.12/0.114/0.208）、最大体长 200 cm。
+  最关键的一点不是「查得到」，而是**同一物种同一参数有多套值且互相差得远**：
+  Linf 148 与 115 差 29%，K 0.12 与 0.208 差 73%。这些是不同水域不同年份的独立研究，
+  FishBase 把它们并列存放，不替你选。所以它适合当先验，不适合当真值。
+  与 LBSPR/LBB/CMSY 的关系：后者的 M 与 r 先验都可以从这里取，
+  但取哪个值、取完怎么加权，是本库必须自己声明的事（见 L02）。
+
+data_requirements:
+  required:
+    - "有效学名（先用 validate_names 收敛同义名，否则会漏查）"
+  optional:
+    - "指定 Type（TL/SL/FL）与 Sex —— 不指定就会把不同口径的体长混在一起"
+    - "FishLife 预测（需另装 FishLife 包，本轮未做）"
+
+execution:
+  adapter: ""
+  entrypoint: "Rscript models/fishbase_fishlife/reference/run_fishbase_example.R <out_dir> [species...]"
+  status: "tested"
+  evidence:
+    script: "models/fishbase_fishlife/reference/run_fishbase_example.R"
+    artifact: "models/fishbase_fishlife/validation/evidence/fishbase_report.json"
+    checked_on: "2026-11-30"
+
+# 运行前置：R 4.6.1 + rfishbase 5.0.3（已在 .rlib）+ duckdb + jsonlite。
+# 首次查询会下载整份 FishBase 快照到本地缓存，之后走本地库。
+
+failure_modes:
+  - code: E_FISHBASE_FIRST_CALL_SLOW
+    symptom: "首次调用任何接口都要等数分钟，看起来像卡死"
+    action: "276.5 秒是冷启动实测值；脚本对单物种设了 1 个查询的上限，不做批量循环"
+  - code: E_FISHBASE_TYPE_MIXED
+    symptom: "length_weight 里 Type 为 null 的行与 Type=TL 的行混在一起，a/b 不可比"
+    action: "统计 n 与 n_type_TL 两个数一起报（53 与 40），不合并成一个「53 条关系」"
+  - code: E_FISHBASE_MULTI_ROW
+    symptom: "popgrowth 一个物种返回多行，直接取第一行等于随机挑了一份研究"
+    action: "报告里保留全部行并显式标出离散度，不替用户选"
+
+known_limitations:
+  - limitation_id: L01
+    statement: >
+      首查 276.5 秒。rfishbase 5.x 换成 duckdb 后端，第一次调用会把整份 FishBase
+      快照拉到本地，之后才走本地库。这个延迟比本库任何模型单次拟合都长
+      （SS3 单次 66 秒、CEATTLE 3.8 秒），所以它不能出现在交互式热路径里；
+      要用必须做成离线预取 + 本地缓存。
+    affects: ["latency", "agent_readiness", "interactive_use"]
+    evidence: "models/fishbase_fishlife/validation/evidence/fishbase_report.json#seconds"
+
+  - limitation_id: L02
+    statement: >
+      **同一物种同一参数有多套值，且差得远**：Gadus morhua 的 Linf 有 148、115、116
+      三个值（差 29%），K 有 0.12、0.114、0.208（差 73%）。FishBase 并列存放不同水域、
+      不同年份的独立研究，不给推荐值。取第一个 = 随机挑一份研究；取平均 = 编一个
+      文献里不存在的种群。本库的办法是显式报出全部行与离散度，把「选哪个」留给下游声明。
+    affects: ["Linf", "K", "M", "r_prior", "all_downstream_estimates"]
+    evidence: "models/fishbase_fishlife/validation/evidence/fishbase_report.json#popgrowth"
+
+  - limitation_id: L03
+    statement: >
+      许可 verdict=unknown（台账原话：有条款但非软件许可证，不能当 clear）。
+      FishBase 限制商业性批量使用并要求署名。本轮**没有把数据文件写入仓库**，
+      证据 JSON 里只留了 3 行查询结果摘录用于复核数值，属引用性摘录而非批量分发。
+      要做成可分发产物之前，必须先拿到条款原文摘录，否则 license_status 不能升。
+    affects: ["redistribution", "agent_readiness", "commercial_use"]
+    evidence: "library/licenses.yaml#fishbase_fishlife"
+
+  - limitation_id: L04
+    statement: >
+      本轮只跑了 FishBase（经 rfishbase），**FishLife 那半边完全没跑**：FishLife 是用
+      生命之树回归预测 r、K、Linf、M 的模型，给的是预测值不是观测值，与 FishBase
+      的汇编值是两种东西。registry 的 model_id 把两者并成一个条目，所以
+      「fishbase_fishlife 已跑通」这句话严格说只覆盖了前半截。
+    affects: ["r_prior", "M_predicted", "completeness_claims"]
+    evidence: "models/fishbase_fishlife/reference/run_fishbase_example.R 只调用 rfishbase"

@@ -1,0 +1,405 @@
+# 选型档案 · 基于体长的方法族（length_based）
+#
+# 这一族的分水岭是「有没有长度组成」以及「资源是否接近平衡」：
+#   - LBSPR / LBB 要求平衡态，给的是比值（SPR、B/BMSY 近似），不是轨迹；
+#   - TropFishR / MLZ / LFDA / FiSAT 是参数估计模块，产出会被下游当输入；
+#   - SAC(SS-DL) 是接口层，真正跑的是 SS3 的数据贫乏配置。
+# 把「参数估计模块」当「评估模型」推荐，是本族最容易犯的越界错误。
+version: "0.1.0"
+group: length_based
+
+profiles:
+  - model_id: lbspr
+    questions:
+      - {id: status_vs_reference, level: conditional, outputs: ["SPR"], condition: "输出是产卵潜力比 SPR，不是 B/Bmsy；两套阈值的生态含义不同，不可互换引用"}
+      - {id: depletion_history, level: not_supported, outputs: []}
+      - {id: reference_points, level: conditional, outputs: ["F/M", "SPR 相对目标"], condition: "只给 F/M 与 SPR，参考点需外部给定（如 SPR 40%），模型本身不估 MSY"}
+      - {id: fishing_mortality, level: primary, outputs: ["F/M", "F 相对量"]}
+      - {id: age_length_structure, level: conditional, outputs: ["选择性曲线 SL50/SL95", "体长分布拟合"], condition: "只给稳态体长分布的拟合与选择性参数，不给队列强度与年际结构"}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: primary, outputs: ["SPR 档位", "过度捕捞判断"]}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "用单年（或多年合并）体长组成与生活史参数，在平衡假定下估计 F/M 与选择性，进而给出产卵潜力比 SPR。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: required
+      typical_use:
+        - "热带、亚热带多鱼种渔业中的单种快速诊断"
+        - "只有体长频率、没有年龄与有效努力数据的资源"
+        - "管理上只需判断 SPR 是否低于阈值（如 40%）的场合"
+      not_suitable_for:
+        - "数据期间捕捞强度有量级变化（实测 F 十年升 10 倍时 SPR 高估 46%，十年降至 1/5 时低估 30%，且 95% 区间覆盖率掉到 0.10-0.25）"
+        - "补充量年际剧烈波动、资源明显偏离平衡态"
+        - "体长样本来自选择性采样（只量商品规格）"
+        - "需要绝对生物量或年际轨迹"
+        - "生长参数 Linf/K 完全无依据的资源"
+    data_requirements:
+      essential:
+        - id: length_composition
+          min_years: 1
+          quality: "需覆盖全规格（含幼鱼与未成熟个体），样本按渔业分层；只量商品规格会使选择性估计失效"
+        - id: growth_params
+          min_years: null
+          quality: "Linf 与 K 需有依据（同属种或本地生长研究）；Linf 偏差 10% 可让 SPR 结论翻转"
+        - id: natural_mortality
+          min_years: null
+          quality: "M 或 M/K 比值；M/K 是 LBSPR 的关键输入，不能留空"
+        - id: maturity_selectivity
+          min_years: null
+          quality: "L50/L95 成熟参数；与选择性曲线是两条不同的曲线，不可混用"
+      recommended:
+        - id: catch_series
+          note: "用于交叉核对 SPR 与渔获趋势是否矛盾"
+      sufficiency: "有一年及以上有代表性的体长样本、且 Linf/K/M 三个参数都能指到来源，才可用；参数靠猜时 SPR 只是把猜测换了个单位。"
+    assumptions:
+      - "资源处于或接近平衡态（补充量与死亡在近年大致平衡）"
+      - "体长样本能代表被开发种群的规格结构"
+      - "生长参数 Linf、K 与 M 适用于本资源"
+      - "选择性曲线在样本期内稳定"
+    caveats:
+      - "SPR 不是 B/Bmsy，阈值体系不同，不能直接套用 0.5Bmsy 一类的判据"
+      - "对 Linf/K/M 与选择性参数高度敏感，而这些值常来自邻域近似"
+      - "平衡假定下用在恢复期或崩溃期的资源上，结果会系统性偏移且不报错"
+      - "偏差已量化：平衡态 +3.1%~+4.5%（F/M=0.2~1.0），非平衡态可达 46%；危险的是区间不会因此变宽，反而更窄"
+      - "生长离散若是「各龄独立」而非「终身性状」，平衡态也会再高估 3-13 个百分点"
+    provenance: tested_here
+    evidence: "models/lbspr/validation.yaml（16 项检查：15 pass / 1 fail 非 gating）；独立正演验证 2200 例见 models/lbspr/validation/evidence/forward/；文档依据 .rlib/LBSPR/doc/LBSPR.Rmd"
+    confidence: high
+
+  - model_id: lbb
+    questions:
+      - {id: status_vs_reference, level: primary, outputs: ["B/BMSY", "F/M"]}
+      - {id: depletion_history, level: conditional, outputs: ["B/B0"], condition: "只给当前相对量，不给轨迹；「历史」只能靠多年分别运行拼出来，不能算时间序列估计"}
+      - {id: reference_points, level: conditional, outputs: ["BMSY 相对水平"], condition: "参考点由长度-生物量关系与平衡假定派生，不是独立估计的 MSY"}
+      - {id: fishing_mortality, level: primary, outputs: ["F/M"]}
+      - {id: age_length_structure, level: conditional, outputs: ["体长分布拟合", "选择性"], condition: "只给稳态分布拟合，不给队列强度；与 LBSPR 的选择性参数定义不完全一致，不可直接对比"}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: primary, outputs: ["B/BMSY 档位", "过度捕捞判断"]}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "贝叶斯体长方法：用体长组成与 Linf、M/K 估计 B/BMSY 与 F/M，生活史参数要求比 LBSPR 宽松（不强制要 L50/L95）。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: required
+      typical_use:
+        - "缺成熟参数、但有体长与 Linf/M 的资源"
+        - "与 LBSPR 并行做方法间交叉核对"
+      not_suitable_for:
+        - "需要年际轨迹或绝对生物量"
+        - "体长样本无代表性"
+        - "资源正处在强非平衡状态（补充量脉冲、崩溃中）"
+    data_requirements:
+      essential:
+        - id: length_composition
+          min_years: 1
+          quality: "需覆盖全规格；样本来源需可追溯"
+        - id: growth_params
+          min_years: null
+          quality: "Linf 必需；K 可用于推导 M/K"
+        - id: natural_mortality
+          min_years: null
+          quality: "M 或 M/K；缺 M 时无法把长度结构换算成死亡"
+      recommended:
+        - id: maturity_selectivity
+          note: "有 L50 时 B/BMSY 的解释更稳，但非必需"
+      sufficiency: "体长样本有代表性 + Linf 与 M/K 可指到来源；缺 M 时结论不可用。"
+    assumptions:
+      - "资源接近平衡态"
+      - "体长与生物量的换算关系（长度-体重参数）适用于本资源"
+      - "捕捞与自然死亡在体长轴上可用比例曲线近似"
+    caveats:
+      - "这里的 Bmsy 不是通用的「MSY 对应的生物量」，而是 **F=M 时的生物量**（脚本里 BFM1B0）；跨模型比较前必须先对齐参考点定义"
+      - "Linf 是外生先验且示例里手工设为 23（脚本建议 24.6）；B/B0 与 B/Bmsy 都由它参与反解，未做敏感性 → 不能加精度声明"
+      - "只诊断生长型过度捕捞：示例里 Mature=0.34%、Lc50=6.2 cm 远小于 Lm50，读作「几乎全在未成熟时被捕」而不是「F 是 2.3 倍」"
+      - "结论只 cat 到控制台、无结构化输出；抓取靠正则，脚本改版会静默抓错"
+      - "本示例上内部诊断 best LF fit year 不可用（jagsFit 全 NA），无法用它交叉核对轨迹"
+      - "B/BMSY 建立在长度-生物量关系与平衡假定上，不是观测到的生物量比"
+      - "与 LBSPR 假设不同，两者结论不一致时应先查参数，不要取平均"
+    provenance: tested_here
+    evidence: "models/lbb/validation/evidence/lbb_report.json + lbb_console.log（2026-11-29 本机实跑官方脚本）"
+    confidence: high
+
+  - model_id: ss_dl_tool
+    questions:
+      - {id: status_vs_reference, level: conditional, outputs: ["B/Bmsy", "F/Fmsy"], condition: "取决于所选 SS3 配置档位；数据贫乏档位的输出只应作量级判断，不可当完整综合评估结果"}
+      - {id: depletion_history, level: conditional, outputs: ["B 相对轨迹"], condition: "配置里含时间序列结构时才有轨迹；最简档位只给单年状态"}
+      - {id: reference_points, level: conditional, outputs: ["MSY 类参考点"], condition: "参考点随配置档位变化，必须报告所选档位与关键假定"}
+      - {id: fishing_mortality, level: conditional, outputs: ["F 相对量"], condition: "贫乏数据档位的 F 依赖外部给定的 M 与选择性"}
+      - {id: age_length_structure, level: conditional, outputs: ["体长/年龄组成拟合"], condition: "有组成数据时给出拟合；仅渔获档位则无结构信息"}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: not_supported, outputs: []}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: primary, outputs: ["数据档位判定", "对应配置建议", "状态量级"]}
+      - {id: method_selection, level: conditional, outputs: ["按数据档位选择配置"], condition: "它给的是「你的数据该用哪一档 SS3 配置」，不是跨模型族的方法选择"}
+    scope:
+      statement: "接口层而非独立模型：按数据可得性把资源归入若干档位，再用对应的 SS3 配置跑评估。跑通它等于预付了 SS3 的适配成本。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: partial
+      typical_use:
+        - "数据条件介于「只有渔获」与「完整年龄结构」之间的资源"
+        - "已经有 SS3 环境、希望用统一框架覆盖多档数据条件的机构"
+      not_suitable_for:
+        - "需要轻量、可完全自动化且不依赖 SS3 编译环境的场景"
+        - "空间结构或多物种问题"
+        - "不打算维护 SS3 的团队（成本会转移而不是消失）"
+    data_requirements:
+      essential:
+        - id: catch_series
+          min_years: 10
+          quality: "年份连续；档位判定直接依赖渔获年限与是否含组成数据"
+        - id: length_composition
+          min_years: 1
+          quality: "至少一个代表性年份的体长组成，否则只能落到最简档位"
+      recommended:
+        - id: age_composition
+          note: "有年龄数据可进入更高档位，输出质量显著提升"
+        - id: abundance_index
+          note: "有指数时状态估计不再完全依赖生活史先验"
+        - id: growth_params
+          note: "Linf/K 缺失时由内部默认值替代，会引入不可控偏差"
+        - id: natural_mortality
+          note: "M 的来源需随结果报告"
+        - id: maturity_selectivity
+          note: "成熟参数影响 SPR 类参考点的换算"
+      sufficiency: "有连续渔获 + 至少一年有代表性的体长组成即可运行；档位越高对组成数据的年限与覆盖要求越高，具体以工具内的档位判据为准。"
+    assumptions:
+      - "所选档位的 SS3 配置假定适用于本资源（这是最大的隐性假定）"
+      - "生活史参数缺省值不会主导结论"
+      - "渔获为总移除量"
+    caveats:
+      - "角色是接口层：跑通它等于接受 SS3 的整套假设与运维成本"
+      - "不同档位的输出不可直接横向比较，必须注明档位"
+      - "文献中已改称 SAC，检索旧名 SS-DL 会命中过期资料"
+    provenance: literature
+    evidence: "https://github.com/shcaba/SS-DL-tool README；Cope 2020 / 2024 关于 SAC 的方法描述"
+    confidence: medium
+
+  - model_id: tropfishr
+    questions:
+      - {id: status_vs_reference, level: not_supported, outputs: []}
+      - {id: depletion_history, level: not_supported, outputs: []}
+      - {id: reference_points, level: conditional, outputs: ["F0.1", "Fmax", "YPR 曲线"], condition: "只给单位补充量产量类参考点（YPR），需要外部补充量假定才能换算成绝对产量"}
+      - {id: fishing_mortality, level: conditional, outputs: ["Z", "F（需已知 M）"], condition: "捕获曲线给的是 Z=M+F；不知 M 时无法分离 F"}
+      - {id: age_length_structure, level: primary, outputs: ["生长曲线（ELEFAN）", "选择性曲线", "体长频率分解"]}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: primary, outputs: ["Linf", "K", "M（经验公式）", "Z"]}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "参数估计工具箱（FAO Sparre & Venema 体系）：从体长频率估生长、死亡与选择性，并做单位补充量产量分析。本身不给资源状态结论。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: partial
+      typical_use:
+        - "热带多鱼种渔业中缺年龄数据、但有体长频率的资源"
+        - "为 LBSPR / LBB 提供 Linf、K、M 的输入"
+        - "教学与 FAO 体系下的快速参数化"
+      not_suitable_for:
+        - "直接把输出当资源状态结论（它不是评估模型）"
+        - "体长样本不能覆盖全规格"
+        - "需要不确定性完整传播的场合（多数模块是点估计）"
+    data_requirements:
+      essential:
+        - id: length_composition
+          min_years: 1
+          quality: "ELEFAN 需要随时间变化的体长频率（最好 ≥12 个月或多年），单一年份只能做静态分析"
+      recommended:
+        - id: growth_params
+          note: "有文献值时可与 ELEFAN 结果对照，避免模态误判"
+        - id: natural_mortality
+          note: "缺 M 时用经验公式估算，需报告公式与输入"
+        - id: catch_series
+          note: "做 YPR 与相对产量分析时需要"
+      sufficiency: "有覆盖全规格、时间上连续的体长频率即可估生长；要得到可用的 M 与 Z，还需要渔获或努力信息做交叉验证。"
+    assumptions:
+      - "体长频率的模态能对应年龄组（ELEFAN 的核心假定，样本噪声大时易误判）"
+      - "生长遵循 von Bertalanffy"
+      - "Z 在拟合时段内恒定"
+    caveats:
+      - "角色是参数估计模块，输出会被下游当输入，误差会一路传下去"
+      - "ELEFAN 的模态识别对样本质量敏感，不同设定可得不同 Linf/K"
+      - "经验公式估的 M 不可验证，必须标注来源"
+    provenance: tested_here
+    evidence: "https://cran.r-project.org/package=TropFishR 函数文档与 vignette；Sparre & Venema FAO 手册"
+    confidence: high
+
+  - model_id: mlz
+    questions:
+      - {id: status_vs_reference, level: not_supported, outputs: []}
+      - {id: depletion_history, level: not_supported, outputs: []}
+      - {id: reference_points, level: not_supported, outputs: []}
+      - {id: fishing_mortality, level: conditional, outputs: ["Z", "F（需已知 M）"], condition: "由体长组成估总死亡 Z；分离 F 需要独立的 M，且假定平衡"}
+      - {id: age_length_structure, level: primary, outputs: ["Z 估计", "选择性曲线"]}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: primary, outputs: ["Z", "L50 类选择性参数"]}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "由体长组成同时估计总死亡 Z 与选择性，是捕获曲线的似然化版本；定位是参数估计，不是资源评估。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: required
+      typical_use:
+        - "有多年体长组成、需要 Z 与选择性估计的资源"
+        - "为其他模型提供 M+K 的校验值"
+      not_suitable_for:
+        - "当资源状态结论使用"
+        - "体长样本只有商品规格"
+        - "补充量强波动的资源（平衡假定失效）"
+    data_requirements:
+      essential:
+        - id: length_composition
+          min_years: 1
+          quality: "需覆盖全规格并含足够小的个体以定位上升支"
+      recommended:
+        - id: growth_params
+          note: "Linf/K 用于把体长轴转成年龄轴，缺省时结果对生长假定敏感"
+      sufficiency: "有代表性体长组成即可估 Z；要分离 F 还需独立 M 与平衡假定同时成立。"
+    assumptions:
+      - "资源接近平衡态"
+      - "全补充（ recruitment 恒定）"
+      - "生长与自然死亡在体长轴上稳定"
+    caveats:
+      - "只给 Z，不给 F；把 Z 当 F 报会系统性高估捕捞压力"
+      - "ML 与 MLCR 在同一份数据上给出**相反的 Z 趋势**（ΔZ 分别为 +0.498 与 −0.346），不能从它拿唯一的趋势结论"
+    provenance: tested_here
+    evidence: "models/mlz/validation/evidence/mlz_report.json（2026-11-30 本机实跑 MuttonSnapper，ML/MLCR 三变体全收敛）；方法出处 Gedamke & Hoenig 2006, doi:10.1577/T05-153.1"
+    confidence: medium
+
+  - model_id: lfda
+    questions:
+      - {id: status_vs_reference, level: conditional, outputs: ["相对队列生物量", "相对产量"], condition: "长度 cohort analysis 给的是相对量级，绝对值依赖补充量与 q 的假定，不能当生物量估计"}
+      - {id: depletion_history, level: conditional, outputs: ["相对生物量序列"], condition: "需要多年体长组成才能拼出序列；单年数据只有单点"}
+      - {id: reference_points, level: conditional, outputs: ["产量等值线（yield isopleth）"], condition: "等值线基于 YPR 与平衡假定，不是估出来的参考点"}
+      - {id: fishing_mortality, level: conditional, outputs: ["Z", "F（需已知 M）"], condition: "同捕获曲线：Z 可估，F 需外部 M 与平衡假定"}
+      - {id: age_length_structure, level: primary, outputs: ["生长参数", "体长队列分解", "选择性"]}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: primary, outputs: ["Linf", "K", "M", "Z"]}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "历史体长频率分析程序（英国 DFID 体系）：把体长频率拆成队列，估生长、死亡并做单位补充量产量等值线。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: partial
+      typical_use:
+        - "历史资料的复现与教学"
+        - "有多年体长频率但缺年龄数据的资源"
+      not_suitable_for:
+        - "新项目首选（软件可获取性与维护状态存疑）"
+        - "需要不确定性表述"
+        - "当绝对生物量使用"
+    data_requirements:
+      essential:
+        - id: length_composition
+          min_years: 2
+          quality: "需要多个时间步的体长频率才能追踪队列"
+      recommended:
+        - id: growth_params
+          note: "可用内部模块估，也可外部给定"
+        - id: natural_mortality
+          note: "分离 F 与做 YPR 都需要 M"
+        - id: catch_series
+          note: "把相对量换算成产量时需要"
+      sufficiency: "有 ≥2 个时间步的体长频率并可估生长；单年数据只能做静态长度分析，不构成 cohort 分析。"
+    assumptions:
+      - "体长频率峰值可对应年龄组"
+      - "补充量在分析期内大致恒定"
+      - "生长参数在时段内不变"
+    caveats:
+      - "历史软件，可获取性与可维护性都存疑，不宜作为新项目首选"
+      - "输出以相对量为主，绝对量依赖难以验证的假定"
+    provenance: literature
+    evidence: "LFDA 方法描述（FAO / DFID 渔业管理科学计划）；registry 记为 unverified"
+    confidence: low
+
+  - model_id: fisat
+    questions:
+      - {id: status_vs_reference, level: conditional, outputs: ["相对生物量", "相对产量"], condition: "内置 VPA 与长度 cohort 模块给相对量；结论量级可用、绝对值不可用"}
+      - {id: depletion_history, level: conditional, outputs: ["相对生物量序列"], condition: "需要多年体长或年龄数据；单年数据只能给静态结果"}
+      - {id: reference_points, level: conditional, outputs: ["F0.1", "Fmax", "Emax"], condition: "YPR/SPR 类参考点，依赖平衡与生长参数假定"}
+      - {id: fishing_mortality, level: conditional, outputs: ["Z", "F（需已知 M）"], condition: "捕获曲线给 Z；分离 F 需外部 M"}
+      - {id: age_length_structure, level: primary, outputs: ["生长参数", "体长队列分解", "选择性"]}
+      - {id: recruitment_environment, level: not_supported, outputs: []}
+      - {id: spatial_distribution, level: not_supported, outputs: []}
+      - {id: index_standardization, level: not_supported, outputs: []}
+      - {id: life_history_params, level: primary, outputs: ["Linf", "K", "M", "Z"]}
+      - {id: mse_evaluation, level: not_supported, outputs: []}
+      - {id: ecosystem_interactions, level: not_supported, outputs: []}
+      - {id: rapid_diagnosis, level: not_supported, outputs: []}
+      - {id: method_selection, level: not_supported, outputs: []}
+    scope:
+      statement: "FAO 的体长频率分析经典桌面工具，功能与 TropFishR/LFDA 高度重叠，但为闭源 GUI，无统一命令行接口。"
+      stock_structure: [single]
+      taxa: [finfish, invertebrate]
+      spatial: implicit
+      time_step: [annual]
+      equilibrium: partial
+      typical_use:
+        - "教学与 FAO 体系下的历史资料复现"
+        - "人工交互式分析、不需要自动化的场景"
+      not_suitable_for:
+        - "批量或自动化调用（桌面 GUI，无可脚本化入口）"
+        - "需要可复现流水线的项目"
+        - "需要不确定性表述"
+    data_requirements:
+      essential:
+        - id: length_composition
+          min_years: 1
+          quality: "需覆盖全规格；数据须手工整理成工具要求的表结构"
+      recommended:
+        - id: growth_params
+          note: "可用内置 ELEFAN 估，也可外部给定"
+        - id: catch_series
+          note: "做 VPA 与相对产量分析时需要"
+      sufficiency: "有代表性体长频率即可做长度分析；要得到 F 与参考点还需 M 与生长参数。"
+    assumptions:
+      - "体长频率可分解为年龄组"
+      - "生长遵循 von Bertalanffy"
+      - "分析期内补充量大致恒定"
+    caveats:
+      - "闭源桌面程序，无命令行接口，无法纳入自动化流水线——这是选型时的硬约束"
+      - "结果依赖人工操作步骤，复现性弱于脚本化工具"
+      - "建议只做文档层登记，不投入适配成本"
+    provenance: literature
+    evidence: "FAO FiSAT II 用户手册（Gayanilo et al.）；registry 记为 unverified，官方下载入口未确认"
+    confidence: low

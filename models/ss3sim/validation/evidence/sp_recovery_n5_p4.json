@@ -1,0 +1,195 @@
+{
+  "method": "Pearson r(B/B0_est, depletion_truth)\uff0c\u9010\u5e74\uff0c\u53d6\u5e74\u4efd\u4ea4\u96c6",
+  "threshold": 0.8,
+  "detail": {
+    "spict": [
+      {
+        "iteration": 1,
+        "r": null,
+        "note": "\u8be5\u53d8\u4f53\u4e0d\u5199\u9010\u5e74\u8f68\u8ff9"
+      },
+      {
+        "iteration": 2,
+        "r": null,
+        "note": "\u8be5\u53d8\u4f53\u4e0d\u5199\u9010\u5e74\u8f68\u8ff9"
+      },
+      {
+        "iteration": 3,
+        "r": null,
+        "note": "\u8be5\u53d8\u4f53\u4e0d\u5199\u9010\u5e74\u8f68\u8ff9"
+      },
+      {
+        "iteration": 4,
+        "r": null,
+        "note": "\u8be5\u53d8\u4f53\u4e0d\u5199\u9010\u5e74\u8f68\u8ff9"
+      },
+      {
+        "iteration": 5,
+        "r": null,
+        "note": "\u8be5\u53d8\u4f53\u4e0d\u5199\u9010\u5e74\u8f68\u8ff9"
+      }
+    ],
+    "jabba": [
+      {
+        "iteration": 1,
+        "n_year": 75,
+        "r": 0.995111641243704
+      },
+      {
+        "iteration": 2,
+        "n_year": 75,
+        "r": 0.992806580269531
+      },
+      {
+        "iteration": 3,
+        "n_year": 75,
+        "r": 0.9930442680781287
+      },
+      {
+        "iteration": 4,
+        "n_year": 75,
+        "r": 0.9923887592467225
+      },
+      {
+        "iteration": 5,
+        "n_year": 75,
+        "r": 0.9927021240403153
+      }
+    ],
+    "jabba_pella": [
+      {
+        "iteration": 1,
+        "n_year": 75,
+        "r": 0.9939897449782039
+      },
+      {
+        "iteration": 2,
+        "n_year": 75,
+        "r": 0.9922523582234349
+      },
+      {
+        "iteration": 3,
+        "n_year": 75,
+        "r": 0.9934251445599218
+      },
+      {
+        "iteration": 4,
+        "n_year": 75,
+        "r": 0.9936339770833619
+      },
+      {
+        "iteration": 5,
+        "n_year": 75,
+        "r": 0.993340422607736
+      }
+    ],
+    "jabba_pella_m": [
+      {
+        "iteration": 1,
+        "n_year": 75,
+        "r": 0.9942703277822832
+      },
+      {
+        "iteration": 2,
+        "n_year": 75,
+        "r": 0.991614919282258
+      },
+      {
+        "iteration": 3,
+        "n_year": 75,
+        "r": 0.9935774041391676
+      },
+      {
+        "iteration": 4,
+        "n_year": 75,
+        "r": 0.9938818449828326
+      },
+      {
+        "iteration": 5,
+        "n_year": 75,
+        "r": 0.9929401202256202
+      }
+    ],
+    "cmsy_low": [
+      {
+        "iteration": 1,
+        "n_year": 75,
+        "r": 0.9225975247845286
+      },
+      {
+        "iteration": 2,
+        "n_year": 75,
+        "r": 0.9308008757153096
+      },
+      {
+        "iteration": 3,
+        "n_year": 75,
+        "r": 0.45648613669896687
+      },
+      {
+        "iteration": 4,
+        "n_year": 75,
+        "r": 0.8505288062880576
+      },
+      {
+        "iteration": 5,
+        "n_year": 75,
+        "r": 0.9232005780287985
+      }
+    ],
+    "cmsy_med": [
+      {
+        "iteration": 1,
+        "n_year": 75,
+        "r": 0.91902622903357
+      },
+      {
+        "iteration": 2,
+        "n_year": 75,
+        "r": 0.9097920477651351
+      },
+      {
+        "iteration": 3,
+        "n_year": 75,
+        "r": 0.4134146767251339
+      },
+      {
+        "iteration": 4,
+        "n_year": 75,
+        "r": 0.8121225960779317
+      },
+      {
+        "iteration": 5,
+        "n_year": 75,
+        "r": 0.935067177032698
+      }
+    ],
+    "dbsra": [
+      {
+        "iteration": 1,
+        "r": null,
+        "note": "\u8be5\u53d8\u4f53\u4e0d\u5199\u9010\u5e74\u8f68\u8ff9"
+      },
+      {
+        "iteration": 2,
+        "r": null,
+        "note": "\u8be5\u53d8\u4f53\u4e0d\u5199\u9010\u5e74\u8f68\u8ff9"
+      },
+      {
+        "iteration": 3,
+        "r": null,
+        "note": "\u8be5\u53d8\u4f53\u4e0d\u5199\u9010\u5e74\u8f68\u8ff9"
+      },
+      {
+        "iteration": 4,
+        "r": null,
+        "note": "\u8be5\u53d8\u4f53\u4e0d\u5199\u9010\u5e74\u8f68\u8ff9"
+      },
+      {
+        "iteration": 5,
+        "r": null,
+        "note": "\u8be5\u53d8\u4f53\u4e0d\u5199\u9010\u5e74\u8f68\u8ff9"
+      }
+    ]
+  }
+}

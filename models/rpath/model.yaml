@@ -1,0 +1,149 @@
+model_id: rpath
+name: "Rpath (Ecopath with Ecosim, R implementation)"
+name_zh: "Rpath（Ecopath 质量平衡模型的 R 实现）"
+role: assessment_model
+family: ecosystem
+engine: "R (Rcpp)"
+batch: 3
+source_status: verified
+license_status: clear
+documentation_status: complete
+# 2026-11-28 本机实跑：R 4.6.1 + Rpath 1.2.0（源码 tarball 编译）。
+# 两条证据：①官方 Western Bering Sea 模型与 EwE 自身平衡结果逐组比对；
+# ②自建合成模型（7 功能群）往返解析出 EE。见 validation.yaml。
+execution_status: runs_example
+validation_status: l1_software_repro
+# agent_ready 由 Schema 的 if/then 算出，不手写：要求 license_status=clear +
+# execution_status=runs_example + validation_status=l2 三条同时成立。
+# 这里差第三条——Ecopath 没有似然、没有抽样分布，"模拟-重估" 在这类模型上
+# 分母为零（与 dbsra 的 l2_exemption 同类，但 Rpath 连先验抽样都没有，
+# 所以连 cmsy 那种"可行解集合"也给不出来）。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/NOAA-EDAB/Rpath"
+  docs: "https://noaa-edab.github.io/Rpath/"
+  website: "https://noaa-edab.github.io/Rpath/"
+  license_evidence: "library/licenses.yaml#rpath"
+
+version_pin:
+  package_version: "1.2.0"
+  # 本机装的是 codeload 的 main 分支 tarball（api.github.com 走代理可用，
+  # 但 remotes 的下载器在本机读不到代理，改为手动取包后 R CMD INSTALL）。
+  # 没有 tag 可引用，故用 tarball 哈希作内容锚点——不是 commit，不冒充。
+  commit: "tarball-sha256:0e4862b2c5345df33a54963cb5a370df7f1c949a6f25479a821933a46c267700"
+  accessed_on: "2026-11-28"
+
+implements_model: "Ecopath（Christensen & Walters 2004 静态质量平衡部分）"
+contains_methods:
+  - "Ecopath 静态质量平衡（rpath）"
+  - "EwE .eiixml / Ecosense CSV 导入（create.rpath.from.eiixml / read.rpath.params）"
+  - "Ecosim 动态模拟与 MSE（rsim 系列，**本适配器未接入**）"
+
+notes: >
+  EwE6（D:/Ecopath/EwE6.exe）是 Windows 窗体程序，没有命令行/批处理入口，流水线调不动；
+  它的引擎 EwECore.dll 是 .NET 单例，插件在进程内用，外部托管属于未公开用法。
+  所以 Ecopath 族的代码入口选 Rpath：NOAA 对同一套质量平衡方程的独立 R 实现，
+  官方推荐路径是「EwE 建模 → File > Export Model > To XML 导出 .eiixml →
+  create.rpath.from.eiixml() 读入 → rpath() 平衡」。
+  它不是评估模型：没有时间维度、没有 B/Bmsy、没有参考点，回答的是
+  「物质流闭不闭合、每个群的生产有多少被捕食/被捞走」。因此不走 assess.py 的
+  渔获 CSV 通道（那条通道的选型问题是 status_vs_reference，对它是范畴错误）。
+
+data_requirements:
+  required:
+    - "功能群清单与类型（0 消费者 / 1 生产者 / 2 碎屑；至少一个碎屑组）"
+    - "每个活体群的生物量 B 与 P/B"
+    - "每个消费者群的 Q/B"
+    - "食物矩阵：每个捕食者的饵料比例，行合计必须为 1"
+    - "渔获（按渔具 × 功能群）与弃获（同结构，量而非比例）"
+  optional:
+    - "Unassim：未同化比例，默认 0.2"
+    - "BioAcc：生物量积累，默认 0"
+    - "DetInput：碎屑外部输入，默认 0"
+    - "碎屑组的 B 或 P/B（二选一，见 L04）"
+
+execution:
+  adapter: "adapters/rpath_adapter.py"
+  entrypoint: "RpathAdapter.run"
+  status: "tested"
+  evidence:
+    script: "models/rpath/reference/rpath_run.R"
+    artifact: "out/rpath_synth/result.json"
+    checked_on: "2026-11-28"
+
+failure_modes:
+  - code: E_DIET_SUM
+    symptom: "某个捕食者的饵料比例合计偏离 1"
+    action: "判 block 拒绝执行；不自动归一化，因为除以总和会让「谁吃谁」与用户给的表不再一致"
+  - code: E_NO_DETRITUS
+    symptom: "没有 type=2 的碎屑组"
+    action: "判 block；Rpath 内部 detfate 取空矩阵，碎屑链会静默消失而不是报错"
+  - code: E_NO_B_NO_EE
+    symptom: "某个活体组同时缺 B 与 EE"
+    action: "判 block；方程无解，MASS::ginv 会给出一个看似合理但无意义的解"
+  - code: E_EE_GT_ONE
+    symptom: "解出的 EE > 1"
+    action: "诊断判 fail 但仍写出产物；这表示生产不足以支撑被捕食量与渔获，属模型设定冲突"
+
+known_limitations:
+  - limitation_id: L01
+    statement: >
+      这是静态快照，没有时间维度。输出里不存在 B/Bmsy、参考点或趋势，
+      因此不能用来回答「这个渔业过不过度捕捞」。拿它做资源状态判断是范畴错误：
+      Ecopath 描述的是某一段时期的平均物质流，不是某一年的种群状态。
+    affects: ["stock_status_advice", "reference_point_comparison", "trend_judgement", "B_Bmsy"]
+    evidence: "models/rpath/reference/rpath_run.R（输出无 year 字段）；quantities.stock_status 三项恒为 null"
+
+  - limitation_id: L02
+    statement: >
+      EE 是质量平衡方程组的代数解，不是估计量：给定 B、P/B、Q/B、食物矩阵与渔获，
+      它只有一个值，没有标准误，也没有似然可供比较。B、P/B、Q/B 全部由调用方给定，
+      模型不检验这些输入是否正确。实测杠杆：Benthos 的 P/B 从 3.0 改到 2.0（−33%），
+      其 EE 从 0.549 升到 0.823（+0.274）；Phytoplankton 的 B 从 15 改到 22.5（+50%），
+      其 EE 从 0.912 降到 0.608（−0.304）。
+    affects: ["ecotrophic_efficiency", "all_uncertainty_statements", "interval_interpretation", "accuracy_claims"]
+    evidence: "models/rpath/validation/evidence/sensitivity.json"
+
+  - limitation_id: L03
+    statement: >
+      食物组成是高杠杆输入，且它的影响不会以「警告」的形式出现。实测：把 Planktivore
+      饵料中 20% 从 Benthos 换成 Zooplankton（两者都是合理取值），Zooplankton 的 EE 从
+      0.107 升到 0.134，Benthos 的 EE 从 0.549 降到 0.369——两个群的结论同时改变，
+      而模型依然判为 balanced。
+    affects: ["ecotrophic_efficiency", "human_interpretation"]
+    evidence: "models/rpath/validation/evidence/sensitivity.json"
+
+  - limitation_id: L04
+    statement: >
+      碎屑组的 B 与 P/B 是二选一的语义：给 P/B 不给 B 时，B 由「流入量 ÷ 周转率」反推，
+      得到的量级不能当生物量读。实测：不给 B、给 P/B=0.5 时解出 B=1443.6 t/km²，
+      而同期全部活体生物量合计只有 44.2 t/km²（相差 32.7 倍）；给 B=30 时周转率反推为
+      约 54 /yr。同一份产出，两种输入方式给出两个含义完全不同的数字。
+    affects: ["all_quantities", "human_interpretation"]
+    evidence: "models/rpath/validation/evidence/detritus_semantics.json"
+
+  - limitation_id: L05
+    statement: >
+      只接入了静态质量平衡。Ecosim 的时间动力学（rsim.scenario / rsim.run）与
+      MSE 框架未接入，所以不能回答「某种管理策略下未来会怎样」，也不能做策略比较。
+    affects: ["management_advice", "TAC_setting", "trend_judgement"]
+    evidence: "adapters/rpath_adapter.py 只调用 rpath()；rsim 系列未出现在任何驱动脚本中"
+
+  - limitation_id: L06
+    statement: >
+      与 EwE 的一致性只在官方示例上验过。Western Bering Sea 模型 36 个组里 33 个可比，
+      生物量最大相对偏差 3.8e-8、EE 最大绝对偏差 2.1e-7；剩 3 组是 multistanza 的占位行，
+      未参与比对。这只说明「两个实现解的是同一套方程」，不说明用户自己的 EwE 模型
+      在代码侧被正确复现——那需要逐个模型导出比对。
+    affects: ["reproducibility_across_implementations", "validation_claim"]
+    evidence: "models/rpath/validation/evidence/ewe_compare.json"
+
+l2_exemption:
+  reason: >-
+    Ecopath 没有似然。EE 是线性方程组的解：给定 B、P/B、Q/B、食物矩阵与渔获，
+    未知量由 MASS::ginv 一次解出，不存在抽样分布，也不存在「真值 vs 估计」这一层。
+    覆盖率要求估计量有频率学意义，而这个量在本模型里不存在——L2 的分母为零。
+    所以本模型的可信度证据不是「覆盖率达标」，而是「与 EwE 这个独立实现的逐组一致性 +
+    质量平衡残差可重算 + 输入敏感性已量化」这三条，由 validation.yaml 的三条 gating 检查覆盖。
+  evidence: "models/rpath/validation.yaml#interval_semantics_declared"

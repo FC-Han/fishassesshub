@@ -1,0 +1,185 @@
+{
+  "model": "ASAP (Age Structured Assessment Program)",
+  "version": "3.0",
+  "engine": "ADMB 预编译二进制（ASAP3.exe，NOAA nmfs-ost/fit-binaries）",
+  "dataset": "Simple.dat —— ASAP3 官方安装包自带示例（20 年、2 个丰度指数）",
+  "elapsed_sec": 2.79,
+  "convergence": {
+    "hessian_completed": true,
+    "hessian_rows_done": 61,
+    "hessian_rows_total": 61,
+    "parameter_std_written": true
+  },
+  "diagnostics": {
+    "ssb_positive": true,
+    "f_non_negative": true
+  },
+  "objective_function": 984.405,
+  "last_year": 2005,
+  "ssb": 1786.37,
+  "jan1_biomass": 2398.47,
+  "exploitable_biomass": 2071.7,
+  "ssb_peak": 5973.9,
+  "ssb_peak_year": 1986,
+  "ssb_vs_peak_pct": 29.9,
+  "ssb_change_last10y_pct": -22.4,
+  "f_ages": "7-10",
+  "f_last_year": 0.0684,
+  "f_max": 0.5879,
+  "f_max_year": 1997,
+  "f_change_last10y_pct": -83.5,
+  "_biomass_series": [
+    {
+      "year": 1986,
+      "jan1_biomass": 7499.62,
+      "ssb": 5973.9,
+      "exploitable_biomass": 6706.06
+    },
+    {
+      "year": 1987,
+      "jan1_biomass": 7419.75,
+      "ssb": 5954.03,
+      "exploitable_biomass": 6806.62
+    },
+    {
+      "year": 1988,
+      "jan1_biomass": 6817.83,
+      "ssb": 5550.7,
+      "exploitable_biomass": 6401.41
+    },
+    {
+      "year": 1989,
+      "jan1_biomass": 5949.54,
+      "ssb": 4537.92,
+      "exploitable_biomass": 5290.39
+    },
+    {
+      "year": 1990,
+      "jan1_biomass": 5050.36,
+      "ssb": 4034.96,
+      "exploitable_biomass": 4637.54
+    },
+    {
+      "year": 1991,
+      "jan1_biomass": 4689.8,
+      "ssb": 3335.5,
+      "exploitable_biomass": 3952.99
+    },
+    {
+      "year": 1992,
+      "jan1_biomass": 4815.72,
+      "ssb": 2739.71,
+      "exploitable_biomass": 3728.58
+    },
+    {
+      "year": 1993,
+      "jan1_biomass": 4349.64,
+      "ssb": 2547.14,
+      "exploitable_biomass": 3343.81
+    },
+    {
+      "year": 1994,
+      "jan1_biomass": 4171.24,
+      "ssb": 2738.15,
+      "exploitable_biomass": 3487.28
+    },
+    {
+      "year": 1995,
+      "jan1_biomass": 3419.28,
+      "ssb": 2302.39,
+      "exploitable_biomass": 2967.46
+    },
+    {
+      "year": 1996,
+      "jan1_biomass": 2675.13,
+      "ssb": 1702.9,
+      "exploitable_biomass": 2266.42
+    },
+    {
+      "year": 1997,
+      "jan1_biomass": 2020.02,
+      "ssb": 1131.16,
+      "exploitable_biomass": 1607.59
+    },
+    {
+      "year": 1998,
+      "jan1_biomass": 1607.28,
+      "ssb": 856.995,
+      "exploitable_biomass": 1205.24
+    },
+    {
+      "year": 1999,
+      "jan1_biomass": 1446.56,
+      "ssb": 947.6,
+      "exploitable_biomass": 1150.64
+    },
+    {
+      "year": 2000,
+      "jan1_biomass": 1646.73,
+      "ssb": 1082.0,
+      "exploitable_biomass": 1310.81
+    },
+    {
+      "year": 2001,
+      "jan1_biomass": 1754.68,
+      "ssb": 1283.95,
+      "exploitable_biomass": 1498.43
+    },
+    {
+      "year": 2002,
+      "jan1_biomass": 1903.84,
+      "ssb": 1304.51,
+      "exploitable_biomass": 1521.94
+    },
+    {
+      "year": 2003,
+      "jan1_biomass": 2100.36,
+      "ssb": 1403.11,
+      "exploitable_biomass": 1643.06
+    },
+    {
+      "year": 2004,
+      "jan1_biomass": 2328.9,
+      "ssb": 1568.03,
+      "exploitable_biomass": 1865.15
+    },
+    {
+      "year": 2005,
+      "jan1_biomass": 2398.47,
+      "ssb": 1786.37,
+      "exploitable_biomass": 2071.7
+    }
+  ],
+  "_artifacts": [
+    "admb2r.log",
+    "admodel.cov",
+    "admodel.dep",
+    "admodel.hes",
+    "asap3.b01",
+    "asap3.b02",
+    "asap3.b03",
+    "asap3.bar",
+    "asap3.bsn",
+    "asap3.cor",
+    "asap3.dat",
+    "asap3.eva",
+    "asap3.exe",
+    "asap3.log",
+    "asap3.p01",
+    "asap3.p02",
+    "asap3.p03",
+    "asap3.par",
+    "asap3.r01",
+    "asap3.r02",
+    "asap3.r03",
+    "asap3.rdat",
+    "asap3.rep",
+    "asap3.std",
+    "asap3MCMC.dat",
+    "asap3input.log",
+    "asap_console.log",
+    "eigv.rpt",
+    "fmin.log",
+    "variance"
+  ]
+}

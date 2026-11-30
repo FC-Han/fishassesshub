@@ -1,0 +1,14 @@
+{
+  "dataset": "stockassessment::nscodData (North Sea cod, package built-in example)",
+  "n_years": 53,
+  "year_range": [1963, 2015],
+  "ages": [1, 6],
+  "n_fleets": 3,
+  "fleet_types": [0, 2, 2],
+  "n_catch_fleets": 1,
+  "n_surveys": 2,
+  "fbar_range": [2, 4],
+  "cor_flag": 2,
+  "key_log_fpar_dim": [3, 6],
+  "key_var_obs_dim": [3, 6]
+}

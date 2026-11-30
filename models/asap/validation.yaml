@@ -1,0 +1,123 @@
+model_id: asap
+plan_version: "0.1.0"
+
+# 参考示例：NOAA 官方 ASAPV30.zip 自带的 `Example/Simple.dat`
+# （20 年 1986–2005、1 个船队、2 个丰度指数、10 个年龄组）。
+# 选它的理由：它随官方安装包分发、零外部依赖，且带两个指数（一个按年聚合、
+# 一个按年龄聚合）——足以检验指数拟合与年龄组成拟合两条链路。
+reference_example:
+  name: "ASAP3 Example/Simple.dat（官方安装包自带）"
+  dataset: "ASAPV30.zip 内 Example/Simple.dat，2.9 MB 下载，无额外依赖"
+  script: "models/asap/reference/run_asap_example.py"
+  expected:
+    - metric: objective_function
+      value: 984.405
+      tolerance_abs: 0.001
+      tolerance_rel: null
+      unit: "负对数似然（ADMB 目标函数）"
+    - metric: ssb_terminal
+      value: 1786.37
+      tolerance_abs: 0.5
+      tolerance_rel: null
+      unit: "t（2005 年 SSB）"
+    - metric: f_terminal
+      value: 0.0684
+      tolerance_abs: 0.0005
+      tolerance_rel: null
+      unit: "年⁻¹（2005 年 7–10 龄平均 F）"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "不适用（纯 ADMB 二进制，无 R 依赖）"
+  package_version: "ASAP 3.0（exe 自报）；ASAPV30.zip = 3.0.16"
+  commit: "ASAPV30.zip ← nmfs-ost/fit-binaries@main"
+  locked_at: "2026-11-30T16:50:00+08:00"
+  lockfile: >-
+    ASAP3.exe 由 innoextract 1.9 从 ASAPV30.zip 内的 setup.exe 解出（不执行安装
+    程序，因此不写注册表、不进开始菜单）。解包产物在 external/asap/app/app/。
+
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: "官方 Simple.dat 在默认控制参数下跑完，Hessian 走完全部 61 行。"
+    method: "python models/asap/reference/run_asap_example.py <outdir>"
+    pass_criteria: "退出码 0；asap3.rep 非空；Hessian 行数 == 总行数"
+    status: pass
+    gating: true
+    evidence: "models/asap/validation/evidence/asap_report_run_A.json"
+    notes: "实测 2.85 秒，61/61 行 Hessian，obj_fun 984.405。"
+
+  - check_id: reproducible
+    benchmark: software_repro
+    category: reproducibility
+    description: "同一输入连跑两次，除耗时外的全部结论量逐字一致。"
+    method: "两次独立 run_dir 各跑一次，逐字段对比"
+    pass_criteria: "20 个非元信息字段全部相同"
+    status: pass
+    gating: true
+    evidence: "models/asap/validation/evidence/asap_report_run_B.json"
+    notes: >-
+      run_A / run_B 在 obj_fun、SSB 全序列、F 全序列、收敛标志上完全一致。
+      ADMB 的确定性优化路径不引入随机性，这一点与 MCMC 类模型不同。
+
+  - check_id: hessian_and_std
+    benchmark: software_repro
+    category: diagnostics
+    description: "Hessian 完成后应产出 asap3.cor 与 asap3.std（参数标准误）。"
+    method: "检查两文件存在且非空"
+    pass_criteria: "asap3.cor > 1 KB 且 asap3.std > 100 B"
+    status: pass
+    gating: true
+    evidence: "models/asap/validation/evidence/asap_report_run_A.json#convergence"
+    notes: >-
+      这条是 ASAP 唯一的收敛判据。ADMB 在 Hessian 失败时**仍会写 .rep**
+      （写的是最后一次迭代值），所以「有 .rep」不等于「收敛了」——
+      必须看 .cor/.std。本库据此把不收敛的跑判为不可用。
+
+  - check_id: ssb_and_f_sanity
+    benchmark: software_repro
+    category: diagnostics
+    description: "SSB 全序列为正、F 非负、SSB 峰值出现在序列早期（示例是耗竭史）。"
+    method: "检查 _biomass_series 与 F 序列"
+    pass_criteria: "min(SSB) > 0 且 min(F) >= 0"
+    status: pass
+    gating: true
+    evidence: "models/asap/validation/evidence/asap_report_run_A.json"
+    notes: >-
+      SSB 从 1986 年 5973.9 t 降到 2005 年 1786.37 t（峰值的 29.9%），
+      F 在 1997 年达峰 0.5879 后降到 0.0684。趋势形态与「先高强度捕捞、
+      后回落」的示例设定吻合，说明时序解析没有错位。
+
+  - check_id: retrospective
+    benchmark: software_repro
+    category: statistical_validation
+    description: "截断终端若干年重估，比较同一年 SSB 的一致性（Mohn's rho）。"
+    method: "未做"
+    pass_criteria: "|rho| < 0.2"
+    status: pending
+    gating: false
+    evidence: "models/asap/model.yaml"
+    notes: >-
+      需要改 dat 里的终端年并重建输入，属于「按数据改写」而不是「换参数」。
+      本轮只验证了调度链路，没有动输入文件。这是 L1 到 L2 之间最该补的一项。
+
+  - check_id: truth_recovery
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "已知真值 → 生成数据 → ASAP 反演 → 比对。"
+    method: "未做"
+    pass_criteria: "不适用"
+    status: pending
+    gating: false
+    evidence: "models/asap/model.yaml"
+    notes: >-
+      Simple.dat 是「fake data」，没有配套真值。可行的路线是用本库已有的
+      ss3sim 正演出年龄结构数据再转成 ASAP 的 dat —— 但转换本身要写映射，
+      本轮未做。
+
+# L1 = 官方示例跑通 + 双跑一致 + 收敛判据明确 + 数值形态合理。
+# 为什么不是 L2：无真值；回溯一致性未做；且不能吃用户数据（dat 格式需人工建模）。
+# 为什么 agent_ready=false：repro_only，只能证明「本库跑得通 ASAP」，
+# 不能对用户的渔获序列出任何结论。
+overall_status: l1_software_repro

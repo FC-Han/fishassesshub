@@ -1,0 +1,122 @@
+model_id: gmacs
+plan_version: "0.1.0"
+
+# 参考示例：官方仓库 `testing/wtsGMACS/input_files/TannerCrab24_02`
+# —— 2024 年白令海 Tanner 蟹真实评估输入（224 KB 渔获/体长组成 + 82 KB ctl）。
+# 选它的理由：这是 GMACS_Models 里 `models-for_testing.csv` 点名要测的那套模型，
+# 属于「官方认可的最新可接受评估」，不是随手挑的例子。
+reference_example:
+  name: "2024 白令海 Tanner 蟹评估（TannerCrab24_02）"
+  dataset: "gmacs.dat + TannerCrab_AllFisheriesNMFS-2SexCatchData.dat + TannerCrab_24_02.ctl/.prj"
+  script: "models/gmacs/reference/run_gmacs_example.py"
+  expected:
+    - metric: function_evaluations
+      value: 1467
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "次目标函数评估"
+    - metric: nll_total
+      value: 16260.8
+      tolerance_abs: 1.0
+      tolerance_rel: null
+      unit: "负对数似然合计（-nohess 模式）"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "不适用（ADMB 二进制 + Python 包装器）"
+  package_version: "GMACS v2.10.01（main 分支源码编译）"
+  commit: "GMACS_tpl-cpp_code@main，2026-11-30"
+  locked_at: "2026-11-30T17:25:00+08:00"
+  lockfile: >-
+    ADMB 13.2 + Rtools45 g++ 14.3.0。编译命令：
+    `admb gmacs.tpl tailcompression.cpp nloglike.cpp spr.cpp multinomial.cpp
+    robust_multi.cpp equilibrium.cpp dirichlet.cpp`，
+    其中 gmacs.tpl = gmacsbase.TPL + personal.TPL，编译目录须含 include/ 子目录。
+
+checks:
+  - check_id: builds_from_source
+    benchmark: software_repro
+    category: reproducibility
+    description: "从 TPL + 7 个 .cpp 编出可执行的 gmacs.exe。"
+    method: "拼 TPL → 拷 src/*.cpp 与 include/ → admb 编译"
+    pass_criteria: "产出 gmacs.exe（6.7 MB）且退出码 0"
+    status: pass
+    gating: true
+    evidence: "models/gmacs/model.yaml"
+    notes: >-
+      第一次编译失败在 `include\\libgmacs.h` 找不到 —— 只拷 .cpp 不够，
+      include/ 子目录必须一起拷（源码里用反斜杠相对路径引用）。
+
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: "官方 Tanner 蟹 2024 评估跑完，达到 ctl 设定的最大 phase。"
+    method: "python models/gmacs/reference/run_gmacs_example.py <outdir>"
+    pass_criteria: "退出码 0；gmacs.rep 非空；函数评估次数 == 1467"
+    status: pass
+    gating: true
+    evidence: "models/gmacs/validation/evidence/gmacs_report.json"
+    notes: >-
+      实测 145.07 秒，1467 次函数评估，数据年 1982–2022。
+
+  - check_id: likelihood_decomposition
+    benchmark: software_repro
+    category: diagnostics
+    description: "似然各分量齐全且合计与 Total 一致。"
+    method: "把 gmacs.rep 的 Catches_like / Index_like / Size_comp_like 等分段求和"
+    pass_criteria: "各分量非空；合计 16,260.8"
+    status: pass
+    gating: true
+    evidence: "models/gmacs/validation/evidence/gmacs_report.json#neg_log_likelihood"
+    notes: >-
+      分项：Catches_like -6,893.72、Index_like 310.85、Size_comp_like 22,759.41、
+      Recruit_pen 73.12、MeanF_pen 11.14。渔获项为负是 GMACS 对渔获取对数似然的
+      正常形态（-log 的 log），不是符号错误。
+
+  - check_id: ssb_output_absent
+    benchmark: software_repro
+    category: output_completeness
+    description: "普通模式不产出 SSB 时序，这一点必须显式记录而不是当成跑失败。"
+    method: "打开 gmacs.dat 的 SSB/Recruits/Fbar 输出开关后重跑，检查 mcoutSSB.rep"
+    pass_criteria: "mcoutSSB.rep 为 0 字节（证实输出挂在 mceval_phase 上）"
+    status: pass
+    gating: true
+    evidence: "models/gmacs/validation/evidence/gmacs_report.json#not_available"
+    notes: >-
+      源码依据：gmacsbase.TPL:4966 `if ( mceval_phase() ) write_eval();`。
+      这条「通过」的含义是「限制被证实且已登记」，不是「拿到了 SSB」。
+      本库据此**不报 depletion** —— 没有 SSB 就没有状态判断，编一个出来是最坏的错。
+
+  - check_id: hessian
+    benchmark: software_repro
+    category: diagnostics
+    description: "Hessian 与标准误。"
+    method: "去掉 -nohess 后重跑"
+    pass_criteria: "30 分钟内完成 Hessian 反演"
+    status: fail
+    gating: false
+    evidence: "models/gmacs/validation/evidence/gmacs_report.json#convergence"
+    notes: >-
+      去掉 -nohess 后跑到 30 分钟仍未结束，被超时终止。官方 zz_run_win.bat
+      本身就用 -nohess，说明「不做 Hessian」是这套评估的常规做法。
+      如实记为 fail（没能产出标准误），不写成「环境不支持」。
+
+  - check_id: retrospective
+    benchmark: software_repro
+    category: statistical_validation
+    description: "截断终端年重估（Mohn's rho）。"
+    method: "未做"
+    pass_criteria: "|rho| < 0.2"
+    status: pending
+    gating: false
+    evidence: "models/gmacs/model.yaml"
+    notes: >-
+      回溯一致性需要两样东西：一是 SSB 时序（当前普通模式拿不到，见 ssb_output_absent），
+      二是多组截断终端的重估结果。两者都不具备，所以这一项不是「做得差」而是「发不了车」。
+      可行的补救顺序：先解决 SSB 输出（跑 MCMC 或用 gmr 从 rep 重建），再做截断。
+
+# L1 = 从源码编译成功 + 官方最新评估跑通 + 似然结构完整 + 限制如实登记。
+# 为什么不是 L2：没有 SSB 时序（MCMC 未跑）、没有标准误（Hessian 超时）、
+#                 没做回溯与真值回收。
+# 为什么 agent_ready=false：只能证明「跑得通」，回答不了「这个蟹资源怎么样」。
+overall_status: l1_software_repro

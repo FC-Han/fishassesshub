@@ -1,0 +1,178 @@
+model_id: cmsy
+plan_version: "0.1.0"
+
+# 参考示例：官方 CMSY_2019_9f.R 自带示例 anb-78ab（1997-2015，19 年渔获，
+# Lophius budegassa，Celtic Seas）。官方脚本同时给出 CMSY 与 BSM 两套结果，
+# 本适配器只复现 CMSY 那一半（BSM 需要 JAGS，且是另一个方法，见 notes）。
+#
+# 为什么期望值能写到 1e-6：CMSY 的搜索是**固定种子**的 Monte Carlo（seed=20260101）。
+# 同一种子 + 串行（%dopar% 改 %do%）→ 同一条可行解集合 → 同一组分位数。
+# 这与 CMSY++ 的 BSM 完全不同：那边是 MCMC，同机重跑就差 4.86%。
+# 判据的区别不是「哪个更准」，是「算法有没有把随机源钉死」。
+#
+# 单位提醒：官方脚本把吨折成千吨（第 352 行 /1000），本适配器不折。
+# 所以 K/MSY/Bmsy 与官方数值差 1000 倍是**设计选择**，比值量不受影响。
+# 下面的期望值全部用本适配器的单位（= 输入渔获的单位），不用官方千吨值。
+reference_example:
+  name: "官方 CMSY_2019_9f.R 示例 anb-78ab（1997-2015，19 年，seed=20260101）"
+  dataset: "CMSY_2019_9f.R 内置 stocks 表的 anb-78ab 行（官方随脚本分发，不复制进仓库）"
+  script: "models/cmsy/reference/cmsy_run.R"
+  expected:
+    - metric: n_viable_trajectories
+      value: 10123
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "条（3000 个采样点里能穿过整条渔获序列的轨迹）"
+    - metric: n_viable_rk_pairs
+      value: 2140
+      tolerance_abs: 0
+      tolerance_rel: null
+      unit: "个（去重后的 (r,k) 组合）"
+    - metric: K_median
+      value: 68106.18681299
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "渔获单位（官方千吨值 68.1061868 × 1000）"
+    - metric: MSY_median
+      value: 8455.41084671
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "渔获单位/年（官方 8.4554108 千吨）"
+    - metric: B_Bmsy
+      value: 0.90147643
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "比值（末年）"
+    - metric: F_Fmsy
+      value: 1.35904105
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "比值（末年）"
+
+environment:
+  os: "Windows 11 (10.0.22621) x64"
+  r_version: "4.6.1"
+  package_version: null
+  commit: "897ba714a47d0a2ed7f1126c87047e0affe63422"
+  locked_at: "2026-11-28T09:58:54+08:00"
+  lockfile: "models/cmsy/reference/cmsy_run.R"
+
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: >-
+      官方示例 anb-78ab（19 年渔获）能被本适配器读完并给出可行解集合。
+      这是最低门槛，不通过则后续检查没有对象。
+    method: >-
+      models/cmsy/reference/cmsy_run.R，seed=20260101，n_points=3000。
+      以 key_quantities.json 生成且 n_viable_trajectories > 0 为判定。
+    pass_criteria: "n_viable_trajectories >= 5 且 n_viable_rk_pairs >= 1（低于 5 条时 R 端直接 stop）"
+    status: pass
+    gating: true
+    evidence: "out/cmsy_smoke/run/key_quantities.json"
+
+  - check_id: matches_official_output
+    benchmark: software_repro
+    category: output_completeness
+    description: >-
+      本适配器在官方示例上的输出必须与官方脚本自己的输出一致。这是「实现的是不是
+      同一个方法」的判决性证据——不是「跑出数了」，而是「跑出同一组数」。
+    method: >-
+      与 out/cmsy_bench/official_result.csv（官方脚本跑出的原始行）逐量比对：
+      可行轨迹数、r-k 对数、K、MSY、B_Bmsy、F_Fmsy。绝对量按 1000 倍换算后比。
+    pass_criteria: "可行轨迹数 10123 == 官方；r-k 对 2140 == 官方；K/MSY 换算后相对差 < 1e-6；两个比值量相对差 < 1e-6"
+    status: pass
+    gating: true
+    evidence: "out/cmsy_smoke/run/key_quantities.json vs out/cmsy_bench/official_result.csv"
+    notes: >-
+      实测：K 68106.1868（官方 68.1061868 千吨）、MSY 8455.4108（官方 8.4554108 千吨）、
+      B_Bmsy 0.90147643（官方 0.901476429）、F_Fmsy 1.35904105（官方 1.3590410528）。
+      比值量与官方**逐位相同**，绝对量差 1000 倍是单位换算的取舍（L05）。
+
+  - check_id: deterministic_rerun
+    benchmark: software_repro
+    category: reproducibility
+    description: >-
+      同种子连跑两遍，产物逐字段相同。CMSY 的搜索是 Monte Carlo，若不固定种子，
+      两遍的可行解集合不同，分位数就会漂——那时「与官方一致」只是巧合。
+    method: >-
+      两次运行（out/cmsy_smoke/run 与 run2），展平 key_quantities.json
+      （排除 elapsed_seconds）后逐键比对。
+    pass_criteria: "不同字段数 == 0"
+    status: pass
+    gating: true
+    evidence: "out/cmsy_smoke/run/key_quantities.json vs out/cmsy_smoke/run2/key_quantities.json（184 字段，0 差异）"
+    notes: >-
+      实测 184 个字段 0 差异，只有 elapsed_seconds 不同（9.18 s vs 9.29 s）。
+      为此适配器把官方的 %dopar% 改成了 %do%——并行会让求和顺序不定，
+      即使固定种子也不能保证逐位一致。这个改动写在 cmsy_run.R 的文件头。
+
+  - check_id: interval_semantics
+    benchmark: not_applicable
+    category: statistical_validation
+    description: >-
+      产物必须把「2.5%–97.5%」标注为可行解分位数（prior_quantile），而不是置信区间。
+      这条检查是本模型 l2_exemption 的依据：CMSY 没有似然、没有目标函数，
+      覆盖率的定义在这里不成立——不是「覆盖得不好」，是「这个量不存在」。
+    method: >-
+      检查 key_quantities.json 每个量的 note 字段：分位区间的说明必须写成
+      'percentile of viable ...' 一类表述，且产物的 _meta 里不含任何 'confidence'
+      或 'credible' 字样。同时核对 model.yaml#L03 与产物口径一致。
+    pass_criteria: "产物中无 confidence/credible 标注；各量 note 明确写 percentile 来源"
+    status: pass
+    gating: true
+    evidence: "out/cmsy_smoke/run/key_quantities.json#r.note（'75th percentile of viable r; CMSY uses this rule, not the mode'）"
+    notes: >-
+      这条是「把缺失变成机检项」：只要哪天有人把分位区间写成 CI，或者拿它做覆盖率检验，
+      这条就会失效。注意它证明的不是「区间质量好」，而是「这里没有置信区间这个概念」。
+
+  - check_id: explicit_r_prior_required
+    benchmark: software_repro
+    category: input_validation
+    description: >-
+      缺 r 先验（既无 resilience 也无 r_range）时必须报 E_R_PRIOR_MISSING 并拒绝运行，
+      而不是用默认值顶上。
+    method: >-
+      调用 adapters/cmsy_adapter.py:validate_input，传入只有 catch 的输入。
+    pass_criteria: "返回错误码 E_R_PRIOR_MISSING，且不产生 key_quantities.json"
+    status: pending
+    gating: false
+    evidence: "adapters/cmsy_adapter.py#validate_input（代码存在，但本轮未做端到端实测）"
+    notes: >-
+      **状态是 pending，不是 pass**。代码里确实有这条检查，但本轮没有构造无先验输入
+      实跑一次来确认它真的触发。schema 要求「有据」，代码存在只是「有实现」。
+      补做方式：造一份只有 catch.csv 的输入走 CLI，看是否退出码非 0 且报该码。
+      非 gating 的理由：它拦的是误用，不影响「官方示例复现对不对」。
+
+  - check_id: external_truth_recovery
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: >
+      对 ss3sim 造的外部真值做回收：同一份数据、同一真值，看这个模型能恢复到什么程度。
+      这是本库唯一不依赖「模型自己报的诊断量」的检验——真值来自另一个代码库（SS3）。
+    method: "models/ss3sim/reference/run_sp_recovery.py（数据由 run_truth_scenario.R 生成，n=5；Low/Medium/High 三档全跑）"
+    pass_criteria: >-
+      按 RECOVERY_PROTOCOL.md 事前定下的阈值判：|rel(MSY/B0)| ≤ 0.50、|rel(Bmsy/B0)| ≤ 0.40、
+      |rel(末年 B/B0)| ≤ 0.25；并用 mean|rel|（不用 |mean_rel|）与同号率，n=5。
+    status: fail
+    gating: false
+    evidence: "models/ss3sim/validation/evidence/sp_recovery_n5.md"
+    notes: >-
+      真值 MSY=1.642e8、Bmsy/B0=0.3472、末年耗竭率 0.4475（5 次 0.3835–0.4819）。实测（n=5，mean/mean|rel|/同号）：
+      Low：MSY **+1.2%/3.6%（全表最准的一格）**、K −3.4%/13.1%、MSY/B0 +7.7%/17.2%、
+      Bmsy/B0 +44.0%/44.0%/5-5（sd 0.0%）、末年 B/B0 **−55.2%/55.2%/5-5**。
+      Medium：MSY +8.4%/8.4%/5-5、K −24.6%/25.1%、MSY/B0 +51.4%/51.4%/5-5、
+      Bmsy/B0 +44.0%（sd 0.0%）、末年 B/B0 **−55.8%/55.8%/5-5**。
+      High：5/5 全部被 CMSY 自己的守卫拒绝（"fewer than 5 viable trajectories"）。
+      最该记的一条：**r 与 K 都基本估对，末年耗竭率仍稳定偏低一半**（Low：r 0.136–0.223、K −3.4%，
+      真值 r≈0.228）。所以偏差在轨迹形状（真值是年龄结构模型，F 由 0.22 降到 0.04 后的恢复速度不同），
+      不在参数。MSY/B0 的偏差则可按 rel(MSY/B0)≈rel(MSY)−rel(K) 完全解释（Medium：+8.4%−(−24.6%)≈+51%）。
+      两档的 Bmsy/B0 都是 +44.0%，因为 Bmsy=K/2 是写死的，不是估的。
+      P4 轨迹形状：mean r = 0.8167（Low）/ 0.7979（Medium），但 **min = 0.4565 / 0.4134 → fail**。
+      坏的是 it3（其余四次 0.83–0.94）；it3 同时是真值谷底最浅的一次（耗竭率 0.229）
+      与 Medium 的 MSY/B0 最差一次（+112.4%）。P4 用 min 不用 mean——均值会把坏的那一次藏起来。
+      方法论要点：渔获序列不能带前置零——`which.min(ct)` 会落在零年，中期生物量窗口定错，
+      搜索永不终止（实测 20 分钟无输出）。
+
+overall_status: l1_software_repro

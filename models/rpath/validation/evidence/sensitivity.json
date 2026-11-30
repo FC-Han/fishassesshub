@@ -1,0 +1,66 @@
+{
+  "base_spec": "models/rpath/reference/synth_spec.json",
+  "criterion": "每个变体只改一个输入；变体必须仍 balanced 且 max|residual|<1e-8，否则不计入杠杆幅度",
+  "base_ee": {
+    "Piscivore": 0.4,
+    "Planktivore": 0.3555555556,
+    "Benthivore": 0.2857142857,
+    "Zooplankton": 0.1071,
+    "Benthos": 0.5486666667,
+    "Phytoplankton": 0.912,
+    "Detritus": 0.2194538039
+  },
+  "variants": [
+    {
+      "variant": "benthos_pb_2.0",
+      "change": "Benthos 的 P/B 从 3.0 改为 2.0（−33%）",
+      "balanced": true,
+      "max_abs_residual": 1.13686837721616e-13,
+      "ee_delta": {
+        "Piscivore": 0.0,
+        "Planktivore": 0.0,
+        "Benthivore": 0.0,
+        "Zooplankton": 0.0,
+        "Benthos": 0.2743333333,
+        "Phytoplankton": 0.0,
+        "Detritus": 0.0062540982
+      },
+      "max_abs_ee_delta": 0.2743333333,
+      "most_affected_group": "Benthos"
+    },
+    {
+      "variant": "phyto_b_22.5",
+      "change": "Phytoplankton 的 B 从 15 改为 22.5（+50%）",
+      "balanced": true,
+      "max_abs_residual": 0,
+      "ee_delta": {
+        "Piscivore": 0.0,
+        "Planktivore": 0.0,
+        "Benthivore": 0.0,
+        "Zooplankton": 0.0,
+        "Benthos": 0.0,
+        "Phytoplankton": -0.304,
+        "Detritus": -0.1118299005
+      },
+      "max_abs_ee_delta": 0.304,
+      "most_affected_group": "Phytoplankton"
+    },
+    {
+      "variant": "diet_planktivore",
+      "change": "Planktivore 的饵料中 20% 从 Benthos 换为 Zooplankton",
+      "balanced": true,
+      "max_abs_residual": 1.13686837721616e-13,
+      "ee_delta": {
+        "Piscivore": 0.0,
+        "Planktivore": 0.0,
+        "Benthivore": 0.0,
+        "Zooplankton": 0.027,
+        "Benthos": -0.18,
+        "Phytoplankton": 0.0,
+        "Detritus": 0.0
+      },
+      "max_abs_ee_delta": 0.18,
+      "most_affected_group": "Benthos"
+    }
+  ]
+}

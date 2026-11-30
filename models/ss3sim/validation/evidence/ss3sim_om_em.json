@@ -1,0 +1,95 @@
+{
+  "scenario": "s1129092552",
+  "iter": "1",
+  "year_range": [26, 100],
+  "n_year": 75,
+  "em_shorter_than_om": true,
+  "comparison": [
+    {
+      "quantity": "SSB",
+      "column": "SpawnBio",
+      "n": 75,
+      "yr_first": 26,
+      "yr_last": 100,
+      "om_last": 1680750000,
+      "em_last": 1495580000,
+      "rel_err_last": -0.110171,
+      "mean_rel": -0.063339,
+      "mean_abs_rel": 0.063627,
+      "max_abs_rel": 0.120688,
+      "mean_abs_rel_excl_last": 0.062998,
+      "max_abs_rel_excl_last": 0.120688
+    },
+    {
+      "quantity": "Recruitment",
+      "column": "Recruit_0",
+      "n": 75,
+      "yr_first": 26,
+      "yr_last": 100,
+      "om_last": 70024300,
+      "em_last": 102728000,
+      "rel_err_last": 0.467034,
+      "mean_rel": -0.029097,
+      "mean_abs_rel": 0.093237,
+      "max_abs_rel": 0.467034,
+      "mean_abs_rel_excl_last": 0.088186,
+      "max_abs_rel_excl_last": 0.273691
+    },
+    {
+      "quantity": "Total biomass",
+      "column": "Bio_all",
+      "n": 75,
+      "yr_first": 26,
+      "yr_last": 100,
+      "om_last": 1713180000,
+      "em_last": 1521420000,
+      "rel_err_last": -0.111932,
+      "mean_rel": -0.063378,
+      "mean_abs_rel": 0.063593,
+      "max_abs_rel": 0.119603,
+      "mean_abs_rel_excl_last": 0.06294,
+      "max_abs_rel_excl_last": 0.119603
+    }
+  ],
+  "depletion": {
+    "om_last": 0.411527,
+    "em_last": 0.372719,
+    "abs_diff_last": 0.038808,
+    "max_abs_diff": 0.046361,
+    "ssb_virgin_om": 4084180000,
+    "ssb_virgin_em": 4012620000,
+    "ssb_virgin_rel_diff": -0.017521
+  },
+  "em_diagnostics": {
+    "max_gradient": 0.00004,
+    "final_phase": 6,
+    "n_iterations": 852,
+    "log_det_hessian": 469.379,
+    "n_parameters": 140,
+    "n_fixed": 14,
+    "n_at_bound": 0,
+    "n_warnings": 15,
+    "gradient_ok": true
+  },
+  "checks": [
+    {
+      "check_id": "C01_ssb_last_year",
+      "value": -0.110171,
+      "threshold": 0.15,
+      "pass": true
+    },
+    {
+      "check_id": "C02_ssb_mean_abs",
+      "value": 0.063627,
+      "threshold": 0.1,
+      "pass": true
+    },
+    {
+      "check_id": "C04_depletion_last_year",
+      "value": 0.038808,
+      "threshold": 0.05,
+      "pass": true
+    }
+  ],
+  "all_pass": true
+}

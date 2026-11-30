@@ -1,0 +1,101 @@
+model_id: flr
+name: "FLR (Fisheries Library in R)"
+name_zh: "FLR 渔业建模框架"
+role: framework
+family: framework
+engine: "R"
+batch: 2
+source_status: verified
+license_status: review_required
+documentation_status: in_progress
+execution_status: runs_example
+validation_status: l1_software_repro
+agent_ready: false
+
+sources:
+  repo: "https://github.com/flr/FLAssess"
+  docs: "https://flrproject.org"
+  website: "https://flrproject.org"
+  license_evidence: "library/licenses.yaml#flr"
+
+version_pin:
+  package_version: "FLCore 2.6.34 / FLAssess 2.6.3.9001 / FLXSA 2.6.6.9001"
+  commit: "file-sha256:1c182db62b91df8e43782b8ff460105628cea86f49330a4cc86d7f8218dde09a"
+  accessed_on: "2026-11-30"
+
+implements_model: null
+contains_methods:
+  - "FLStock / FLQuant（数据容器）"
+  - "FLXSA 的 XSA（评估方法，单列 xsa 条目）"
+  - "FLAssess 的 VPA / SepVPA（行为不稳定，见 L02）"
+  - "FLSAM / FLa4a / FLife / mse（未在本轮验证）"
+
+data_requirements:
+  required:
+    - "按 FLR 类组织的对象（FLStock / FLIndices / FLQuant）"
+  optional:
+    - "自带 ple4、ple4.indices、ple4.biol、nsher 等示例数据"
+
+applicability_rules:
+  - rule_id: R01
+    severity: block
+    statement: "FLR 已不在 CRAN 上（FLCore 下架），install.packages() 一定失败，必须从 flr/ 组织的 GitHub 仓库装。"
+    machine_check: "available.packages() 查不到 FLCore"
+  - rule_id: R02
+    severity: warn
+    statement: "按包名直觉找会扑空：XSA 在独立包 FLXSA，不在 FLAssess；FLAssess 里只有 VPA/SepVPA。"
+    machine_check: "ls('package:FLAssess') 不含 FLXSA"
+  - rule_id: R03
+    severity: block
+    statement: "R 若以 C locale 启动，中文字符串写进 JSON 会乱码，且 nchar() 返回字节数而非字符数。脚本顶部必须设 LC_CTYPE。"
+    machine_check: "Sys.getlocale('LC_CTYPE')"
+
+failure_modes:
+  - code: "E_FLR_NOT_IN_CRAN"
+    symptom: "install.packages('FLCore') 报 package 'FLCore' is not available"
+    action: "remotes::install_github('flr/FLCore')；FLAssess、FLXSA 同理。三个包要一起装，版本要对齐。"
+  - code: "E_FLR_VPA_SILENT_KILL"
+    symptom: "调用 VPA() 后没有任何输出，进程结束，try() 也返回不了错误对象"
+    action: >-
+      不是抛错而是进程终止，属静默失效。用 system2 起子进程隔离，并从子进程 stdout
+      是否出现预期标记来判断。不要在长流程里直接调 VPA()。
+  - code: "E_FLR_NEG_LENGTH"
+    symptom: "window 截断后重估报 'negative length vectors are not allowed'"
+    action: "短索引（跨度 < tsrange）与截断后的窗口求交会得到负长度。回溯检验前先剔短索引。"
+
+known_limitations:
+  - limitation_id: L01
+    statement: >-
+      本轮只验证了两件事：数据容器可用（FLQuant 运算、FLStock window）、
+      XSA 能出完整结论量。contains_methods 里的 FLSAM、FLa4a、FLife、mse
+      全部未装未测，不能因为 FLR 标成 runs_example 就认为这些都可用。
+    affects: ["applicability_to_real_stocks", "agent_readiness"]
+    evidence: "models/flr/validation/evidence/flr_report.json"
+  - limitation_id: L02
+    statement: >-
+      FLAssess 的 VPA() 行为不可复现：三次同样调用里一次返回 FLVPA、
+      两次在调用处零输出终止进程，退出码分别读到 0 和 1。try() 接不住——
+      这不是抛错，是进程消失。因此 VPA 不纳入可用方法。
+    affects: ["agent_readiness", "validation_ceiling"]
+    evidence: "flr_report.json#vpa"
+  - limitation_id: L03
+    statement: >-
+      许可状态为 review_required：FLR 各包分散在多个仓库，许可证不统一
+      （FLCore 为 GPL>=2），本库尚未逐包核完，因此 agent_ready 保持 false。
+    affects: ["agent_readiness"]
+    evidence: "library/licenses.yaml#flr"
+  - limitation_id: L04
+    statement: >-
+      没有适配器。FLR 暴露的是 R S4 对象（FLStock/FLQuant/FLIndices），
+      不是稳定的函数契约；把它接进智能体需要一层对象序列化与校验，
+      本轮不做。这也是本库对 framework 类一律 agent_ready=false 的理由。
+    affects: ["agent_readiness"]
+    evidence: "adapter 字段为空"
+
+notes: >-
+  欧盟 ICES 圈子的评估与 MSE 基础设施。含 FLa4a 这一独立评估模型，故按
+  framework + contains_methods 登记，不拆条以免破坏 ID 稳定性。
+  2026-11-30 首次跑通：FLCore 2.6.34 / FLAssess 2.6.3.9001 / FLXSA 2.6.6.9001
+  三个包从 GitHub 装齐（CRAN 上没有，上一轮判「FLCore 无 R 4.6.1 版本」是因为只查了 CRAN），
+  ple4 上 XSA 2.3 秒出完整结论量。实测两个坑：① XSA 在 FLXSA 包而非 FLAssess；
+  ② FLAssess 的 VPA() 会静默终止进程，try() 接不住。

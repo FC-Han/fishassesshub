@@ -1,0 +1,7 @@
+{
+  "scenario": "s1129105705",
+  "n_iter": 1,
+  "elapsed_sec": 154.2,
+  "f_ramp": "0.02->0.22 (yr26-68), 0.22->0.04 (yr69-100)",
+  "index": "annual yr26-100, lognormal sd 0.15"
+}

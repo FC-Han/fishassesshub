@@ -1,0 +1,49 @@
+{
+  "source": "C:/Users/Public/Documents/ASPIC7Work/Sample files/Samples-1/RGR-SSE.a7inp",
+  "description": "ASPIC Suite 7 自带示例（墨西哥湾红石斑，69 年，3 条序列）",
+  "aspic_version": "7.05",
+  "error_text": [
+    "Estimate of q is at bound. See details below."
+  ],
+  "management": {
+    "MSY": 43650000.0,
+    "Bmsy": 299700000.0,
+    "K": 599400000.0,
+    "B_over_Bmsy": 1.895,
+    "F_over_Fmsy": 0.1056
+  },
+  "params": {
+    "B1_over_K": 0.85,
+    "MSY_param": 43650000.0,
+    "Fmsy_param": 0.1456,
+    "phi": null
+  },
+  "n_years": 69,
+  "n_series": 3,
+  "objective": 5.00921943,
+  "rmse": 0.1066,
+  "contrast_index": 0.1106,
+  "nearness_index": 0.7,
+  "first_year": {
+    "year": 1937,
+    "F": 0.019,
+    "biomass_start": 509500000.0,
+    "biomass_mean": 515300000.0,
+    "catch_observed": 9826000.0,
+    "catch_model": 9826000.0,
+    "production": 21050000.0,
+    "F_over_Fmsy": 0.1309,
+    "B_over_Bmsy": 1.7
+  },
+  "last_year": {
+    "year": 2005,
+    "F": 0.015,
+    "biomass_start": 567800000.0,
+    "biomass_mean": 567800000.0,
+    "catch_observed": 8735000.0,
+    "catch_model": 8735000.0,
+    "production": 8712000.0,
+    "F_over_Fmsy": 0.1056,
+    "B_over_Bmsy": 1.895
+  }
+}

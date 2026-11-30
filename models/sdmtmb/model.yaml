@@ -1,0 +1,106 @@
+model_id: sdmtmb
+name: "sdmTMB"
+name_zh: "sdmTMB（地统计 GLMM，SPDE 空间随机场）"
+role: index_model
+family: framework
+engine: "R + TMB（SPDE / GMRF 三角网格）"
+batch: 3
+source_status: verified
+license_status: clear
+documentation_status: complete
+# 2026-11-29 本机实跑：pcod（Pacific cod 拖网调查，2143 行，2003-2017），
+# Tweedie + 空间随机场，logLik -6400.17、AIC 12812.34、sanity() 9 项全过。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 没有适配器：它的「输入」就是一张带坐标与协变量的长表，形式上是 CSV 友好的，
+# 但真正的建模决定（mesh cutoff / 分布族 / 空间项开不开 / 时变结构）全在调用式里，
+# 不是数据能推出来的。写适配器等于替调用方定这些。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/pbs-assess/sdmTMB"
+  docs: "https://pbs-assess.github.io/sdmTMB"
+  website: null
+  license_evidence: "library/licenses.yaml#sdmtmb"
+
+version_pin:
+  package_version: "1.2.0"
+  # CRAN 源码包哈希（本机下载后计算）；没有 git commit 可引
+  commit: "tarball-sha256:249933b0d1e003f9a3dad98e6f67f198a96f896668725bd405a20f2a6624fcc1"
+  accessed_on: "2026-11-29"
+
+implements_model: "地统计广义线性混合模型（SPDE 空间随机场 + TMB 自动微分），用于物种分布建模与 CPUE 标准化"
+contains_methods:
+  - "SPDE 三角网格空间随机场（可叠加 AR1 / 随机游走的时间维度）"
+  - "Tweedie、Delta-gamma、二项、泊松、负二项等分布"
+  - "空间块交叉验证 sdmTMB_cv()（本入口未接）"
+  - "sanity()：包自带的 9 项拟合健康检查（收敛、Hessian、特征值、梯度、SE、σ、range）"
+
+notes: >
+  与 VAST 功能重叠（都是 SPDE 空间模型 + TMB），两者择一即可：VAST 偏「多变量、
+  多季节、鱼种联合建模」，sdmTMB 偏「单响应变量、接口轻、上手快」。
+  2026-11-29 实测：pcod 2143 行跑通，确定性可复现（同 mesh 两次 logLik 逐位相同），
+  sanity() 9 项全过。**最关键的量是 mesh 敏感性**：cutoff 8（285 节点）与 15（111 节点）
+  给出的两个固定效应相差 9.06%（-1.995/-1.519 对 -2.079/-1.381）。
+  SDM 里「深度效应有多强」这类结论会因此改变。
+
+data_requirements:
+  required:
+    - "长表：每行一个观测（年份、坐标、响应变量、协变量）"
+    - "坐标列（投影坐标系，度分秒不行）"
+  optional:
+    - "预测网格（用于出空间预测图）"
+    - "观测误差 / 抽样努力量（作 offset）"
+    - "时间维度（做时空随机场）"
+
+execution:
+  adapter: "models/sdmtmb/reference/run_sdmtmb_example.R"
+  entrypoint: "Rscript models/sdmtmb/reference/run_sdmtmb_example.R"
+  status: "tested"
+  evidence:
+    script: "models/sdmtmb/reference/run_sdmtmb_example.R"
+    artifact: "models/sdmtmb/validation/evidence/sdmtmb_report.json"
+    checked_on: "2026-11-29"
+
+failure_modes:
+  - code: E_SDMTMB_CONVERGENCE_SLOT
+    symptom: "report$convergence 变成 {}（空对象），看起来像「没有收敛信息」"
+    action: >-
+      fit$convergence 是 NULL。收敛码在 fit$model$convergence（TMB 的 obj），
+      消息在 fit$model$message。同类结构问题：fit$objective 是**函数**不是标量，
+      标量用 logLik(fit)。
+
+known_limitations:
+  - limitation_id: L01
+    statement: >
+      mesh 粒度是本模型的实质杠杆，不是实现细节。实测 cutoff 8 → 285 节点、
+      cutoff 15 → 111 节点，两个深度项从 -1.995 / -1.519 变到 -2.079 / -1.381，
+      最大相对变化 9.06%。所以任何 sdmTMB 结论都必须同时报 mesh 设定，
+      否则「深度效应显著为负」这句话的强度不可比。
+    affects: ["covariate_effects", "index_standardization", "human_interpretation"]
+    evidence: "models/sdmtmb/validation/evidence/sdmtmb_report.json#mesh_sensitivity_max_rel"
+
+  - limitation_id: L02
+    statement: >
+      本入口只验了「单响应变量 + 空间项（无时间）+ Tweedie」这一种配置。
+      时空随机场（AR1 / RW）、Delta 两部分模型、多变量联合、sdmTMB_cv 的块交叉验证
+      全部未验 —— 而这些恰恰是 SDM 生产使用里最常见的设定。
+    affects: ["coverage_of_testing", "spatiotemporal_claims"]
+    evidence: "run_sdmtmb_example.R 只调用了一次 sdmTMB(spatial='on')"
+
+  - limitation_id: L03
+    statement: >
+      没有外部真值，也没有独立数据交叉验证。L1 的证据是「官方示例跑通 + 包自带
+      sanity() 全过 + 确定性可复现」，这三条都不回答「估计得准不准」。
+      sdmTMB 的真正验证要靠 sdmTMB_cv()（空间块 CV）或模拟研究，本轮都没做。
+    affects: ["accuracy_claims", "validation_level"]
+    evidence: "models/sdmtmb/validation.yaml#spatial_cv 为 pending"
+
+  - limitation_id: L04
+    statement: >
+      mesh 敏感性只测了两个 cutoff 点，没有做「节点数 → 效应量」的曲线。
+      9.06% 是两点之差，不能据此推断单调性（可能 15 已经收敛，也可能还在漂）。
+    affects: ["mesh_sensitivity", "quantitative_claims"]
+    evidence: "同上，只有 cutoff 8 与 15 两组"
+
+# L2 没做：sdmTMB 有 sdreport（pdHess 可用），覆盖率能算，但需要模拟正演。

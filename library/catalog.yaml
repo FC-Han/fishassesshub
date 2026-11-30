@@ -1,0 +1,451 @@
+# FishAssessHub 文档索引
+#
+# 纪律与 registry/models.yaml 一致：
+#   - link_status: verified 必须带 url 且 verified_on 非空；
+#   - 未核实的条目宁可不填 url，也不填猜的地址；
+#   - redistribution: 只有明确许可的才写 allowed，其余一律 link_only。
+#
+# 关于 link_status：
+#   verified    已实测可达（tools/doclib.py verify，结果见 link-check.json）
+#   unverified  未核实，或核验无法判定（如站点拦截自动请求）
+#   broken      服务器明确返回 404/410 —— 地址错了或页面已删
+#   注意：verify 只写 link-check.json，不会自动改写本文件，
+#   因为 yaml.safe_dump 会把上面这些说明一并抹掉。
+#
+# 字段说明：
+#   doc_type        handbook | guidelines | manual | paper | vignette | repo | tutorial | website
+#   access          open | paywalled | registration
+#   redistribution  link_only（只存链接）| allowed（许可明确允许再分发）| unknown
+#   use_when        选型/使用时什么时候该翻这份文档
+catalog_version: "0.1.0"
+checked_on: "2026-11-18"
+
+documents:
+  # ---------------- SPiCT ----------------
+  - doc_id: spict_handbook
+    model_id: spict
+    doc_type: handbook
+    title: "SPiCT handbook: Stochastic Production model in Continuous Time"
+    authors: "Pedersen & Berg (DTU Aqua)"
+    year: 2017
+    url: "https://github.com/DTUAqua/spict/raw/master/spict/inst/doc/spict_handbook.pdf"
+    access: open
+    redistribution: unknown
+    link_status: verified
+    verified_on: "2026-11-18"
+    topics: [theory, data_requirements, parameters, tutorial, diagnostics]
+    use_when: "第一次上手 SPiCT：数学形式、数据要求、参数含义、示例流程都在这里"
+    note: "本地安装的包内也带同名 PDF（.rlib/spict/doc/），可离线对照，版本随包更新。"
+
+  - doc_id: spict_guidelines
+    model_id: spict
+    doc_type: guidelines
+    title: "SPiCT guidelines（含 7 条验收清单）"
+    authors: "DTU Aqua / ICES WKMSYSPiCT"
+    year: 2021
+    url: "https://github.com/DTUAqua/spict/raw/master/spict/inst/doc/spict_guidelines.pdf"
+    access: open
+    redistribution: unknown
+    link_status: verified
+    verified_on: "2026-11-18"
+    topics: [acceptance_checklist, diagnostics, retrospective, priors, tuning]
+    use_when: "判断一次评估能不能用。本项目 diagnostics.json 就是逐条实现这份清单"
+    note: "7 条清单已实现机检；第 4 条的第二子项（轨迹落在基线 CI 内）因 CI 不可用未评估。urllib 握手超时、curl 复核 200。"
+
+  - doc_id: spict_runiverse
+    model_id: spict
+    doc_type: website
+    title: "spict on R-universe（包文档与函数参考）"
+    authors: "r-universe / DTU Aqua"
+    year: 2026
+    url: "https://sprfmo.r-universe.dev/spict"
+    access: open
+    redistribution: link_only
+    link_status: unverified
+    verified_on: null
+    topics: [api_reference, function_signature, installation]
+    use_when: "查函数签名与返回值。get.par / retro / calc.om 的坑都是在这里对出来的"
+    note: "SPiCT 不在 CRAN，install.packages('spict') 会失败。该站对自动请求返回 403（curl 亦然），浏览器可正常访问，故保留未核实。"
+
+  - doc_id: spict_repo
+    model_id: spict
+    doc_type: repo
+    title: "DTUAqua/spict（源代码与 issue）"
+    authors: "DTU Aqua"
+    year: 2026
+    url: "https://github.com/DTUAqua/spict"
+    access: open
+    redistribution: unknown
+    link_status: verified
+    verified_on: "2026-11-18"
+    topics: [source_code, issues, changelog]
+    use_when: "怀疑是包本身的 bug 时看 issue；也是 install_github 的来源"
+    note: "仓库无独立 LICENSE 文件，许可证靠 DESCRIPTION 的 GPL (>= 3) 声明。"
+
+  # ---------------- LBSPR / LBB ----------------
+  - doc_id: lbspr_cran
+    model_id: lbspr
+    doc_type: manual
+    title: "LBSPR: Length-Based Spawning Potential Ratio（CRAN 包页）"
+    authors: "Hordyk, Prince, Carruthers"
+    year: 2024
+    url: "https://cran.r-project.org/package=LBSPR"
+    access: open
+    redistribution: link_only
+    link_status: verified
+    verified_on: "2026-11-18"
+    topics: [data_requirements, parameters, reference_points, vignette]
+    use_when: "只有体长组成时的首选入口；先看 vignette 里的模拟示例再上真实数据"
+    note: "CRAN 包名是全大写 LBSPR，写 install.packages('lbSPR') 会 404（2026-11-18 用 available.packages() 实证：全库只有 LBSPR，无 lbSPR）。核心输入是体长频数 + Linf/K/M + 选择性参数（L50/L95）。"
+
+  - doc_id: lbspr_paper
+    model_id: lbspr
+    doc_type: paper
+    title: "A simple length-structured model based on life history ratios（LBSPR）"
+    authors: "Hordyk et al."
+    year: 2015
+    url: null
+    access: paywalled
+    redistribution: link_only
+    link_status: unverified
+    verified_on: null
+    topics: [theory, assumptions]
+    use_when: "要引用方法或解释 SPR 的定义时看原文；URL 待补（未核实，不填猜测地址）"
+    note: "ICES Journal of Marine Science 2015。DOI 待核实。"
+
+  # ---------------- CMSY / CMSY++ ----------------
+  - doc_id: cmsy_repo
+    model_id: cmsypp
+    doc_type: repo
+    title: "SISTA16/cmsyPlusPlus（官方代码、用户指南、测试数据）"
+    authors: "Rainer Froese 等"
+    year: 2021
+    url: "https://github.com/SISTA16/cmsyPlusPlus"
+    access: open
+    redistribution: unknown
+    link_status: verified
+    verified_on: "2026-11-18"
+    topics: [data_requirements, prior, tutorial, neural_network]
+    use_when: "只有渔获量时的入口。注意里面除了 R 脚本还有训练好的神经网络权重文件"
+    note: "代码与模型权重是两类资产，再分发权限要分别核；权重通常不在代码许可证覆盖范围内。"
+
+  - doc_id: cmsy_manual
+    model_id: cmsypp
+    doc_type: manual
+    title: "CMSY++ 用户指南（2021）"
+    authors: "Froese, Demirel, Coro, Kleisner, Winker"
+    year: 2021
+    url: null
+    access: open
+    redistribution: unknown
+    link_status: unverified
+    verified_on: null
+    topics: [prior, default_ranges, workflow]
+    use_when: "查 resilience 先验的默认区间与判定规则；这些默认值是 CMSY 结论的主要来源"
+    note: "DOI 10.13140/RG.2.2.28088.26886 待核实。先验区间是结论的命门，必须写进配置并报告。"
+
+  # ---------------- JABBA ----------------
+  - doc_id: jabba_repo
+    model_id: jabba
+    doc_type: repo
+    title: "jabbamodel/JABBA（官方仓库，含 JAGS 模型与示例）"
+    authors: "Henning Winker 等"
+    year: 2026
+    url: "https://github.com/jabbamodel/JABBA"
+    access: open
+    redistribution: unknown
+    link_status: verified
+    verified_on: "2026-11-18"
+    topics: [data_requirements, bayesian, jags, tutorial]
+    use_when: "需要贝叶斯剩余产量模型、或要给 SPiCT 做同数据交叉验证时"
+    note: "检索会命中多个同名 fork（JustBayle/JABBA、efletcherPIFSC/JABBA），只认 jabbamodel 组织。"
+
+  - doc_id: jabba_paper
+    model_id: jabba
+    doc_type: paper
+    title: "JABBA: Just Another Bayesian Biomass Assessment"
+    authors: "Winker et al."
+    year: 2018
+    url: null
+    access: paywalled
+    redistribution: link_only
+    link_status: unverified
+    verified_on: null
+    topics: [theory, priors]
+    use_when: "解释先验设定与超参数含义时看原文"
+    note: "Fisheries Research 2018。DOI 待核实。"
+
+  # ---------------- SS3 / r4ss / ss3diags ----------------
+  - doc_id: ss3_doc
+    model_id: ss3
+    doc_type: manual
+    title: "Stock Synthesis User Manual（官方文档站）"
+    authors: "NOAA NMFS OST"
+    year: 2026
+    url: "https://nmfs-ost.github.io/ss3-doc/"
+    access: open
+    redistribution: link_only
+    link_status: verified
+    verified_on: "2026-11-18"
+    topics: [data_requirements, control_file, selectivity, tutorial]
+    use_when: "配置 SS3 时唯一该信的入口。数据文件、控制文件、starter 文件三件套的字段定义都在这"
+    note: "SS3 的学习成本主要在配置文件而不是数学；先跑通官方示例再改。"
+
+  - doc_id: ss3_repo
+    model_id: ss3
+    doc_type: repo
+    title: "nmfs-ost/ss3-source-code"
+    authors: "NOAA NMFS OST"
+    year: 2026
+    url: "https://github.com/nmfs-ost/ss3-source-code"
+    access: open
+    redistribution: allowed
+    link_status: verified
+    verified_on: "2026-11-18"
+    topics: [source_code, license]
+    use_when: "查版本、编译，或需要确认许可证（仓库标注 CC0-1.0）"
+    note: "CC0 是少数可以放心再分发的条目之一。"
+
+  - doc_id: r4ss_repo
+    model_id: r4ss
+    doc_type: repo
+    title: "r4ss：读写 SS3 输入输出、画图与诊断"
+    authors: "Ian Taylor 等"
+    year: 2026
+    url: "https://github.com/r4ss/r4ss"
+    access: open
+    redistribution: unknown
+    link_status: verified
+    verified_on: "2026-11-18"
+    topics: [output_parsing, diagnostics, retrospective]
+    use_when: "不想自己解析 report.sso 就用它；SS3 适配器的结果提取应当基于它而不是手写 parser"
+    note: "属于工具链，不是评估模型——registry 里 role 应为 interface。"
+
+  - doc_id: ss3diags
+    model_id: ss3diags
+    doc_type: website
+    title: "ss3diags：SS3 诊断（回顾性、hindcast、似然剖面、残差）"
+    authors: "NOAA NMFS OST"
+    year: 2026
+    url: "https://nmfs-ost.github.io/ss3diags/"
+    access: open
+    redistribution: link_only
+    link_status: verified
+    verified_on: "2026-11-18"
+    topics: [diagnostics, retrospective, hindcast, likelihood_profile]
+    use_when: "给 SS3 做诊断时的标准工具；避免自己发明回顾性算法"
+    note: "首选维护入口是 nmfs-ost，jabbamodel/ss3diags 只作历史来源。许可证标注 EUPL。"
+
+  # ---------------- SAM / WHAM / FIMS ----------------
+  - doc_id: sam_entry
+    model_id: sam
+    doc_type: website
+    title: "SAM（State-space Assessment Model，R 包 stockassessment）"
+    authors: "DTU Aqua"
+    year: 2026
+    url: null
+    access: open
+    redistribution: link_only
+    link_status: unverified
+    verified_on: null
+    topics: [data_requirements, state_space, tutorial]
+    use_when: "需要状态空间年龄结构模型、且能接受 r-universe 安装方式时"
+    note: "包名是 stockassessment 不是 sam，且不在 CRAN。官方入口 URL 待核实，故意留空而不是填一个像样的地址。2026-11-21 实测：r-universe 的源码下载会重定向到 r2.ropensci.org 并返回 403，本机因此改用 GitHub 源码编译安装。"
+
+  - doc_id: sam_repo
+    model_id: sam
+    doc_type: repo
+    title: "fishfollower/SAM（stockassessment 源码，含官方示例与回归基准）"
+    authors: "Nielsen 等（DTU Aqua）"
+    year: 2026
+    url: "https://github.com/fishfollower/SAM"
+    access: open
+    redistribution: unknown
+    link_status: verified
+    verified_on: "2026-11-21"
+    topics: [install, example_data, regression_test, api]
+    use_when: "需要实际把 SAM 跑起来时：源码在 stockassessment/ 子目录；示例数据用 data(nscodData)，回归基准在 tests/nscod/fit.expected.Rdata"
+    note: "实测确认三件事：① 仓库根是 R 包工程，真正的包在 stockassessment/ 子目录，需 R CMD INSTALL 该子目录；② Rtools 工具链必装，编译约 11 分钟（TMB）；③ tests/nscod/fit.expected.Rdata 是官方回归基准对象，可用来验证实现一致性——本库把它比对到 objective 差 1.2e-10、三张表相对差 ≤2.5e-11。"
+
+  - doc_id: wham_repo
+    model_id: wham
+    doc_type: repo
+    title: "timjmiller/wham（Woods Hole Assessment Model）"
+    authors: "Tim Miller 等"
+    year: 2026
+    url: "https://github.com/timjmiller/wham"
+    access: open
+    redistribution: unknown
+    link_status: verified
+    verified_on: "2026-11-18"
+    topics: [data_requirements, random_effects, tutorial]
+    use_when: "需要年龄结构 + 随机效应（环境驱动、时间变化选择性）时"
+    note: "带完整教程（vignettes），安装走 GitHub 而非 CRAN。"
+
+  - doc_id: wham_docs
+    model_id: wham
+    doc_type: website
+    title: "WHAM 文档与教程"
+    authors: "Tim Miller 等"
+    year: 2026
+    url: "https://timjmiller.github.io/wham/"
+    access: open
+    redistribution: link_only
+    link_status: verified
+    verified_on: "2026-11-18"
+    topics: [tutorial, api_reference]
+    use_when: "按教程跑通第一个例子；比读源码快"
+    note: ""
+
+  - doc_id: fims_repo
+    model_id: fims
+    doc_type: repo
+    title: "NOAA-FIMS/FIMS（模块化渔业评估框架）"
+    authors: "NOAA FIMS 团队"
+    year: 2026
+    url: "https://github.com/NOAA-FIMS/FIMS"
+    access: open
+    redistribution: unknown
+    link_status: verified
+    verified_on: "2026-11-18"
+    topics: [framework, modules, examples]
+    use_when: "跟踪路线用，不建议作为第一版执行目标：接口仍在演进"
+    note: "有 FIMSFrame、模型初始化与拟合示例，但 API 稳定性未承诺。"
+
+  # ---------------- MSE / 数据贫乏工具 ----------------
+  - doc_id: openmse
+    model_id: openmse
+    doc_type: website
+    title: "openMSE（DLMtool + SAMtool + MSE 工作流）"
+    authors: "Blue Matter Science"
+    year: 2026
+    url: "https://openmse.com/"
+    access: open
+    redistribution: link_only
+    link_status: verified
+    verified_on: "2026-11-18"
+    topics: [mse, management_procedure, data_limited]
+    use_when: "要比较管理策略而不是估计资源状态时；注意 DLMtool 里是管理程序，不是评估模型"
+    note: "一个包里同时装了两类东西，选型时不要混。"
+
+  - doc_id: samtool_repo
+    model_id: openmse
+    doc_type: repo
+    title: "Blue-Matter/SAMtool（openMSE 的评估方法组件）"
+    authors: "Blue Matter Science"
+    year: 2026
+    url: "https://github.com/Blue-Matter/SAMtool"
+    access: open
+    redistribution: unknown
+    link_status: verified
+    verified_on: "2026-11-18"
+    topics: [assessment_methods, mse_operating_model]
+    use_when: "需要可插拔的评估方法集合时"
+    note: "归到 openmse 而不是单列，因为 registry 里 SAMtool 作为 openMSE 的 contains_methods 存在；单列会造成 ID 漂移。SAMtool ≠ SAM（DTU 的 stockassessment 包）。"
+
+  - doc_id: fishpath
+    model_id: fishpath
+    doc_type: website
+    title: "FishPath（管理选项决策支持，非评估计算工具）"
+    authors: "The Nature Conservancy 等"
+    year: 2026
+    url: "https://www.fishpath.org/"
+    access: open
+    redistribution: link_only
+    link_status: verified
+    verified_on: "2026-11-18"
+    topics: [decision_support, harvest_control_rules]
+    use_when: "梳理「有哪些管理选项、需要什么数据」时；它不做资源状态估计"
+    note: "官方用户指南明确说明它不是模拟或评估计算工具，registry 里 role 已改为 decision_support。"
+
+  # ---------------- 体长/生长工具 ----------------
+  - doc_id: tropfishr_cran
+    model_id: tropfishr
+    doc_type: manual
+    title: "TropFishR（ELEFAN 等体长频数方法）"
+    authors: "Mildenberger, Taylor, Wolff"
+    year: 2024
+    url: "https://cran.r-project.org/package=TropFishR"
+    access: open
+    redistribution: link_only
+    link_status: verified
+    verified_on: "2026-11-18"
+    topics: [growth, mortality, length_frequency]
+    use_when: "给 LBSPR/LBB 准备 Linf、K、M、Z 的输入；它本身不给资源状态结论"
+    note: "把 ELEFAN 的输出当成资源评估结论是最常见的误用。"
+
+  - doc_id: mfcl
+    model_id: multifan_cl
+    doc_type: website
+    title: "MULTIFAN-CL 官方入口（原记录地址已失效）"
+    authors: "Secretariat of the Pacific Community"
+    year: 2026
+    url: "https://mfcl.spc.int/"
+    access: open
+    redistribution: link_only
+    link_status: broken
+    verified_on: null
+    topics: [data_requirements, tag_recapture, tutorial]
+    use_when: "金枪鱼等高度洄游种、需要 tagging 数据时"
+    note: "url 字段保留的是「被核验过并判定失效」的地址，供追溯，不是可用入口。2026-11-18 实测 mfcl.spc.int 与 www.spc.int 均 404；仓库 github.com/PacificCommunity/multifan-cl 复核 200，故应改用仓库。2025 年才转 BSD 开源，提交极少，适配成本预计最高。"
+
+  # ---------------- 参考数据 ----------------
+  - doc_id: ramlegacy_cran
+    model_id: ramlegacy
+    doc_type: manual
+    title: "ramlegacy：RAM Legacy Stock Assessment Database"
+    authors: "RAM 项目"
+    year: 2024
+    url: "https://cran.r-project.org/package=ramlegacy"
+    access: open
+    redistribution: link_only
+    link_status: verified
+    verified_on: "2026-11-18"
+    topics: [reference_data, time_series]
+    use_when: "做跨模型比较或外部核对；**不能**当作可复现评估工程使用"
+    note: "它主要整理评估结果，通常不提供完整原始输入与配置，因此不能直接充当 L2 的复现基线。"
+
+  - doc_id: dbsra_fishmethods_manual
+    model_id: dbsra
+    doc_type: manual
+    title: "fishmethods：Fishery Science Methods and Models（dbsra 函数页）"
+    authors: "Gary A. Nelson"
+    year: 2025
+    url: "https://cran.r-project.org/web/packages/fishmethods/fishmethods.pdf"
+    access: open
+    redistribution: link_only
+    link_status: verified
+    verified_on: "2026-11-21"
+    topics: [api_reference, function_signature, data_limited, prior, example_data]
+    use_when: "查 dbsra() 的 11 个参数与默认值、cowcod 示例的完整先验设定；写适配器前必读"
+    note: "默认值有两处会直接崩（refyr=NULL、k$up=NULL），doc 里看不出来——本库实测记录在 models/dbsra/model.yaml R03/R04。"
+
+  - doc_id: dbsra_frdc_toolbox
+    model_id: dbsra
+    doc_type: website
+    title: "FRDC Stock Assessment Toolbox：Depletion-Based Stock Reduction Analysis"
+    authors: "FRDC / CSIRO"
+    year: 2022
+    url: "http://toolbox.frdc.com.au/wp-content/uploads/2022/11/DBSRA3.html"
+    access: open
+    redistribution: link_only
+    link_status: verified
+    verified_on: "2026-11-21"
+    topics: [assessment_methods, assumptions, prior, data_limited]
+    use_when: "确认哪一份实现是「supported version」，以及 DB-SRA 的先验为何是结论的主要来源"
+    note: "它明确点名 fishmethods 是受支持的实现、DLMtool 另有一版；这是本库锁定实现的依据（model.yaml R01）。"
+
+  - doc_id: dbsra_dick_maccall_2011
+    model_id: dbsra
+    doc_type: paper
+    title: "Depletion-Based Stock Reduction Analysis: a catch-based method for determining sustainable yields for data-poor fish stocks"
+    authors: "Dick, E.J.; MacCall, A.D."
+    year: 2011
+    url: "https://doi.org/10.1016/j.fishres.2011.05.006"
+    access: paywalled
+    redistribution: link_only
+    link_status: verified
+    verified_on: "2026-11-21"
+    topics: [theory, assessment_methods, reference_points, prior]
+    use_when: "需要方法原始定义（延迟差分产量函数、Fmsy/M 与 Bmsy/K 的经验先验）时"
+    note: "付费。本库的公式细节全部来自实现源码与帮助页，未据此文逐条核对；引用时以实现为准。"

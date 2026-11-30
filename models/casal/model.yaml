@@ -1,0 +1,140 @@
+model_id: casal
+name: "CASAL2"
+name_zh: "CASAL2（NIWA 年龄/体长结构综合评估模型）"
+role: assessment_model
+family: age_structured_integrated
+engine: "C++ (ADOL-C 自动微分)，官方 Windows 预编译二进制 v26.06"
+batch: 3
+source_status: verified
+license_status: clear
+documentation_status: complete
+# 2026-11-28 本机实跑（casal2.exe v26.06，官方 Examples/Simple）：
+#   Chatham Rise hake HAK4，单性单区 30 年龄组，1975-2012（38 年）。
+#   估出 B0=52706.6、SSB 从 52631.0 降到 26199.1、末 SSB/SSB0=50.90%、
+#   目标函数 1367.2757、47 个参数、运行 3.7 秒。
+#   发布包自带一处笔误，不改跑不起来（见 failure_modes 的 E_CASAL_BOUNDS）。
+execution_status: runs_example
+validation_status: l1_software_repro
+# agent_ready 留 false 的理由与 ss3 同：本脚本跑的是**官方示例原样**，
+# 那些生物学参数是示例值。自动调用等于把 HAK4 的假设当成用户资源的假设。
+# L2 未做，而且**没有设 l2_exemption**（2026-11-29 更正）。
+# schema 对 l2_exemption 的定义是「声明 L2 在方法上不可达」，并明确写着
+# 「写『效果不好』『数据不足』都不算——那是没做到，不是不适用」。
+# CASAL2 有完整似然，L2（模拟-回收 + 区间覆盖检验）方法上可达，
+# 只是本包只跑了 MPD、没跑 MCMC、也没做正演回收。所以停在 l1，不设豁免。
+# 之前写的那段理由自述「不是做不到而是这一版没做」——正好落在 schema 排除的那一类里。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/Casal2/CASAL2"
+  docs: "https://casal2.github.io/"
+  website: "https://www.niwa.co.nz/"
+  license_evidence: "library/licenses.yaml#casal"
+
+version_pin:
+  package_version: "26.06"
+  commit: "file-sha256:0ddb52442eb2d14a184c8f0b2dd2c369167f8bd66f0ec9c66a0b5ee90111df7a"
+  accessed_on: "2026-11-28"
+
+implements_model: "CASAL2 通用年龄/体长结构种群模型（NIWA，C++/ADOL-C 实现）"
+contains_methods:
+  - "MPD 估计（nlminb/ADOL-C 梯度）"
+  - "MCMC 采样（本包未跑）"
+  - "profile likelihood（示例配置里带一个 profile 块，用于 B0 的似然剖面）"
+  - "simulation（本包未跑）"
+  - "分区（category）与渔具划分：一个模型内可同时含多个子种群"
+
+data_requirements:
+  required:
+    - "population.csl2：年龄结构、初始年龄组成、生长、成熟、自然死亡"
+    - "observation.csl2：渔获、丰度指数、年龄/体长组成（含观测误差模型）"
+    - "estimation.csl2：待估参数、边界、profile、MCMC 设定"
+    - "reports.csl2：要输出哪些量（SSB、补充量、F 等）"
+  optional:
+    - "标签重捕（tagging）观测"
+    - "体长组成（LengthBased 配置）"
+    - "分区与季节结构"
+
+applicability_rules:
+  - rule_id: R01
+    severity: block
+    statement: "四份 DSL 必须互相引用一致（分区名、渔具名、年龄组数）。改一处不改另一处时，v26.06 往往不在解析期报错，而是在估计期给出一个「收敛了但 SSB 曲线不对」的结果。"
+    machine_check: "无自动检查——本包不提供 CSV 通道，配置由使用者手写（见 L01）"
+  - rule_id: R02
+    severity: block
+    statement: "参数的 lower_bound 必须小于 upper_bound。发布包自己在 Examples/Simple 里就写反了一处，v26.06 会直接拒绝运行并给出 'lower_bound value is invalid'。"
+    machine_check: "models/casal/reference/run_casal2_demo.py:patch_bounds（只对本示例生效）"
+  - rule_id: R03
+    severity: warn
+    statement: "补充量乘子（recruitment_multiplier）的上界默认 3。若估计值贴在这个上界上，最近几年的补充量不是估出来的，是被边界截住的。"
+    machine_check: "models/casal/reference/run_casal2_demo.py:parse_bound_warnings"
+
+execution:
+  adapter: "models/casal/reference/run_casal2_demo.py（无 CSV 适配器，理由见 L01）"
+  entrypoint: "casal2.exe -E MPD_run.dat（cwd = 示例目录，四份 .csl2 在 config/ 下）"
+  status: tested
+  evidence:
+    script: "models/casal/reference/run_casal2_demo.py"
+    artifact: "out/casal2/simple_result.json"
+    checked_on: "2026-11-28"
+
+failure_modes:
+  - code: "E_CASAL_BOUNDS"
+    symptom: >-
+      解析期直接退出：'lower_bound value (100000) is invalid. Must be less than
+      upper_bound (10000)'，且没有任何 SSB 输出。
+    action: >-
+      estimation.csl2 里 profile 那一段的上下界写反了。这是**官方发布包的笔误**，
+      不是本机环境问题。按意图交换两行即可（B0 落在 1e4~1e5）。脚本把这次改动写进
+      产物的 patches 字段，避免以后被误读成 CASAL2 的行为。
+  - code: "E_CASAL_CATEGORY_SYNTAX"
+    symptom: >-
+      官方另外两个示例（2stock / LengthBasedModel）在 v26.06 下报 categories 相关错误。
+    action: >-
+      这是 `+` 合并语法的语义变更（旧版把 `a+b` 当作两个独立 category，新版当作合并）。
+      本包未修——改了就不是原示例了。要用这两个示例得当成本机适配工作重新做一遍。
+  - code: "E_CASAL_NO_MPD"
+    symptom: "进程退出码 0，但没有 MPD_run.dat"
+    action: "先看 run.err。CASAL2 把致命错误写到 stderr 而不是 stdout，只看 stdout 会以为跑完了。"
+
+known_limitations:
+  - limitation_id: L01
+    statement: >-
+      本包**只复现官方示例，不接受用户数据**。原因是 CASAL2 的输入不是一张表，而是四份
+      互相引用的 DSL 文件；用 CSV 生成这四份，等于替调用方决定年龄结构、选择性形式、
+      渔具划分与观测误差模型——那是建模，不是适配。所以这里能证明的只有「本机二进制能读
+      配置、能估参数、能出 SSB 与 Hessian」，不能证明「它能处理你的资源」。任何把这个包
+      当成「CASAL2 可用」的证据，都是越界。
+    affects: ["applicability_to_real_stocks", "agent_readiness", "selection_fitness"]
+    evidence: "models/casal/reference/run_casal2_demo.py（模块 docstring 说明取舍）"
+  - limitation_id: L02
+    statement: >-
+      末两年的补充量是**被边界截住的**，不是估出来的。实跑时 2011 与 2012 的
+      recruitment_multiplier 都估到 3 且贴在上界（v26.06 自己输出 'within 1e-4 of the
+      upper bound of 3'）。因此末期 SSB 的可信度低于中段，不能拿「末 SSB/SSB0=50.9%」
+      当精确读数用。
+    affects: ["stock_status_advice", "trend_interpretation", "reference_points"]
+    evidence: "out/casal2/simple_result.json#bound_warnings（2 条，均为 recruitment_multiplier）"
+  - limitation_id: L03
+    statement: >-
+      只有 MPD 点估计，没有区间。本包没跑 MCMC，Hessian 只用于收敛诊断，不能当成后验。
+      实测 47 个参数、目标函数 1367.2757，但没有给出任何一个量的置信区间——
+      「B0=52706.6」这个数不能写成「B0 = 5.27e4 ± ...」。要区间必须另跑 MCMC 或
+      delta 法传播（CASAL2 支持，但本包没做）。
+    affects: ["all_uncertainty_statements", "interval_interpretation", "B_Bmsy"]
+    evidence: "out/casal2/simple_result.json（无任何区间字段）"
+  - limitation_id: L04
+    statement: >-
+      「官方示例能跑」不等于「官方示例都能跑」。Simple 跑通了，但 2stock 与
+      LengthBasedModel 在 v26.06 下因 categories 的 `+` 语法语义变更而报错。
+      这暴露的是一类风险：配置语法随版本漂移，而 DSL 没有版本号字段可供校验。
+      把任何旧配置搬进新版本，第一件事是确认语法还成立。
+    affects: ["validation_ceiling", "applicability_to_real_stocks"]
+    evidence: "registry/models.yaml#casal（notes 记录了三个示例的实际结果）"
+
+notes: >-
+  NIWA 的 CASAL2，年龄/体长结构综合评估的第二个实现（与 SS3 同族、不同代码基）。
+  价值不在功能多，而在**独立实现**：同一个资源用 SS3 与 CASAL2 各估一次，
+  若结论差很多，说明数据或结构假设里有一处站不住——这是单实现做不到的检验。
+  当前状态：官方 Simple 示例跑通（3.7 秒），无 CSV 通道，生物学参数全取示例值。
+  发布包有一处上下界笔误，未修的另外两个示例记录了语法漂移风险（L04）。

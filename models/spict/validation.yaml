@@ -1,0 +1,249 @@
+model_id: spict
+plan_version: "0.3.0"
+
+# 参考示例：数据来自 spict 包内置的 pol$albacore（南大西洋长鳍金枪鱼），
+# 不掺任何自造数据。数值为 2026-11-18 本机实跑结果，见 evidence/key_quantities.json。
+reference_example:
+  name: "spict 官方内置示例 pol$albacore（南大西洋长鳍金枪鱼）"
+  dataset: "spict 1.3.9 内置数据集 pol$albacore（obsC/timeC/obsI/timeI，1967-1989，各 23 个观测）"
+  script: "models/spict/reference/spict_fit.R"
+  expected:
+    - metric: B_Bmsy
+      value: 0.933491520179191
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "ratio"
+    - metric: F_Fmsy
+      value: 1.20084408934134
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "ratio"
+    - metric: B_last
+      value: 56.6971151636426
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "biomass (same scale as catch)"
+    - metric: F_last
+      value: 0.446449880120811
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "1/year"
+    - metric: Bmsy
+      value: 60.7366151036478
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "biomass"
+    - metric: Fmsy
+      value: 0.371780053783409
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "1/year"
+    - metric: MSY
+      value: 22.5806621228647
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "biomass/year"
+    - metric: r
+      value: 0.255601537036662
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "1/year"
+    - metric: K
+      value: 201.475399993211
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "biomass"
+    - metric: q
+      value: 0.351254817928182
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "index units per biomass"
+    - metric: objective_tmb
+      value: 60.7366151036478
+      tolerance_abs: null
+      tolerance_rel: 1.0e-9
+      unit: "TMB objective (not comparable to summary.txt objective)"
+
+environment:
+  os: "Windows x86_64-w64-mingw32 (UCRT)"
+  r_version: "4.6.1 (2026-06-24 ucrt)"
+  package_version: "1.3.9"
+  commit: "0c750002a4f85362ef903108256cf59b72c94250"
+  locked_at: "2026-11-18T09:56:09+08:00"
+  lockfile: "models/spict/validation/environment.lock.json"
+
+# gating 的含义（由 validation.schema.json 强制）：
+#   true  = 该项失败即说明适配器或流程有问题，阻断成熟度评级；
+#   false = 该项只针对本次示例数据，失败必须报告，但不阻断评级。
+#   标 false 必须在 notes 里写明理由，否则 Schema 拒绝。
+checks:
+  - check_id: env_preflight
+    benchmark: software_repro
+    category: error_handling
+    description: "环境缺失或指定的 Rscript 不存在时，必须明确报错，且不产生任何结果文件；不得回落到其它 R。"
+    method: "python -m unittest tests.test_spict_adapter.TestEnvironmentFailure tests.test_spict_adapter.TestREnvironmentContract"
+    pass_criteria: "抛出 EnvironmentNotReady 且 code=E_ENV；run 目录下 json 与 COMPLETED 文件数为 0；显式传入的不存在路径原样出现在 detail.configured_rscript 中。"
+    status: pass
+    gating: true
+    evidence: "tests/artifacts/error_handling.log"
+
+  - check_id: input_interval_alignment
+    benchmark: software_repro
+    category: input_validation
+    description: "渔获时间轴不连续、指数越界、渔获为负时，必须在调用模型前拒绝。"
+    method: "python -m unittest tests.test_spict_adapter.TestInputValidation"
+    pass_criteria: "四类错误输入各自抛出 InputValidationError，错误码与 R01-R04 对应。"
+    status: pass
+    gating: true
+    evidence: "tests/artifacts/input_validation.log"
+
+  - check_id: official_example_fit
+    benchmark: software_repro
+    category: official_example
+    description: "运行官方内置示例 pol$albacore，成功收敛并输出摘要。"
+    method: "python scripts/validate_spict.py"
+    pass_criteria: "退出码 0；summary.txt 含 'Nobs C: 23, Nobs I1: 23' 与 'Convergence: 0'。"
+    status: pass
+    gating: true
+    evidence: "models/spict/validation/evidence/summary.txt"
+
+  - check_id: baseline_capture
+    benchmark: software_repro
+    category: official_example
+    description: "从官方示例运行中捕获基线数值，写入 reference_example.expected，作为后续复现的容差基准。"
+    method: "scripts/validate_spict.py 将 key_quantities.json 落在 evidence 目录"
+    pass_criteria: "reference_example 非 null；每个指标带 tolerance_rel；evidence/key_quantities.json 的数值与 expected 逐位一致。"
+    status: pass
+    gating: true
+    evidence: "models/spict/validation/evidence/key_quantities.json"
+
+  - check_id: output_completeness
+    benchmark: software_repro
+    category: output_completeness
+    description: "从运行产物中提取 B_last、F_last、B/Bmsy、F/Fmsy、MSY、Fmsy、Bmsy、r、K、q，缺失项以 null 显式表示。"
+    method: "SpictAdapter.extract_results(artifact)"
+    pass_criteria: "results.json 中五类关键量全部存在且非 null；provenance 含 trace_id、spict_version、nobs_catch、nobs_index。"
+    status: pass
+    gating: true
+    evidence: "models/spict/validation/evidence/results.json"
+
+  - check_id: diagnostics_machine_readable
+    benchmark: software_repro
+    category: diagnostics
+    description: "按 spict 自带 spict_guidelines.md 的验收清单 7 条逐条机检：收敛、有限标准差、OSA 残差 p 值、回顾性、Bmsy/K、区间数量级、初值敏感性。取不到证据的条目写 null，不得默认通过。"
+    method: "Rscript models/spict/reference/spict_fit.R → diagnostics.json；SpictAdapter.diagnose(artifact) 解析"
+    pass_criteria: "diagnostics.json 的 items 含 7 个键且每个含 pass/value/criterion；osa_series 含 catch 与 index1 且各自带 4 个 p 值；七个 pass 均不为 null。"
+    status: pass
+    gating: true
+    evidence: "models/spict/validation/evidence/diagnostics.json"
+
+  - check_id: retrospective_acceptance
+    benchmark: software_repro
+    category: diagnostics
+    description: "对官方示例做 3 年回顾性分析，检验指南第 4 条；同时用 5 年与 7 年 peel 复核结论稳定性。"
+    method: "spict::retro(fit, nretroyear=3) + spict::mohns_rho(what=c('BBmsy','FFmsy'))"
+    pass_criteria: "两项都要过：(a) 各 peel 的相对偏差方向不一致（无系统性高估/低估）；(b) 每个 peel 的 B 轨迹落在基线 95% 区间内的时点比例 >= 0.85（预注册于 spict_fit.R 的 CI_INSIDE_MIN_SHARE，与正演 PLAN §4 同一门槛）。"
+    status: fail
+    gating: false
+    evidence: "models/spict/validation/evidence/retrospective.csv；models/spict/validation/evidence/diagnostics.json（retrospective.inside_base_ci_per_peel）"
+    notes: "非 gating 的理由：本项只调用官方 retro() 与 mohns_rho()，未改动任何计算，失败反映的是「SPiCT 在 pol$albacore 这份数据上的表现」，不是适配器缺陷；把它当流程缺陷会让任何真实数据集都无法通过评级。实测 Mohn's rho：B/Bmsy=-0.3653、F/Fmsy=+0.7366，3/5/7 peel 方向全部一致（-0.3397/+0.6483、-0.3594/+0.7061）。**2026-11-23 补上了 (b)**：此前记「未评估」，理由是 get.par 的 ll/ul 返回 ±Inf、calc.om 只给终端年——查 spict:::get.par 源码后确认那是 CI 参数用错（CI 是概率水平，CI=TRUE → qnorm(1)=Inf），不是包不给区间。改用 CI=0.95 后 get.par('logB', exp=TRUE) 返回 385 行（Euler 步级）× (ll,est,ul)，逐年区间一直是可得的。(b) 的实测：peel -1 为 1.000、-2 为 0.886（唯一越界点在 1991，即末端信息最少的时点）、-3 为 1.000，判 PASS。**两项合起来的结论比原来更有信息量**：SPiCT 的区间宽到能盖住它自身的回溯偏差，所以问题不是「轨迹跑出区间」，而是「方向一致的系统偏移」——偏差存在但幅度小于参数不确定性。因此正确表述是「存在方向性回顾偏差，需专家判断」，不是「评估无效」。该偏差与 simulation_interval_calibration 中终端比率的系统偏差方向一致，两者互为佐证。"
+
+  - check_id: reproducibility_same_env
+    benchmark: software_repro
+    category: reproducibility
+    description: "锁定环境下同一输入连续运行两次，关键量一致。"
+    method: "python scripts/validate_spict.py --tolerance 1e-6"
+    pass_criteria: "12 个数值量的相对偏差全部 <= 1e-6。"
+    status: pass
+    gating: true
+    evidence: "models/spict/validation/evidence/reproducibility.json"
+
+  - check_id: simulation_driver_equivalence
+    benchmark: simulated_truth
+    category: reproducibility
+    description: "本库的并行模拟驱动只把官方 validate.spict() 的 lapply 换成 parLapply，计算内容必须完全不变。用同一 seed、同一串行随机数流逐位比对。"
+    method: "Rscript scripts/check_validate_equivalence.R <fit.rds> <out> 12345 2 60"
+    pass_criteria: "两边列名对齐后可比值 >= 10 列；逐位比较（tolerance=0，经 RDS 传递避免十进制往返）差异数为 0。若可比列不足或差异非 0 一律判 fail。"
+    status: pass
+    gating: true
+    evidence: "models/spict/validation/evidence/equivalence/equivalence.txt"
+    notes: "比较 34 列共 68 个数值，最大绝对差 0。这一步是后面所有覆盖率数字可信的前提：如果驱动改动了计算，覆盖率就是在测一个不存在的模型。第一次实现时比较列数为 0 却报了 PASS（脚本把 capture.output 的返回值当成结果），已修成硬失败。"
+
+  - check_id: simulation_execution
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "以官方示例的 MLE 为真值做参数自助法：sim.spict 生成已知真值的数据，fit.spict 重估，extract.simstats 计算覆盖率与相对误差。两档样本量各 50 个 replicate。"
+    method: "python scripts/validate_spict_simulation.py --nsim 50 --invec 15,60 --cores 8"
+    pass_criteria: "每档 attempted=50 且 fitted=50；产物含 truth、levels、每个参数的 n/coverage/coverage_wilson95；validation.json 为纯 ASCII。"
+    status: pass
+    gating: true
+    evidence: "models/spict/validation/evidence/simulation/validation.json"
+    notes: "nobs=15 用 35.9 秒、nobs=60 用 992 秒（8 核）。官方默认的第三档 nobs=240 单次超过 14 分钟，明确排除并记录在产物 excluded_levels 里，而不是悄悄少跑一档。"
+
+  - check_id: simulation_interval_calibration
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "检验 SPiCT 报告的 95% 区间是否真的覆盖真值 95% 的时间。判定口径取自区间本身的名义水平，不是项目自定的阈值。"
+    method: "validation.json 中每个参数的 coverage 与其 Wilson 95% 区间；名义水平 0.95 是否落在 Wilson 区间内"
+    pass_criteria: "nobs=15 与 nobs=60 两档，8 个参数（logFmsy/logBmsy/MSY/logBl/logBlBmsy/logFlFmsy/logsdb/logsdi）的 Wilson 区间全部包含 0.95。"
+    status: fail
+    gating: true
+    evidence: "models/spict/validation/evidence/simulation/validation.json"
+    notes: "实测覆盖率普遍低于名义 0.95。nobs=60：logFmsy 0.837[0.710,0.915]、MSY 0.776[0.641,0.870]、logBl 0.840[0.715,0.917]、logBlBmsy 0.800[0.670,0.888]、logFlFmsy 0.816[0.686,0.900]、logsdi 0.880[0.762,0.944] 六项 Wilson 区间不含 0.95；仅 logBmsy 0.918[0.808,0.968] 与 logsdb 0.958[0.860,0.988] 相容。nobs=15 八项全部不相容（0.653–0.857）。已排除测量假象：get.par(exp=TRUE) 的 ll/ul 与 summary() 打印的区间逐位相同（Bmsy 15.403659/60.736615/239.48443），所以测的就是用户看到的那个区间。机制已由 interval_attribution 分解：先验与 stabilise 不是原因（关掉后覆盖率更低），缺口来自少数 replicate 的中心跑偏而非整体宽度不足；详见 models/spict/validation/evidence/attribution/README.md。"
+
+  - check_id: independent_forward_calibration
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "用不调用 spict 任何函数的正演生成器产生已知真值的数据，检验 SPiCT 报告的 95% 区间是否覆盖真值。与 simulation_interval_calibration 的分工：那一项用 sim.spict 生成，无法排除「生成与估计同源」；本项的生成器是纯 Python、月度子步 RK2、过程误差施加在增长率上，不共享任何方程实现。"
+    method: "python models/spict/validation/forward/forward_schaefer.py --out runs/spict_forward --scenario <S> --reps 100 --seed 20261122；Rscript models/spict/validation/forward/coverage_run.R runs/spict_forward/<S> fixed [free]；python scripts/summarize_forward_coverage.py runs/spict_forward"
+    pass_criteria: "PLAN §4 预注册：终端年 B/Bmsy 与 F/Fmsy 覆盖率均 >= 0.85，B/Bmsy 相对偏差中位数绝对值 <= 0.20。q 钉真值（尺度已知）；sdf 设定必须与 F 的历史相符——F 恒定钉 1e-6（真值 sdf=0），F 剧变必须放开，否则模型被禁止描述数据而非检验区间。"
+    status: pass
+    gating: true
+    evidence: "models/spict/validation/evidence/forward/"
+    notes: "四情景各 100 例（FLAT/RAMP/PULSE/F_HI）。结果：FLAT 0.870[0.790,0.922]/0.920，F_HI 0.960[0.902,0.984]/0.960，RAMP 0.980/0.980（sdf 自由），PULSE 0.976/1.000（sdf 自由，97 例中 17 例 pdHess=FALSE 已剔除，分母 83；其中 14 例虽 `pdHess=FALSE` 仍吐出数值区间——伪逆产物，数值存在不等于区间有效，第一版按 NA 筛分母得到错误的 0.969）。三条限定必须随数字一起报：(1) RAMP/PULSE 的覆盖率靠 F 区间被放宽达成，依据是报告量宽度而非条件数：F/Fmsy 宽度中位 0.873 / 1.709 对 F_HI 的 0.204（4.3 / 8.4 倍），不能与 FLAT 的 0.870 并列解读；PULSE 的 F 覆盖 1.000 是区间宽到装得下一切，与「准」方向相反。**条件数不能当宽度证据**：FLAT 放开 sdf 的敏感性臂 cond 中位 24.6→3950（最大 2.0e5）而 B/F 宽度几乎不变（0.366→0.362、0.410→0.405），且 28/100 例 Hessian 非正定——条件数高反映的是非报告方向上的退化。该敏感性臂同时说明 FLAT 的 0.870 不是钉住 sdf 钉出来的：覆盖率 0.875/0.903、宽度无变化，缺的是信息量不是自由度；(2) RAMP 在 sdf 钉 1e-6 时覆盖率 0.000、B/Bmsy 偏差 +82.3%，那是设定错误（F 涨 8 倍而模型被禁止移动）而非模型成绩，同一批数据放开 sdf 后偏差回到 −1.3%；(3) FLAT 的 0.870 只是勉强过线，100 例下 Wilson 下界 0.790 与 0.85 分不开。**本项通过不推翻 simulation_interval_calibration 的 fail**：那一项用 nobs=15/60、q 自由，与本项不是同一个实验。本项只把「区间不足」的成因收窄到「短序列」与「F 剧烈变化」两种情形，因此 overall_status 仍为 l1_software_repro。另：漏掉真值的方向与 interval_attribution 反号（该处 nobs=15/60 是 B/Bmsy 低估、F/Fmsy 高估；本项 FLAT 是 B/Bmsy 高估 13/13、F/Fmsy 低估 8/8），说明偏差符号随设定（q 是否钉住、生成器）变号，不存在可校正的固定偏置；证据 scripts/analyze_forward_bias.py。"
+
+  - check_id: interval_attribution
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "回答 simulation_interval_calibration 留下的「机制未分解」：四臂配对对照（默认 / 关 stabilise / 关显式先验 / 两者都关）+ 偏差·宽度分解，区分「先验与生成过程不一致」「区间偏窄」「中心偏差」三种解释。判据在跑前写定于 PLAN.md。"
+    method: "Rscript models/spict/validation/attribution/attribution_driver.R --arms=A,B,C,D --invec=15,60 --nsim=50 -> attribution_raw.csv；python scripts/analyze_spict_attribution.py -> decomposition.json"
+    pass_criteria: "三项硬自检全部为 0：A 臂与已发表基线明细逐行一致（784 行 0 差异）；driver 自算覆盖判定与官方 extract.simstats 一致（2854 行 0 不一致）；分解的 k=1 覆盖率与逐条 ci 一致（0 处不一致）。四臂结果、配对检验与分解表落盘可复核。"
+    status: pass
+    gating: false
+    evidence: "models/spict/validation/evidence/attribution/README.md"
+    notes: "结论：H1（先验混淆）被否——关掉 logn/logalpha/logbeta 后 6–7 个参数覆盖率更低，McNemar 检验在 logBlBmsy/logFlFmsy/logBmsy 上显著变差；关 stabilise 在配对比较里 0 次翻转覆盖判定。纯似然臂（两者都关）只有 6–8% 的拟合收敛，其覆盖率不可用，只证明先验在此处承担的是可识别性。缺口形态是「中心跑偏」而非「整体偏窄」：中位 z 0.11–0.52，z 的 90 分位 1.2–4.3，漏掉方向单向（MSY 11/0、B/Bmsy 10/0、B 8/0、F/Fmsy 0/9），与回顾性偏差同向。A 臂与已发表基线明细逐行一致（784 行 0 差异），这是把本结论接到 calibration 证据上的桥梁；自算覆盖判定与官方 extract.simstats 亦逐行一致（2854 行 0 不一致）。非 gating 的理由：本项只解释一项已经 fail 的 gating 检查，它自身成立与否不改变评级——SPiCT 仍是 L1，因为 simulation_interval_calibration 依旧 fail。把它设成 gating 等于让「解释得是否清楚」决定「模型是否可用」，那是两件事。"
+
+# L1 = 软件复现成立：官方示例可跑、数值可复现、输出可提取、诊断逐条机检。
+# 为什么不写 L2：
+#   simulation_interval_calibration 是 gating 项且为 fail——在已知真值的模拟数据上，
+#   名义 95% 区间只覆盖 78–92%，这不是流程缺陷，而是模型区间在小样本下的实际表现。
+#   Schema 规定 L2 要求所有 gating 项 pass 且无 pending/blocked；这里写不上去，也不该写。
+# 归因（interval_attribution）只解释这一项为什么 fail，不改变它的状态，也不改变评级。
+#   解释清楚「为什么不合格」不等于「合格」；把它当成放行理由，就是本项目一直在防的那种自欺。
+# retrospective_acceptance 的 fail 属于数据集性质（gating=false），不阻断评级，
+# 但它是 L2 之后仍必须随结果一起报告的限制，已写入 model.yaml 的 known_limitations。
+  - check_id: external_truth_recovery
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: >
+      对 ss3sim 造的外部真值做回收：同一份数据、同一真值，看这个模型能恢复到什么程度。
+      这是本库唯一不依赖「模型自己报的诊断量」的检验——真值来自另一个代码库（SS3）。
+    method: "models/ss3sim/reference/run_sp_recovery.py（数据由 run_truth_scenario.R 生成，n=5，5 次 1h20m）"
+    pass_criteria: >-
+      按 RECOVERY_PROTOCOL.md 事前定下的阈值判：|rel(MSY/B0)| ≤ 0.50、|rel(Bmsy/B0)| ≤ 0.40、
+      |rel(末年 B/B0)| ≤ 0.25；并用 mean|rel|（不用 |mean_rel|）与同号率，n=5。
+    status: fail
+    gating: false
+    evidence: "models/ss3sim/validation/evidence/sp_recovery_n5.md"
+    notes: >-
+      真值 B0=4.084e9、Bmsy/B0=0.3472、MSY=1.642e8（5 次迭代逐位相同）。
+      实测（n=5，mean/mean|rel|/同号）：K +60.8%/65.2%/4-5、MSY +12.1%/21.1%/3-5、
+      MSY/B0 −13.3%/36.2%/3-5、Bmsy/B0 **−48.9%/48.9%/5-5**、
+      末年 B/B0 −20.5%/42.8%/4-5、末年 B/Bmsy +74.8%/98.6%/4-5。
+      **n=1 时那个 −40.5% 是运气**：5 次范围 −68.8% ～ −37.0%（sd 14.5%），方向稳定、幅度不稳定。
+      最不稳的是末年 B/B/Bmsy（sd 130%、范围 −59.5%～+286.9%）。两次都是 convergence=0、pdHess=TRUE，
+      不是收敛失败——是似然面有近乎等价的解（it1 r=0.0756/K=3.64e9，it2 r=0.0253/K=7.66e9）。
+      按事前阈值：MSY/B0 过（+4.9%），Bmsy/B0 不过（−40.5% 略超 40%），末年 B/B0 不过（−28.1%）。
+      Bmsy/B0 偏低的含义是「它把形状估得比真值更 productive」，不是收敛失败。
+
+overall_status: l1_software_repro

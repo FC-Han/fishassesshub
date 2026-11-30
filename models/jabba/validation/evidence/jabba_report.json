@@ -1,0 +1,110 @@
+{
+  "model": "JABBA",
+  "version": "2.3.7",
+  "dataset": "pol.simo<\bJABBA e\f\u0005e\u0006\u0005f(!f\u000b\u001fg\u000b-i3\u0015o<\ff\u00150f\r.e94 1970b",
+  "jags": {
+    "jags_home": "",
+    "rjags": "5.5"
+  },
+  "mcmc": {
+    "ni": 8000,
+    "nt": 2,
+    "nb": 2000
+  },
+  "truth": {
+    "Fmsy": 0.189299,
+    "Bmsy": 235.995189,
+    "MSY": 47.664512
+  },
+  "cases": [
+    {
+      "case": "base",
+      "priors": {
+        "r_prior": [0.2, 0.5],
+        "K_prior": "NULL (estimated)"
+      },
+      "elapsed_sec": 17.9,
+      "estimates": {
+        "K": 1504,
+        "K_lci": 813.7,
+        "K_uci": 2495.4,
+        "r": 0.1423,
+        "r_lci": 0.075,
+        "r_uci": 0.278,
+        "q": 0.3647,
+        "psi": 0.966,
+        "MSY": 53.25,
+        "Bmsy": 752.01,
+        "Fmsy": 0.0712
+      },
+      "convergence": {
+        "Geweke_p": [0.296, 0.315, 0.505, 0.87, 0.42, 0.623, "NaN"],
+        "Heidel_p": [0.317, 0.298, 0.505, 0.988, 0.55, 0.434, "NA"],
+        "all_geweke_pass": true
+      },
+      "status": {
+        "last_year": 115,
+        "BBmsy": 0.73,
+        "FFmsy": 0.79,
+        "BBmsy_true": 0.943,
+        "FFmsy_true": 0.677,
+        "BBmsy_rel_err": -0.226,
+        "FFmsy_rel_err": 0.167
+      },
+      "rel_error": {
+        "MSY": 0.1171,
+        "Bmsy": 2.1866,
+        "Fmsy": -0.6241,
+        "K_vs_implied": 2.1866
+      }
+    },
+    {
+      "case": "tight",
+      "priors": {
+        "r_prior": [0.38, 0.2],
+        "K_prior": "NULL (estimated)"
+      },
+      "elapsed_sec": 18,
+      "estimates": {
+        "K": 803.6,
+        "K_lci": 603.8,
+        "K_uci": 1109.6,
+        "r": 0.2914,
+        "r_lci": 0.2141,
+        "r_uci": 0.3971,
+        "q": 0.6853,
+        "psi": 0.988,
+        "MSY": 58.7,
+        "Bmsy": 401.78,
+        "Fmsy": 0.1457
+      },
+      "convergence": {
+        "Geweke_p": [0.838, 0.886, 0.862, 0.802, 0.159, 0.91, "NaN"],
+        "Heidel_p": [0.686, 0.772, 0.644, 0.901, 0.426, 0.169, "NA"],
+        "all_geweke_pass": true
+      },
+      "status": {
+        "last_year": 115,
+        "BBmsy": 0.793,
+        "FFmsy": 0.652,
+        "BBmsy_true": 0.943,
+        "FFmsy_true": 0.677,
+        "BBmsy_rel_err": -0.1586,
+        "FFmsy_rel_err": -0.0362
+      },
+      "rel_error": {
+        "MSY": 0.2315,
+        "Bmsy": 0.7025,
+        "Fmsy": -0.2304,
+        "K_vs_implied": 0.7025
+      }
+    }
+  ],
+  "prior_leverage": {
+    "MSY_pct": 10.2,
+    "Bmsy_pct": -46.6,
+    "Fmsy_pct": 104.6,
+    "BBmsy_pct": 8.6,
+    "note": "Relative change of tight vs base only measures prior leverage; tight is NOT the better estimate (its prior comes from truth)."
+  }
+}

@@ -1,0 +1,133 @@
+model_id: tropfishr
+name: "TropFishR"
+name_zh: "TropFishR（热带渔业体长频率分析工具箱）"
+role: estimation_module
+family: length_based
+engine: "R（TropFishR 1.6.6）"
+batch: 2
+source_status: verified
+license_status: clear
+documentation_status: complete
+# 2026-11-30 本机实跑：包内两个带**文档化真值**的合成数据集（synLFQ4 / synLFQ5），
+# ELEFAN、ELEFAN_GA、catchCurve、M_empirical 四条通路全部跑通。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 无 adapter；产物是 JSON 但没有统一 key_quantities 契约。更重要的是
+# ELEFAN 的 Linf/K 在识别性上是坏的（只认 phi'），下游不能直接取 Linf 或 K。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/tokami/TropFishR"
+  docs: "https://cran.r-project.org/package=TropFishR"
+  website: "https://cran.r-project.org/web/packages/TropFishR/vignettes/tutorial.html"
+  license_evidence: "library/licenses.yaml#tropfishr"
+
+version_pin:
+  package_version: "1.6.6"
+  commit: "file-sha256:cd02be31f98e282536108d810f07de3ee877f71bb061aa37b254035df10a68dc"
+  accessed_on: "2026-11-30"
+
+implements_model: "FAO Sparre & Venema 体长频率分析体系；ELEFAN（Pauly & David 1981）与 ELEFAN_GA（Taylor & Mildenberger 2017）"
+contains_methods:
+  - "ELEFAN / ELEFAN_GA / ELEFAN_SA：从体长频率估 Linf、K、t_anchor"
+  - "catchCurve()：从下降支估总死亡 Z"
+  - "M_empirical()：经验式估自然死亡 M（Then / Pauly / 等）"
+  - "VPA / yield per recruit / 选择性（Millar）"
+
+notes: >
+  这是「只有体长频率」这一档里方法最全的包，也是 LBSPR / LBB 之外唯一能同时给
+  生长参数、Z、M 与 YPR 的实现。本轮用它做了三件本库此前没有的事：
+  ① 用包里带**文档化真值**的合成数据集做真正的回收检验（此前只有自造数据，且自造数据
+     每年只有一个样本，ELEFAN 没有模态位移可追，结果同时贴两个下界）；
+  ② 把「ELEFAN 的 Linf 与 K 不可分、只有 phi' 可识别」这件事量化下来——
+     同一份数据换三套网格，三种配置全部滑到 Linf=160 上界；
+  ③ 串起 Z → M → F 的完整链条并暴露它最脆弱的一环：Z 只差 −2.5%，
+     但 M 用经验式（Then_growth, 假定 20 ℃）偏 +32.6%，于是 F 偏 −37.6%。
+
+data_requirements:
+  required:
+    - "体长频率矩阵（行=体长组，列=取样时间）+ 体长组中点"
+    - "取样日期（ELEFAN 需要按时间排序以追踪模态位移）"
+  optional:
+    - "生长参数先验（Linf_fix / K_range / C / ts）"
+    - "渔获序列（YPR 与 Z 的独立核对）"
+    - "水温（M_empirical 的 Then/Pauly 式需要）"
+
+execution:
+  adapter: ""
+  entrypoint: "Rscript models/tropfishr/reference/run_tropfishr_example.R <out_dir> [--fast]"
+  status: "tested"
+  evidence:
+    script: "models/tropfishr/reference/run_tropfishr_example.R"
+    artifact: "models/tropfishr/validation/evidence/tropfishr_report.json"
+    checked_on: "2026-11-30"
+
+# 运行前置：R 4.6.1 + TropFishR 1.6.6 + GA + jsonlite。
+# 数据集随包分发（synLFQ1–8 等），不需要下载。
+# 注意：本机 R 以 C locale 启动时中文会写坏 JSON，脚本顶部有 locale 守卫。
+
+failure_modes:
+  - code: E_ELEFAN_SLOW_DEFAULT
+    symptom: "ELEFAN 不传 method 时极慢（>300 s 无输出）"
+    action: "显式 method='optimise'。同一份数据从超时降到 36 秒"
+  - code: E_ELEFAN_TA_RANGE
+    symptom: "unused argument (t_anchor_range = ...)"
+    action: "ELEFAN 的实参表里没有 t_anchor_range；t_anchor 由响应面内部决定，只接受 C/ts 固定值"
+  - code: E_CATCHCURVE_MATRIX
+    symptom: "The catch curve with constant time interval is not applicable to length-frequency data. Please provide a catch vector."
+    action: "catchCurve 不接受按取样排的矩阵；恒定 F 的数据按体长聚合（rowSums）后作为向量传入"
+  - code: E_MEMPIRICAL_K
+    symptom: "argument 3 matches multiple formal arguments"
+    action: "M_empirical 的形参是 K_l（体长轴）与 K_w（体重轴），位置传参会同时匹配两者；必须写 K_l="
+  - code: E_CATCHCURVE_CLASSES
+    symptom: "object 'classes' not found"
+    action: "catchCurve 要完整 ELEFAN 结果对象（含 midLengths/catch/par），只传 $par 不行"
+
+known_limitations:
+  - limitation_id: L01
+    statement: >
+      **ELEFAN 的 Linf 与 K 不可分，只有 phi' = log10(K) + log10(Linf) 可识别。**
+      实测：同一份 synLFQ4，三套网格配置（无季节性 / 固定 C=0.75 / 估 C），
+      全部收敛到 Linf=160（网格上界）、K=0.15，三者的 phi' 都是 1.3802。
+      所以「ELEFAN 估出 Linf=160」不是信息，是边界。下游只应使用 phi'，
+      或改用不贴边界的 ELEFAN_GA。**本书此前把这写成「ELEFAN 贴边界」的观察，
+      本次把它变成了可复现的诊断（脚本会打印 at_boundary 标志）。**
+    affects: ["Linf", "K", "growth_parameters", "all_numeric_outputs"]
+    evidence: "models/tropfishr/validation/evidence/tropfishr_report.json#cases.elefan_lfq4"
+
+  - limitation_id: L02
+    statement: >
+      **ELEFAN_GA 的结果依赖 popSize / maxiter。** 同一 seed 下，
+      popSize=40/maxiter=60 给 phi' 偏 +2.5%，popSize=20/maxiter=30 给 +8.7%。
+      差 3.5 倍。所以「ELEFAN_GA 偏 2.5%」这句话必须带设置，
+      不能当成算法固有的精度。
+    affects: ["Linf", "K", "accuracy_claims", "reproducibility"]
+    evidence: "models/tropfishr/validation/evidence/tropfishr_report.json#cases.ga_lfq4_small"
+
+  - limitation_id: L03
+    statement: >
+      **Z 估得准不代表 F 估得准。** 实测 Z=0.975（真值 1.0，−2.5%），
+      但 M 用 M_empirical(Then_growth) + 假定水温 20 ℃ 得 0.663（真值 0.5，+32.6%），
+      于是 F = Z − M = 0.312（真值 0.5，−37.6%）。Z 那 −2.5% 的精度被 M 的 +32.6% 全部吃掉。
+      合成数据没有给生成水温，20 ℃ 是占位值——这不是「M 估错了」，
+      是「在没有温度信息的情况下用经验式算 M」这件事本身不成立。
+    affects: ["M", "F", "reference_points", "management_advice"]
+    evidence: "models/tropfishr/validation/evidence/tropfishr_report.json#mortality"
+
+  - limitation_id: L04
+    statement: >
+      回收检验用的是 `seasonalised = FALSE`，而 synLFQ4 的真值 C=0.75（有季节性振荡）。
+      也就是说**模型是设定错误的**，却仍把 phi' 估到 +2.5%。
+      这既是好事（稳健）也是陷阱（不能据此说「季节性不重要」）——
+      对照的 synLFQ5 真值 C=0（无季节性），同样 settings 下 phi' 偏 +1.3%。
+      两者差 1.2 个百分点，说明在这份数据上季节性的影响小于 GA 随机性本身。
+    affects: ["Linf", "K", "accuracy_claims"]
+    evidence: "models/tropfishr/validation/evidence/tropfishr_report.json#cases.ga_lfq5"
+
+  - limitation_id: L05
+    statement: >
+      catchCurve 的下降支选取依赖 `auto=TRUE` 的启发式，本次选中 reg_int=9..55
+      （47 个体长组）。换 auto=FALSE 手工指定区间，Z 会变；本轮没做这个敏感性。
+      另外 Z 的区间是频率学标准误，没有做覆盖率校准。
+    affects: ["Z", "interval_semantics"]
+    evidence: "models/tropfishr/reference/run_tropfishr_example.R 的 run_mortality()"

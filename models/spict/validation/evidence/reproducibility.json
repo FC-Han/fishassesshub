@@ -1,0 +1,89 @@
+{
+  "tolerance_rel": 1e-06,
+  "metrics": [
+    {
+      "metric": "objective_tmb",
+      "run1": 60.7366151036478,
+      "run2": 60.7366151036478,
+      "rel_diff": 0.0,
+      "ok": true
+    },
+    {
+      "metric": "state_time",
+      "run1": 1989.9375,
+      "run2": 1989.9375,
+      "rel_diff": 0.0,
+      "ok": true
+    },
+    {
+      "metric": "B_last",
+      "run1": 56.6971151636426,
+      "run2": 56.6971151636426,
+      "rel_diff": 0.0,
+      "ok": true
+    },
+    {
+      "metric": "F_last",
+      "run1": 0.446449880120811,
+      "run2": 0.446449880120811,
+      "rel_diff": 0.0,
+      "ok": true
+    },
+    {
+      "metric": "B_Bmsy",
+      "run1": 0.933491520179191,
+      "run2": 0.933491520179191,
+      "rel_diff": 0.0,
+      "ok": true
+    },
+    {
+      "metric": "F_Fmsy",
+      "run1": 1.20084408934134,
+      "run2": 1.20084408934134,
+      "rel_diff": 0.0,
+      "ok": true
+    },
+    {
+      "metric": "Bmsy",
+      "run1": 60.7366151036478,
+      "run2": 60.7366151036478,
+      "rel_diff": 0.0,
+      "ok": true
+    },
+    {
+      "metric": "Fmsy",
+      "run1": 0.371780053783409,
+      "run2": 0.371780053783409,
+      "rel_diff": 0.0,
+      "ok": true
+    },
+    {
+      "metric": "MSY",
+      "run1": 22.5806621228647,
+      "run2": 22.5806621228647,
+      "rel_diff": 0.0,
+      "ok": true
+    },
+    {
+      "metric": "r",
+      "run1": 0.255601537036662,
+      "run2": 0.255601537036662,
+      "rel_diff": 0.0,
+      "ok": true
+    },
+    {
+      "metric": "K",
+      "run1": 201.475399993211,
+      "run2": 201.475399993211,
+      "rel_diff": 0.0,
+      "ok": true
+    },
+    {
+      "metric": "q",
+      "run1": 0.351254817928182,
+      "run2": 0.351254817928182,
+      "rel_diff": 0.0,
+      "ok": true
+    }
+  ]
+}

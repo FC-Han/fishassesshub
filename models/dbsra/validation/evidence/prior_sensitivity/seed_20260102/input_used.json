@@ -1,0 +1,115 @@
+{
+  "config": "btk_beta_mean_0.1_sd_0.1",
+  "seed": 20260102,
+  "nsims": 2000,
+  "agemat": 11,
+  "refyr": 2009,
+  "priors": {
+    "btk": {
+      "dist": "beta",
+      "low": 0.01,
+      "up": 0.99,
+      "mean": 0.1,
+      "sd": 0.1,
+      "refyr": 2009
+    },
+    "fmsym": {
+      "dist": "lnorm",
+      "low": 0.1,
+      "up": 2,
+      "mean": -0.223,
+      "sd": 0.2
+    },
+    "bmsyk": {
+      "dist": "beta",
+      "low": 0.05,
+      "up": 0.95,
+      "mean": 0.4,
+      "sd": 0.05
+    },
+    "M": {
+      "dist": "lnorm",
+      "low": 0.001,
+      "up": 1,
+      "mean": -2.9,
+      "sd": 0.4
+    },
+    "b1k": {
+      "dist": "unif",
+      "low": 0,
+      "up": 1,
+      "mean": 0,
+      "sd": 0
+    },
+    "k": {
+      "low": 100,
+      "up": 15000,
+      "tol": 0.01,
+      "permax": 1000
+    }
+  },
+  "echo_initial": {
+    "Fmsy/M": {
+      "Distr": "lnorm",
+      "Lower": "0.1",
+      "Upper": "2",
+      "Mean": "-0.223",
+      "SD": "0.2"
+    },
+    "Br/K": {
+      "Distr": "beta",
+      "Lower": "0.01",
+      "Upper": "0.99",
+      "Mean": "0.1",
+      "SD": "0.1"
+    },
+    "Bmsy/K": {
+      "Distr": "beta",
+      "Lower": "0.05",
+      "Upper": "0.95",
+      "Mean": "0.4",
+      "SD": "0.05"
+    },
+    "M": {
+      "Distr": "lnorm",
+      "Lower": "0.001",
+      "Upper": "1",
+      "Mean": "-2.9",
+      "SD": "0.4"
+    },
+    "refyr": {
+      "Distr": null,
+      "Lower": "2009",
+      "Upper": null,
+      "Mean": null,
+      "SD": null
+    },
+    "B1/K": {
+      "Distr": "unif",
+      "Lower": "0",
+      "Upper": "1",
+      "Mean": "0",
+      "SD": "0"
+    }
+  },
+  "data": {
+    "source": "fishmethods::cowcod",
+    "n_years": 109,
+    "year_first": 1900,
+    "year_last": 2008,
+    "catch_sum": 8936.45,
+    "catch_max": 325.54,
+    "catch_min": 0.01,
+    "catch_na": 0,
+    "has_missing_year_gaps": false
+  },
+  "environment": {
+    "r_version": "R version 4.6.1 (2026-06-24 ucrt)",
+    "platform": "x86_64-w64-mingw32",
+    "package": "fishmethods",
+    "package_version": "1.13.1",
+    "package_dir": "G:/assess/.rlib",
+    "tmb_version": "1.9.25",
+    "private_lib": "G:/assess/.rlib"
+  }
+}

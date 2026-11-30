@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "checklist_source": "FishAssessHub (no official acceptance checklist ships with LBSPR)",
+  "package_version": "0.1.6",
+  "use_cpp": true,
+  "items": {
+    "boundary": {
+      "pass": false,
+      "value": 0.999999999991525,
+      "criterion": "SPR < 0.999 and 1e-6 < FM < maxFM*0.999",
+      "reason": "SPR pinned at 1 (parameter out of range, not 'no fishing')"
+    },
+    "std_error": {
+      "pass": true,
+      "value": 7.20472724064974e-09,
+      "criterion": "all SPR standard errors finite",
+      "reason": null
+    },
+    "no_missing_year": {
+      "pass": true,
+      "value": 0,
+      "criterion": "no NA among per-year SPR",
+      "reason": null
+    }
+  },
+  "descriptive": {
+    "max_abs_proportion_deviation": 0.0714536383228732,
+    "l1_deviation_by_year": [0.285115027707301, 0.293919104823418, 0.296847829787863, 0.311502280340319, 0.334806670333098, 0.310627635794899],
+    "note": "Reported, not gated. LBSPR is a rigid equilibrium model, so systematic composition misfit is expected; no published acceptance threshold exists. The official example itself gives max deviation 0.051 and L1 0.08-0.22."
+  },
+  "se_spr": [3.82969373688072e-09, 7.20472724064974e-09, 3.7513789778527e-09, 5.49966648164686e-09, 2.60730314438424e-09, 5.06728901916032e-09],
+  "spr_cv": [3.82969373693162e-09, 7.2047272407108e-09, 3.75137897791562e-09, 5.49966648196294e-09, 2.60730314441032e-09, 5.06728901929044e-09],
+  "failed_items": [
+    "boundary"
+  ],
+  "unknown_items": [],
+  "usable": false,
+  "convergence_available": false,
+  "convergence_note": "LBSPR does not expose an optimizer convergence code (fitLog is a zero vector)",
+  "settings": {
+    "modtype": "GTG (package default)",
+    "use_cpp": true
+  },
+  "note": "usable=TRUE means our four machine checks passed. It does NOT mean the assessment is correct: LBSPR's equilibrium assumption cannot be verified from the data, and no official checklist exists to defer to."
+}

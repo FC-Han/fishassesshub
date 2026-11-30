@@ -1,0 +1,139 @@
+{
+  "mode": "recovery",
+  "package_version": "0.12.1",
+  "r_version": "R version 4.6.1 (2026-06-24 ucrt)",
+  "cases": [
+    {
+      "seed": 1,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 248.035203621868,
+      "max_grad": 1.72084568816899e-13,
+      "ssb_terminal": {
+        "est": 1319.85244959703,
+        "sd_log": 0.126752874948249,
+        "true": 1253.69115752804
+      },
+      "fbar_terminal": {
+        "est": 0.231558820006859,
+        "sd_log": 0.146647968179822,
+        "true": 0.250837351075838
+      },
+      "ssb_ratio": 1.05277319830463,
+      "fbar_ratio": 0.923143299886184
+    },
+    {
+      "seed": 1,
+      "Fbase": 0.4,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 249.622493347192,
+      "max_grad": 4.29878355134861e-13,
+      "ssb_terminal": {
+        "est": 765.275177708988,
+        "sd_log": 0.0968206039839684,
+        "true": 759.997417997258
+      },
+      "fbar_terminal": {
+        "est": 0.471038293336136,
+        "sd_log": 0.134564101718866,
+        "true": 0.501674702151677
+      },
+      "ssb_ratio": 1.00694444426619,
+      "fbar_ratio": 0.938931724712963
+    },
+    {
+      "seed": 1,
+      "Fbase": 0.7,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 256.488438940177,
+      "max_grad": 5.54223333892878e-13,
+      "ssb_terminal": {
+        "est": 443.900823536848,
+        "sd_log": 0.0814225670317494,
+        "true": 451.771670591602
+      },
+      "fbar_terminal": {
+        "est": 0.811714753611263,
+        "sd_log": 0.135383505871669,
+        "true": 0.877930728765434
+      },
+      "ssb_ratio": 0.982577820684401,
+      "fbar_ratio": 0.924577221203676
+    },
+    {
+      "seed": 2,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 226.278865216622,
+      "max_grad": 9.47242284610184e-13,
+      "ssb_terminal": {
+        "est": 1416.48885396181,
+        "sd_log": 0.0984931856755633,
+        "true": 1491.87659773225
+      },
+      "fbar_terminal": {
+        "est": 0.211897056861405,
+        "sd_log": 0.138560798150198,
+        "true": 0.16156739515631
+      },
+      "ssb_ratio": 0.949467842122445,
+      "fbar_ratio": 1.31150877722824
+    },
+    {
+      "seed": 2,
+      "Fbase": 0.4,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 228.0632962142,
+      "max_grad": 4.9560355819267e-13,
+      "ssb_terminal": {
+        "est": 853.866805271347,
+        "sd_log": 0.0738436091684011,
+        "true": 908.986160321533
+      },
+      "fbar_terminal": {
+        "est": 0.41515682248549,
+        "sd_log": 0.137027773123811,
+        "true": 0.323134790312621
+      },
+      "ssb_ratio": 0.939361722481354,
+      "fbar_ratio": 1.28477909198152
+    },
+    {
+      "seed": 2,
+      "Fbase": 0.7,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 233.941061346597,
+      "max_grad": 4.79616346638068e-13,
+      "ssb_terminal": {
+        "est": 525.375682222675,
+        "sd_log": 0.0658618919247288,
+        "true": 561.602967292593
+      },
+      "fbar_terminal": {
+        "est": 0.708207929158426,
+        "sd_log": 0.14420414340183,
+        "true": 0.565485883047087
+      },
+      "ssb_ratio": 0.935493066846558,
+      "fbar_ratio": 1.2523883449438
+    }
+  ]
+}

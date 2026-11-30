@@ -1,0 +1,61 @@
+{
+  "model": "LBB (Length-based Bayesian Biomass estimator)",
+  "script": "LBB_33a.Ro<\bSISTA16/LBB e.\u0018f\u00169h\u0004\u001af\u001c,o<\ff\u001c*f\u00149g.\u0017f3\u0015o<\t",
+  "script_md5": "80d31b36fe9ef74f0007ff422d827134",
+  "stock": "Ille_coi_AD",
+  "dataset": "Example_Dat.csv / Example_ID.csvo<\be.\u0018f\u00169i\u001a\u000fh\u0004\u001af\u001c,e\b\u0006e\u000f\u0011o<\t",
+  "engine": {
+    "r": "R version 4.6.1 (2026-06-24 ucrt)",
+    "r2jags": "0.8.9",
+    "jags": "5.0 (D:/JAGS)"
+  },
+  "elapsed_sec": 11.4,
+  "metrics": {
+    "Linf": {
+      "est": 23.3,
+      "lo": 22.7,
+      "hi": 23.6
+    },
+    "Lc50": {
+      "est": 6.2,
+      "lo": 6.11,
+      "hi": 6.3
+    },
+    "M/K": {
+      "est": 1.54,
+      "lo": 1.3,
+      "hi": 1.82
+    },
+    "F/M": {
+      "est": 2.3,
+      "lo": 1.8,
+      "hi": 3.1
+    },
+    "B/B0": {
+      "est": 0.15,
+      "lo": 0.077,
+      "hi": 0.2
+    },
+    "B/Bmsy": {
+      "est": 0.4,
+      "lo": 0.21,
+      "hi": 0.56
+    },
+    "Y/R'": {
+      "est": 0.015,
+      "lo": 0.0077,
+      "hi": 0.02
+    },
+    "F/K": {
+      "est": 3.5,
+      "lo": 3.1,
+      "hi": 3.9
+    },
+    "Z/K": {
+      "est": 5.1,
+      "lo": 4.8,
+      "hi": 5.3
+    }
+  },
+  "notes": "h\u0004\u001af\u001c,e\u000f* cat e\b0f\u000e'e\b6e\u000f0o<\fh<bf>\u0019i\u0007\f sink d8\u000bf\u001d%f-#e\b\u0019f\n\u0013e\u000f\u0016o<\u001be\f:i\u00174f\u0018/h\u0004\u001af\u001c,h\u0007*h:+f\t\u0013e\r0g\u001a\u0004f\u000b,e\u000f7e\u0006\u0005f\u00150e"
+}

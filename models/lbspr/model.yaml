@@ -1,0 +1,155 @@
+model_id: lbspr
+name: "Length-Based Spawning Potential Ratio (LBSPR)"
+name_zh: "基于体长的产卵潜力比模型"
+role: assessment_model
+family: length_based
+engine: "R"
+batch: 1
+source_status: verified
+license_status: clear
+documentation_status: complete
+# 2026-11-18 本机实跑：R 4.6.1 + LBSPR 0.1.6，官方示例 6 年数据收敛，
+# 逐项验证见 models/lbspr/validation.yaml。
+execution_status: runs_example
+# L2 已执行（2026-11-22）。**旧注释「未到 l2：模拟-重估尚未执行」是 L2 完成前的
+# 残留，已删除**——它当时说对了一半（不能用 LBSPRsim 自己验自己），结论没变：
+# 真值来自自建的年龄结构正演模型（models/lbspr/validation/forward/），
+# 2200 例、覆盖率 0.930-0.975，见 validation.yaml 的 simulated_truth_recovery。
+validation_status: l2_statistical_validated
+# 2026-11-23 置 true 的依据：三条必要条件同时成立且都可复核——
+#   license_status=clear（GPL-3，未重分发示例数据）、
+#   execution_status=runs_example、validation_status=l2_statistical_validated；
+#   且 execution.status=tested（scripts/run_lbsp_official.py 端到端跑通，
+#   产物过 output.schema.json，逐年 SPR 与 lbsp_fit.R 在 1e-6 内一致）。
+# 与 dbsra 的区别值得记住：dbsra 走的是 l1 + l2_exemption（DB-SRA 没有似然，
+# L2 的分母为零）；lbspr 走的是真 L2（有独立正演真值，覆盖率可算）。
+# 两条路都能到 agent_ready，但证据性质不同，不可互相替代。
+agent_ready: true
+
+sources:
+  repo: "https://github.com/AdrianHordyk/LBSPR"
+  docs: "https://cran.r-project.org/package=LBSPR"
+  website: "https://barefootecologist.com.au"
+  license_evidence: "library/licenses.yaml#lbspr"
+  # 本轮核对到的原文：LBSPR DESCRIPTION（本机私有库 .rlib/LBSPR/DESCRIPTION，版本 0.1.6） → `License: GPL-3`。未复制包内示例渔业数据。上游 master 已是 0.1.9，版本差异见 version_pin 注释。依据见 library/licenses.yaml#lbspr。
+
+version_pin:
+  package_version: "0.1.6"
+  # CRAN 源码包 LBSPR_0.1.6.tar.gz 的 sha256（2026-11-18 从 cloud.r-project.org 取得）。
+  # 上游仓库 master 已是 0.1.9，v0.1.6 无对应提交，故用源码包哈希作内容锚点。
+  commit: "cran-sha256:80df233b520e80fd72e073475cb6ba1cf90d58b6f46618cf900ea4bba164bc1c"
+  accessed_on: "2026-11-18"
+
+implements_model: null
+contains_methods:
+  - "LBSPR（年龄结构体长模型，modtype='absel'）"
+  - "GTG-LBSPR（生长型组体长结构模型，modtype='GTG'，默认）"
+
+data_requirements:
+  required:
+    - "length_composition：体长频数（按年分列，列为长度组中点，要求覆盖全规格）"
+    - "Linf：渐近体长（与体长数据同单位）"
+    - "MK：自然死亡率与 von Bertalanffy K 之比（不直接要 M，这是本方法的卖点）"
+    - "L50 / L95：50% 与 95% 性成熟体长"
+  optional:
+    - "CVLinf：Linf 的个体变异系数，默认 0.1"
+    - "MLL / fDisc / sdLegal：最小可捕体长与 discard 比例（三者须同时给，见 R06）"
+    - "年份标签：CSV 表头给出日历年；不给则退化为 1..N 的序号"
+
+applicability_rules:
+  - rule_id: R01
+    severity: block
+    statement: "每年样本总量必须大于 0。某年全零时 LBSPR 会先抛 warning 再以 'missing values and NaN's not allowed' 失败，错误信息不指向真正原因（该年无样本）。"
+    machine_check: "adapters.lbsp_adapter:check_years_nonempty"
+  - rule_id: R02
+    severity: block
+    statement: "MK 必须严格大于 0。实测 MK=0 时 optim 在初值处无法求值，且真实错误被 '$ operator is invalid for atomic vectors' 覆盖；validObject 只查 MK<0，不拦 0。"
+    machine_check: "adapters.lbsp_adapter:check_mk_positive"
+  - rule_id: R03
+    severity: block
+    statement: "必须满足 0 < L50 < L95，且 L50 < Linf。validObject 会拦这三条，但**不拦 L95 >= Linf**（实测 L95=120、Linf=100 通过校验），该情形下成熟曲线在体长上限处仍未达 95%，估计出的 SPR 无生物学意义。"
+    machine_check: "adapters.lbsp_adapter:check_maturity_ordering"
+  - rule_id: R04
+    severity: block
+    statement: "体长组必须严格递增等间距。freq 数据路径下模型直接采用文件中的中点，LBSPR 的 BinWidth 槽位不参与计算（实测 BinWidth 取 1/5/10/20 结果完全相同），因此间距错误不会被模型纠正，也不会报错。"
+    machine_check: "adapters.lbsp_adapter:check_bin_grid"
+  - rule_id: R05
+    severity: block
+    statement: "计数必须为非负整数。传入比例或带小数的值不会报错，但 NLL 的离散似然含义随之失效，且 NLL 与样本量成正比（实测 1.5 倍样本量使 NLL 恰好放大 1.5 倍），跨数据集比较 NLL 因此无意义。"
+    machine_check: "adapters.lbsp_adapter:check_counts_integer"
+  - rule_id: R06
+    severity: block
+    statement: "MLL、fDisc、sdLegal 三个槽位要么全不设，要么同时设。只设 MLL 与 fDisc 而 sdLegal 为空时，拟合以 'argument is of length zero' 失败，错误信息与真实原因无关。"
+    machine_check: "adapters.lbsp_adapter:check_mll_consistency"
+  - rule_id: R07
+    severity: warn
+    statement: "年份必须唯一且升序。多年平滑（Kalman filter + RTS smoother）按时间顺序推进，乱序会被静默地按时序处理，平滑值与年份错位。"
+    machine_check: "adapters.lbsp_adapter:check_year_order"
+  - rule_id: R08
+    severity: warn
+    statement: "体长组必须覆盖到 L50 以上，否则选择性曲线只能外推，SL50/SL95 不可信。"
+    machine_check: "adapters.lbsp_adapter:check_coverage_above_maturity"
+
+execution:
+  adapter: "adapters/lbsp_adapter.py"
+  entrypoint: "LbspAdapter.run"
+  # 2026-11-23 由 implemented 升为 tested：端到端真正跑过一次。
+  #   命令：python scripts/run_lbsp_official.py
+  #   输入：models/lbspr/validation/evidence/official/input_used.csv（LBSPR 包内数据原样落盘）
+  #   产物：runs/lbsp_official_results.json，其中 results 段过 schemas/output.schema.json
+  #   数值：逐年 SPR 与 lbsp_fit.R 的 per_year.csv 最大差 < 1e-6
+  # 之前停在 implemented 的原因不是适配器有问题，而是它从未被真正调用过——
+  # 只有 tests/test_output_contract.py 用手工夹具拼过 payload。
+  # 夹具能验「输出形状对不对」，验不了「适配器能不能真的跑出来」，两者不可互替。
+  status: tested
+  evidence:
+    script: "scripts/run_lbsp_official.py"
+    artifact: "runs/lbsp_official_results.json"
+    checked_on: "2026-11-23"
+
+failure_modes:
+  - code: "E_ENV_NO_R"
+    symptom: "找不到 Rscript 或 LBSPR 未安装"
+    action: "抛 EnvironmentNotReady；不返回任何数值，不降级到占位结果。"
+  - code: "E_MASKED_OPTIM"
+    symptom: "R 端报 '$ operator is invalid for atomic vectors'"
+    action: "这是被覆盖的真实错误（通常为 MK=0 或 NLL 在初值处不可求值）。适配器必须还原为 E_INPUT 级别并指向参数，不得原样透传给用户当作程序缺陷。"
+  - code: "E_BOUNDARY_SPR"
+    symptom: "SPR 估计等于 1（或 FM 等于 0 / 触到 maxFM 上界）"
+    action: "标记诊断失败。实测 MK=20 时 LBSPR 无警告地返回 SPR 全为 1，这是参数越界而非'无捕捞'。"
+  - code: "E_NO_CONVERGENCE_CODE"
+    symptom: "LBSPR 不暴露收敛码"
+    action: "fitLog 槽位为全 0 的数值向量，不含优化器退出状态。适配器不得伪造收敛判定；只能报'未提供'并给出替代证据（边界检查、Vars 有限性、拟合优度）。"
+
+known_limitations:
+  - limitation_id: L01
+    statement: "平衡假定是结论成立的前提，而模型无法自证平衡。独立正演模型实测：F 十年升 10 倍（F/M 0.1→1.0）时 SPR 高估 46.3%，F 十年降至 1/5 时低估 30.1%；更危险的是 95% 区间覆盖率掉到 0.250 与 0.095——区间不但没放宽，反而更自信。平衡态下偏差仅 +3.1%~+4.5%，所以「能用」与「不能用」之间没有中间地带，取决于数据期间的 F 是否大致稳定。"
+    affects: ["SPR", "exploitation_status_advice", "trend_judgement", "interval_interpretation"]
+    evidence: "models/lbspr/validation.yaml#equilibrium_violation_bias；evidence/forward/summary.json（B_INC / B_DEC）"
+  - limitation_id: L02
+    statement: "useCPP=TRUE（默认，C++ 实现）与 FALSE（纯 R 实现）结果不同且为系统偏差：官方示例 6 年 SPR 全部为 C++ 偏高约 0.003，最大相对差 0.88%，SL50 差 0.17-0.36。在 SPR 40% 这类阈值附近足以翻转结论，故换实现必须重跑而非假设等价。"
+    affects: ["SPR", "F_over_M", "SL50", "SL95", "threshold_comparison"]
+    evidence: "models/lbspr/validation.yaml 末尾「已确认但未上升为 check 的事实」第 1 条；adapters/lbsp_adapter.py 把 use_cpp 写入 provenance"
+  - limitation_id: L03
+    statement: "无收敛诊断。LBSPR 不提供优化器退出状态（fitLog 为全 0 向量），拟合失败与拟合到边界都可能表现为「有数值输出」，因此不能声称「已收敛」，只能用边界检查、标准误有限性、缺失年份三项替代。"
+    affects: ["all_quantities", "fit_acceptance"]
+    evidence: "models/lbspr/validation.yaml#no_fake_convergence；evidence/official/diagnostics.json 的 convergence_available=false"
+  - limitation_id: L04
+    statement: "L_units 只是标签，不参与任何单位换算。把 mm 数据标成 cm 不会报错也不会改变结果，但人读时会误判量级；同理体长数据与 Linf 若来自不同来源（mm vs cm）不会被自动发现。"
+    affects: ["SL50", "SL95", "SPR", "human_interpretation"]
+    evidence: "adapters/lbsp_adapter.py:check_units_vs_linf；2026-11-18 实测改 L_units 字符串后 SPR 差异为 0"
+  - limitation_id: L05
+    statement: "包内无官方验收清单，也无独立基准数据集。现有 L2 依据是本项目自建的年龄结构正演模型（真值不来自 LBSPRsim），它证明的是「在已知真值的模拟世界里成立」，不等于「在真实资源上已验证」——后者需要同期有年龄结构评估、且能拿到原始体长样本的种群，本库尚无此输入。"
+    affects: ["validation_claim", "applicability_to_real_stocks"]
+    evidence: "models/lbspr/validation.yaml#simulated_truth_recovery 与 #real_assessment_benchmark（后者仍 pending）"
+  - limitation_id: L06
+    statement: "FM、SL50、SL95 与平滑序列在包内被量化到两位小数（FM 落在 0.01 网格上），只有 SPR 是全精度。报告 FM 时超过 0.01 的位数是虚假精度，平滑序列的 1e-9 容差只检验舍入。"
+    affects: ["F_over_M", "SL50", "SL95", "smoothed_series"]
+    evidence: "2026-11-18 全精度打印：FM 恰为 0.55/0.56/0.37 等 0.01 整数倍；Ests[,SPR] 恰为 0.44/0.45"
+
+notes: >
+  Hordyk et al. 2015a/b（年龄结构版）与 2016（GTG 版）。默认 modtype='GTG'。
+  输入体长频数 + M/K、Linf、L50、L95，极大似然估计 F/M 与选择性并输出 SPR。
+  与 SPiCT 的关键差别：不需要渔获序列与丰度指数，代价是必须假定平衡态，
+  且输出是 SPR（相对产卵潜力）而非 B/Bmsy，两套阈值体系不可互换。
+  CRAN 包名为全大写 LBSPR。

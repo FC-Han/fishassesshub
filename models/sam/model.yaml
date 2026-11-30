@@ -1,0 +1,158 @@
+model_id: sam
+name: "State-space Assessment Model (SAM / stockassessment)"
+name_zh: "状态空间年龄结构评估模型"
+role: assessment_model
+family: age_structured_integrated
+engine: "R + C++ (TMB)"
+batch: 1
+source_status: verified
+license_status: clear
+documentation_status: complete
+# 2026-11-21 本机实跑：R 4.6.1 + stockassessment 0.12.1（源码编译，TMB 1.9.25），
+# 官方示例北海鳕鱼 1963-2015 收敛，两处独立运行逐位一致，
+# 且与上游测试基准 fit.expected.Rdata 对齐到 1e-11 相对误差。
+# 逐项见 models/sam/validation.yaml。
+execution_status: runs_example
+validation_status: l1_software_repro
+agent_ready: false
+
+sources:
+  repo: "https://github.com/fishfollower/SAM"
+  docs: "https://fishfollower.r-universe.dev/stockassessment"
+  website: "https://www.stockassessment.org"
+  license_evidence: "stockassessment/DESCRIPTION 明文 `License: GPL-2`。仍标 review_required 的原因与 SPiCT/LBSPR 相同：包内示例数据（北海鳕鱼 1963-2015 的商业渔获与调查指数）的原始来源与再分发范围未逐条核对，GPL-2 是否覆盖这批渔业数据本身存疑。另：本机安装走的是 GitHub 源码而非 r-universe 二进制（后者 CDN 返回 403，见 validation 的 environment 项）。"
+
+version_pin:
+  package_version: "0.12.1"
+  commit: "cb8ae80cbcf50f3ae8848a6236735ac063531ba5"
+  accessed_on: "2026-11-21"
+
+implements_model: null
+contains_methods:
+  - "状态空间年龄结构模型（观测方程 + 过程方程，随机效应含 F 与 R）"
+  - "log F 的年际相关结构：0 独立 / 1 复合对称 / 2 AR(1)（corFlag）"
+  - "残差与回顾性诊断（procres / residplot / retro / mohn / leaveout）"
+
+data_requirements:
+  required:
+    - "catch-at-age：按 fleet 的年龄别渔获（矩阵，可多年多 fleet）"
+    - "natural_mortality：年龄别自然死亡率 N"
+    - "stock_weight / catch_weight：年龄别体重（用于把数量换成生物量）"
+    - "maturity：年龄别成熟比例"
+    - "parameters：defpar() 产出的初值对象；sam.fit 不接受缺省"
+  optional:
+    - "survey indices：按年龄或年龄组的调查指数（可多条）"
+    - "landings fraction / discards weights：拆分成渔获与丢弃时使用"
+    - "propF / propM：F 与 M 的年内分布（计算 fbarRange 内的平均 F 用）"
+    - "fbarRange：算 Fbar 的年龄区间（**必填且必须升序、落在年龄范围内**）"
+
+applicability_rules:
+  - rule_id: R01
+    severity: block
+    statement: "包名必须是 `stockassessment`，不是 `SAM`。CRAN 上确有名为 SAM 的包，但它是 'Sparse Additive Modelling'，与 ICES 的 SAM 毫无关系。装错不会报错，只会拿到一套同名之外的函数，之后所有调用都指向别的模型。"
+    machine_check: "scripts/validate_sam.py:preflight（断言 packageVersion 与 system.file 落在私有库，且包名精确等于 stockassessment）"
+  - rule_id: R02
+    severity: block
+    statement: "fbarRange 必须升序，且落在对应 fleet 的年龄范围内。实测把默认的 c(2,4) 改成反向的 c(4,2)：拟合照常收敛（objective 145.5167 与正常完全一致、SSB 逐年不变），但 fbartable() 返回的 53×3 表**整张为零**——报告「Fbar = 0」。真实情况正相反：此时 F 参数仍在被估计（max|logF| 达 14.8），只是 Fbar 汇总取不到。这是本模型最危险的一处静默错误：结论会从「捕捞压力正常」翻成「完全没有捕捞」。"
+    machine_check: "scripts/validate_sam.py:check_fbar_range（升序 + 落在 minAge..minAge+maxAge-1），另断言 fbartable 不全零"
+  - rule_id: R03
+    severity: block
+    statement: "fbarRange 越出年龄范围会触发 TMB 的 Eigen 断言（(dim*0 <= tup) && (tup < dim)），**不是可捕获的 R 错误，而是进程直接崩溃**——try() 接不住，tryCatch 也接不住。实测 fbarRange=c(2,99) 时 Rscript 以断言信息退出。因此校验必须发生在 Python 侧调用之前，不能指望 R 端报错。"
+    machine_check: "scripts/validate_sam.py:check_fbar_range（同 R02，越界在启动前拦下）"
+  - rule_id: R04
+    severity: block
+    statement: "keyLogFpar / keyVarObs 等配置矩阵的维度必须与 (fleets × ages) 匹配。实测把 3 行的 keyLogFpar 改成 1 行，同样触发 Eigen 断言使进程崩溃而非给出维度错误提示。"
+    machine_check: "暂由调用方保证；未实现自动校验（见 validation.yaml#dimension_config_unchecked，标 pending 且不参与评级）"
+  - rule_id: R05
+    severity: block
+    statement: "corFlag 只能取 0（独立）/ 1（复合对称）/ 2（AR(1)），这是 sam.fit.Rd 的明文定义。实测取 3 不报错、不警告，目标函数反而更低（136.9290 vs 145.5167）。超出文档范围的取值必须拒绝：它既不在模型定义内，又会给出「更好」的拟合，最容易被当成改进采纳。"
+    machine_check: "scripts/validate_sam.py:check_cor_flag（断言 ∈ {0,1,2}）"
+  - rule_id: R06
+    severity: warn
+    statement: "改 corFlag 会让初值失效：包内打印 'Initial values are not consistent, so running with default init values from defpar()' 后静默换用 defpar() 初值。因此不同 corFlag 的目标函数不可直接比较（实测 173.2993 / 148.8671 / 145.5167 三个值对应 corFlag 0/1/2），差异里混着初值路径的影响，不能据此论断哪种相关结构更好。"
+    machine_check: "scripts/validate_sam.py:check_init_warning（从 r_run.log 检出该提示并记录）"
+  - rule_id: R07
+    severity: warn
+    statement: "必须显式用 ssbtable() / fbartable() / rectable() / catchtable() 取表。`ssb(fit)`、`fbar(fit)` 这些名字在 0.12.1 中不存在（调用会报 could not find function），不要凭对其它评估包的印象写。"
+    machine_check: "models/sam/reference/sam_fit.R 只经这四个函数取表；缺任一表即 fail"
+
+execution:
+  adapter: "adapters/sam_adapter.py"
+  entrypoint: "models/sam/reference/sam_fit.R"
+  # tested = 端到端跑通且产物符合 schemas/output.schema.json。
+  # --official（nscod 官方示例）与 --dir（标准 .dat 文件集）两条路径均已实跑。
+  #
+  # 2026-11-23 补 evidence 时才注意到：此前确实跑过，但产物落在 .scratch 里、
+  # 没进仓库，runs/ 下查不到任何 sam 记录。也就是说「跑过」这件事只存在于
+  # 当时的对话里，任何人复核都会看到 tested 却找不到证据。重跑一次留档：
+  # 4.93s，objective 与归档 145.516678 一致（相对差 < 1e-6）。
+  status: tested
+  evidence:
+    script: "scripts/run_sam_official.py"
+    artifact: "runs/sam_official_results.json"
+    checked_on: "2026-11-23"
+
+failure_modes:
+  - code: "E_ENV_WRONG_PACKAGE"
+    symptom: "装了 CRAN 的 SAM（Sparse Additive Modelling），sam.fit 不存在"
+    action: "preflight 必须断言包名与版本；发现是错的包直接报错，不做降级。"
+  - code: "E_PROCESS_ABORT"
+    symptom: "Rscript 以 Eigen 断言退出，Python 侧拿到非零返回码但 R 端没有 error.txt"
+    action: "归为输入配置越界（R03/R04），不得当作「模型内部 bug」或「数值不稳定」。修复方式是前置校验，不是加重试。"
+  - code: "E_FBAR_ALL_ZERO"
+    symptom: "fbartable 全表为零，但拟合收敛、SSB 正常"
+    action: "标记为诊断失败并拒绝输出 F 相关结论。这是 fbarRange 反向的特征，不是「无捕捞」。"
+  - code: "E_INIT_RESET"
+    symptom: "日志出现 'Initial values are not consistent'"
+    action: "记录并随结果报告；该次拟合的目标函数不得与其它 corFlag 配置直接比较。"
+  - code: "E_CONVERGED_NONSENSE"
+    symptom: "convergence=0、sdrep 可用、梯度正常，但 SSB/Fbar 的量级荒谬（实测偏 2e10 倍）、fbartable 全零"
+    action: "判为无效结果并拒绝输出。收敛码与 Hessian 在这里没有分辨力（L05）；判据用量级合理性 + fbar 全零 + 与调查/渔获量级的一致性，重试无意义。注意：2026-11-25 查明这一现象出自配置错配（观测权重与 logSdLogObs 同时自由、plus group 不同步），修正后 306 次自建正演里不再出现；所以它是「配置要先审」的证据，不是「SAM 会随机给出荒唐解」的证据。"
+
+known_limitations:
+  - limitation_id: L01
+    statement: "配置高度参数化，本库只接管其中两个旋钮。sam.fit 需要 defpar() 的初值对象与十几个 keyXXX 矩阵（选择性共享、方差分组、相关结构、scaled years）；适配器接受标准 .dat 文件集并用 defcon 默认配置，只允许覆盖 fbarRange 与 corFlag。这意味着用自有数据跑出来的结果，其参数共享结构由 defcon 决定，而不是由你的评估假设决定——实测同一份 nscod 数据、仅参数结构不同（defcon 默认 vs 上游脚本的 keyLogFpar/keyVarObs 设定），终端 SSB 差 5%（139874 vs 147243）、Fbar 差 8%（0.3651 vs 0.3952）。要完全控制这些矩阵，得在上游 sam_script.R 里改，本库的适配器不替你做这个决定。"
+    affects: ["usability_for_new_datasets", "management_advice", "accuracy_claims"]
+    evidence: "adapters/sam_adapter.py#_invoke（只传 --fbar / --cor）；models/sam/reference/sam_fit.R#--dir 分支（defcon 默认配置）"
+  - limitation_id: L02
+    statement: "只做到 L1。官方示例可跑、数值可复现、与上游基准一致，回顾性偏差、OSA 残差与正演前置门（点估计能否收回真值）全部通过。2026-11-25 又完成了 300 例自建正演的区间校准，结果是**区间质量只合格一半**：终端 SSB 的实测覆盖 0.933（名义 0.9545，二项 p=0.057，按预注册判据 C1 通过但只是 borderline），终端 Fbar 只有 0.906（p=0.0003，C2 未通过）。按 PLAN §4.4，C 段不过不得升 L2，故评级停在 L1。这条限制约束的正是 SSB/Fbar/Rec 的 Low/High，不要把它读成「只是没用过」——它是「用过了，发现 Fbar 的区间偏窄」。"
+    # 接适配器时补：这条限制约束的正是 SSB/Fbar/Rec 的 Low/High，
+    # 原来只指向用途，等于让最该被看到的那条说明与三个数字无关。
+    affects: ["ssb_series", "fbar_series", "recruitment_series",
+              "accuracy_claims", "interval_interpretation", "management_advice"]
+    evidence: "models/sam/validation.yaml#overall_status=l1_software_repro、#interval_calibration_forward；models/sam/validation/evidence/forward_harness/coverage.json"
+  - limitation_id: L03
+    statement: "示例数据的可比性有限：nscodData 是北海鳕鱼 1963-2015 的历史数据，其「正确答案」由 ICES 基准评估给出，不是已知真值。与上游 fit.expected 对齐只证明实现一致，不证明估计正确。"
+    affects: ["validation_claim"]
+    evidence: "models/sam/validation/evidence/official/upstream_check.json"
+  - limitation_id: L04
+    statement: "本机安装路径非官方推荐路径。r-universe 的主分发 CDN 返回 403，改用 GitHub 源码 R CMD INSTALL 编译（约 11 分钟）。二进制与源码编译在同一 TMB 版本下结果一致，但跨 TMB 版本的数值差异未经检验——实测目标函数与上游存档差 1.2e-10，即属此类浮点级差异。"
+    affects: ["reproducibility_across_environments"]
+    evidence: "models/sam/validation/evidence/official/upstream_check.json#objective_abs_diff；validation.yaml#environment"
+  - limitation_id: L05
+    statement: "「收敛 + Hessian 可用」不等于结果有效，但这条的**证据范围**在 2026-11-25 被收窄了。原先的依据是自建正演里 7 例 SSB 偏 1e4–1e10 倍、其中 4 例 conv=0 且 pdHess=TRUE；复查发现那些解出自配置错配（观测权重与 logSdLogObs 同时自由、plus group 与 OM 不同步、调查时点不符），修正后 306 次拟合里一例都没有。现在能支持的只有更弱的一条：**配置错了的时候，收敛码、梯度与 Hessian 都不会报警**——它们只描述「给定这个模型的最佳解」，不描述「这个模型是不是你以为的那个」。接适配器时的实际动作不变：对 SSB/Fbar 做量级与正性校验，fbar 全零判失败；但理由从「SAM 会给出荒唐解」改成「错配不报错」。"
+    affects: ["ssb_series", "fbar_series", "recruitment_series", "interval_interpretation",
+              "accuracy_claims"]
+    evidence: "models/sam/validation/evidence/forward_feasibility/probe.json（错配下的 7 例崩解，保留作反面记录）；修正后 evidence/forward_harness/recovery.json 与 coverage.json 不再出现同类解；models/sam/validation/forward/PLAN.md §5.5、§6.2"
+  - limitation_id: L06
+    statement: "**终端年 Fbar 的标准误被低估，不要在它上面挂 95% 的说法。** 300 例自建正演（3 个 F 水平 × 100）实测：终端 Fbar 的覆盖 0.906，名义 0.9545，二项检验 p=0.0003；而无偏（log 估计/真值的均值 0.000）——缺口全部来自宽度：把跨例的 log 比值标准差当实际误差，平均报告 sd 只有它的 0.86 倍（F=0.5 时 0.76）。同一检验下终端 SSB 的比值为 0.99、覆盖 0.933，所以这不是「整个 Hessian 都偏小」，而是集中在终端年 F 这一维。与回顾性诊断同向（Mohn's rho 的 Fbar +0.1091 vs SSB −0.0144）。使用规则：SSB 的 Low/High 可按报表解释为约 95%，Fbar 的必须注明「终端年偏窄、实测覆盖约 0.91」；若要做 F 相关的管理判断（如 F/Fmsy），先在适配器层面对 Fbar 区间做一次外部核对。"
+    affects: ["fbar_series", "interval_interpretation", "management_advice", "accuracy_claims"]
+    evidence: "models/sam/validation/evidence/forward_harness/coverage.json；scripts/summarize_sam_coverage.py（C2 判定）；models/sam/validation/forward/PLAN.md §7"
+
+# 2026-11-23 的适配器状态：execution.status=tested、license_status=clear，
+# 但 agent_ready 仍为 false——阻塞点只剩 validation_status（L2 未做）。
+# 许可证那一关是这么过的：原来 models/sam/reference/data/ 里重分发了包内 nscod 的
+# 11 个 .dat 与上游回归基准 fit.expected.Rdata，台账因此判 review_required。
+# 两者都已移出仓库：.dat 改由 tools/export_sam_official_data.R 从用户已装的
+# stockassessment 包还原到 runs/inputs/sam_official/（还原物与上游副本逐字节相同，
+# cn 只差浮点末位）；基准对象改由 sam_fit.R 在 .vendor/SAM_repo 或 FAH_SAM_BASELINE
+# 处查找，找不到就写 skipped_reason，不假装比对过。见 library/licenses.yaml#sam。
+
+notes: >
+  Nielsen & Berg 2014；ICES 多国基准评估（如北海、波罗的海）在用，包名 stockassessment。
+  状态空间年龄结构模型：把 F 与 recruitment 作为随机效应，允许观测误差与过程误差分离，
+  能同时吃多条调查指数与多年年龄别渔获。
+  与 SPiCT 的分界很清楚：SPiCT 只用一个状态变量（生物量），要的是渔获 + 指数、20 年尺度；
+  SAM 要年龄别组成，换来的是能分辨选择性、队列强度与参考点，代价是数据门槛高一个量级。
+  陷阱记录：CRAN 上有同名但无关的 SAM 包；fbarRange 反向会让 Fbar 整表静默为零；
+  fbarRange 越界与配置矩阵维度不符会使 R 进程直接崩溃（Eigen 断言，接不住）。

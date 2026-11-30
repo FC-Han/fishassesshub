@@ -1,0 +1,104 @@
+model_id: xsa
+name: "XSA (Extended Survivors Analysis)"
+name_zh: "XSA 扩展残存率分析"
+role: assessment_model
+family: age_structured_vpa
+engine: "R (FLXSA) / 历史独立程序"
+batch: 3
+source_status: verified
+license_status: clear
+documentation_status: complete
+execution_status: runs_example
+validation_status: l1_software_repro
+agent_ready: false
+
+sources:
+  repo: "https://github.com/flr/FLXSA"
+  docs: "https://github.com/flr/FLXSA"
+  website: null
+  license_evidence: "library/licenses.yaml#xsa"
+
+version_pin:
+  package_version: "FLXSA 2.6.6.9001"
+  commit: "file-sha256:29715122c629e001443019de9356762335952d16dfe0638d2982dbc27b217859"
+  accessed_on: "2026-11-30"
+
+implements_model: >-
+  XSA（Darby & Flatman 1994；Needle 2001）：VPA 的扩展，用调查索引校准
+  终端年的捕捞强度，并对近期 F 做 shrinkage 加权。
+contains_methods:
+  - "FLXSA"
+  - "FLAssess 的 VPA / SepVPA（同一生态，行为见 L04）"
+
+data_requirements:
+  required:
+    - "FLStock：catch.n、catch.wt、m、mat、harvest.spwn、m.spwn（年龄×年）"
+    - "FLIndices：至少一套覆盖终端若干年的调查索引（index 或 catch.n）"
+  optional:
+    - "FLIndex 的 index.var（观测误差）；未给时按等权处理"
+
+applicability_rules:
+  - rule_id: R01
+    severity: block
+    statement: "索引必须覆盖终端年附近。只覆盖早期年份的索引会被 tsrange 窗口排除，q 估成 0。"
+    machine_check: "FLXSA 输出 q.hat 全零即为该症状"
+  - rule_id: R02
+    severity: warn
+    statement: "索引长度短于 tsrange（默认 20 年）时无法进入 q 的估计窗口，该索引形同虚设，但不会报错。"
+    machine_check: "对比 q.hat 是否为 0"
+
+failure_modes:
+  - code: "E_XSA_NEG_LENGTH"
+    symptom: "在截短的 stock/indices 上重估时报 'negative length vectors are not allowed'"
+    action: >-
+      本机实测：把 ple4 截到 2010 年做回溯检验即触发。触发条件与索引的时间跨度
+      有关（BTS-Isis-early 只有 1985-1995，截断后与 tsrange 窗口求交得到负长度）。
+      规避：回溯检验时先剔除短索引，或改用 r4ss 那套对 SS3 做 retro 的做法。
+  - code: "E_XSA_Q_ZERO"
+    symptom: "某个索引的 q.hat 全为 0，残差为 ±Inf"
+    action: >-
+      不是估计失败，是该索引落在 tsrange 窗口之外。实测 BTS-Isis-early（1985-1995）
+      在 1957-2017 的终端年上就是这种情况。算残差 RMS 前必须剔除，否则 RMS 变 Inf。
+
+known_limitations:
+  - limitation_id: L01
+    statement: >-
+      只到 L1。ple4 是 ICES 的示例数据集，本库手里没有与之配套的官方评估结果文件
+      可供机器比对，所以只能说「流程跑通、数值量级合理」，不能说「复现了 ICES 的评估」。
+    affects: ["applicability_to_real_stocks", "validation_ceiling"]
+    evidence: "models/xsa/validation/evidence/xsa_report.json"
+  - limitation_id: L02
+    statement: >-
+      回溯一致性检验没做成。把数据截到 2010 年重估时 FLXSA 抛
+      'negative length vectors are not allowed'。这意味着本包无法回答
+      「终端年估计是否被近期数据主导」这个对 XSA 最关键的诊断问题。
+    affects: ["validation_ceiling", "trend_interpretation"]
+    evidence: "xsa_report.json#retrospective.reason"
+  - limitation_id: L03
+    statement: >-
+      6 套索引里只有 5 套真正参与估计（975 个有效残差点）。BTS-Isis-early
+      覆盖 1985-1995，落在默认 tsrange=20 的窗口外，q 估成 0。
+      报「6 套索引」会让人以为信息量更大——实际有效的是 5 套。
+    affects: ["index_quality", "uncertainty"]
+    evidence: "xsa_report.json#indices_excluded"
+  - limitation_id: L04
+    statement: >-
+      同生态的 FLAssess::VPA() 行为不稳定：三次复现里一次返回 FLVPA、两次零输出终止
+      进程，且 try() 接不住（不是抛错，是进程终止，退出码还可能被读成 0）。
+      因此本包只把 XSA 当可用方法，VPA 不作为可依赖的入口。
+    affects: ["agent_readiness", "validation_ceiling"]
+    evidence: "models/flr/validation/evidence/flr_report.json#vpa"
+  - limitation_id: L05
+    statement: >-
+      终端年 F 的收缩由 tsrange/tspower 控制（默认 20 年、power=3），本包沿用默认值
+      未做敏感性分析。实际评估里这个选择会显著改变终端 SSB 与 F 的估计，
+      而它对结论的影响方向无法先验判断。
+    affects: ["trend_interpretation", "uncertainty"]
+    evidence: "xsa_report.json#control"
+
+notes: >-
+  ICES 历史主力 VPA 类方法，现多由 SAM 取代；保留价值在历史复现与教学。
+  2026-11-30 跑通（2.44 秒）：ple4 的 10 年龄组 × 61 年（1957-2017），
+  终端 SSB 257,705、Fbar 0.418，SSB 区间 150,742~456,202、Fbar 区间 0.282~0.801，
+  5 套索引 975 个残差点合并 RMS 0.7605。环境侧的关键事实：XSA 不在 FLAssess 里，
+  而在独立包 flr/FLXSA；FLCore 在 CRAN 上已无（R 4.6.1 装不到），必须从 GitHub 装。

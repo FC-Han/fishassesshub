@@ -1,0 +1,20 @@
+{
+  "model_id": "sam",
+  "convergence": 0,
+  "convergence_message": "relative convergence (4)",
+  "objective": 145.516678075642,
+  "gradient_max_abs": 4.11422007573492e-11,
+  "n_fixed_params": 34,
+  "sdrep_present": true,
+  "n_years": 53,
+  "ssb_terminal": 147242.916735872,
+  "fbar_terminal": 0.39518057402932,
+  "rec_terminal": 275718.241836256,
+  "terminal_year": 2015,
+  "upstream_compared": true,
+  "upstream_objective_abs_diff": 1.22781784739345e-10,
+  "upstream_ssb_max_rel_diff": 2.49951184377236e-11,
+  "upstream_fbar_max_rel_diff": 7.96115332908274e-12,
+  "upstream_rec_max_rel_diff": 8.41456857487163e-12,
+  "elapsed_seconds": 2.42138290405273
+}

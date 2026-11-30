@@ -1,0 +1,114 @@
+{
+  "generated_at": "2026-11-30T09:17:16+0800",
+  "mlz_version": "0.1.5",
+  "dataset": "MuttonSnappero<\bMLZ e\f\u0005e\u0006\u0005o<\ff3\"e$\u001ai;\u000ee\u0010\u0004g>\ni1< 1983b",
+  "meta": {
+    "stock": "Puerto Rico Mutton Snapper",
+    "years": [1983, 2006],
+    "n_years": 24,
+    "vbLinf": 86.9,
+    "vbK": 0.16,
+    "vbt0": [],
+    "M": [],
+    "Lc": 30,
+    "length_units": "cm",
+    "has_cpue": true,
+    "cpue_years": [1990, 2006]
+  },
+  "cases": {
+    "ML_ncp1": {
+      "case": "ML_ncp1",
+      "ok": true,
+      "seconds": 0.07,
+      "model": "ML",
+      "n_changepoint": 1,
+      "negLL": 61.3164090868,
+      "Z": {
+        "Z[1]": 0.506,
+        "Z[2]": 1.004
+      },
+      "Z_se": {
+        "Z[1]": 0.028,
+        "Z[2]": 0.136
+      },
+      "changepoint_year": 1992.731,
+      "sigma": 13.084
+    },
+    "ML_ncp0": {
+      "case": "ML_ncp0",
+      "ok": true,
+      "seconds": 0.01,
+      "model": "ML",
+      "n_changepoint": 0,
+      "negLL": 70.4322355441,
+      "Z": {
+        "Z": 0.597
+      },
+      "Z_se": {
+        "Z": 0.045
+      },
+      "changepoint_year": {},
+      "sigma": 19.129
+    },
+    "MLCR_ncp1": {
+      "case": "MLCR_ncp1",
+      "ok": true,
+      "seconds": 0.25,
+      "model": "MLCR",
+      "n_changepoint": 1,
+      "negLL": 74.4929068828,
+      "Z": {
+        "Z[1]": 0.695,
+        "Z[2]": 0.349
+      },
+      "Z_se": {
+        "Z[1]": 0.08,
+        "Z[2]": 0.051
+      },
+      "changepoint_year": 1997,
+      "sigma": {}
+    }
+  },
+  "F_from_Z_minus_M": {
+    "ML_ncp1": {
+      "Z[1]": {
+        "Z": 0.506,
+        "F": [],
+        "F_over_M": []
+      },
+      "Z[2]": {
+        "Z": 1.004,
+        "F": [],
+        "F_over_M": []
+      }
+    },
+    "MLCR_ncp1": {
+      "Z[1]": {
+        "Z": 0.695,
+        "F": [],
+        "F_over_M": []
+      },
+      "Z[2]": {
+        "Z": 0.349,
+        "F": [],
+        "F_over_M": []
+      }
+    }
+  },
+  "ML_vs_MLCR": {
+    "Z[1]": {
+      "ML": 0.506,
+      "MLCR": 0.695,
+      "diff": 0.189,
+      "rel_diff": 0.37351778656
+    },
+    "Z[2]": {
+      "ML": 1.004,
+      "MLCR": 0.349,
+      "diff": -0.655,
+      "rel_diff": -0.65239043825
+    }
+  },
+  "truth_available": false,
+  "note": "f\u001c,f\u00150f\r.i\u001b\u0006f2!f\u001c\tg\u001c\u001fe"
+}

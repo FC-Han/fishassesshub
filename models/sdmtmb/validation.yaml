@@ -1,0 +1,121 @@
+model_id: sdmtmb
+plan_version: "0.1.0"
+
+# 参考示例：官方文档最经典的 pcod（Pacific cod 拖网调查）。
+# sdmTMB 没有「硬编码期望值」可对，所以判据全部换成**可判定的自洽性检验**：
+# 包自带的 sanity()、确定性重跑、网格敏感性。这三条都不回答「估得准不准」，
+# 只回答「这套实现在这份数据上行为是否合理」——说清楚这一点，比拔高它更重要。
+reference_example:
+  name: "pcod（Pacific cod 拖网调查，2003–2017，2143 行）"
+  dataset: "sdmTMB::pcod（随包）"
+  script: "models/sdmtmb/reference/run_sdmtmb_example.R"
+  expected:
+    - metric: logLik
+      value: -6400.167946
+      tolerance_abs: 0.01
+      tolerance_rel: null
+      unit: "log 似然（Tweedie + 空间随机场，cutoff 8）"
+    - metric: aic
+      value: 12812.336
+      tolerance_abs: 0.02
+      tolerance_rel: null
+      unit: "AIC"
+    - metric: mesh_sensitivity_max_rel
+      value: 0.090564
+      tolerance_abs: 0.005
+      tolerance_rel: null
+      unit: "cutoff 8 与 15 两档固定效应的最大相对差"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "4.6.1"
+  package_version: "1.2.0"
+  commit: "tarball-sha256:249933b0d1e003f9a3dad98e6f67f198a96f896668725bd405a20f2a6624fcc1"
+  locked_at: "2026-11-29T10:00:00+08:00"
+  lockfile: >-
+    CRAN 源码包（tarball-sha256 已锁）。依赖 TMB、INLA 的网格构建不依赖 INLA 包本身
+    （sdmTMB 自己实现 make_mesh），但需要 C++ 工具链。
+
+checks:
+  - check_id: sanity_all_pass
+    benchmark: software_repro
+    category: diagnostics
+    description: "包自带的 sanity() 9 项全部通过。"
+    method: "sanity(fit) 返回的命名逻辑向量"
+    pass_criteria: "9 项全为 TRUE"
+    status: pass
+    gating: true
+    evidence: "models/sdmtmb/validation/evidence/sdmtmb_report.json#sanity_detail"
+    notes: >-
+      9 项分别是：极小化收敛、Hessian 正定、无极端/过小特征值、固定效应梯度 < 0.001、
+      无 NA 标准误、标准误不过大、无 σ < 0.01、无 σ > 100、range 参数不过大。
+      实测全 TRUE。这组检查是 sdmTMB 相对其它 TMB 包装的主要优势之一——它把
+      「拟合看起来对不对」变成了可判定的布尔序列。
+
+  - check_id: deterministic_rerun
+    benchmark: software_repro
+    category: reproducibility
+    description: "同一份数据、同一 mesh 连跑两次，logLik 必须逐位相同。"
+    method: "两次 sdmTMB() 调用，比较 logLik（tolerance 1e-12）"
+    pass_criteria: "all.equal 返回 TRUE"
+    status: pass
+    gating: true
+    evidence: "models/sdmtmb/validation/evidence/sdmtmb_report.json#deterministic_rerun"
+    notes: >-
+      TMB 是确定性的（无 MCMC、无随机初始化），所以这条理应通过；不通过说明有隐藏随机源。
+      实测 TRUE。这条的价值在于与 cmsypp/jabba 形成对照：那两者同一台机器重跑差 5-7%，
+      这里差 0 —— 所以「重跑不一致」是方法属性，不是通病。
+
+  - check_id: mesh_sensitivity
+    benchmark: software_repro
+    category: diagnostics
+    description: "mesh 粒度变化时固定效应移动多少。"
+    method: "cutoff 8（285 节点）vs cutoff 15（111 节点）"
+    pass_criteria: "记录最大相对差；差值本身是结论，不是合格线"
+    status: pass
+    gating: true
+    evidence: "models/sdmtmb/validation/evidence/sdmtmb_report.json#mesh_sensitivity_max_rel"
+    notes: >-
+      实测 9.06%：两个深度项 -1.99548/-1.51895 → -2.07871/-1.38139。
+      这条是 gating 的，但不是「9% 算不算合格」——gating 的含义是
+      「不报这个数就不算完成验证」，因为它是本模型结论强度的主要限制。
+
+  - check_id: spatial_cv
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "空间块交叉验证（sdmTMB_cv）。"
+    method: "未做"
+    pass_criteria: "给出块 CV 的 ELPD / RMSE 与随机 CV 的对比"
+    status: pending
+    gating: false
+    evidence: "models/sdmtmb/model.yaml#L03"
+    notes: >-
+      空间数据用随机 CV 会严重高估预测力（空间自相关泄漏），所以「随机 CV 的 RMSE」
+      不能当验证。要做就得用 sdmTMB_cv(folds="spatial")，那是下一轮。
+
+  - check_id: spatiotemporal
+    benchmark: software_repro
+    category: reproducibility
+    description: "时空随机场（AR1 / RW）与 Delta 两部分模型。"
+    method: "未做"
+    pass_criteria: "时空项与 Delta 模型能跑通并给出 sanity 全过"
+    status: pending
+    gating: false
+    evidence: "models/sdmtmb/model.yaml#L02"
+    notes: "本轮只验了 spatial='on' 且无时间项的单响应 Tweedie 模型。"
+
+  - check_id: interval_semantics_declared
+    benchmark: not_applicable
+    category: output_completeness
+    description: "sdreport 的标准误是 Hessian 近似，不是后验分位。"
+    method: "model.yaml + 本文件"
+    pass_criteria: "产物不把 se 表述为「95% 置信区间」"
+    status: pass
+    gating: true
+    evidence: "models/sdmtmb/model.yaml#L03"
+    notes: "与 sporc 同类：delta 方法 / Hessian 近似。core/limitations.py 接入前需补 policy。"
+
+# L1 = 软件复现成立：官方示例跑通、sanity 全过、确定性可复现、网格敏感性已量化。
+# 为什么不是 L2：无空间块 CV、无模拟正演、无覆盖率。
+# 为什么 agent_ready=false：建模决定（mesh/分布/空间项）不在数据里，在调用式里。
+overall_status: l1_software_repro

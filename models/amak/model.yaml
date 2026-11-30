@@ -1,0 +1,73 @@
+model_id: amak
+name: "AMAK (Assessment Model for Alaska)"
+name_zh: "AMAK 阿拉斯加资源评估模型"
+role: assessment_model
+family: age_structured_integrated
+engine: "ADMB（本机编译 amak.exe）"
+batch: 3
+source_status: verified
+license_status: clear
+documentation_status: in_progress
+execution_status: runs_example
+validation_status: l1_software_repro
+agent_ready: false
+
+sources:
+  repo: "https://github.com/afsc-assessments/AMAK"
+  docs: "https://github.com/afsc-assessments/AMAK/tree/master/docs"
+  website: null
+  license_evidence: "library/licenses.yaml#amak"
+
+version_pin:
+  package_version: "Model_16.0b（examples/atka/2022 评估配置）"
+  commit: "file-sha256:a42a32d2f0316a43a1535a10acecb7282a203c8c7dab9c5b4c04758e7dadd759"
+  accessed_on: "2026-11-30"
+
+implements_model: >-
+  AMAK：阿拉斯加渔业科学中心维护的年龄结构整合模型，优势在**时间变化的选择性**
+  （可指定多个选择性变化年，每年一组系数），并支持多船队、多调查、体长组成
+  与年龄组成混合拟合。最初为 NOAA Fisheries Toolbox 成员。
+
+contains_methods:
+  - "AMAK Model_16.0b"
+  - "ADMB delta 方法标准误（amak.std）"
+
+data_requirements:
+  required:
+    - "控制文件（*.ctl / amak.dat）：数据文件名、选择性设定、先验与 phase 配置"
+    - "数据文件（*.dat）：渔获量+CV、年龄组成、体长组成、丰度指数"
+  optional:
+    - "amak.prj：投影年与 OFL 控制规则"
+
+applicability_rules:
+  - rule_id: R01
+    severity: block
+    statement: "tpl 与 ctl 必须版本对齐。仓库里 `src/amak.tpl` 配套 `examples/atka/2022/mod22/amak1.dat`；配 2014 年的 `examples/atka/mod1.1.ctl` 会从 SrType 之后整体错位。"
+    machine_check: "控制文件末行哨兵 != 123456789 → 打印 'Control file not read in correctly...'"
+  - rule_id: R02
+    severity: block
+    statement: "ctl 第一行是相对**上一级目录**的数据文件名（../am2022.dat），所以工作目录的层级不能压平。"
+    machine_check: "报错 'Error trying to open data input file ../am2022.dat'"
+  - rule_id: R03
+    severity: block
+    statement: "只吃自有 ctl/dat 格式，不接受 CSV；转换成评估输入是一次建模决策。"
+    machine_check: "data_input 为空 + repro_only=true"
+
+failure_modes:
+  - code: "E_AMAK_CTL_VERSION_MISMATCH"
+    symptom: "Control file not read in correctly..."
+    action: >-
+      症状离原因很远：报错只说控制文件读错，实际是 tpl 与 ctl 不同代。
+      本库锁定的组合是 src/amak.tpl + examples/atka/2022/mod22/amak1.dat，
+      换组合必须重新对齐（检查 input.log 里 SrType 之后的值是否还对应）。
+  - code: "E_AMAK_SRC_DAT_IS_NOT_A_RUN"
+    symptom: "用 src/amak.dat 跑同样报控制文件错"
+    action: "src/amak.dat 是 TPL 自检输入（指向 2013 年的数据），不是可跑的评估配置。"
+
+notes: >-
+  2026-11-30 本机用 ADMB 13.2 + Rtools45 g++14 编出 amak.exe（6.0 MB），
+  跑 AFSC 2022 年 Atka 鲭鱼评估：18.8 秒，578 个参数，Hessian 反演与标准误
+  全部完成，B100=265,432、MSY=57,187.9、终端年总生物量 532,393
+  （95% 区间 350,557–808,548）。
+  与 wham/asap/ss3 同族但有独立实现 —— 是「同一数据族换实现会不会换结论」的材料。
+  仍为 L1：未做回溯与真值回收；不能吃用户数据。

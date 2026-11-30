@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模型评估对话记录 · 2026-11-30 14:53</title>
+<style>
+:root{
+  --bg:#f7f8fa; --card:#fff; --ink:#1a1d21; --muted:#6b7280; --line:#e5e7eb;
+  --accent:#1f6feb; --ok:#0f7b3f; --warn:#9a6700; --bad:#b42318; --code:#f3f4f6;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.7 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:32px 20px 64px}
+header{margin-bottom:24px}
+h1{font-size:22px;margin:0 0 6px;letter-spacing:-.2px}
+.sub{color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:18px 20px;margin:14px 0}
+.card h2{font-size:14px;margin:0 0 12px;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--muted);font-weight:600}
+dl{margin:0;display:grid;grid-template-columns:130px 1fr;gap:6px 14px}
+dt{color:var(--muted);font-size:13px}
+dd{margin:0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+td.num{font-variant-numeric:tabular-nums;font-weight:600}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;
+  border:1px solid var(--line);color:var(--muted)}
+.tag.ok{color:var(--ok);border-color:#bfe3cd;background:#f2fbf5}
+.tag.warn{color:var(--warn);border-color:#f0dca8;background:#fdf8ea}
+.tag.bad{color:var(--bad);border-color:#f5c2bd;background:#fdf3f2}
+.notice{border-left:3px solid var(--accent);background:#f2f6fd;padding:10px 14px;
+  border-radius:0 8px 8px 0;font-size:14px;margin:12px 0}
+.notice.warn{border-color:#d4a72c;background:#fdf8ea}
+.notice b{display:block;margin-bottom:4px}
+ul{margin:6px 0;padding-left:20px}
+li{margin:3px 0}
+pre{background:var(--code);padding:12px;border-radius:8px;overflow:auto;font-size:12px;
+  line-height:1.5;max-height:360px}
+details summary{cursor:pointer;color:var(--accent);font-size:13px;margin:8px 0}
+.answer{white-space:pre-wrap;font-size:15px;line-height:1.75}
+footer{color:var(--muted);font-size:12px;margin-top:32px;border-top:1px solid var(--line);
+  padding-top:14px}
+</style></head>
+<body><div class="wrap">
+<header>
+  <h1>模型评估对话记录</h1>
+  <div class="sub">2026-11-30 14:53:38　·　FishAssessHub</div>
+</header>
+
+<div class="card"><h2>你问的</h2>
+  <div class="answer">这种鱼长得慢，恢复力低</div>
+</div>
+
+<div class="card"><h2>答复</h2>
+  <div class="answer">用 cmsy 跑完了（15.8 秒）。
+
+关键量：
+  · B/Bmsy at last year: 0.7944 ratio
+  · F/Fmsy at last year: 1.584 ratio
+  · B/K at last year: 0.3972 ratio
+  · MSY: 7915 catch unit/time
+  · Bmsy: 5.954e+04 catch unit
+  · Fmsy: 0.1378 1/time
+  · K: 1.191e+05 catch unit
+  · r: 0.2755 1/time
+
+这些数与它们的限制要一起看。没有诊断通过不等于结论成立；换一个模型可能给出方向不同的答案，那本身就是信息。</div>
+</div>
+
+<div class="card"><h2>数据体检</h2><dl><dt>检查结果</dt><dd><span class="tag ok">通过</span>　渔获 30 年（1986–2015），无指数</dd><dt>识别到的数据项</dt><dd>catch_series(30年)</dd></dl></div>
+<div class="card"><h2>选型依据</h2><dl><dt>选中</dt><dd><b>cmsy</b>　Catch-MSY / CMSY</dd><dt>为什么</dt><dd>cmsy 直接满足条件（推荐档位 medium），且吃你手里的数据（catch_series、stock_recruit_prior）。</dd><dt>被排除</dt><dd><ul><li><b>aspic</b>：缺必需数据：abundance_index(≥10年)</li><li><b>spict</b>：缺必需数据：abundance_index(≥10年)</li><li><b>ss3</b>：缺必需数据：age_composition(≥10年)、growth_params、natural_mortality、maturity_selectivity</li></ul></dd></dl></div>
+<div class="card"><h2>结果 · cmsy · <span class="tag ok">资源评估</span> · 15.8s</h2><table><thead><tr><th>量</th><th>值</th><th>区间</th><th>单位</th></tr></thead><tbody><tr><td>B/Bmsy at last year</td><td class='num'>0.7944</td><td class='sub'></td><td class='sub'>ratio</td></tr><tr><td>F/Fmsy at last year</td><td class='num'>1.5835</td><td class='sub'></td><td class='sub'>ratio</td></tr><tr><td>B/K at last year</td><td class='num'>0.3972</td><td class='sub'></td><td class='sub'>ratio</td></tr><tr><td>MSY</td><td class='num'>7,915.4087</td><td class='sub'></td><td class='sub'>catch unit/time</td></tr><tr><td>Bmsy</td><td class='num'>59,544.4296</td><td class='sub'></td><td class='sub'>catch unit</td></tr><tr><td>Fmsy</td><td class='num'>0.1378</td><td class='sub'></td><td class='sub'>1/time</td></tr><tr><td>K</td><td class='num'>1.191e+05</td><td class='sub'></td><td class='sub'>catch unit</td></tr><tr><td>r</td><td class='num'>0.2755</td><td class='sub'></td><td class='sub'>1/time</td></tr></tbody></table><details><summary>模型原始报告（未加工）</summary><pre>{
+  &quot;status&quot;: &quot;ok&quot;,
+  &quot;model_id&quot;: &quot;cmsy&quot;,
+  &quot;quantities&quot;: {
+    &quot;stock_status&quot;: {
+      &quot;B_over_Bmsy&quot;: {
+        &quot;value&quot;: 0.79437444,
+        &quot;interval&quot;: {
+          &quot;p025&quot;: 0.41807347,
+          &quot;p975&quot;: 1.13940058
+        },
+        &quot;interval_semantics&quot;: &quot;prior_quantile&quot;,
+        &quot;unit&quot;: &quot;ratio&quot;,
+        &quot;rule&quot;: &quot;median trajectory divided by Bmsy; last year of the series&quot;,
+        &quot;name&quot;: &quot;B/Bmsy at last year&quot;
+      },
+      &quot;F_over_Fmsy&quot;: {
+        &quot;value&quot;: 1.58352667,
+        &quot;interval&quot;: {
+          &quot;p025&quot;: 1.10401305,
+          &quot;p975&quot;: 3.00883262
+        },
+        &quot;interval_semantics&quot;: &quot;prior_quantile&quot;,
+        &quot;unit&quot;: &quot;ratio&quot;,
+        &quot;rule&quot;: &quot;last year of the series&quot;,
+        &quot;name&quot;: &quot;F/Fmsy at last year&quot;
+      },
+      &quot;depletion&quot;: {
+        &quot;value&quot;: 0.39718722,
+        &quot;interval&quot;: {
+          &quot;p025&quot;: 0.20903674,
+          &quot;p975&quot;: 0.56970029
+        },
+        &quot;interval_semantics&quot;: &quot;prior_quantile&quot;,
+        &quot;unit&quot;: &quot;ratio&quot;,
+        &quot;rule&quot;: &quot;B/K in the last year, not B/Bmsy&quot;,
+        &quot;name&quot;: &quot;B/K at last year&quot;
+      }
+    },
+    &quot;reference_points&quot;: {
+      &quot;MSY&quot;: {
+        &quot;value&quot;: 7915.40870313,
+        &quot;interval&quot;: {
+          &quot;p025&quot;: 6227.23220874,
+          &quot;p975&quot;: 10962.31387313
+        },
+        &quot;interval_semantics&quot;: &quot;prior_quantile&quot;,
+        &quot;unit&quot;: &quot;catch unit/time&quot;,
+        &quot;rule&quot;: &quot;median of r*k/4 over viable pairs inside the r-k quantile bounds&quot;
+      },
+      &quot;Bmsy&quot;: {
+        &quot;value&quot;: 59544.42964289,
+        &quot;interval&quot;: {
+          &quot;p025&quot;: 37623.1111228,
+          &quot;p975&quot;: 94238.32840205
+        },
+        &quot;interval_semantics&quot;: &quot;prior_quantile&quot;,
+        &quot;unit&quot;: &quot;catch unit&quot;,
+        &quot;rule&quot;: &quot;K/2 under the Schaefer assumption&quot;
+      },
+      &quot;Fmsy&quot;: {
+        &quot;value&quot;: 0.1377672,
+        &quot;interval&quot;: {
+          &quot;p025&quot;: 0.08421271,
+          &quot;p975&quot;: 0.22537929
+        },
+        &quot;interval_semantics&quot;: &quot;prior_quantile&quot;,
+        &quot;unit&quot;: &quot;1/time&quot;,
+        &quot;rule&quot;: &quot;r/2&quot;
+      },
+      &quot;K&quot;: {
+        &quot;value&quot;: 119088.85928579,
+        &quot;interval&quot;: {
+          &quot;p025&quot;: 75246.22224561,
+          &quot;p975&quot;: 188476.6568041
+        },
+        &quot;interval_semantics&quot;: &quot;prior_quantile&quot;,
+        &quot;unit&quot;: &quot;catch unit&quot;,
+        &quot;rule&quot;: &quot;25th percentile of viable K&quot;
+      },
+      &quot;r&quot;: {
+        &quot;value&quot;: 0.2755344,
+        &quot;interval&quot;: {
+          &quot;p025&quot;: 0.16842542,
+          &quot;p975&quot;: 0.45075859
+        },
+        &quot;interval_semantics&quot;: &quot;prior_quantile&quot;,
+        &quot;unit&quot;: &quot;1/time&quot;,
+        &quot;rule&quot;: &quot;75th percentile of viable r; CMSY uses this rule, not the mode&quot;
+      }
+    },
+    &quot;trajectory&quot;: {
+      &quot;year&quot;: [
+        1986,
+        1987,
+        1988,
+        1989,
+        1990,
+        1991,
+        1992,
+        1993,
+        1994,
+        1995,
+        1996,
+        1997,
+        1998,
+        1999,
+        2000,
+        2001,
+        2002,
+        2003,
+        2004,
+        2005,
+        2006,
+        2007,
+        2008,
+        2009,
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015
+      ],
+      &quot;B_Bmsy&quot;: [
+        1.01773518,
+        0.98976507,
+        0.98416803,
+        0.96632989,
+        0.95438836,
+        0.92381442,
+        0.9146802,
+        0.90623276,
+        0.91323049,
+        0.92165902,
+        0.9281582,
+        0.92316435,
+        0.91144282,
+        0.90616091,
+        0.90942076,
+        0.92186973,
+        0.9368136,
+        0.94708867,
+        0.94414295,
+        0.94045033,
+        0.94652836,
+        0.96135736,
+        0.9747261,
+        0.97122575,
+        0.95908504,
+        0.94114272,
+        0.9217965,
+        0.88760463,
+        0.8465269,
+        0.79437444
+      ],
+      &quot;B_Bmsy_p025&quot;: [
+        0.55941828,
+        0.5676524,
+        0.57343196,
+        0.55567257,
+        0.55937077,
+        0.56390418,
+        0.55856543,
+        0.55272301,
+        0.54742613,
+        0.57347727,
+        0.57939796,
+        0.58476936,
+        0.58149232,
+        0.57848727,
+        0.59356176,
+        0.60290513,
+        0.62917832,
+        0.65151903,
+        0.64900309,
+        0.66053504,
+        0.65932604,
+        0.6736006,
+        0.66829171,
+        0.6617261,
+        0.6320572,
+        0.61592668,
+        0.5862406,
+        0.54266478,
+        0.48473892,
+        0.41807347
+      ],
+      &quot;B_Bmsy_p975&quot;: [
+        1.2157206,
+        1.22823281,
+        1.2273591,
+        1.22740686,
+        1.20833139,
+        1.19554887,
+        1.18180385,
+        1.17681279,
+        1.19124714,
+        1.20569141,
+        1.211163,
+        1.20367625,
+        1.20541395,
+        1.21357152,
+        1.21581884,
+        1.2544077,
+        1.2628265,
+        1.29077878,
+        1.2798466,
+        1.26989004,
+        1.28655693,
+        1.294925,
+        1.30722279,
+        1.28871356,
+        1.23549299,
+        1.18993153,
+        1.18934359,
+        1.19382406,
+        1.16842748,
+        1.13940058
+      ],
+      &quot;B_over_K&quot;: [
+        0.50886759,
+        0.49488254,
+        0.49208402,
+        0.48316495,
+        0.47719418,
+        0.46190721,
+        0.4573401,
+        0.45311638,
+        0.45661524,
+        0.46082951,
+        0.4640791,
+        0.46158218,
+        0.45572141,
+        0.45308045,
+        0.45471038,
+        0.46093487,
+        0.4684068,
+        0.47354434,
+        0.47207147,
+        0.47022517,
+        0.47326418,
+        0.48067868,
+        0.48736305,
+        0.48561288,
+        0.47954252,
+        0.47057136,
+        0.46089825,
+        0.44380232,
+        0.42326345,
+        0.39718722
+      ],
+      &quot;F_Fmsy&quot;: [
+        0.98421851,
+        0.93838029,
+        1.03822488,
+        1.11264392,
+        1.23028115,
+        1.15857141,
+        1.089644,
+        0.88323068,
+        0.76673812,
+        0.91963392,
+        1.06278862,
+        1.07144284,
+        1.15008927,
+        0.9065738,
+        0.89072399,
+        0.75743694,
+        0.83201752,
+        1.07707032,
+        0.96009599,
+        0.97630941,
+        0.73667414,
+        0.80608416,
+        0.92284326,
+        1.13991991,
+        1.18955728,
+        1.03465508,
+        1.18544066,
+        1.73802339,
+        1.56560324,
+        1.58352667
+      ],
+      &quot;catch&quot;: [
+        8217,
+        7619,
+        8382,
+        8820,
+        9632,
+        8780,
+        8176,
+        6566,
+        5744,
+        6953,
+        8092,
+        8114,
+        8599,
+        6739,
+        6645,
+        5728,
+        6394,
+        8368,
+        7436,
+        7532,
+        5720,
+        6357,
+        7379,
+        9082,
+        9359,
+        7988,
+        8964,
+        12655,
+        10872,
+        10319
+      ]
+    }
+  },
+  &quot;input_provenance&quot;: {
+    &quot;r_prior&quot;: [
+      0.05,
+      0.5
+    ],
+    &quot;r_prior_source&quot;: &quot;resilience:Low&quot;,
+    &quot;biomass_windows&quot;: {
+      &quot;startbio&quot;: [
+        0.2,
+        0.6
+      ],
+      &quot;intbio&quot;: [
+        0.2,
+        0.6
+      ],
+      &quot;endbio&quot;: [
+        0.2,
+        0.6
+      ],
+      &quot;int_yr&quot;: 2011,
+      &quot;defaulted&quot;: {
+        &quot;startbio&quot;: true,
+        &quot;intbio&quot;: true,
+        &quot;endbio&quot;: true
+      }
+    },
+    &quot;noise&quot;: {
+      &quot;sigR&quot;: 0.1,
+      &quot;dataUncert&quot;: 0.3,
+      &quot;bw&quot;: 3,
+      &quot;ni&quot;: 3
+    }
+  },
+  &quot;search&quot;: {
+    &quot;n_viable_trajectories&quot;: 6318,
+    &quot;n_viable_rk_pairs&quot;: 1741,
+    &quot;n_points_total&quot;: 5000,
+    &quot;n_resample_steps&quot;: 0,
+    &quot;note&quot;: &quot;可行解数量是结论的一部分：几十条轨迹的中位数与几千条的不是同一个东西&quot;
+  },
+  &quot;provenance&quot;: {
+    &quot;trace_id&quot;: &quot;68daadf8f450&quot;,
+    &quot;model_id&quot;: &quot;cmsy&quot;,
+    &quot;adapter_version&quot;: &quot;0.1.0&quot;,
+    &quot;implementation&quot;: &quot;SISTA16/cmsy CMSY_2019_9f.R（Schaefer 搜索，串行化）&quot;,
+    &quot;commit&quot;: &quot;897ba714a47d0a2ed7f1126c87047e0affe63422&quot;,
+    &quot;r_version&quot;: null,
+    &quot;seed&quot;: 20260101,
+    &quot;elapsed_seconds&quot;: 13.14574099,
+    &quot;catch_unit&quot;: &quot;as_supplied&quot;,
+    &quot;unit_note&quot;: &quot;K, Bmsy, MSY and F are in the units of the supplied catch; no rescaling applied&quot;
+  },
+  &quot;limitations&quot;: {
+    &quot;schema_version&quot;: &quot;1.0&quot;,
+    &quot;model_id&quot;: &quot;cmsy&quot;,
+    &quot;interval_semantics&quot;: {
+      &quot;semantics&quot;: &quot;prior_quantile&quot;,
+      &quot;calibrated&quot;: false,
+      &quot;label&quot;: &quot;p025-p975 是可行解分位数（给定 r 先验与生物量窗口后可穿过渔获序列的轨迹集合），既不是置信区间，也不衡量真值落入的概率&quot;,
+      &quot;reason&quot;: &quot;models/cmsy/model.yaml#L03&quot;
+    },
+    &quot;must_not_say&quot;: [
+      &quot;置信&quot;,
+      &quot;confidence&quot;,
+      &quot;credible&quot;,
+      &quot;可信区间&quot;,
+      &quot;覆盖率&quot;,
+      &quot;coverage&quot;
+    ],
+    &quot;run_scope&quot;: [
+      {
+        &quot;limitation_id&quot;: &quot;L01&quot;,
+        &quot;statement&quot;: &quot;状态比值由生物量窗口决定，绝对量由 r 先验决定——这两件事常被混为一谈。实测（anb-78ab，resilience 固定 Low，窗口固定 [0.35,0.65]）：r 先验从 Low 换到 High 时，K 从 119769 变到 32887（3.64 倍），MSY 从 7619 变到 9052（1.19 倍），而 B/Bmsy 只从 0.878 变到 0.941（+7%）。反过来，r 先验不动、只把窗口从专家值 [0.35,0.65] 换成默认推断 [0.2,0.6]：B/Bmsy 从 0.878 掉到 0.706（-20%），K 几乎不动（119769 → 121555）。所以要给 B/Bmsy，先问窗口从哪来；要报 MSY 或配额，先问 r 先验从哪来。&quot;,
+        &quot;affected_fields&quot;: [
+          &quot;/quantities/stock_status/B_over_Bmsy&quot;,
+          &quot;/quantities/stock_status/F_over_Fmsy&quot;,
+          &quot;/quantities/reference_points&quot;
+        ],
+        &quot;constrains_use&quot;: [
+          &quot;stock_status_advice&quot;,
+          &quot;management_advice&quot;
+        ],
+        &quot;unresolved_fields&quot;: [],
+        &quot;evidence&quot;: &quot;out/cmsy_sens（resilience Low/Medium/High 三臂 + 默认窗口臂）&quot;
+      },
+      {
+        &quot;limitation_id&quot;: &quot;L02&quot;,
+        &quot;statement&quot;: &quot;三处生物量窗口默认是由渔获形状猜的，不是观测。规则只看「首年渔获 / 最大渔获」的比值（0.1/0.25/0.33/0.66 四档）来定起点，末端则看「末年渔获 / 最大渔获」。因此同一份数据，只要用户补一个窗口，结论就会显著移动（见 L01）。适配器把 defaulted 标记随产物输出，报告必须显示哪些窗口是猜的。&quot;,
+        &quot;affected_fields&quot;: [
+          &quot;/quantities/stock_status/B_over_Bmsy&quot;
+        ],
+        &quot;constrains_use&quot;: [
+          &quot;human_interpretation&quot;,
+          &quot;stock_status_advice&quot;
+        ],
+        &quot;unresolved_fields&quot;: [],
+        &quot;evidence&quot;: &quot;out/cmsy_sens/default_Low/key_quantities.json&quot;
+      },
+      {
+        &quot;limitation_id&quot;: &quot;L03&quot;,
+        &quot;statement&quot;: &quot;输出的 2.5%-97.5% 是可行解分位数，不是置信区间。它衡量「在给定窗口与 r 先验下，哪些轨迹穿得过去」，不衡量「真值落在里面的概率」。把它读成 95% 置信区间会高估信息量，而且高估得毫无痕迹——因为数字本身长得像置信区间。&quot;,
+        &quot;affected_fields&quot;: [
+          &quot;/quantities/stock_status/B_over_Bmsy&quot;,
+          &quot;/quantities/stock_status/F_over_Fmsy&quot;,
+          &quot;/quantities/reference_points&quot;
+        ],
+        &quot;constrains_use&quot;: [
+          &quot;interval_interpretation&quot;,
+          &quot;all_uncertainty_statements&quot;
+        ],
+        &quot;unresolved_fields&quot;: [],
+        &quot;evidence&quot;: &quot;models/cmsy/reference/cmsy_run.R#dd（interval_semantics=prior_quantile）&quot;
+      },
+      {
+        &quot;limitation_id&quot;: &quot;L04&quot;,
+        &quot;statement&quot;: &quot;r 取 75 分位、k 取 25 分位的规则不是「最优估计」，是官方为偏保守而定的取舍：r 取高分位、k 取低分位，合起来偏向「较低生产力、较小规模」的一侧。换用中位数会得到不同的 MSY，且没有对错之分。报参考点时必须说明用的是哪条规则。&quot;,
+        &quot;affected_fields&quot;: [
+          &quot;/quantities/reference_points&quot;
+        ],
+        &quot;constrains_use&quot;: [
+          &quot;management_advice&quot;,
+          &quot;TAC_setting&quot;,
+          &quot;absolute_quota&quot;
+        ],
+        &quot;unresolved_fields&quot;: [],
+        &quot;evidence&quot;: &quot;models/cmsy/src/CMSY_2019_9f.R:636-646（q75/q25 规则）&quot;
+      },
+      {
+        &quot;limitation_id&quot;: &quot;L05&quot;,
+        &quot;statement&quot;: &quot;K、Bmsy、MSY、F 的单位沿用输入渔获的单位，不做任何换算。官方脚本把吨折成千吨（第 352 行除以 1000），本适配器不折，因为无法确认用户给的是吨、千吨还是尾数。与官方数值比对时，绝对量会差 1000 倍，这是设计选择、不是偏差；B/Bmsy 与 F/Fmsy 是比值，不受影响。&quot;,
+        &quot;affected_fields&quot;: [
+          &quot;/quantities/reference_points&quot;
+        ],
+        &quot;constrains_use&quot;: [
+          &quot;management_advice&quot;,
+          &quot;absolute_quota&quot;
+        ],
+        &quot;unresolved_fields&quot;: [],
+        &quot;evidence&quot;: &quot;out/cmsy_bench（官方千吨 vs 本方原始单位，比值一致、绝对量差 1000 倍）&quot;
+      }
+    ],
+    &quot;model_scope&quot;: [],
+    &quot;use_case_index&quot;: {
+      &quot;stock_status_advice&quot;: [
+        &quot;L01&quot;,
+        &quot;L02&quot;
+      ],
+      &quot;management_advice&quot;: [
+        &quot;L01&quot;,
+        &quot;L04&quot;,
+        &quot;L05&quot;
+      ],
+      &quot;selection_fitness&quot;: [
+        &quot;L01&quot;
+      ],
+      &quot;human_interpretation&quot;: [
+        &quot;L02&quot;
+      ],
+      &quot;interval_interpretation&quot;: [
+        &quot;L03&quot;
+      ],
+      &quot;all_uncertainty_statements&quot;: [
+        &quot;L03&quot;
+      ],
+      &quot;TAC_setting&quot;: [
+        &quot;L04&quot;
+      ],
+      &quot;absolute_quota&quot;: [
+        &quot;L04&quot;,
+        &quot;L05&quot;
+      ]
+    },
+    &quot;reading_note&quot;: &quot;run_scope 是本次数据触发的限制，报告对应字段时必须一并带出；model_scope 与本次数据无关，是模型的固有边界，不能用来声称已验证。must_not_say 里的措辞在任何情况下都不该出现在结论里。&quot;
+  }
+}</pre></details></div>
+<div class="card"><h2>这一步怎么来的</h2><ul><li><b>接待</b> · interpret<br><span class='sub'>{&quot;kind&quot;: &quot;assess&quot;, &quot;question&quot;: &quot;status_vs_reference&quot;, &quot;catch_path&quot;: &quot;web/examples/ices_anglerfish_catch.csv&quot;, &quot;index_path&quot;: null, &quot;model_id&quot;: null, &quot;params&quot;: {&quot;resilience&quot;: &quot;Low&quot;}, &quot;rationale&quot;: &quot;用户提供了数据文件，按评估处理；沿用上一轮的数据文件&quot;, &quot;confidence&quot;: 0.9, &quot;missing&quot;: []}</span></li><li><b>数据管家</b> · inspect<br><span class='sub'>{&quot;ok&quot;: true, &quot;items&quot;: {&quot;catch_series&quot;: 30}, &quot;blocking&quot;: [], &quot;summary&quot;: &quot;渔获 30 年（1986–2015），无指数&quot;}</span></li><li><b>选型</b> · choose<br><span class='sub'>{&quot;model_id&quot;: &quot;cmsy&quot;, &quot;ok&quot;: true, &quot;why&quot;: &quot;cmsy 直接满足条件（推荐档位 medium），且吃你手里的数据（catch_series、stock_recruit_prior）。&quot;}</span></li><li><b>执行</b> · execute<br><span class='sub'>{&quot;ok&quot;: true, &quot;seconds&quot;: 15.8, &quot;error&quot;: &quot;&quot;, &quot;trace_id&quot;: &quot;&quot;}</span></li></ul><dl></dl></div>
+
+<footer>
+  本页所有数字取自模型输出或工具检查结果，未经润色。判断结论是否可用，请连同
+  「数据体检」与「选型依据」一起看——结论成立的前提是数据成立。<br>
+  生成于 2026-11-30T14:53:38
+</footer>
+</div></body></html>

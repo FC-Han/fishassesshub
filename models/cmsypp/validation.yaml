@@ -1,0 +1,144 @@
+model_id: cmsypp
+plan_version: "0.1.0"
+
+# 参考示例：官方脚本默认点名的那一个 stock（第 59 行 stocks <- "ple.27.7d"），
+# 也是 400 个训练 stock 里带完整 CPUE 的欧鲽（Pleuronectes platessa，7d 区）。
+# 参照值来自作者随包发布的 Out_Train_ID_9e.csv 同一行 —— 这是**同一份数据的
+# 作者输出**，不是真值，所以这条只证明「我跑出了同样的东西」，不证明「方法估得准」。
+reference_example:
+  name: "ple.27.7d（Pleuronectes platessa，ICES 7d 区，1980–2010）"
+  dataset: "external/cmsyPlusPlus/Train_Catch_9e.csv + Train_ID_9e.csv + ffnn.bin（对照值取自作者随包的 Out_Train_ID_9e.csv 同一行）"
+  script: "models/cmsypp/reference/run_cmsypp_example.R"
+  expected:
+    - metric: MSY
+      value: 9.0623
+      tolerance_abs: null
+      # 容差按「同机重跑噪声」定，不按「和参考值像不像」定：
+      # 实测同机两遍 MSY 相差 4.86%，所以 8% 是 1.6 倍噪声余量。
+      # 如果拿 1% 当判据，这条永远 FAIL —— 而 FAIL 的原因是 MCMC，
+      # 不是实现，那样的判据量的是运气。
+      tolerance_rel: 0.08
+      unit: "千吨"
+    - metric: B_Bmsy_last
+      value: 0.72609
+      tolerance_abs: null
+      tolerance_rel: 0.08
+      unit: "比值（末 2010 年）"
+    - metric: F_Fmsy_last
+      value: 0.80658
+      tolerance_abs: null
+      # F/Fmsy 是最稳的量（同机重跑差 0.50%），所以这里给 3%
+      tolerance_rel: 0.03
+      unit: "比值（末 2010 年）"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "4.6.1"
+  package_version: "CMSY++16（脚本自述 2021 年 1 月版）"
+  commit: "file-sha256:8599c369c14738cfffc4d04a6a2c3e57477a24c9673722f68ff957f25c0447f5"
+  locked_at: "2026-11-29T09:25:00+08:00"
+  lockfile: >-
+    脚本与神经网络都是单文件、无 tag，只能锁内容哈希。companion_files.ffnn.bin
+    单独锁（BSM 的 B/k 先验由它给出，换 bin 等于换先验）。
+    依赖：R2jags + JAGS 5.0（D:/JAGS）+ coda + gplots + mvtnorm + neuralnet +
+    conicfit + snpar(Archive 1.0) + foreach/doParallel。
+
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: "官方 CMSY++16.R 能在本机跑完官方点名的 stock 并打印完整管理段。"
+    method: "CMSYPP_STOCK=ple.27.7d Rscript models/cmsypp/reference/run_cmsypp_example.R"
+    pass_criteria: "退出码 0；控制台出现 Fmsy / MSY / Bmsy / B/Bmsy / F/Fmsy 五行；耗时 < 180 秒"
+    status: pass
+    gating: true
+    evidence: "models/cmsypp/validation/evidence/cmsypp_console.log"
+    notes: >-
+      实测 55.8 s / 43.7 s（两次）。JAGS 链数与迭代由脚本内定（n.chains=2），未改。
+
+  - check_id: input_side_reproduced_exactly
+    benchmark: software_repro
+    category: input_validation
+    description: "数据读入与先验推导必须与作者参考输出完全一致（这些量没有随机性）。"
+    method: "逐列比对 cmsypp_report_A.json 与 Out_Train_ID_9e.csv 的同一行"
+    pass_criteria: "MSY_prior、gMeanPrior_r、MaxCatch、endbio.low/hi、c80–c10 全部相对误差 < 0.5%"
+    status: pass
+    gating: true
+    evidence: "models/cmsypp/validation/evidence/cmsypp_compare.json"
+    notes: >-
+      实测全部为 0.00%（MSY_prior 6.7687、gMeanPrior_r 0.52414、31 年渔获序列逐点相同）。
+      这条的价值：它把「读数据 + 神经网络先验」这一段从随机性里摘出来了。
+      后面 BSM 的 6% 差异因此只能归给 MCMC，不能归给「我读错了列」。
+
+  - check_id: rerun_noise_quantified
+    benchmark: software_repro
+    category: reproducibility
+    description: "同一台机器、同一份数据连跑两遍，BSM 输出差多少。"
+    method: "连跑两次（A/B），逐量比相对差"
+    pass_criteria: "记录每个量的 A-vs-B 相对差；并据此判断 reference_example 的容差是否合理"
+    status: pass
+    gating: true
+    evidence: "models/cmsypp/validation/evidence/cmsypp_compare.json#comparison[].A_vs_B_pct"
+    notes: >-
+      实测：MSY 4.86%、Bmsy 7.39%、k_BSM 7.39%、B/Bmsy 3.34%、F/Fmsy 0.50%、
+      MSY_CMSY 0.75%、k_CMSY 0.00%。这条不是「合格/不合格」，是**给后面所有
+      数值判据定标尺**：不先量噪声就设 1% 容差，等于拿运气当判据。
+
+  - check_id: cmsy_vs_bsm_stability
+    benchmark: software_repro
+    category: diagnostics
+    description: "脚本的两半（CMSY 网格 vs BSM 后验）稳定性差多少。"
+    method: "对比同一量在 _CMSY 与 _BSM 两套输出里的重跑差异"
+    pass_criteria: "能给出「哪一半是噪声源」的结论"
+    status: pass
+    gating: false
+    evidence: "models/cmsypp/validation/evidence/cmsypp_compare.json"
+    notes: >-
+      CMSY 一半稳定在 1% 量级（MSY_CMSY 0.75%、k_CMSY 0.00%），BSM 一半 5–7%。
+      所以噪声源是 JAGS 的 MCMC，不是网格搜索。这条决定了「要可复现就报 CMSY，
+      要区间就接受 BSM 的抖动」。
+
+  - check_id: truth_recovery
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "已知真值的正演渔获 → CMSY++ 反演 → 比对。"
+    method: "未做"
+    pass_criteria: "不适用（包内没有带真值的模拟数据）"
+    status: pending
+    gating: false
+    evidence: "models/cmsypp/model.yaml#L06"
+    notes: >-
+      Train_Catch_9e.csv 是 400 个真实 stock 的渔获，不含真值列；
+      SimCatchCPUE_4.csv 有模拟渔获但没有随包的生成参数表。
+      要做正演得自己造 operating model —— 那又回到「用自己造的数据验自己的模型」。
+
+  - check_id: batch_400_stocks
+    benchmark: software_repro
+    category: reproducibility
+    description: "400 个 stock 一次全跑（脚本的默认用法）。"
+    method: "未做"
+    pass_criteria: "400 行全部有结果、无静默跳过"
+    status: pending
+    gating: false
+    evidence: "models/cmsypp/model.yaml#L05"
+    notes: >-
+      按 44 s/stock 外推约 5 小时。本轮只验单 stock。
+      批量路径上的失败模式（缺 CPUE 的 stock、先验区间非法的 stock）没被覆盖。
+
+  - check_id: interval_semantics_declared
+    benchmark: not_applicable
+    category: output_completeness
+    description: "输出的 2.5–97.5 分位必须表述为后验分位，不是频率学置信区间。"
+    method: "model.yaml#L01 + 本文件"
+    pass_criteria: "产物与文档都不把 (lo-hi) 表述为「95% 置信」"
+    status: pass
+    gating: true
+    evidence: "models/cmsypp/model.yaml#L01"
+    notes: >-
+      脚本自己打印的就是 "95% CL" 字样（见 console log），照抄会误导：
+      那是 BSM 后验分位。core/limitations.py 接入本模型前需要补 cmsypp 的 policy。
+
+# L1 = 软件复现成立：官方脚本跑通、输入侧逐点复现、重跑噪声已量化、区间语义已声明。
+# 为什么不是 L2：无带真值的正演、无覆盖率；批量路径未验。
+# 为什么 agent_ready=false：无 adapter（ID 表 30+ 个先验字段要人判）、license=review_required。
+overall_status: l1_software_repro

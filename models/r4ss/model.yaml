@@ -1,0 +1,104 @@
+model_id: r4ss
+name: "r4ss (R Interface to Stock Synthesis)"
+name_zh: "r4ss（SS3 的 R 后处理与诊断接口）"
+role: interface
+family: tooling
+engine: "R（r4ss 1.56.0）"
+batch: 1
+source_status: verified
+license_status: clear
+documentation_status: complete
+# 2026-11-30 本机实跑：读 ss3sim 生成的 10 个 SS3 模型目录（5 迭代 × om/em），
+# 全部解析成功，单个目录 1.5–2.3 秒。
+execution_status: runs_example
+validation_status: l1_software_repro
+# 没有适配器：SS3 适配器目前自己解析 Report.sso，没有走 r4ss。
+# 这是本库已知的重复实现，见 known_limitations L01。
+agent_ready: false
+
+sources:
+  repo: "https://github.com/r4ss/r4ss"
+  docs: "https://r4ss.github.io/r4ss/"
+  website: "https://github.com/nmfs-ost/ss3"
+  license_evidence: "library/licenses.yaml#r4ss"
+
+version_pin:
+  package_version: "1.56.0"
+  commit: "file-sha256:9b9232a03d8f94425767b5f0bf7828df5a9777340017208ae1b192d9f569e341"
+  accessed_on: "2026-11-30"
+
+implements_model: null
+contains_methods:
+  - "SS_output()：把 Report.sso / CompReport.sso / covar.sso 解析成结构化 replist"
+  - "SSsummarize()：跨模型目录汇总参考点与逐年量的均值/极差"
+  - "SS_plots()：标准诊断图组（本次未跑，见 R03）"
+  - "SS_doRetro() / SS_RebuildRecruitment() / SS_ForeCatch()：回顾性与投影驱动"
+  - "SS_read*/SS_write*：整套 SS3 输入文件的读写"
+
+notes: >
+  SS3 的官方 R 后处理层。本库用它做了两件 ss3 适配器做不到的事：
+  ① 用第二个独立解析器核对 ss3sim 造出来的真值（truth.json）——
+     r4ss 读 OM 目录得到的 SSB_Virgin 与 Dead_Catch_MSY 与 truth.json 逐位相同（rel = 0.000%）；
+  ② 把 5 次迭代的 em 与 om 分开汇总，看出「真值方差的 0」与「估计方差的 6.7%」是两件事。
+  它不估任何参数：输入是 SS3 已经跑完的目录，输出是结构化读数与诊断。
+
+data_requirements:
+  required:
+    - "一个 SS3 运行目录：至少含 Report.sso；完整诊断还需 CompReport.sso、covar.sso、data.ss_new"
+  optional:
+    - "多个目录（多迭代 / 回顾性 / 敏感性）可交给 SSsummarize 汇总"
+    - "控制文件与数据文件（SS_read* 需要）"
+
+execution:
+  adapter: ""
+  entrypoint: "Rscript models/r4ss/reference/run_r4ss_example.R <model_root> <out_dir> [--plots]"
+  status: "tested"
+  evidence:
+    script: "models/r4ss/reference/run_r4ss_example.R"
+    artifact: "models/r4ss/validation/evidence/r4ss_report.json"
+    checked_on: "2026-11-30"
+
+# 运行前置：R 4.6.1 + r4ss 1.56.0 + jsonlite。二者均已在私有库 .rlib。
+# 不需要编译器、不需要重新跑 SS3——只读已有输出。
+
+failure_modes:
+  - code: E_R4SS_NO_REPORT
+    symptom: "在 <model_root> 下没有找到任何 Report.sso"
+    action: "脚本递归找 Report.sso；找不到直接 stop。ss3sim 的目录结构是 s<id>/<iter>/em，能自动命中"
+  - code: E_R4SS_PLOTS
+    symptom: "SS_plots 在无桌面会话下可能因图形设备报错"
+    action: "绘图层是可选（--plots），默认不跑；本次未验证绘图通路"
+
+known_limitations:
+  - limitation_id: L01
+    statement: >
+      **本库有两套 Report.sso 解析器**：adapters/ss3_adapter.py 自己写正则抓，
+      r4ss 用官方解析。两条路今天给出相同的数（本次核对 rel=0.000%），
+      但它们是两份独立代码，任何一方改版都可能悄悄分叉。
+      正确做法是适配器改为调用 r4ss 并把结果转 JSON，本轮没做——那要重写适配器。
+    affects: ["all_numeric_outputs", "reproducibility"]
+    evidence: "models/r4ss/model.yaml（本节）与 adapters/ss3_adapter.py 并存"
+
+  - limitation_id: L02
+    statement: >
+      r4ss 读的是**已经跑完的** SS3 目录，所以它验证不了「SS3 自己算得对不对」。
+      本次能对上 truth.json，是因为 OM 目录本来就是按真值参数跑出来的、且梯度 3.14e-14。
+      这不构成对 SS3 估计量的任何评价——那是 ss3sim 回收检验的职责。
+    affects: ["accuracy_claims"]
+    evidence: "models/r4ss/validation.yaml#truth_crosscheck 的 notes"
+
+  - limitation_id: L03
+    statement: >
+      `SS_plots()` 这条通路本次**没有验证**。它依赖 ggplot2/cowplot 等一串包，
+      且默认写成百上千张 PNG。脚本里留了 `--plots` 开关，但没有实跑过，
+      所以本条的 validation 不含「能出图」这一项。
+    affects: ["diagnostics"]
+    evidence: "models/r4ss/reference/run_r4ss_example.R 的 do_plots 分支"
+
+  - limitation_id: L04
+    statement: >
+      跨迭代汇总的分组规则是「按目录名末段自动分组」（`.../1/em` → em）。
+      这条规则对本库现存的 ss3sim 目录好用，但换个命名（比如 `run01`）就会退化成
+      不分组、把不同来源混在一起算 CV。脚本不会报警，只会给出一个看似合理的数。
+    affects: ["diagnostics", "human_interpretation"]
+    evidence: "run_r4ss_example.R 的 group_of() 与 use_group 判断"

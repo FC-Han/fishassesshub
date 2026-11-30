@@ -1,0 +1,165 @@
+{
+  "checked_on": "2026-11-18",
+  "results": [
+    {
+      "doc_id": "spict_handbook",
+      "url": "https://github.com/DTUAqua/spict/raw/master/spict/inst/doc/spict_handbook.pdf",
+      "http_status": 200,
+      "verdict": "ok",
+      "final_url": "https://raw.githubusercontent.com/DTUAqua/spict/master/spict/inst/doc/spict_handbook.pdf",
+      "error": null
+    },
+    {
+      "doc_id": "spict_guidelines",
+      "url": "https://github.com/DTUAqua/spict/raw/master/spict/inst/doc/spict_guidelines.pdf",
+      "http_status": null,
+      "verdict": "inconclusive",
+      "final_url": null,
+      "error": "URLError: <urlopen error _ssl.c:1015: The handshake operation timed out>"
+    },
+    {
+      "doc_id": "spict_runiverse",
+      "url": "https://sprfmo.r-universe.dev/spict",
+      "http_status": 403,
+      "verdict": "inconclusive",
+      "final_url": null,
+      "error": "https://sprfmo.r-universe.dev/spict"
+    },
+    {
+      "doc_id": "spict_repo",
+      "url": "https://github.com/DTUAqua/spict",
+      "http_status": 200,
+      "verdict": "ok",
+      "final_url": "https://github.com/DTUAqua/spict",
+      "error": null
+    },
+    {
+      "doc_id": "lbspr_cran",
+      "url": "https://cran.r-project.org/package=lbSPR",
+      "http_status": 404,
+      "verdict": "broken",
+      "final_url": null,
+      "error": null
+    },
+    {
+      "doc_id": "cmsy_repo",
+      "url": "https://github.com/SISTA16/cmsyPlusPlus",
+      "http_status": 200,
+      "verdict": "ok",
+      "final_url": "https://github.com/SISTA16/cmsyPlusPlus",
+      "error": null
+    },
+    {
+      "doc_id": "jabba_repo",
+      "url": "https://github.com/jabbamodel/JABBA",
+      "http_status": 200,
+      "verdict": "ok",
+      "final_url": "https://github.com/jabbamodel/JABBA",
+      "error": null
+    },
+    {
+      "doc_id": "ss3_doc",
+      "url": "https://nmfs-ost.github.io/ss3-doc/",
+      "http_status": 200,
+      "verdict": "ok",
+      "final_url": "https://nmfs-ost.github.io/ss3-doc/",
+      "error": null
+    },
+    {
+      "doc_id": "ss3_repo",
+      "url": "https://github.com/nmfs-ost/ss3-source-code",
+      "http_status": 200,
+      "verdict": "ok",
+      "final_url": "https://github.com/nmfs-ost/ss3-source-code",
+      "error": null
+    },
+    {
+      "doc_id": "r4ss_repo",
+      "url": "https://github.com/r4ss/r4ss",
+      "http_status": 200,
+      "verdict": "ok",
+      "final_url": "https://github.com/r4ss/r4ss",
+      "error": null
+    },
+    {
+      "doc_id": "ss3diags",
+      "url": "https://nmfs-ost.github.io/ss3diags/",
+      "http_status": 200,
+      "verdict": "ok",
+      "final_url": "https://nmfs-ost.github.io/ss3diags/",
+      "error": null
+    },
+    {
+      "doc_id": "wham_repo",
+      "url": "https://github.com/timjmiller/wham",
+      "http_status": 200,
+      "verdict": "ok",
+      "final_url": "https://github.com/timjmiller/wham",
+      "error": null
+    },
+    {
+      "doc_id": "wham_docs",
+      "url": "https://timjmiller.github.io/wham/",
+      "http_status": 200,
+      "verdict": "ok",
+      "final_url": "https://timjmiller.github.io/wham/",
+      "error": null
+    },
+    {
+      "doc_id": "fims_repo",
+      "url": "https://github.com/NOAA-FIMS/FIMS",
+      "http_status": 200,
+      "verdict": "ok",
+      "final_url": "https://github.com/NOAA-FIMS/FIMS",
+      "error": null
+    },
+    {
+      "doc_id": "openmse",
+      "url": "https://openmse.com/",
+      "http_status": 200,
+      "verdict": "ok",
+      "final_url": "https://openmse.com/",
+      "error": null
+    },
+    {
+      "doc_id": "samtool_repo",
+      "url": "https://github.com/Blue-Matter/SAMtool",
+      "http_status": 200,
+      "verdict": "ok",
+      "final_url": "https://github.com/Blue-Matter/SAMtool",
+      "error": null
+    },
+    {
+      "doc_id": "fishpath",
+      "url": "https://www.fishpath.org/",
+      "http_status": 200,
+      "verdict": "ok",
+      "final_url": "https://fishpath.org/",
+      "error": null
+    },
+    {
+      "doc_id": "tropfishr_cran",
+      "url": "https://cran.r-project.org/package=TropFishR",
+      "http_status": 200,
+      "verdict": "ok",
+      "final_url": "https://cran.r-project.org/web/packages/TropFishR/index.html",
+      "error": null
+    },
+    {
+      "doc_id": "mfcl",
+      "url": "https://mfcl.spc.int/",
+      "http_status": 503,
+      "verdict": "inconclusive",
+      "final_url": null,
+      "error": "https://mfcl.spc.int/"
+    },
+    {
+      "doc_id": "ramlegacy_cran",
+      "url": "https://cran.r-project.org/package=ramlegacy",
+      "http_status": 200,
+      "verdict": "ok",
+      "final_url": "https://cran.r-project.org/web/packages/ramlegacy/index.html",
+      "error": null
+    }
+  ]
+}

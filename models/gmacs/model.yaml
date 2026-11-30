@@ -1,0 +1,70 @@
+model_id: gmacs
+name: "GMACS (General Model for Assessing Crustacean Stocks)"
+name_zh: "GMACS 甲壳类资源评估通用模型"
+role: assessment_model
+family: length_based
+engine: "ADMB（本机编译 gmacs.exe）"
+batch: 3
+source_status: verified
+license_status: unknown
+documentation_status: in_progress
+execution_status: runs_example
+validation_status: l1_software_repro
+agent_ready: false
+
+sources:
+  repo: "https://github.com/GMACS-project/GMACS_tpl-cpp_code"
+  docs: "https://gmacs-project.github.io/gmr/"
+  website: "https://nmfs-ost.github.io/noaa-fit/"
+  license_evidence: "library/licenses.yaml#gmacs"
+
+version_pin:
+  package_version: "v2.10.01（main 分支）"
+  commit: "file-sha256:896fdbcac52ecb26d0f30f256df3437ff91ae1917d49c08814e9bf6b8872359b"
+  accessed_on: "2026-11-30"
+
+implements_model: >-
+  GMACS：为阿拉斯加甲壳类（最初是帝王蟹）设计的**体长结构**评估模型，
+  按性别 × 体长组 × 季节 × 船队建模，处理蜕壳生长、成熟比例、丢弃与
+  调查选择性。配套 R 包 `gmr` 做输入输出。是非鱼类资源评估的代表。
+
+contains_methods:
+  - "gmacsbase.TPL + personal.TPL"
+  - "SPR 参考点计算（spr_rbar / proj_rbar / spr_cofl）"
+
+data_requirements:
+  required:
+    - "gmacs.dat：指向数据/控制/投影三个文件 + 单位 + 输出开关"
+    - "*.dat：渔获、体长组成、丰度指数"
+    - "*.ctl：模型结构与参数配置（GB 级文本，Tanner crab 的 ctl 有 82 KB）"
+  optional:
+    - "*.prj：投影设定；gmacs.pin：初值固定"
+
+applicability_rules:
+  - rule_id: R01
+    severity: block
+    statement: "编译前必须把 gmacsbase.TPL 与 personal.TPL 拼成 gmacs.tpl，否则 write_eval 等函数缺失、链接失败。"
+    machine_check: "链接期报 undefined reference"
+  - rule_id: R02
+    severity: block
+    statement: "`#include \"include\\libgmacs.h\"` 是反斜杠相对路径，编译目录下必须有 include/ 子目录。"
+    machine_check: "gmacs.cpp: fatal error: include\\libgmacs.h: No such file or directory"
+  - rule_id: R03
+    severity: warn
+    statement: "SSB/F 时序只在 MCMC 阶段输出（`if (mceval_phase()) write_eval();`，gmacsbase.TPL:4966）。普通 -nohess 运行拿不到 SSB，mcoutSSB.rep 会是 0 字节。"
+    machine_check: "mcoutSSB.rep 大小为 0"
+
+failure_modes:
+  - code: "E_GMACS_NO_SSB"
+    symptom: "跑完了、gmacs.rep 有 566 KB，但里面搜不到 SSB，mcoutSSB.rep 是 0 字节"
+    action: >-
+      不是跑失败，是 GMACS 的设计：时序量挂在 mceval_phase 上。
+      要拿 SSB 必须跑 MCMC（本轮未跑，代价是小时级）。
+      本库据此**不报 depletion**，只报似然结构与参考点。
+
+notes: >-
+  2026-11-30 本机编译并跑通 ADFG/NOAA 官方 2024 年白令海 Tanner 蟹评估输入：
+  145 秒、1467 次函数评估、负对数似然合计 16,260.8。
+  编译链路：ADMB 13.2 + Rtools45 g++14（把 g++13 的静态库复制为 g++14 名后链接成功）。
+  这是本库第一个**体长结构、分性别、分季节**的模型，与年龄结构族形成互补。
+  仍为 L1：未做回溯/真值回收；-nohess 所以没有标准误；不能吃用户数据。

@@ -1,0 +1,131 @@
+model_id: tropfishr
+plan_version: "0.1.0"
+
+# 参考示例：包内 synLFQ4（3 年、25 个月度样本、真值写在帮助文档里）。
+# 为什么换掉原来那份自造数据（elefan_probe.R）：自造数据每年只有一个样本，
+# ELEFAN 没有模态位移可追，结果同时贴 Linf 与 K 的下界——那说明的是数据的问题，
+# 不是模型的问题。synLFQ4 是 TropFishR 教程里 ELEFAN 的标准测试集。
+reference_example:
+  name: "synLFQ4（合成体长频率，含季节性振荡）"
+  dataset: "TropFishR::synLFQ4（包内；真值 Linf=80、K=0.5、C=0.75、ts=0.5、t_anchor=0.25、M=0.5、F=0.5）"
+  script: "models/tropfishr/reference/run_tropfishr_example.R"
+  expected:
+    - metric: phi_prime_GA
+      value: 1.6021
+      tolerance_abs: null
+      tolerance_rel: 0.10
+      unit: "phi' = log10(K)+log10(Linf)"
+    - metric: Z_catchcurve
+      value: 1.0
+      tolerance_abs: null
+      tolerance_rel: 0.10
+      unit: "年⁻¹（真值 Z = M + F = 0.5 + 0.5）"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "4.6.1"
+  package_version: "TropFishR 1.6.6"
+  commit: "file-sha256:cd02be31f98e282536108d810f07de3ee877f71bb061aa37b254035df10a68dc"
+  locked_at: "2026-11-30T09:30:00+08:00"
+  lockfile: >-
+    R 4.6.1 + TropFishR 1.6.6 + GA + jsonlite。数据集随包分发。
+    完整运行约 3 分钟（ELEFAN 36 s + 三次 GA 共 127 s + catchCurve 0.01 s）；
+    --fast 把 GA 降到 popSize=20/maxiter=30，总时长约 60 s 但结论会变（见 L02）。
+
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: "ELEFAN 与 ELEFAN_GA 都能在 synLFQ4 上跑完并返回参数。"
+    method: "Rscript models/tropfishr/reference/run_tropfishr_example.R out/tropfishr_full"
+    pass_criteria: "退出码 0；两个算法 ok=TRUE；总耗时 < 10 分钟"
+    status: pass
+    gating: true
+    evidence: "models/tropfishr/validation/evidence/tropfishr_report.json#cases"
+    notes: >-
+      实测 ELEFAN 36.4 s、ELEFAN_GA 55.5 s。这是 TropFishR 在本库首次跑通
+      （此前 not_tested，只有一份每年单样本的自造数据探测脚本）。
+
+  - check_id: elefan_identifiability
+    benchmark: simulated_truth
+    category: diagnostics
+    description: "ELEFAN 的 Linf/K 是否可识别；贴边界必须被发现并记录。"
+    method: "三套网格配置分别跑 ELEFAN，比较终点与 phi'"
+    pass_criteria: "脚本能报出 at_boundary；且三种配置的 phi' 相同而 Linf/K 不同"
+    status: pass
+    gating: true
+    evidence: "models/tropfishr/validation/evidence/tropfishr_report.json#cases.elefan_lfq4"
+    notes: >-
+      实测：无论 C 固定与否、网格宽窄，ELEFAN 全部收敛到 Linf=160（上界）、K=0.15，
+      phi' 恒为 1.3802。这不是「ELEFAN 算错了」，是响应面沿 K–Linf 脊线是平的，
+      优化器一路走到边界。结论只能是：**Linf 与 K 单独报出没有意义，只有 phi' 可识别**。
+      真值 phi'=1.6021，边界解偏 −13.8%。
+
+  - check_id: truth_recovery_growth
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "ELEFAN_GA 在已知真值的体长频率上回收 phi'。"
+    method: "ELEFAN_GA(popSize=40, maxiter=60, seed=1, seasonalised=FALSE) vs 真值"
+    pass_criteria: "|rel(phi')| ≤ 0.10 且不贴边界"
+    status: pass
+    gating: true
+    evidence: "models/tropfishr/validation/evidence/tropfishr_report.json#recovery.ga_lfq4"
+    notes: >-
+      实测 Linf=75.75（−5.3%）、K=0.5789（+15.8%）、t_anchor=0.271（真值 0.25，+8.6%）、
+      phi'=1.6420（+2.5%），未贴边界。
+      注意：Linf 偏 −5.3% 而 K 偏 +15.8%，两者在 phi' 上互相抵消——
+      这正是「只看 phi' 才稳」的另一面。
+      还要注意本检验用了 seasonalised=FALSE，而真值 C=0.75（有季节性），
+      即模型是设定错误的却仍回收良好，见 model.yaml#L04。
+
+  - check_id: ga_setting_sensitivity
+    benchmark: simulated_truth
+    category: reproducibility
+    description: "同一 seed 下改变 GA 的 popSize/maxiter，看结论移动多少。"
+    method: "对比 (40,60) 与 (20,30) 两档"
+    pass_criteria: "记录两档的 phi' 相对误差差值与耗时"
+    status: pass
+    gating: false
+    evidence: "models/tropfishr/validation/evidence/tropfishr_report.json#cases.ga_lfq4_small"
+    notes: >-
+      实测 +2.5%（55.5 s）对 +8.7%（13.2 s）。**3.5 倍差距**。
+      所以引用「ELEFAN_GA 偏 2.5%」时必须同时给出设置，否则这个数不可复现。
+      这一条是 --fast 开关存在的理由，也是它必须被写进结论的理由。
+
+  - check_id: truth_recovery_z
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "catchCurve 从下降支回收总死亡 Z。"
+    method: "catchCurve(auto=TRUE) on rowSums(体长聚合渔获)，用 GA 的生长参数"
+    pass_criteria: "|rel(Z)| ≤ 0.10 且回归点数 ≥ 20"
+    status: pass
+    gating: true
+    evidence: "models/tropfishr/validation/evidence/tropfishr_report.json#mortality"
+    notes: >-
+      实测 Z=0.975±0.033（真值 1.0，−2.5%），回归用 47 个体长组（reg_range=9..55），
+      R²=0.952。这条是本轮最干净的一个数。
+      但 Z 的区间是频率学标准误，没做覆盖率校准；且下降支区间由 auto=TRUE 的启发式选定，
+      换手工会变（model.yaml#L05）。
+
+  - check_id: mortality_partition
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "把 Z 拆成 M 与 F：M 用经验式，F = Z − M。"
+    method: "M_empirical(Linf, K_l, temp=20, Then_growth) 再相减"
+    pass_criteria: "|rel(M)| ≤ 0.25 且 |rel(F)| ≤ 0.25"
+    status: fail
+    gating: false
+    evidence: "models/tropfishr/validation/evidence/tropfishr_report.json#recovery.mortality"
+    notes: >-
+      实测 M=0.663（真值 0.5，**+32.6%**），F=0.312（真值 0.5，**−37.6%**）。
+      Z 的 −2.5% 被 M 的 +32.6% 完全吃掉。
+      关键限定：合成数据没有给生成水温，20 ℃ 是**占位值**。所以这条 fail 的准确读法是
+      「在没有温度信息时用经验式拆 Z 不可靠」，而不是「Then 的公式错了」。
+      判 fail 不判 blocked，因为计算本身成功了——错的是前提缺失，不是执行。
+
+# L1 = 官方示例跑通 + 生长参数与 Z 的真值回收都过 + 识别性问题被量化下来。
+# 为什么不是 L2：Z 的区间没做覆盖率；Linf/K 在 ELEFAN 下根本不可识别，
+#   「覆盖率」对 phi' 可算、对 Linf/K 无意义；n=1 个数据集、1 个 seed。
+# 为什么 agent_ready=false：无适配器；且 L01（Linf/K 不可取）与 L03（F 不可靠）
+#   都需要下游知道，直接接结论会出问题。
+overall_status: l1_software_repro

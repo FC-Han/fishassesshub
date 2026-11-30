@@ -1,0 +1,111 @@
+model_id: xsa
+plan_version: "0.1.0"
+
+# 参考示例：FLCore 内置 `ple4` + `ple4.indices`（ICES plaice IV，10 年龄组 × 1957-2017）。
+# 选它的理由：这是 FLR 生态的标准示例，数据随包分发不下载外部文件，且带 6 套调查索引，
+# 足以检验「索引窗口、q 估计、残差」这些 XSA 专有的机制。
+reference_example:
+  name: "ICES plaice IV（FLCore::ple4 + ple4.indices）"
+  dataset: "FLCore 内置，零外部依赖"
+  script: "models/xsa/reference/run_xsa_example.R"
+  expected:
+    - metric: ssb_terminal
+      value: 257705
+      tolerance_abs: 2000
+      tolerance_rel: null
+      unit: "t（2017 年 SSB）"
+    - metric: fbar_terminal
+      value: 0.418
+      tolerance_abs: 0.01
+      tolerance_rel: null
+      unit: "年⁻¹（2017 年 Fbar）"
+    - metric: index_residuals_rms
+      value: 0.7605
+      tolerance_abs: 0.02
+      tolerance_rel: null
+      unit: "对数尺度 RMS（975 点）"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "4.6.1"
+  package_version: "FLXSA 2.6.6.9001 (FLCore 2.6.34, FLAssess 2.6.3.9001)"
+  commit: "file-sha256:29715122c629e001443019de9356762335952d16dfe0638d2982dbc27b217859"
+  locked_at: "2026-11-30T14:30:00+08:00"
+  lockfile: >-
+    R 4.6.1 + FLCore 2.6.34 + FLAssess 2.6.3.9001 + FLXSA 2.6.6.9001 + jsonlite。
+    三个包都不在 CRAN（FLCore 已下架），全部经 remotes::install_github 从 flr/ 组织安装。
+    数据集随包分发。
+
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: "ple4 + 6 套索引在默认控制参数下收敛。"
+    method: "Rscript models/xsa/reference/run_xsa_example.R out/xsa_probe"
+    pass_criteria: "退出码 0；SSB/Fbar 序列非空；耗时 < 30 秒"
+    status: pass
+    gating: true
+    evidence: "models/xsa/validation/evidence/xsa_report.json"
+    notes: >-
+      实测 2.44 秒，61 个年度、10 个年龄组，SSB 150,742~456,202、Fbar 0.282~0.801。
+
+  - check_id: index_window_behaviour
+    benchmark: software_repro
+    category: diagnostics
+    description: "落在 tsrange 窗口外的索引，其 q 应被估成 0 且残差为 ±Inf。"
+    method: "检查 q_hat 全零的索引与 indices_excluded 是否一致"
+    pass_criteria: "q=0 的索引集合 == 残差为 Inf 而被剔除的集合"
+    status: pass
+    gating: true
+    evidence: "models/xsa/validation/evidence/xsa_report.json#q_hat"
+    notes: >-
+      BTS-Isis-early（1985-1995）在 tsrange=20 的窗口外，q 全为 0，残差 -Inf。
+      这验证了「6 套索引里只有 5 套真正参与」不是 bug 而是设计。若不剔除就取平均，
+      RMS 会变成 Inf——这类假数必须挡住。
+
+  - check_id: residual_fit
+    benchmark: software_repro
+    category: diagnostics
+    description: "索引拟合残差应在合理范围（对数尺度 RMS < 1）。"
+    method: "对 5 套有效索引的 975 个残差点求合并 RMS"
+    pass_criteria: "RMS < 1.0"
+    status: pass
+    gating: true
+    evidence: "models/xsa/validation/evidence/xsa_report.json#index_residuals"
+    notes: >-
+      合并 RMS 0.7605。分索引看差异很大：IBTS_Q1 0.3023（拟合最好）、
+      SNS 1.0327（最差，且范围 -2.738~2.876）。分索引报比只报合并值有用——
+      SNS 单独就超过 1，说明这套索引与模型假设不合。
+
+  - check_id: retrospective
+    benchmark: software_repro
+    category: statistical_validation
+    description: "截到 2010 年重估，比较同一年的 SSB 是否一致。"
+    method: "window(ple4, end=2010) + 截断索引后重跑 FLXSA"
+    pass_criteria: "相对差 |rel| < 10%"
+    status: fail
+    gating: false
+    evidence: "models/xsa/validation/evidence/xsa_report.json#retrospective"
+    notes: >-
+      FLXSA 抛 'negative length vectors are not allowed'，根本没跑起来。
+      判 fail 不是嫌它差得超过 10%，是**根本没能产出这个量**。
+      对 XSA 来说回溯一致性是最关键的诊断（终端年估计全靠近期数据），
+      这一条做不成，L1 就是它的天花板。可行的补救：剔除短索引后再截断重跑。
+
+  - check_id: truth_recovery
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "已知真值 → 生成数据 → XSA 反演 → 比对。"
+    method: "未做"
+    pass_criteria: "不适用"
+    status: pending
+    gating: false
+    evidence: "models/xsa/model.yaml#L01"
+    notes: >-
+      ple4 是真实数据，没有配套真值。可行的独立路线是 FDATA/MSE 类的 FLR 模拟器
+      （flr/mse）正演后再反演，本轮未验证该包在本机可用。
+
+# L1 = 官方示例跑通、索引窗口机制验证、残差拟合检查、失败项如实记录。
+# 为什么不是 L2：无真值；且最关键的回溯一致性检验失败（retrospective = fail）。
+# 为什么 agent_ready=false：无适配器；FLXSA 接口是 R S4 对象，不是稳定的函数契约。
+overall_status: l1_software_repro

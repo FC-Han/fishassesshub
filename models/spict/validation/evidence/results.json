@@ -1,0 +1,250 @@
+{
+  "artifact": {
+    "trace_id": "300510e62dba",
+    "run_dir": "G:\\assess\\runs\\runs\\ae2fa8f9e3fc2251",
+    "exit_code": 0,
+    "duration_s": 20.888,
+    "reused": false
+  },
+  "results": {
+    "status": "ok",
+    "model_id": "spict",
+    "quantities": {
+      "stock_status": {
+        "B_over_Bmsy": {
+          "name": "B/Bmsy",
+          "value": 0.933491520179191,
+          "unit": "ratio",
+          "sd": null,
+          "sd_source": "未从 R 端解析；原始参数标准差见 sd.csv 与 summary.txt"
+        },
+        "F_over_Fmsy": {
+          "name": "F/Fmsy",
+          "value": 1.20084408934134,
+          "unit": "ratio",
+          "sd": null,
+          "sd_source": "未从 R 端解析；原始参数标准差见 sd.csv 与 summary.txt"
+        }
+      },
+      "reference_points": {
+        "MSY": {
+          "name": "MSY",
+          "value": 22.5806621228647,
+          "unit": "biomass/time",
+          "sd": null,
+          "sd_source": "未从 R 端解析；原始参数标准差见 sd.csv 与 summary.txt"
+        },
+        "Fmsy": {
+          "name": "Fmsy",
+          "value": 0.371780053783409,
+          "unit": "1/time",
+          "sd": null,
+          "sd_source": "未从 R 端解析；原始参数标准差见 sd.csv 与 summary.txt"
+        },
+        "Bmsy": {
+          "name": "Bmsy",
+          "value": 60.7366151036478,
+          "unit": "biomass",
+          "sd": null,
+          "sd_source": "未从 R 端解析；原始参数标准差见 sd.csv 与 summary.txt"
+        }
+      }
+    },
+    "parameters": [
+      {
+        "name": "logm",
+        "estimate": 22.5827678044502
+      },
+      {
+        "name": "logK",
+        "estimate": 201.475399993211
+      },
+      {
+        "name": "logq",
+        "estimate": 0.351254817928182
+      },
+      {
+        "name": "logn",
+        "estimate": 0.687529879459178
+      },
+      {
+        "name": "logsdb",
+        "estimate": 0.0128135973603676
+      },
+      {
+        "name": "logsdf",
+        "estimate": 0.367375996666559
+      },
+      {
+        "name": "logsdi",
+        "estimate": 0.109403837501909
+      },
+      {
+        "name": "logsdc",
+        "estimate": 0.04454766214952
+      }
+    ],
+    "parameter_sd_raw": [],
+    "provenance": {
+      "trace_id": "300510e62dba",
+      "model_id": "spict",
+      "adapter_version": "0.1.0",
+      "spict_version": "1.3.9",
+      "r_version": "4.6.1",
+      "nobs_catch": 23,
+      "nobs_index": 23
+    },
+    "r_warnings": []
+  },
+  "diagnostics": {
+    "schema_version": "2.0",
+    "checklist_source": "spict_guidelines.md :: Checklist for the acceptance of a SPiCT assessment",
+    "convergence": true,
+    "sd_finite": true,
+    "osa_residuals": {
+      "series": {
+        "catch": {
+          "n": 22,
+          "scale": "log",
+          "mean_residual": 0.185995984727448,
+          "sd_residual": 1.01253289835472,
+          "tests": {
+            "shapiro_normality": 0.120788720762718,
+            "bias": 0.398639361272545,
+            "acf": 0.061715523347694,
+            "lbox": 0.272741731786141
+          },
+          "min_p": 0.061715523347694,
+          "pass": true
+        },
+        "index1": {
+          "n": 22,
+          "scale": "log",
+          "mean_residual": 0.0446323515018823,
+          "sd_residual": 1.01321593581805,
+          "tests": {
+            "shapiro_normality": 0.357711928603388,
+            "bias": 0.838301705537068,
+            "acf": 0.277541382686645,
+            "lbox": 0.53049924979794
+          },
+          "min_p": 0.277541382686645,
+          "pass": true
+        }
+      },
+      "pass": true,
+      "criterion": "all bias/acf/normality p-values > 0.05 (guideline item 3)",
+      "min_p": 0.061715523347694
+    },
+    "retrospective": {
+      "available": true,
+      "n_peels": 3,
+      "peels_used": 3,
+      "mohn_rho": {
+        "BBmsy": -0.365325066638435,
+        "FFmsy": 0.736567805258843
+      },
+      "method": "spict::mohns_rho(annual mean over final year)",
+      "per_peel_method": "terminal-time relative bias (supplementary, not mohns_rho)",
+      "per_peel": [
+        {
+          "peel": "- 1",
+          "time": 1988.9375,
+          "B_retro": 51.4838526909656,
+          "B_base": 59.3063772287081,
+          "bias_B": -0.13190022562963,
+          "BBmsy_retro": 0.694351001124726,
+          "BBmsy_base": 0.976451801396917,
+          "bias_BBmsy": -0.288903968294816,
+          "FFmsy_retro": 1.59105884874341,
+          "FFmsy_base": 1.10947634888485,
+          "bias_FFmsy": 0.4340628805135
+        },
+        {
+          "peel": "- 2",
+          "time": 1987.9375,
+          "B_retro": 36.3295076298047,
+          "B_base": 63.1908299011813,
+          "bias_B": -0.425082600013051,
+          "BBmsy_retro": 0.52032614678774,
+          "BBmsy_base": 1.04040750037429,
+          "bias_BBmsy": -0.499882357056679,
+          "FFmsy_retro": 3.12963163836199,
+          "FFmsy_base": 1.34357600414964,
+          "bias_FFmsy": 1.32932980992226
+        },
+        {
+          "peel": "- 3",
+          "time": 1986.9375,
+          "B_retro": 52.331826403045,
+          "B_base": 77.7914519510547,
+          "bias_B": -0.327280503313251,
+          "BBmsy_retro": 0.755756833893895,
+          "BBmsy_base": 1.28079992304976,
+          "bias_BBmsy": -0.409933729466241,
+          "FFmsy_retro": 2.06938439233268,
+          "FFmsy_base": 1.28979413195624,
+          "bias_FFmsy": 0.604429994726389
+        }
+      ],
+      "pass": false,
+      "criterion": "guideline item 4 has two sub-tests: (a) no consistent direction of under-/overestimation; (b) retro trajectories inside the base-run credible intervals. Only (a) is machine-checkable here; the guideline gives no numeric cutoff, so no cutoff is invented.",
+      "consistent_bias_detected": true,
+      "inside_base_ci": null,
+      "inside_base_ci_reason": "per-year CIs not exported: get.par ll/ul return +/-Inf, calc.om covers terminal year only",
+      "reason": "(a) FAIL: consistent direction across peels, Mohn's rho(B/Bmsy)=-0.365, rho(F/Fmsy)=0.737. (b) NOT EVALUATED: per-year CIs are not exported (get.par ll/ul return +/-Inf; calc.om gives terminal year only).",
+      "not_evaluated": "trajectories-inside-CI not evaluated (needs year-by-year CI trajectories)"
+    },
+    "items": {
+      "convergence": {
+        "pass": true,
+        "value": 0,
+        "criterion": "fit$opt$convergence == 0",
+        "reason": "relative convergence (4)"
+      },
+      "sd_finite": {
+        "pass": true,
+        "value": 0,
+        "criterion": "all(is.finite(fit$sd))",
+        "reason": null
+      },
+      "osa_residuals": {
+        "pass": true,
+        "value": 0.061715523347694,
+        "criterion": "all bias/acf/normality p-values > 0.05 (guideline item 3)",
+        "reason": null
+      },
+      "retrospective": {
+        "pass": false,
+        "value": -0.365325066638435,
+        "criterion": "guideline item 4 has two sub-tests: (a) no consistent direction of under-/overestimation; (b) retro trajectories inside the base-run credible intervals. Only (a) is machine-checkable here; the guideline gives no numeric cutoff, so no cutoff is invented.",
+        "reason": "(a) FAIL: consistent direction across peels, Mohn's rho(B/Bmsy)=-0.365, rho(F/Fmsy)=0.737. (b) NOT EVALUATED: per-year CIs are not exported (get.par ll/ul return +/-Inf; calc.om gives terminal year only)."
+      },
+      "production_curve": {
+        "pass": true,
+        "value": 0.301497182763356,
+        "criterion": "0.1 <= Bmsy/K <= 0.9 (guideline item 5)",
+        "reason": null
+      },
+      "uncertainty": {
+        "pass": true,
+        "value": 1,
+        "criterion": "B/Bmsy and F/Fmsy CI spans <= 1 order of magnitude (guideline item 6)",
+        "reason": null
+      },
+      "initial_values": {
+        "pass": true,
+        "value": 0,
+        "criterion": "max relative deviation from baseline estimates <= 1% (guideline item 7 only says 'the same'; 1% is a tight machine-checkable band, stated as our choice)",
+        "reason": null
+      }
+    },
+    "failed_items": [
+      "retrospective"
+    ],
+    "unknown_items": [],
+    "message": "relative convergence (4)",
+    "usable": false,
+    "note": "未通过官方验收清单的 1 项：retrospective。usable=False：清单要求全部通过，不能因为收敛就放行。"
+  }
+}

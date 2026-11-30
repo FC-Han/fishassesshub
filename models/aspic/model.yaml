@@ -1,0 +1,140 @@
+model_id: aspic
+name: "ASPIC 7 (A Stock-Production Model Incorporating Covariates)"
+name_zh: "ASPIC 7（含协变量的剩余产量模型）"
+role: assessment_model
+family: surplus_production
+engine: "Windows executable (Delphi, closed source)"
+batch: 2
+source_status: verified
+license_status: unknown
+documentation_status: complete
+# 2026-11-28 本机实跑：D:\ASPIC7 Suite\aspic7.exe 7.05。
+# 证据：①已知真值 Schaefer 正演-反演回收；②官方 Samples-1 示例可复现；
+# ③同输入重跑逐位一致。见 validation.yaml。
+execution_status: runs_example
+validation_status: l1_software_repro
+agent_ready: false
+
+sources:
+  repo: null            # 作者不发布源码，也没有公开仓库
+  docs: "http://www.mhprager.com/aspic.html"
+  website: "http://www.mhprager.com/aspic.html"
+  license_evidence: "library/licenses.yaml#aspic"
+
+version_pin:
+  # 没有源码、没有 tag，版本只能取 exe 打印的横幅；这不是 commit，不冒充。
+  package_version: "7.05"
+  commit: "file-sha256:e15e11a4dab33b8e6defd2c92d3d5eb955ea9ed4f2eb6efd8449538f7f5a1cd7"
+  accessed_on: "2026-11-28"
+
+implements_model: "Prager (1994) 非平衡剩余产量模型（LOGISTIC / FOX / GENFIT）"
+contains_methods:
+  - "LOGISTIC（Schaefer）与 FOX 剩余产量模型"
+  - "SSE / LAV / MLE / MAP 四种目标函数"
+  - "非参数 bootstrap 不确定性（BOT 模式，**本适配器未接入**）"
+  - "ASPICP 投影（**未接入**）"
+
+notes: >
+  ASPIC 没有 GUI、没有源码、没有 CRAN 包，只发 Windows 自安装包——但这不等于
+  「不能用代码调用」：aspic7.exe 是纯控制台程序，读一个 .a7inp、写一个 .fit，
+  这一次运行 0.6 秒。真正的门槛在输入格式上（见 known_limitations 与
+  docs/aspic-input-notes.md），而不是在调用方式上。
+  它与 spict 同族（剩余产量），但 spict 是状态空间、给连续时间与过程误差；
+  ASPIC 是确定性过程 + 观测误差，靠 bootstrap 表达不确定性。两者不能互相替代。
+
+data_requirements:
+  required:
+    - "逐年渔获（yield）"
+    - "至少一条相对丰度指数（CC 类型的第二列），有效观测 ≥3"
+    - "年份连续、四位、无缺口"
+  optional:
+    - "多条指数序列（每条一个 CC 块，第一条承担全部渔获，其余 yield 填 0）"
+    - "逐点 CV（仅 MSE/MAP 模式需要）"
+    - "B1/K 的先验或固定值"
+
+execution:
+  adapter: "adapters/aspic_adapter.py"
+  entrypoint: "AspicAdapter.run"
+  status: "tested"
+  evidence:
+    script: "models/aspic/reference/synth_validate.py"
+    artifact: "out/aspic/validate/report.json"
+    checked_on: "2026-11-28"
+
+failure_modes:
+  - code: E_ASPIC_OVERWRITE_HANG
+    symptom: "aspic7 停在「Overwrite <file>? [default=yes]」等回车，子进程永久挂起"
+    action: "适配器每次先删旧 .fit 并显式喂一个换行；仍超时则判 RetryableError"
+  - code: E_ASPIC_LINE10
+    symptom: "FATAL input error: B1/K parameters, input file, line 10"
+    action: "判 block。B1K 必须物理落在第 10 行；且 SSE/LAV/MLE 下若 estflag=1，必须给 min/max 与 penalty <weight> 三段，缺一段就报这个错"
+  - code: E_ASPIC_CE_CC
+    symptom: "把 CPUE 填进 CE 类型：模型收敛但 K 偏大数十倍"
+    action: "适配器只生成 CC 类型（第二列=相对丰度）；CE 的语义是 effort rate，不提供该入口"
+  - code: E_ASPIC_MSY_BOUND
+    symptom: ".fit 里 error code 10-19，ERROR: Estimate of MSY is at or near maximum bound"
+    action: "诊断 parameters_at_bound / converged 判 fail，结论不输出"
+
+known_limitations:
+  - limitation_id: L01
+    statement: >
+      过程模型是确定性的：ASPIC 把种群动力学当作无过程误差，全部残差归到观测。
+      所以它对「指数坏点」的容忍度低于状态空间方法（spict）。同一份数据分别用两者拟合，
+      若结论分歧，先看哪条指数在 ASPIC 里残差最大——这不是模型错，是两者对
+      「误差该归给谁」的假设不同。
+    affects: ["fit_acceptance", "human_interpretation", "trend_judgement"]
+    evidence: "models/aspic/reference/synth_validate.py#E2（20 组 CV=10% 观测噪声，单点坏值会直接拉动整条轨迹）"
+
+  - limitation_id: L02
+    statement: >
+      SSE 模式只给点估计，不给参数标准误；ASPIC 的不确定性来自另一次 BOT 模式运行
+      （非参数 bootstrap），本适配器未接。因此产物里 B/Bmsy、MSY、Bmsy 的 interval
+      一律为 null。任何对「区间有多宽」的陈述，在 v1 里都没有证据支撑。
+    affects: ["all_uncertainty_statements", "interval_interpretation"]
+    evidence: "adapters/aspic_adapter.py 只跑 FIT 模式；quantities.*.interval 恒为 null"
+
+  - limitation_id: L03
+    statement: >
+      B1/K 是外生假设，且杠杆极大。实测（同一份 21 年合成数据，真值 B/Bmsy=0.711）：
+      把 B1/K 固定为 0.30 时 MSY 撞上界 1.027e8、B/Bmsy 顶到 2.0（等于 B=K，模型失效）；
+      固定 0.50 时同样撞界（MSY=6.938e7）；0.70 得 0.687、0.90 得 0.744、0.99 得 0.766。
+      也就是说 B1/K 猜低 0.2，结论不是「偏一点」而是「方向反了」。
+      默认自适应估计（本节 E1/E2 用的就是估计模式）能把偏差压到 2% 以内，
+      但前提是数据里生物量轨迹跨越了 Bmsy——没跨越时估计器会顶到边界。
+    affects: ["B_Bmsy", "reference_points", "accuracy_claims", "human_interpretation"]
+    evidence: "out/aspic/validate/report.json#E4_b1k_sensitivity"
+
+  - limitation_id: L04
+    statement: >
+      序列长度直接改变结论的量级，而不是只改变精度。实测（真值 B/Bmsy=0.711）：
+      21 年数据得 0.698（−1.9%），截到 12 年得 0.598（−16%），截到 8 年得 0.909（+28%）。
+      三个都判 usable=True——诊断只查内部一致性，查不出「历史太短导致参考点没被信息约束」。
+      经验门槛：少于 15 年时，B/Bmsy 只能当方向读，不能当数值读。
+    affects: ["B_Bmsy", "reference_points", "trend_judgement"]
+    evidence: "out/aspic/validate/report.json#E5_series_length"
+
+  - limitation_id: L05
+    statement: >
+      形状只支持 LOGISTIC 与 FOX，GENFIT / GENGRID 需要额外的 pos 参数块与 ξ 约束，
+      本适配器未生成。好消息是形状在本组数据上不是主要杠杆：同一份数据 LOGISTIC 得
+      B/Bmsy=0.698，FOX 得 0.706，相差 1.19%——远小于 B1/K 的 2.91 倍。
+      所以「形状选错」在 v1 不是首要风险，「B1/K 猜错」才是。
+    affects: ["selection_fitness", "human_interpretation"]
+    evidence: "out/aspic/validate/report.json#E3_shape_misspecification"
+
+  - limitation_id: L06
+    statement: >
+      没有实现投影，也没有实现 bootstrap。ASPICP 的 .ctl → .prj 通道未接，
+      所以不能回答「按某个 TAC 走到 2030 年 B/Bmsy 会是多少」；
+      BOT 模式未接，所以给不出百分位区间。两者都是「下一次运行」，不是本次产物的字段。
+    affects: ["management_advice", "TAC_setting", "management_targets", "all_uncertainty_statements"]
+    evidence: "adapters/aspic_adapter.py 不调用 aspicp、不生成 BOT 输入；产物 quantities 下无 projection 字段"
+
+# L2 未做，而且**没有设 l2_exemption**（2026-11-29 更正）。
+# 原豁免理由是「v1 不产区间 → 没有覆盖率这个量 → L2 分母为零」，
+# 但紧接着又写「待 BOT 模式接入后，这套正演脚本可直接扩成覆盖率检验」——
+# 这句话本身承认了 L2 在方法上可达，只是当前实现没做。
+# schema 明确规定「写『效果不好』『数据不足』都不算——那是没做到，不是不适用」，
+# 所以这里不设豁免，老老实实停在 l1。
+# 对比：cmsy / dbsra / rpath 的豁免是真的（无似然、无抽样分布、覆盖率这个量不存在）。
+# 本模型有似然，只是 v1 没接 bootstrap 出区间。接上 BOT 之后再谈升 L2。

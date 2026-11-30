@@ -1,0 +1,152 @@
+{
+  "example": "CMSY++16.R 官方单 stock 示例（ple.27.7d，1980-2010，31 年 CPUE）",
+  "stock": "ple.27.7d",
+  "reference": "external/cmsyPlusPlus/Out_Train_ID_9e.csv 的同一行（作者随包发布的参考输出）",
+  "elapsed_sec": [
+    52.13746381,
+    50.93024898
+  ],
+  "patches": [
+    {
+      "line": 43,
+      "before": "setwd(dirname(rstudioapi::getActiveDocumentContext()$path)) # set working directory to source file location",
+      "after": "setwd(\".\")  # e7%d=\u001cg\u001b.e=\u0015e72g\u00141e\f\u0005h#\u0005e\u0019(h.>e%=",
+      "reason": "Rscript d8\u000bf\u0017  RStudio d8\nd8\u000bf\u0016\u0007o<\u001be.\u0018f\u00169h<bf>\u0019h!\fe\u000f*d8:f\n\n wd e\b\u0007e\b0h\u0004\u001af\u001c,g\u001b.e=\u0015"
+    },
+    {
+      "line": 59,
+      "before": "stocks <- \"ple.27.7d\"o<\be.\u0018f\u00169i;\u0018h.$o<\u001ae\u000f*h7\u0011h<bf>\u0019d8",
+      "after": "stocks <- \"ple.27.7d\"",
+      "reason": "f\f\u0007e.\u001ae>\u0005e\b\u0006f\u001e\u0010 stock"
+    }
+  ],
+  "comparison": [
+    {
+      "quantity": "MSY",
+      "field": "MSY",
+      "official": 9.06225249415403,
+      "run_A": 9.61680907,
+      "run_B": 9.17152464,
+      "A_vs_B_pct": 4.855075328020936,
+      "A_vs_official_pct": 6.119412102054195
+    },
+    {
+      "quantity": "Bmsy",
+      "field": "Bmsy",
+      "official": 41.9931753592629,
+      "run_A": 46.67943822,
+      "run_B": 43.46661654,
+      "A_vs_B_pct": 7.3914694442421505,
+      "A_vs_official_pct": 11.159582052666568
+    },
+    {
+      "quantity": "Fmsy",
+      "field": "F_msy",
+      "official": 0.220054405429267,
+      "run_A": 0.21058499,
+      "run_B": 0.21438854,
+      "A_vs_B_pct": -1.7741386736436513,
+      "A_vs_official_pct": -4.303215566529881
+    },
+    {
+      "quantity": "B/Bmsy末",
+      "field": "last.B_Bmsy",
+      "official": 0.726094723275103,
+      "run_A": 0.69219033,
+      "run_B": 0.71614485,
+      "A_vs_B_pct": -3.3449266583429442,
+      "A_vs_official_pct": -4.669417389810362
+    },
+    {
+      "quantity": "F/Fmsy末",
+      "field": "last.F_Fmsy",
+      "official": 0.806580947884927,
+      "run_A": 0.81092071,
+      "run_B": 0.81497823,
+      "A_vs_B_pct": -0.4978685136166197,
+      "A_vs_official_pct": 0.5380442132253508
+    },
+    {
+      "quantity": "末B",
+      "field": "last.B",
+      "official": 30.8013971507132,
+      "run_A": 32.09836475,
+      "run_B": 31.37462943,
+      "A_vs_B_pct": 2.3067533645767204,
+      "A_vs_official_pct": 4.2107427560531
+    },
+    {
+      "quantity": "MSY_BSM",
+      "field": "MSY_BSM",
+      "official": 9.06225249415403,
+      "run_A": 9.61680907,
+      "run_B": 9.17152464,
+      "A_vs_B_pct": 4.855075328020936,
+      "A_vs_official_pct": 6.119412102054195
+    },
+    {
+      "quantity": "r_BSM",
+      "field": "r_BSM",
+      "official": 0.440108810858533,
+      "run_A": 0.42116998,
+      "run_B": 0.42877708,
+      "A_vs_B_pct": -1.7741386736436513,
+      "A_vs_official_pct": -4.303215566529663
+    },
+    {
+      "quantity": "k_BSM",
+      "field": "k_BSM",
+      "official": 83.9863507185258,
+      "run_A": 93.35887644,
+      "run_B": 86.93323308,
+      "A_vs_B_pct": 7.3914694442421505,
+      "A_vs_official_pct": 11.159582052666568
+    },
+    {
+      "quantity": "MSY_CMSY",
+      "field": "MSY_CMSY",
+      "official": 8.91418737786168,
+      "run_A": 8.80859855,
+      "run_B": 8.74340982,
+      "A_vs_B_pct": 0.7455755974160564,
+      "A_vs_official_pct": -1.1845031227850296
+    },
+    {
+      "quantity": "r_CMSY",
+      "field": "r_CMSY",
+      "official": 0.598709699655159,
+      "run_A": 0.58924498,
+      "run_B": 0.58486022,
+      "A_vs_B_pct": 0.7497107599487596,
+      "A_vs_official_pct": -1.5808529009318486
+    },
+    {
+      "quantity": "k_CMSY",
+      "field": "k_CMSY",
+      "official": 58.7204899827727,
+      "run_A": 59.79583256,
+      "run_B": 59.79828667,
+      "A_vs_B_pct": -0.0041039804594156844,
+      "A_vs_official_pct": 1.831290197923732
+    },
+    {
+      "quantity": "MSY_prior",
+      "field": "MSY_prior",
+      "official": 6.76869072342443,
+      "run_A": 6.76869072,
+      "run_B": 6.76869072,
+      "A_vs_B_pct": 0.0,
+      "A_vs_official_pct": -5.059220119040421e-08
+    },
+    {
+      "quantity": "gMeanPrior_r",
+      "field": "gMeanPrior_r",
+      "official": 0.524136798668058,
+      "run_A": 0.5241368,
+      "run_B": 0.5241368,
+      "A_vs_B_pct": 0.0,
+      "A_vs_official_pct": 2.541210623871116e-07
+    }
+  ],
+  "note": "官方参考输出是作者一次性跑出来的、未固定 seed，所以它与我这两次之间的差异不能全归给「我跑错了」——本表把 A-vs-B（同机重跑噪声）与 A-vs-官方（跨机器/跨版本差异）分列，正是为了让这两个来源可分。"
+}

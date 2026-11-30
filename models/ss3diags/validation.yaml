@@ -1,0 +1,95 @@
+model_id: ss3diags
+plan_version: "0.1.0"
+
+# 参考示例：ss3sim 第 1 次迭代的 EM 目录（out/ss3sim_truth5/s1129160833/1/em）。
+# 选它的理由：本库已有这份 SS3 输出，且同一目录也被 r4ss 读过——
+# 两个包对同一份 Report.sso 的解释可以互相对照。
+reference_example:
+  name: "ss3sim 高对比度场景第 1 次迭代的估计模型（EM）"
+  dataset: "out/ss3sim_truth5/s1129160833/1/em/（Report.sso 等）"
+  script: "models/ss3diags/reference/run_ss3diags_example.R"
+  expected:
+    - metric: runs_test_p
+      value: 0.05
+      tolerance_abs: 0.05
+      tolerance_rel: null
+      unit: "游程检验 p 值（单指数）"
+    - metric: rmse_cpue_perc
+      value: 13.1
+      tolerance_abs: 1.0
+      tolerance_rel: null
+      unit: "%（Survey 与 Combined 相同）"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "4.6.1"
+  package_version: "ss3diags 2.2.2"
+  commit: "file-sha256:82e9088246c11b67b38b373f3131e8df3aafbb09bd82ae0b79e979ed3c5e757d"
+  locked_at: "2026-11-30T09:50:00+08:00"
+  lockfile: >-
+    R 4.6.1 + r4ss 1.56.0 + ss3diags 2.2.2 + jsonlite。
+    ss3diags 由 GitHub nmfs-ost/ss3diags 安装（CRAN 无）。
+
+checks:
+  - check_id: runs_test
+    benchmark: software_repro
+    category: diagnostics
+    description: "残差游程检验能在现有 SS3 输出上跑通并给出 p 值与判定。"
+    method: "SSrunstest(rep, quants='cpue')"
+    pass_criteria: "返回 data.frame，含 runs.p 与 test 列；耗时 < 5 秒"
+    status: pass
+    gating: true
+    evidence: "models/ss3diags/validation/evidence/ss3diags_report.json#checks.runs_test"
+    notes: >-
+      实测 0.01 秒，Survey 指数 runs.p=0.05、判定 Passed，
+      sigma3 区间 [−0.3716, 0.3716]。这条是 ss3diags 在本库的首次跑通。
+
+  - check_id: rmse
+    benchmark: software_repro
+    category: diagnostics
+    description: "SSrmse 能给出指数与体长组成的拟合误差。"
+    method: "SSrmse(rep, quants='cpue') 与 quants='len'"
+    pass_criteria: "两者都返回 RMSE 表且 Nobs > 0"
+    status: pass
+    gating: true
+    evidence: "models/ss3diags/validation/evidence/ss3diags_report.json#checks.rmse_cpue"
+    notes: >-
+      实测 cpue 0.02 秒、len 0.09 秒。CPUE 的 RMSE = 13.1%（75 个观测，
+      Survey 与 Combined 两个舰队数值相同——因为该模型只有一个指数舰队，
+      Combined 就是它本身）。这个 13.1% 与 ss3sim 场景设定的指数观测误差 sd=0.15
+      量级相符，但不构成验证：观测误差与拟合误差不是同一个量。
+
+  - check_id: settings_bratio_f
+    benchmark: software_repro
+    category: input_validation
+    description: "SSsettingsBratioF 能在现有 SS3 输出上判定 Bratio/F 的设定口径。"
+    method: "SSsettingsBratioF(rep)"
+    pass_criteria: "返回可读的设定判定"
+    status: fail
+    gating: false
+    evidence: "models/ss3diags/validation/evidence/ss3diags_report.json#checks.settings_bratio_f"
+    notes: >-
+      实测失败：`strsplit(ss3rep[["F_report_basis"]], ";") : non-character argument`。
+      根因是 ss3sim 生成的模型控制文件里 F_report_basis 不是字符串，
+      而 ss3diags 假定它一定是。这是**输入口径不匹配**，不是算法错。
+      没有绕过的打算：硬塞一个字符串进去只会让检查变成自欺。
+
+  - check_id: hindcast_bias
+    benchmark: software_repro
+    category: diagnostics
+    description: "回顾性偏差（Mohn's rho）能算出来。"
+    method: "未跑：需要 r4ss::SS_doRetro 先做 5 次剥离"
+    pass_criteria: "产出 retro peels 目录并给出 rho"
+    status: pending
+    gating: false
+    evidence: "models/ss3diags/validation/evidence/ss3diags_report.json#checks.hindcast_bias"
+    notes: >-
+      没做的理由是成本：每次剥离约 2.4 分钟，5 次约 12 分钟。
+      这不是不可能，是本轮把时间给了别的模型。下一轮若要补，
+      命令是 r4ss::SS_doRetro(masterdir=..., oldsubdir=..., newsubdir="retro", nyr=5)。
+
+# L1 = 关键诊断跑通两项、失败一项如实记录、未做一项标明前提。
+# 为什么不是 L2：ss3diags 不估参数，没有覆盖率概念；
+#   它的上限是「如实判读 SS3 报告的诊断量」，而这一层本次只覆盖一半。
+# 为什么 agent_ready=false：license=review_required；且四项只跑通两项。
+overall_status: l1_software_repro

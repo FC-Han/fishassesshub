@@ -1,0 +1,116 @@
+model_id: r4ss
+plan_version: "0.1.0"
+
+# 参考示例：ss3sim 用 5 次迭代跑出的 SS3 模型目录（out/ss3sim_truth5/s1129160833/）。
+# 每个迭代有 em（估计模型）与 om（运作模型）两套输出，共 10 个目录。
+# 选它而不是 r4ss 包内的 simple_small 示例，理由：本库已有一份真跑出来的 SS3 输出，
+# 而 ss3sim 同时给了 truth.json——这样「r4ss 的读数」可以和「第三方记录的真值」对账，
+# 而不是只证明「能打开文件」。
+reference_example:
+  name: "ss3sim 高对比度场景（North Sea cod 模板），5 次迭代 × em/om"
+  dataset: "out/ss3sim_truth5/s1129160833/{1..5}/{em,om}/（Report.sso 等）"
+  script: "models/r4ss/reference/run_r4ss_example.R"
+  expected:
+    - metric: SSB_Virgin
+      value: 4084180000
+      tolerance_abs: 1000000
+      tolerance_rel: null
+      unit: "生物量单位（与 truth.json 同单位，未做千吨换算）"
+    - metric: Dead_Catch_MSY
+      value: 164172000
+      tolerance_abs: 500000
+      tolerance_rel: null
+      unit: "同上"
+    - metric: SPR_MSY
+      value: 0.435
+      tolerance_abs: 0.005
+      tolerance_rel: null
+      unit: "比值"
+
+environment:
+  os: "Windows x86_64 (UCRT)"
+  r_version: "4.6.1"
+  package_version: "r4ss 1.56.0"
+  commit: null
+  locked_at: "2026-11-30T09:20:00+08:00"
+  lockfile: >-
+    R 4.6.1 + r4ss 1.56.0 + jsonlite，均在 G:/assess/.rlib。
+    不依赖编译器、不重跑 SS3，只读 out/ss3sim_truth5 下已有的 Report.sso。
+
+checks:
+  - check_id: official_example_runs
+    benchmark: software_repro
+    category: official_example
+    description: "SS_output 能把 ss3sim 产出的 10 个 SS3 目录全部解析成 replist。"
+    method: "Rscript models/r4ss/reference/run_r4ss_example.R out/ss3sim_truth5/s1129160833 out/r4ss_probe"
+    pass_criteria: "退出码 0；10/10 目录 ok=TRUE；单目录耗时 < 30 秒；derived_quants 非空"
+    status: pass
+    gating: true
+    evidence: "models/r4ss/validation/evidence/r4ss_report.json"
+    notes: >-
+      实测 10/10 成功，单目录 1.5–2.3 秒，每个 replist 410 条 derived_quants。
+      这是 r4ss 首次在本库跑通的记录（此前 execution_status=not_tested）。
+
+  - check_id: truth_crosscheck
+    benchmark: simulated_truth
+    category: diagnostics
+    description: "r4ss 从 OM 目录读出的参考点，必须与 ss3sim 记录的 truth.json 一致。"
+    method: "逐项比对 r4ss_report.json 的 om 分组与 out/ss3sim_truth5/inputs/iter01/truth.json"
+    pass_criteria: "SSB_Virgin、SSB_MSY、Dead_Catch_MSY 的相对差均 < 1e-6"
+    status: pass
+    gating: true
+    evidence: "models/r4ss/validation/evidence/r4ss_report.json#models.*_om"
+    notes: >-
+      实测三项 rel 全部为 0.000%（4,084,180,000 / 1,417,980,000 / 164,172,000 逐位相同）。
+      这条的实际意义：本库 truth.json 的抽取逻辑（run_truth_scenario.R 里的正则）
+      被一个完全独立的解析器复核过。此前它只有「自己抽、自己用」这一个来源。
+      **这不评价 SS3 的估计量**——OM 本身就是按真值跑出来的，梯度 3.14e-14。
+
+  - check_id: em_om_separated
+    benchmark: simulated_truth
+    category: diagnostics
+    description: "跨迭代汇总必须把 em 与 om 分开，不能混算 CV。"
+    method: "按目录名末段分组后分别 SSsummarize"
+    pass_criteria: "om 组 SSB_Virgin 的 sd 必须为 0；em 组的 sd 必须 > 0"
+    status: pass
+    gating: true
+    evidence: "models/r4ss/validation/evidence/r4ss_report.json#summary.groups"
+    notes: >-
+      实测 om 组 sd = 0（5 次完全一致），em 组 sd = 2.74e8（CV 6.70%）。
+      未分组时混算得到 CV 4.47%——这个数既不是「迭代变异」也不是「估计误差」，
+      而是两者加权，属于典型的「看起来合理的错数」。分组前我确实先算出了它。
+
+  - check_id: em_estimate_spread
+    benchmark: simulated_truth
+    category: statistical_validation
+    description: "SS3 的 em 在 5 次迭代上对参考点的估计偏差与离散度。"
+    method: "r4ss 读数 vs truth.json"
+    pass_criteria: "mean|rel| ≤ 0.10 且 CV ≤ 0.10"
+    status: pass
+    gating: false
+    evidence: "models/r4ss/validation/evidence/r4ss_report.json#summary.groups.em"
+    notes: >-
+      SSB_Virgin: mean +0.33%、CV 6.70%、区间 [−5.05%, +11.44%]；
+      Dead_Catch_MSY: mean +0.30%、CV 6.64%；SSB_MSY: mean +0.32%、CV 6.71%。
+      这比本库测过的四个剩余产量模型都好（它们同一份数据上 |rel| 常到 20–60%），
+      但**不可直接并列**：SS3 吃的是与 OM 同构的年龄结构数据，SP 模型只有渔获+指数。
+      这条也不是覆盖率研究，n=5 只够说「没有系统偏差的迹象」。
+
+  - check_id: plots_path
+    benchmark: software_repro
+    category: output_completeness
+    description: "SS_plots() 能否在无桌面会话下产出 PNG。"
+    method: "未跑（--plots 开关存在但未执行）"
+    pass_criteria: "产出 ≥ 1 张 PNG 且退出码 0"
+    status: pending
+    gating: false
+    evidence: "models/r4ss/model.yaml#R03"
+    notes: >-
+      没做的理由是成本而非不可能：SS_plots 默认写上千张图、依赖链长。
+      在把它做成常规入口之前，先要决定「只出哪一组图」，否则产物目录会失控。
+
+# L1 = 官方示例跑通 + 与第三方真值逐位对上 + 输出可结构化落地。
+# 为什么不是 L2：r4ss 不估参数，没有「覆盖率」这个概念可谈；
+#   它对 SS3 估计量的评价能力上限就是「如实读出 SS3 自己报的数」。
+# 为什么 agent_ready=false：无适配器；SS3 适配器仍自己解析 Report.sso（R01）。
+overall_status: l1_software_repro

@@ -1,0 +1,35 @@
+{
+  "example": "SPoRC tests/testthat/test-sabie_sgl_rtmb.R (single-region sablefish)",
+  "package_version": "1.1.1",
+  "rtmb_version": "2.0",
+  "elapsed_sec": 20.1,
+  "nll": 10761.99313066,
+  "convergence": 1,
+  "sdreport_ok": true,
+  "pdHess": true,
+  "vs_official_test_values": {
+    "note": "Official test uses expect_equal(tolerance = 1e-2); relative error reported here, equivalent but more readable. ASCII only: jsonlite mangles CJK under a GBK locale.",
+    "SSB": {
+      "n": 65,
+      "max_abs_rel": 3.55083212e-07,
+      "mean_abs_rel": 1.42829121e-07,
+      "n_over_1pct": 0,
+      "worst_year": 1997,
+      "worst_rel": -3.55083212e-07
+    },
+    "Recruitment": {
+      "n": 65,
+      "max_abs_rel": 7.99972647e-08,
+      "mean_abs_rel": 1.63270666e-08,
+      "n_over_1pct": 0,
+      "worst_year": 2013,
+      "worst_rel": -7.99972647e-08
+    }
+  },
+  "last": {
+    "year": 2024,
+    "SSB": 190.18,
+    "SSB_official": 190.18,
+    "depletion": 0.6808
+  }
+}

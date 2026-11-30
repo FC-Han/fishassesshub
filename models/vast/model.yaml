@@ -1,0 +1,145 @@
+model_id: vast
+name: "VAST (Vector Autoregressive Spatio-Temporal)"
+name_zh: "VAST 空间 delta-GLM 混合模型"
+role: index_model
+family: framework
+engine: "R + TMB"
+batch: 3
+source_status: verified
+license_status: clear
+documentation_status: complete
+execution_status: runs_example
+validation_status: l1_software_repro
+agent_ready: false
+
+sources:
+  repo: "https://github.com/James-Thorson-NOAA/VAST"
+  docs: "https://github.com/James-Thorson-NOAA/VAST/wiki（未通读）"
+  website: null
+  license_evidence: "library/licenses.yaml#vast"
+
+version_pin:
+  package_version: "4.0.0"
+  # 从 external/vast.tar.gz 装的（GitHub 归档没有 .git，取不到 commit）
+  commit: "tarball-sha256:98373a65465dc8c41e37d923e4b6f428c3742915a8e66d7a02d92401152a364f"
+  accessed_on: "2026-11-30"
+
+implements_model: null
+contains_methods:
+  - "空间 delta-GLM 混合模型（VAST 4.0 用 fmesher 建网格，不再强依赖 INLA）"
+  - "CPUE 标准化，产出评估可用的丰度指数"
+  - "分布指标：重心、有效面积（与三维生态位量化方向相关）"
+
+data_requirements:
+  required:
+    - "每一行一条观测：经纬度、年份、渔获（b_i）、努力量（a_i）"
+    - "至少两个维度上的重复（同一年多个空间位置），否则空间随机场无信息"
+  optional:
+    - "船舶/渔具标识（v_i），用于 vessel 效应"
+    - "观测协变量（如温度、深度），进 catchability 线性预测子"
+    - "网格：Region='User' 时必须自建 input_grid（VAST 4.x 要求）"
+
+applicability_rules:
+  - rule_id: R01
+    severity: block
+    statement: "任何一年的渔获必须同时含 0 与正值。若某年（或某个类别）100% 有渔获，delta 模型的二项部分没有对照，VAST 直接拒绝运行。"
+    machine_check: "VAST 内置：'Some years and/or categories have 100% encounters'"
+  - rule_id: R02
+    severity: block
+    statement: "不得有 NA。渔获、努力量、经纬度任一为 NA 会触发 'missing value where TRUE/FALSE needed'，报错位置指向 if() 内部，看不出是数据的问题。"
+    machine_check: "运行前对 b_i/a_i/lat/lon 做 is.na 检查（本包未实现机器检查）"
+  - rule_id: R03
+    severity: warn
+    statement: "年份数太少时（<10）空间随机场的方差会被推到边界，check_fit 报 logkappa 贴界。这不是收敛失败，是「数据里没有足够信息去估计它」。"
+    machine_check: "VAST 内置 check_fit"
+  - rule_id: R04
+    severity: block
+    statement: "Region='User' 时必须提供 input_grid，否则 make_extrapolation_info 直接报错。内置网格只覆盖北美与少数海域，其他海区没有现成网格。"
+    machine_check: "VAST 内置"
+
+failure_modes:
+  - code: "E_VAST_100PCT_ENCOUNTER"
+    symptom: "报 'Some years and/or categories have 100% encounters' 并退出"
+    action: >-
+      随机抽样时抽没了零值。这不是「运气不好」——它说明该数据集在某个时间切片上
+      零值的比例本来就低，任何缩小样本的操作都可能清零。要么用全量数据，要么改设计
+      （把年份合并、或换用不考虑零膨胀的模型）。
+  - code: "E_VAST_NA_INPUT"
+    symptom: "'missing value where TRUE/FALSE needed'，栈里指向 if() 语句"
+    action: "逐列查 NA。实测 12210 条 EBS 数据里有 2 条 TOW.LENGTH..KM. 是 NA，而默认公式会用到它。"
+  - code: "E_VAST_KAPPA_AT_BOUND"
+    symptom: >-
+      check_fit 报 logkappa1/logkappa2 的 MLE 等于边界。实测两种成因：
+      (a) 把 FieldConfig 全关成 IID —— 空间项不存在了，kappa 自然无意义；
+      (b) 数据撑不起空间场。
+    action: >-
+      正确做法是**保留空间项**（Omega1/Omega2 用 AR1），只压时间项。
+      把空间结构全关掉会制造一个假问题：kappa 没有对应的随机场可估。
+  - code: "E_VAST_FACTOR_AT_ZERO"
+    symptom: >-
+      check_fit 报 'L_epsilon1_z is approaching zero'，要求关掉 factor-model 方差参数
+    action: >-
+      含义是「年际空间再分布没有信息」。把 RhoConfig['Epsilon1'] 设为 2（年际恒定），
+      结构上承认这一点，参数即回到正常区间（实测 L_epsilon1_z 从 -1e-05 变为 -0.158）。
+  - code: "E_VAST_INDEX2_FC"
+    symptom: >-
+      purpose='index2' 时报 'If using a univariate model, FieldConfig must be 0, 1, or IID
+      for all entries'
+    action: >-
+      4.0.x 的一处自相矛盾：make_settings 的 index2 默认给 FieldConfig=-2/-3，
+      而 Data_Fn 的校验只接受 0/1/IID。改走 purpose='index'（向后兼容路径）。
+
+known_limitations:
+  - limitation_id: L01
+    statement: >-
+      只到 L1（软件可复现），没有真值可比。VAST 的产出是「指数」与「分布指标」，
+      本库手里没有该海域的独立丰度估计可供对照，所以只能说「流程跑通、数值合理」，
+      不能说「估计正确」。
+    affects: ["applicability_to_real_stocks", "validation_ceiling"]
+    evidence: "models/vast/validation/evidence/vast_report.json"
+  - limitation_id: L02
+    statement: >-
+      16 个有观测年份里缺 10 年（1989、1998、2000-2002、2004-2005、2007-2009）。
+      必须用紧凑年份编码（match(Year, sort(unique(Year)))）；若按 Year-min+1 编码，
+      VAST 会给空年份填 index=0，看起来是「该年无鱼」，实际是没有观测。
+      这是本包最容易被误读的一个数。
+    affects: ["index_quality", "trend_interpretation"]
+    evidence: "scripts 注释 + vast_report.json 的 missing_calendar_years"
+  - limitation_id: L03
+    statement: >-
+      年际空间再分布被结构上关掉了（RhoConfig['Epsilon1']=2）。原因不是省事：
+      默认结构下 L_epsilon1_z 的 MLE 趋近 0，即这份数据不支持「分布形状逐年变化」。
+      代价是 VAST 只估一个时间恒定的空间格局，重心漂移因此来自各年密度的重新加权，
+      不是格局本身在变。
+    affects: ["spatial_indicators", "trend_interpretation"]
+    evidence: "vast_report.json 的 config.RhoConfig_Epsilon1"
+  - limitation_id: L04
+    statement: >-
+      有效面积（effective_area）只变动 -3.14%（269,101~284,339 km²），而重心移动了
+      23.2 km。两个指标说的不是一回事：面积几乎不变而重心系统性南移，读作
+      「分布范围没缩，但整体往南挪」；把它们并成一句「分布变化」会丢掉这个区别。
+    affects: ["spatial_indicators"]
+    evidence: "vast_report.json 的 effective_area_km2 与 center_of_gravity"
+  - limitation_id: L05
+    statement: >-
+      check_fit() 的返回值语义与函数名相反：它返回「是否发现问题」（TRUE=有问题）。
+      本包所有参数实测不贴边、不接近零、梯度 3.4e-07，返回 FALSE 即健康。
+      按字面理解会把一次成功的拟合读成失败——这正是上一轮把它判成 blocked 的原因之一。
+    affects: ["validation_ceiling", "agent_readiness"]
+    evidence: "VAST:::check_fit 源码 return(invisible(problem_found))"
+  - limitation_id: L06
+    statement: >-
+      单次拟合 286 秒（n_x=100、1541 条）。比本库任何其他模型都慢一个量级
+      （SS3 66 秒、CEATTLE 3.8 秒、openMSE 5.5 秒），不适合放进交互式链路。
+    affects: ["agent_readiness"]
+    evidence: "vast_report.json 的 elapsed_sec"
+
+notes: >-
+  Thorson 2019。空间 delta-GLM 混合模型，做 CPUE 标准化与分布指标。产出是评估的输入指数，
+  不是资源状态结论。与三维生态位量化方向高度相关——重心与有效面积正是那片领域的标准量。
+  2026-11-30 由 blocked 翻为 runs_example：换到包内 jacopever 数据（1541 条、16 个有观测
+  年份、零值 19.9%）后一次跑通，286 秒。上一轮五轮失败的真实原因是数据规模与默认复杂度
+  不匹配（EBS 全量 12210 条 45 分钟未收敛、抽样破坏零值结构），不是实现问题；而
+  「check_fit 返回 FALSE」被我误读成失败，实际是健康——语义反着来。
+  实测：指数 1985→2010 +130.78%（峰值 1999），重心南移 23.2 km、东移 11.9 km，
+  有效面积几乎不变（-3.14%），空间相关尺度 28.2/30.5 km。

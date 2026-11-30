@@ -1,0 +1,1531 @@
+schema_version: "0.2.0"
+registry_schema: "schemas/model.schema.json"
+description: "FishAssessHub 模型总目录。v0.2 改动：把单一 link_status 拆为 source / license / documentation / execution / validation 五个独立状态；新增 assessment_interface 与 decision_support 两个角色；新增 implements_model 与 contains_methods 表达「模型—软件—框架」关系；保留全部 43 条原始 ID 不变。"
+generated_at: "2026-11-18"
+supersedes: "0.1.0"
+maintainer: "Han"
+
+verification_policy:
+  - "source_status=verified：官方入口在 2026-11-18 实际命中，且属官方组织或作者本人名下。"
+  - "source_status=partial：入口分裂或存在同名仓库，主源待定；此类条目 repo 可以为空。"
+  - "source_status=unverified：只确认名称与文献，未确认 URL；repo 与 docs 必须为 null。"
+  - "license_status=clear 必须有 license_evidence；无证据的 clear 视为违规。"
+  - "口径分离：官方文档已核实 ≠ 模型已成功运行 ≠ 结果已统计验证 ≠ 允许再分发，四者互不推断。"
+
+vocabularies:
+  role:
+    assessment_model: "资源状态估计模型本体（输出 B、F、参考点）"
+    assessment_interface: "驱动外部评估器、本身不定义数学模型的接口层"
+    estimation_module: "只估参数或生活史量，不给资源状态结论"
+    mse_toolkit: "管理策略评估与闭环模拟"
+    decision_support: "问卷或决策辅助，不做数值计算"
+    framework: "承载多个模型的框架或平台"
+    interface: "后处理、诊断、报表，不自带模型"
+    index_model: "丰度指数标准化或时空分布，产出评估的输入"
+    data_source: "基准数据或生活史参数来源"
+  family:
+    - surplus_production
+    - length_based
+    - age_structured_integrated
+    - age_structured_vpa
+    - delay_difference
+    - ecosystem
+    - mse
+    - framework
+    - tooling
+    - data
+    - advisory
+
+models:
+  # ---------- 剩余产量模型 ----------
+  - model_id: spict
+    name: "Stochastic Production model in Continuous Time (SPiCT)"
+    name_zh: "连续时间随机剩余产量模型"
+    role: assessment_model
+    family: surplus_production
+    engine: "R + TMB"
+    batch: 1
+    source_status: verified
+    license_status: clear
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    execution:
+      adapter: "adapters/spict_adapter.py"
+      entrypoint: "SpictAdapter.run"
+      status: tested
+      evidence:
+        script: "scripts/run_official_example.py"
+        artifact: "runs/official_example_results.json"
+        checked_on: "2026-11-23"
+    sources:
+      repo: "https://github.com/DTUAqua/spict"
+      docs: "https://github.com/DTUAqua/spict/raw/master/spict/inst/doc/spict_handbook.pdf"
+      website: "https://sprfmo.r-universe.dev/spict"
+      license_evidence: "library/licenses.yaml#spict"
+    version_pin:
+      package_version: "1.3.9"
+      commit: "0c750002a4f85362ef903108256cf59b72c94250"
+      accessed_on: "2026-11-18"
+    implements_model: null
+    contains_methods: null
+    notes: "首批示范模型。不在 CRAN（包页 404），须 remotes::install_github(DTUAqua/spict/spict)，Windows 需 Rtools + TMB 编译。时间语义特殊：渔获为区间观测、指数为时点观测，输入校验必须区分，不能压成 year/catch/cpue 三列。官方另有 spict_guidelines.pdf 的可接受性检查清单。2026-11-18 模拟-重估实测（2 档 × 50 次）：名义 95% 区间实际覆盖率仅 0.78-0.92，故 validation_status 停在 l1；该结果已写入 models/spict/model.yaml 的 known_limitations。 ｜ 2026-11-29 外部真值回收（ss3sim 年龄结构真值，Bmsy/B0=0.3472、MSY=1.642e8，n=5）：MSY +12.1%（mean|rel| 21.1%）、K +60.8%（65.2%）、MSY/B0 −13.3%（36.2%）、Bmsy/B0 −48.9%（5/5 同号，范围 −68.8%～−37.0%）、末年 B/B0 −20.5%（42.8%）、末年 B/Bmsy +74.8%（sd 130%）。n=1 时的 −40.5%/−28.1% 属抽样运气：5 次里末年 B/Bmsy 从 −59.5% 到 +286.9%。两次都是 convergence=0、pdHess=TRUE，不稳来自似然面近等价解（it1 r=0.0756/K=3.64e9，it2 r=0.0253/K=7.66e9），不是收敛失败。见 models/ss3sim/validation/evidence/sp_recovery_n5.md"
+
+  - model_id: jabba
+    name: "Just Another Bayesian Biomass Assessment (JABBA)"
+    name_zh: "贝叶斯状态空间剩余产量模型"
+    role: assessment_model
+    family: surplus_production
+    engine: "R + JAGS"
+    batch: 1
+    source_status: verified
+    license_status: review_required
+    documentation_status: complete
+    # 2026-11-29 本机实跑：JABBA 2.3.7 + rjags + JAGS 5.0。
+    # 包内 pol.sim（46 年、带真值）跑通并回收，Geweke 全过，19 秒/次。
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    # 仍 false：没写 adapter、没进 CSV 通道；且 L2 判据未预注册。
+    agent_ready: false
+    sources:
+      repo: "https://github.com/jabbamodel/JABBA"
+      docs: "https://github.com/jabbamodel/JABBA"
+      website: null
+      license_evidence: "library/licenses.yaml#jabba"
+    version_pin:
+      package_version: "2.3.7"
+      # 装包当时的 master 头（git ls-remote），不是 tag
+      commit: "ae69ebd25626adbb6ee2ea89cddf8db20fb95b54"
+      accessed_on: "2026-11-29"
+    # 与 models/jabba/model.yaml 同源。没有 Python adapter，脚本即入口。
+    execution:
+      adapter: "models/jabba/reference/run_jabba_example.R"
+      entrypoint: "run_case(tag, r_prior, seed)"
+      status: "tested"
+      evidence:
+        script: "models/jabba/reference/run_jabba_example.R"
+        artifact: "models/jabba/validation/evidence/jabba_report.json"
+        checked_on: "2026-11-29"
+    implements_model: "状态空间剩余产量模型（Schaefer / Fox / Pella / Pella-M），JAGS 实现"
+    contains_methods:
+      - "Schaefer、Fox、Pella、Pella-M 四种产量函数"
+      - "r / K / psi(B1/K) / q 的贝叶斯先验与后验"
+      - "过程误差与观测误差可分别估计"
+      - "hindcast / retrospective / Kobe / 投影（jbplot_*，本入口未接）"
+    notes: "2026-11-29 实测：pol.sim（46 年，真值 Fmsy=0.1893/Bmsy=236.0/MSY=47.66）默认先验下 MSY +11.7%、Bmsy +218.7%、Fmsy −62.4%、B/Bmsy −22.6%；把 r 先验放到真值附近，Fmsy 从 0.071 跳到 0.146（+104.6%）而 MSY 只 +10.2% —— Fmsy 基本是先验的奴隶，MSY 相对稳健。K 与 r 权衡极强（K=1504 对隐含 472），K 本身不可引用。 支持 Fox / Schaefer / Pella-Tomlinson、多 CPUE 序列、回顾性与 hindcast，2026 年仍活跃。陷阱：检索会命中 JustBayle/JABBA、efletcherPIFSC/JABBA 等同名镜像，只认 jabbamodel 组织。 ｜ 2026-11-28 更新：JAGS 已装好（D:/JAGS，版本 5.0），rjags 与 R2jags 已编译进项目私有库，并用最小模型实测出后验（mu≈3.05 对真值 3，Rhat 0.998）。此前记的「JAGS 装不上」不再成立——本条现在属于「环境已就绪、未写适配器」，不是「被环境挡住」。这两件事必须分开说：前者要写代码，后者要装软件。 ｜ 2026-11-29 外部真值回收（同一份 ss3sim 真值，n=5，三档全跑）：Schaefer 的 K +11.1%、MSY +17.2%、末年 B/B0 +16.0%（5/5，唯一过 P3 的变体），但 Bmsy/B0 恒偏 +44.0%（sd=0.0%，Bmsy=K/2 写死）；Pella 的 Bmsy/B0 +15.2%（sd=0.0%）、K −8.4%；**Pella_m（估 m）Bmsy/B0 +4.0%、K −7.7%、MSY +3.9%、末年 B/B0 +7.5%**。更正一条：`model.type` 取 Pella 时不用数据估形状——它用 build_jabba 的 `BmsyK`（默认 0.4）反解 m，所以 Bmsy/K 恒为该常数（五次 0.399981780525349 一位不差）；只有 `Pella_m` 给 m 先验并估（实测 0.3377–0.3939，被数据从先验中心 0.4 拉向真值 0.347）。故「形状与 K 只能保一个」不成立。新增吃 CSV 的入口 models/jabba/reference/run_jabba_from_csv.R"
+
+  - model_id: cmsy
+    name: "Catch-MSY / CMSY"
+    name_zh: "蒙特卡洛最大可持续产量法"
+    role: assessment_model
+    family: surplus_production
+    engine: "R（官方 CMSY_2019_9f.R 的 Schaefer 随机搜索，串行化）"
+    batch: 3
+    source_status: verified
+    license_status: unknown
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    # 纪律六：agent_ready=true 需要 license_status=clear。CMSY 仓库无 LICENSE 文件，
+    # 法律上属「保留所有权利」，不能读成 clear，所以这里只能 false。
+    # 这不影响选型（选型看 execution_status），影响的是「能否被自动调用/再分发」。
+    agent_ready: false
+    l2_exemption:
+      reason: "无似然也无目标函数：CMSY 的区间是「能穿过渔获序列的可行解」的分位数，覆盖率这个量不存在（L2 的分母为零）。"
+      evidence: "models/cmsy/validation.yaml#interval_semantics"
+    execution:
+      adapter: "adapters/cmsy_adapter.py"
+      entrypoint: "models/cmsy/reference/cmsy_run.R"
+      status: tested
+      evidence:
+        script: "models/cmsy/reference/cmsy_run.R"
+        artifact: "out/cmsy_smoke/run/key_quantities.json"
+        checked_on: "2026-11-29"
+    sources:
+      repo: "https://github.com/SISTA16/cmsy"
+      docs: "models/cmsy/src/CMSY_2019_9f_UserGuide.pdf"
+      website: "http://www.fishbase.de/rfroese/CMSY/"
+      license_evidence: "library/licenses.yaml#cmsy"
+    version_pin:
+      package_version: null
+      commit: "897ba714a47d0a2ed7f1126c87047e0affe63422"
+      accessed_on: "2026-11-28"
+    implements_model: "Froese et al. (2017) Catch-MSY"
+    contains_methods: null
+    notes: "仅需历史渔获量 + 恢复力定性先验，用 r-K 先验蒙特卡洛搜索可行解。仓库自称 official CMSY method，含 2019 版用户指南与示例渔获。仓库未见 LICENSE 声明，故 license 记 unknown。 ｜ 2026-11-28 修正一条旧判断：此前记「JAGS 依赖未就绪，官方脚本 library(R2jags) 必然失败」，把脚本结构导致的强依赖当成了算法依赖。实测 CMSY 的 Schaefer 搜索是纯 R，R2jags 只服务同一文件里的 BSM 分支。适配器只复用官方三个数学函数（逐字复制，%dopar% 改 %do% 以保证同种子可复现），不 source 官方顶层，因此不依赖 JAGS。 ｜ 与官方脚本同种子逐位比对（示例 anb-78ab，1997-2015）：可行轨迹 10123 条、r-k 对 2140 个两处完全相同，B/Bmsy 0.901、F/Fmsy 1.359、Fmsy 0.247、B/B0 0.451 逐位一致；绝对量 MSY/K 差 1000 倍，因官方把吨折成千吨而本适配器不折（见 models/cmsy/model.yaml#L05）。 ｜ 2026-11-29 外部真值回收（同一份 ss3sim 真值，n=5，三档全跑）：绝对 MSY Low +1.2%（mean|rel| 3.6%，全表最准的一格）/ Medium +8.4%，K Low −3.4% / Medium −24.6%，Bmsy/B0 两档都恒 +44.0%（sd=0.0%），但末年 B/B0 稳定偏低一半（Low −55.2%、Medium −55.8%，均 5/5 同号）。**r 与 K 都基本估对，末端生物量仍差一半**，说明偏差在轨迹形状（真值是年龄结构模型：F 由 0.22 降到 0.04 后的恢复速度与 SP 模型不同），不在参数。High 档 5/5 被它自己的守卫拒绝（可行轨迹 <5）。另实测一条使用约束：渔获序列不能带前置零，which.min(ct) 会落在零年、中期生物量窗口定错、搜索永不终止"
+
+  - model_id: cmsypp
+    name: "CMSY++"
+    name_zh: "CMSY 的贝叶斯状态空间扩展"
+    role: assessment_model
+    family: surplus_production
+    # 官方发布形态是**脚本**不是包：CMSY++16.R 2400 余行 + ffnn.bin + 两份 CSV。
+    engine: "R 脚本（CMSY 网格 + R2jags/JAGS）"
+    batch: 2
+    source_status: verified
+    # 仓库根目录没有 LICENSE 文件 → 无许可证证据 → 按台账词表只能 unknown（不是 review_required）
+    license_status: unknown
+    documentation_status: complete
+    # 2026-11-29 本机实跑：官方 CMSY++16.R 跑 ple.27.7d（31 年 CPUE），44-56 秒
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    sources:
+      repo: "https://github.com/SISTA16/cmsyPlusPlus"
+      docs: "external/cmsyPlusPlus/CMSYUserGuideMarch2021.pdf"
+      website: null
+      license_evidence: "library/licenses.yaml#cmsypp"
+    version_pin:
+      package_version: "CMSY++16"
+      # 脚本无 tag，只能锁内容哈希。ffnn.bin（BSM 的 B/k 先验网络）单独锁，
+      # 见 models/cmsypp/model.yaml 的 version_pin.companion_files
+      commit: "file-sha256:8599c369c14738cfffc4d04a6a2c3e57477a24c9673722f68ff957f25c0447f5"
+      accessed_on: "2026-11-29"
+    implements_model: "CMSY（Froese et al. 2017）+ BSM（Bayesian Schaefer Model，Froese et al. 2020）"
+    contains_methods:
+      - "CMSY：r-k 网格 + 多元正态先验 + 观测误差的 Monte Carlo 可行区间"
+      - "BSM：JAGS 贝叶斯 Schaefer 状态空间（过程误差 + CPUE 观测误差）"
+      - "神经网络（ffnn.bin）从渔获轨迹与恢复力先验预测 B/k 先验"
+      - "retrospective 分析（脚本内置，本入口未开）"
+    execution:
+      adapter: "models/cmsypp/reference/run_cmsypp_example.R"
+      entrypoint: "CMSYPP_STOCK=<stock> Rscript models/cmsypp/reference/run_cmsypp_example.R"
+      status: "tested"
+      evidence:
+        script: "models/cmsypp/reference/run_cmsypp_example.R"
+        artifact: "models/cmsypp/validation/evidence/cmsypp_compare.json"
+        checked_on: "2026-11-29"
+    notes: >-
+      README 自述为官方仓库，含 R 脚本、2021 用户指南、测试数据、训练好的神经网络（ffnn.bin）
+      与作者对 400 个 stock 的参考输出（Out_Train_ID_9e.csv）。
+      2026-11-29 实测：跑 ple.27.7d（1980-2010，31 年 CPUE），MSY 9.62/9.17（作者参考 9.06）、
+      B/Bmsy 末 0.692/0.716（参考 0.726）、F/Fmsy 0.811/0.815（参考 0.807）。
+      同机连跑两遍 MSY 差 4.86%、Bmsy 差 7.39%，与「和作者差 6.1%」同量级 ——
+      所以那 6% 不能读成实现错误，也不能读成作者错，它就是 MCMC 噪声的量级。
+      F/Fmsy 最稳（0.50%）、k_BSM 最不稳（7.39%），与 JABBA 上看到的「K 弱识别」一致。
+      输入侧派生量（MSY_prior 6.7687、gMeanPrior_r 0.52414、31 年渔获逐点）与作者输出
+      完全相同（0.00%）—— 这条把「读数据 + 神经网络先验」从随机性里摘出来了。
+      安装坑：snpar 已从 CRAN 现行索引移除，脚本的自动装包会静默跳过，直到 library(snpar) 才炸。
+      神经网络权重文件的再分发权限需单独核实——权重不是代码，许可证通常覆盖不到。
+
+  - model_id: aspic
+    name: "ASPIC 7 (A Stock Production Model Incorporating Covariates)"
+    role: assessment_model
+    family: surplus_production
+    engine: "独立可执行程序（闭源，Windows 自安装包）"
+    batch: 2
+    source_status: verified
+    license_status: unknown
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    # 不写 true 的理由有两层：许可证只有「免费分发给渔业科学家用于研究教育」这句
+    # 自然语言，没有可引用的 SPDX 标识；验证只到 L1（点估计回收，未做区间覆盖率）。
+    agent_ready: false
+    execution:
+      adapter: "adapters/aspic_adapter.py"
+      entrypoint: "AspicAdapter.run"
+      status: "tested"
+      evidence:
+        script: "models/aspic/reference/synth_validate.py"
+        artifact: "out/aspic/validate/report.json"
+        checked_on: "2026-11-28"
+    sources:
+      repo: null
+      docs: "http://www.mhprager.com/aspic.html"
+      website: "http://www.mhprager.com/aspic.html"
+      license_evidence: "library/licenses.yaml#aspic"
+    version_pin: { package_version: "7.05", commit: "file-sha256:e15e11a4dab33b8e6defd2c92d3d5eb955ea9ed4f2eb6efd8449538f7f5a1cd7", accessed_on: "2026-11-28" }
+    implements_model: "Prager (1994) 非平衡剩余产量模型"
+    contains_methods: ["LOGISTIC/FOX 剩余产量", "SSE/LAV/MLE/MAP 目标函数"]
+    # 不设 l2_exemption（2026-11-29 更正）：原理由「FIT 模式不产区间 → 覆盖率这个量不存在」
+    # 与同段后半句「待 BOT 模式接入后可直接扩成覆盖率检验」自相矛盾——后者承认 L2 可达。
+    # schema 规定「没做到」不算豁免，所以停在 l1，等 BOT 接上再谈升级。
+    notes: "Prager 1995，非平衡剩余产量模型，仅用渔获 + 相对丰度。2026-11-28 本机实跑 ASPIC 7.05（D:/ASPIC7 Suite），正演-反演回收 4 项判据全过；见 models/aspic/validation.yaml。"
+
+  - model_id: dbsra
+    name: "Depletion-Based Stock Reduction Analysis (DB-SRA)"
+    role: assessment_model
+    family: surplus_production
+    engine: "R（fishmethods::dbsra）"
+    batch: 2
+    source_status: verified
+    license_status: clear
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: true
+    # L2 不可达的理由与依据。必须与 models/dbsra/model.yaml 的 l2_exemption 同源，
+    # 由 tools/check_registry.py 核对 evidence 是否一致。
+    l2_exemption:
+      reason: "无似然：DB-SRA 的区间是可行解集合的先验分位数，覆盖率这个量不存在（L2 的分母为零）。"
+      evidence: "models/dbsra/validation.yaml#interval_semantics_declared"
+    execution:
+      adapter: "adapters/dbsra_adapter.py"
+      entrypoint: "models/dbsra/reference/dbsra_run.R"
+      status: tested
+      evidence:
+        script: "scripts/run_dbsra_official.py"
+        artifact: "runs/dbsra_official_results.json"
+        checked_on: "2026-11-23"
+    sources:
+      repo: null
+      docs: "https://cran.r-project.org/web/packages/fishmethods/fishmethods.pdf"
+      website: "http://toolbox.frdc.com.au/wp-content/uploads/2022/11/DBSRA3.html"
+      license_evidence: "library/licenses.yaml#dbsra"
+    version_pin: { package_version: "1.13.1", commit: "cran-sha256:87a19e9db4aca6c24f41840aa1b5c92b39edfbea12e751074ecb8a4af247c51f", accessed_on: "2026-11-21" }
+    implements_model: "Dick & MacCall (2011) DB-SRA"
+    contains_methods:
+      - "延迟差分产量函数反解 K（P[t] 依赖 B[t-agemat]）"
+      - "先验蒙特卡洛 + 可行性筛选（min(B)>0、max(B)<=K、K 可反解）"
+      - "派生 MSY / Bmsy / Fmsy / OFL"
+    notes: "Dick & MacCall 2011。实现已锁定为 fishmethods::dbsra（FRDC toolbox 点名的 supported version）；DLMtool 里的同名 DBSRA 自身文档承认与原方法不完全一致，不可互换。2026-11-21 实跑：官方示例 cowcod 1900-2008 跑通，同种子两次运行 5 个产出文件逐字节一致，nsims=500 是 2000 的前缀。两条必须随结论披露的实测事实：(1) 默认 btk=unif(0,1) 等于没有耗竭先验，OFL 中位数是文档先验的 3.25 倍；(2) 接受准则不是中性筛子，低耗竭先验下把耗竭率中位数从 0.081 抬到 0.185（2.28 倍），而区间是先验分位数、不是置信区间。 ｜ 2026-11-29 外部真值回收（同一份 ss3sim 真值，n=5）：用无信息耗竭先验 + 生活史 M 先验时 MSY +39.5%、K +116.2%、MSY/B0 −34.8%、Bmsy/B0 +10.8%、末年 B/B0 +38.7%——6 个量全部 5/5 同号，是全表最「稳定地错」的变体（末年 B/B0 的 sd 仅 12.7%，SPiCT 是 48.3%）。K 偏 +116% 是 B/B0 一起推高的直接原因。换回包默认耗竭先验（β 均值 0.1）末年 B/B0 变 −64.8%，**103 个百分点全来自先验**。回收检验必须连先验一起报"
+
+  - model_id: dcac
+    name: "Depletion Corrected Average Catch (DCAC)"
+    role: assessment_model
+    family: surplus_production
+    engine: "R 实现（版本分散）"
+    batch: 3
+    source_status: unverified
+    license_status: unknown
+    documentation_status: not_started
+    execution_status: dropped
+    drop_reason:
+      decided_on: "2026-11-30"
+      reason: "MacCall 2009 的 DCAC 先要确定用哪一份 R 实现（社区版本分散、无官方包页可供核对），而库内 surplus_production 一族已有 cmsy/cmsypp/jabba/dbsra/spict/aspic/sporc 七条跑通的方法，再来一条 catch-only 的边际信息量不足以再付一次实现核实成本。"
+      revisit_if: "出现只能用一次渔获量加一个枯竭率先验、且现有七条都不适用的场景；或上游出现有官方维护的 CRAN 条目。"
+    validation_status: not_tested
+    agent_ready: false
+    sources: { repo: null, docs: null, website: null, license_evidence: "library/licenses.yaml#dcac" }
+    version_pin: { package_version: null, commit: null, accessed_on: "2026-11-18" }
+    implements_model: null
+    contains_methods: null
+    notes: "MacCall 2009。常与 DB-SRA 同处 data-limited 工具箱，需确认实现来源。"
+
+  # ---------- 基于体长的方法 ----------
+  - model_id: lbspr
+    name: "Length-Based Spawning Potential Ratio (LBSPR)"
+    name_zh: "基于体长的产卵潜力比模型"
+    role: assessment_model
+    family: length_based
+    engine: "R"
+    batch: 1
+    source_status: verified
+    license_status: clear
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l2_statistical_validated
+    agent_ready: true
+    execution:
+      adapter: "adapters/lbsp_adapter.py"
+      entrypoint: "LbspAdapter.run"
+      status: tested
+      evidence:
+        script: "scripts/run_lbsp_official.py"
+        artifact: "runs/lbsp_official_results.json"
+        checked_on: "2026-11-23"
+    sources:
+      repo: "https://github.com/AdrianHordyk/LBSPR"
+      docs: "https://cran.r-project.org/package=LBSPR"
+      website: "https://barefootecologist.com.au"
+      license_evidence: "library/licenses.yaml#lbspr"
+    version_pin:
+      package_version: "0.1.6"
+      commit: "cran-sha256:80df233b520e80fd72e073475cb6ba1cf90d58b6f46618cf900ea4bba164bc1c"
+      accessed_on: "2026-11-18"
+    implements_model: null
+    contains_methods: null
+    notes: "Hordyk et al. 2014/2015。输入体长频率 + M/K、Linf、L50、L95，极大似然估计 F/M 与选择性并输出 SPR。稳态假设强：独立正演实测 F 十年变 10 倍时 SPR 错 46 个百分点、95% 覆盖率掉到 0.25，平衡态下偏差仅 3-5%。CRAN 在架；GitHub 主仓未确认，故 repo 为空。"
+
+  - model_id: lbb
+    name: "Length-Based Bayesian Biomass estimator (LBB)"
+    role: assessment_model
+    family: length_based
+    engine: "R + JAGS"
+    batch: 2
+    source_status: verified
+    license_status: review_required
+    documentation_status: complete
+    # 2026-11-29 本机实跑：官方 LBB_33a.R 跑官方示例（Illex coindetii），11.4 秒。
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    sources:
+      repo: "https://github.com/SISTA16/LBB"
+      docs: "https://github.com/SISTA16/LBB/blob/master/LBB_UserGuide.docx"
+      website: "https://occanconsulting.com"
+      license_evidence: "library/licenses.yaml#lbb"
+    version_pin:
+      package_version: "LBB_33a"
+      commit: "file-sha256:1d98fe1d148fa42fb2dec1f6e674ba2901a119a2c20f064c8bc4b5753be1a3a2"
+      accessed_on: "2026-11-29"
+    implements_model: "Froese et al. (2018) 体长频率贝叶斯模型（B&H 方程 + JAGS）"
+    contains_methods:
+      - "体长频率 → Linf / Lc / M/K / F/K 的 JAGS 后验"
+      - "B/B0 与 B/Bmsy（Bmsy 定义为 F=M 时的生物量）"
+      - "Y/R'、Lc_opt / Lopt 参照、piling-up 校正"
+    execution:
+      adapter: "models/lbb/reference/run_lbb_example.R"
+      entrypoint: "Rscript models/lbb/reference/run_lbb_example.R"
+      status: "tested"
+      evidence:
+        script: "models/lbb/reference/run_lbb_example.R"
+        artifact: "models/lbb/validation/evidence/lbb_report.json"
+        checked_on: "2026-11-29"
+    notes: "2026-11-29 实测：官方脚本 LBB_33a.R（SISTA16/LBB）跑官方示例 Illex coindetii，11.4 秒出 F/M=2.30 (1.8-3.1)、B/B0=0.15、B/Bmsy=0.40 (0.21-0.56)、Linf=23.3、Mature=0.34%。注意 Bmsy 在本实现里定义为「F=M 时的生物量」，不是通用 Bmsy；示例的 Linf 是 ID 文件手工设定的 23（脚本建议 24.6），因此 B/Bmsy 对 Linf 敏感且未做敏感性。结论只 cat 到控制台、无结构化输出，抓取靠正则，脚本改版会静默抓错。 ｜ Froese et al. 2018/2019，生活史参数要求比 LBSPR 宽松。"
+
+  - model_id: ss_dl_tool
+    name: "SAC / Stock Assessment Continuum (原名 SS-DL)"
+    name_zh: "资源评估连续体工具"
+    role: assessment_interface
+    family: length_based
+    engine: "R + Shiny"
+    batch: 2
+    source_status: verified
+    license_status: unknown
+    documentation_status: not_started
+    execution_status: dropped
+    drop_reason:
+      decided_on: "2026-11-30"
+      reason: "角色是 assessment_interface（驱动 SS3 的接口层），不是独立数学模型。本库 SS3 已 runs_example，跑通它等于把 SS3 的适配成本再付一遍，而它额外提供的只是 Shiny 交互层。"
+      revisit_if: "需要向非程序员交付 SS3 的点击式界面时。"
+    validation_status: not_tested
+    agent_ready: false
+    sources:
+      repo: "https://github.com/shcaba/SS-DL-tool"
+      docs: null
+      website: null
+      license_evidence: "library/licenses.yaml#ss_dl_tool"
+    version_pin:
+      package_version: null
+      commit: null
+      accessed_on: "2026-11-18"
+    implements_model: "Stock Synthesis age-structured model (data-limited configuration)"
+    contains_methods: null
+    notes: "角色修正：它是驱动 SS3 的接口层，不是独立数学模型，故改 assessment_interface。文献中已改称 SAC（Cope 2020/2024）。跑通它等于预付 SS3 适配成本。"
+
+  - model_id: tropfishr
+    name: "TropFishR"
+    role: estimation_module
+    family: length_based
+    engine: "R（TropFishR 1.6.6）"
+    batch: 2
+    source_status: verified
+    license_status: clear
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    execution:
+      adapter: ""
+      entrypoint: "Rscript models/tropfishr/reference/run_tropfishr_example.R <out_dir> [--fast]"
+      status: tested
+      evidence:
+        script: "models/tropfishr/reference/run_tropfishr_example.R"
+        artifact: "models/tropfishr/validation/evidence/tropfishr_report.json"
+        checked_on: "2026-11-30"
+    sources:
+      repo: "https://github.com/tokami/TropFishR"
+      docs: "https://cran.r-project.org/package=TropFishR"
+      website: "https://cran.r-project.org/web/packages/TropFishR/vignettes/tutorial.html"
+      license_evidence: "library/licenses.yaml#tropfishr"
+    version_pin: { package_version: "1.6.6", commit: "file-sha256:cd02be31f98e282536108d810f07de3ee877f71bb061aa37b254035df10a68dc", accessed_on: "2026-11-30" }
+    implements_model: "FAO Sparre & Venema 体长频率分析体系；ELEFAN（Pauly & David 1981）与 ELEFAN_GA（Taylor & Mildenberger 2017）"
+    contains_methods: null
+    notes: "基于 FAO Sparre & Venema 手册。定位是参数估算模块，不是评估模型；但它同时是 LBSPR/LBB 的参数来源，接入优先级高于其角色暗示。 ｜ 2026-11-30 实跑包内带**文档化真值**的 synLFQ4（Linf=80、K=0.5、C=0.75、M=0.5、F=0.5、25 个月度样本）：标准 ELEFAN 三个配置全部滑到 Linf=160（上界）、K=0.15、phi'=1.3802——K–Linf 脊线不可识别，只有 phi'=log10(K)+log10(Linf) 可识别（真值 1.6021，边界解 −13.8%）。ELEFAN_GA（popSize40/maxiter60/seed1）给 Linf=75.75、K=0.579、phi'=1.6420（**+2.5%**，不贴边界）；同 seed 降到 popSize20/maxiter30 变 **+8.7%**——GA 设置影响结论 3.5 倍。catchCurve 给 Z=0.975±0.033（真值 1.0，−2.5%，47 个点、R²=0.952）。但 M_empirical(Then_growth, 假定 20℃)=0.663（真值 0.5，+32.6%），于是 F=0.312（−37.6%）——**Z 估得准不代表 F 估得准**。另：ELEFAN 不传 method 会极慢（>300 s）；M_empirical 的形参是 K_l 不是 K；catchCurve 要聚合向量不要矩阵。"
+
+  - model_id: mlz
+    name: "MLZ"
+    role: estimation_module
+    family: length_based
+    engine: "R"
+    batch: 3
+    source_status: verified
+    license_status: clear
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    execution:
+      adapter: ""
+      entrypoint: "Rscript models/mlz/reference/run_mlz_example.R <out_dir>"
+      status: tested
+      evidence:
+        script: "models/mlz/reference/run_mlz_example.R"
+        artifact: "models/mlz/validation/evidence/mlz_report.json"
+        checked_on: "2026-11-30"
+    sources: { repo: "https://github.com/cran/MLZ", docs: "https://cran.r-project.org/package=MLZ", website: "https://doi.org/10.1577/T05-153.1", license_evidence: "library/licenses.yaml#mlz" }
+    version_pin: { package_version: "0.1.5", commit: "file-sha256:245e43449469b53a5d15bdb0914569331e5a7b2f7bf89266f3c658cd1e8183c3", accessed_on: "2026-11-30" }
+    implements_model: "Gedamke & Hoenig (2006) 平均体长估计 Z（doi:10.1577/T05-153.1）"
+    contains_methods: null
+    notes: "Gedamke & Hoenig (2006)，由逐年平均体长估 Z（作者 Quang Huynh / Todd Gedamke / Amy Then，0.1.5 起改用 TMB）。 ｜ 2026-11-30 更正：原先写「Mildenberger 等、CRAN 状态待确认」是错的——CRAN 上有、DESCRIPTION 里 Authors@R 明确。实跑官方示例 MuttonSnapper（pr 羊鱼 1983–2006）：ML ncp=0 给 Z=0.597±0.045；ML ncp=1 给 Z 从 0.506±0.028 升到 1.004±0.136、拐点 1992.7（negLL 70.43→61.32）；MLCR（加 WPUE）给 Z 从 0.695±0.080 降到 0.349±0.051、拐点 1997.0——**方向与 ML 相反**。该数据集没有 M 槽，所以只报 Z 不报 F。"
+
+  - model_id: lfda
+    name: "LFDA / CEDA"
+    role: estimation_module
+    family: length_based
+    engine: "独立可执行程序"
+    batch: 3
+    source_status: unverified
+    license_status: unknown
+    documentation_status: not_started
+    execution_status: dropped
+    drop_reason:
+      decided_on: "2026-11-30"
+      reason: "英国 DFID 渔业管理科学计划的历史产物（体长频率分析），无可确认的当前发布地址与源码。先决条件「能不能下载到」尚未解决，谈不上能不能跑。"
+      revisit_if: "能在官方或学术镜像确认一份可下载的发行版（含可执行文件或源码）。"
+    validation_status: not_tested
+    agent_ready: false
+    sources: { repo: null, docs: null, website: null, license_evidence: "library/licenses.yaml#lfda" }
+    version_pin: { package_version: null, commit: null, accessed_on: "2026-11-18" }
+    implements_model: null
+    contains_methods: null
+    notes: "英国 DFID 渔业管理科学计划产物。历史软件，可获取性存疑。"
+
+  - model_id: fisat
+    name: "FiSAT II"
+    role: estimation_module
+    family: length_based
+    engine: "Windows 桌面程序"
+    batch: 3
+    source_status: unverified
+    license_status: clear
+    documentation_status: not_started
+    execution_status: dropped
+    drop_reason:
+      decided_on: "2026-11-30"
+      reason: "FAO 的闭源 Windows 桌面程序，无 CLI、无批处理入口、无参数文件接口。自动化只能靠 GUI 脚本点击，产物无法逐字复现，与「可复现执行」这条底线冲突。"
+      revisit_if: "FAO 发布命令行版本或公开算法细节、可由本库自行实现同名方法。"
+    validation_status: not_tested
+    agent_ready: false
+    sources: { repo: null, docs: null, website: null, license_evidence: "library/licenses.yaml#fisat" }
+    version_pin: { package_version: null, commit: null, accessed_on: "2026-11-18" }
+    implements_model: null
+    contains_methods: null
+    notes: "FAO 体长频率分析经典工具。闭源桌面、无统一接口，自动化成本高，建议只做 L0 文档层。"
+
+  # ---------- 年龄结构综合评估 ----------
+  - model_id: ss3
+    name: "Stock Synthesis 3 (SS3)"
+    name_zh: "Stock Synthesis 3 综合评估模型"
+    role: assessment_model
+    family: age_structured_integrated
+    engine: "ADMB (C++)"
+    batch: 1
+    source_status: verified
+    license_status: clear
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    sources:
+      repo: "https://github.com/nmfs-ost/ss3-source-code"
+      docs: "https://nmfs-ost.github.io/ss3-website/"
+      website: "https://github.com/nmfs-ost/ss3-doc"
+      license_evidence: "library/licenses.yaml#ss3"
+    version_pin:
+      package_version: "3.30.26"
+      commit: "94cea415b5861104289c6fa80e2737c94b090487"
+      accessed_on: "2026-11-28"
+    implements_model: null
+    contains_methods: null
+    execution:
+      adapter: "adapters/ss3_adapter.py"
+      entrypoint: "models/ss3/bin/ss3_win.exe（模板 models/ss3/examples/model_files/simple）"
+      status: tested
+      evidence:
+        script: "models/ss3/reference/ss3_extract.R"
+        artifact: "out/ss3_extract/key_quantities.json"
+        checked_on: "2026-11-29"
+    notes: "Methot & Wetzel 2013。美国西海岸与多个 RFMO 的主力综合模型，功能最全也最复杂，控制文件即配置语言。配套 ss3-user-examples、r4ss、ss3diags。适配器应驱动编译好的可执行文件，不要从源码构建。 ｜ 2026-11-28 已接入：官方预编译 ss3_win.exe v3.30.26（7.2MB，无需 ADMB），以 ss3-user-examples 的 simple 为模板替换观测数据。官方示例 52s 收敛（54 参数，最大梯度 1.77e-05，Hessian 正定）。 | 2026-11-29 更正上一句的「逐位一致」：Report.sso 不是逐字节可复现的——Growth_Parameters 表的 natM_amin/natM_max 是未初始化内存（1.4251e-311 vs 1.3033e-311），sha256 每次不同。用 models/ss3/reference/compare_rerun.py 排除时间戳与 denormal 后，同配置重跑 6473 行 0 实质差异、数据往返同为 0。注意生物学参数取模板默认，实测 M 0.10→0.15 使 B/Bmsy 变 45%（见 L01）。CRAN 上的 r4ss 1.44+ 已是空壳，真实现需从 github.com/r4ss/r4ss 装。"
+
+  - model_id: sam
+    name: "State-space Assessment Model (R 包 stockassessment)"
+    role: assessment_model
+    family: age_structured_integrated
+    engine: "R + C++ (TMB)"
+    batch: 1
+    source_status: verified
+    # DESCRIPTION 明文 GPL-2；仍非 clear，因为包内示例数据的再分发范围未逐条核对。
+    license_status: clear
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    execution:
+      adapter: "adapters/sam_adapter.py"
+      entrypoint: "models/sam/reference/sam_fit.R"
+      status: tested
+      evidence:
+        script: "scripts/run_sam_official.py"
+        artifact: "runs/sam_official_results.json"
+        checked_on: "2026-11-23"
+    sources:
+      repo: "https://github.com/fishfollower/SAM"
+      docs: "https://fishfollower.r-universe.dev/stockassessment"
+      website: "https://www.stockassessment.org"
+      license_evidence: "library/licenses.yaml#sam"
+    version_pin:
+      package_version: "0.12.1"
+      commit: "cb8ae80cbcf50f3ae8848a6236735ac063531ba5"
+      accessed_on: "2026-11-21"
+    implements_model: null
+    contains_methods:
+      - "状态空间年龄结构模型（F 与 R 作为随机效应）"
+      - "log F 年际相关结构 0 独立 / 1 复合对称 / 2 AR(1)"
+    notes: "Nielsen 等，ICES 多国基准评估在用。包名是 stockassessment 而非 sam，主分发为 r-universe——**CRAN 上同名的 SAM 是 'Sparse Additive Modelling'，与本模型无关，装错不报错**（本轮已实测踩中）。2026-11-21 本机以 GitHub 源码编译装通（r-universe CDN 403），官方示例北海鳕鱼两条独立路径逐位一致，并与上游回归基准 fit.expected.Rdata 对齐到 1e-11。接口高度参数化（keyLogFpar 等矩阵式配置），尚无适配器，agent_ready=false。陷阱：fbarRange 反向会使 fbartable 整表静默为零；fbarRange 越界与配置矩阵维度不符会让 R 进程以 Eigen 断言崩溃（tryCatch 接不住）；corFlag 取文档外的 3 不报错且目标函数更低。"
+
+  - model_id: wham
+    name: "WHAM (Woods Hole Assessment Model)"
+    role: assessment_model
+    family: age_structured_integrated
+    engine: "R + TMB"
+    batch: 2
+    source_status: verified
+    license_status: clear
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    execution:
+      adapter: "adapters/wham_adapter.py"
+      entrypoint: "models/wham/reference/wham_fit.R"
+      status: tested
+      evidence:
+        script: "scripts/run_wham_official.py"
+        artifact: "runs/wham_official_results.json"
+        checked_on: "2026-11-26"
+    sources:
+      repo: "https://github.com/timjmiller/wham"
+      docs: "https://timjmiller.github.io/wham/"
+      website: "https://timjmiller.github.io/wham/"
+      license_evidence: "library/licenses.yaml#wham"
+    version_pin:
+      package_version: "2.1.0.9014"
+      commit: "tarball-sha256:b2e81305e427e7c95c2cefd400700cefcb31a01b9467804fa382b8a42f017331"
+      accessed_on: "2026-11-26"
+    implements_model: null
+    contains_methods:
+      - "统计渔获-年龄分析（SCAA），补充量作为随机效应"
+      - "全龄状态空间（NAA_re sigma='rec+1'）"
+      - "年龄组成似然 multinomial / logistic-normal（miss0）"
+      - "环境协变量进入过程与观测模型"
+      - "直接读 ASAP3 .dat 建输入"
+    notes: "Stock & Miller 2021，NOAA 东北渔业中心的通用年龄结构框架，与 ASAP 同源演进。2026-11-26 本机以 GitHub 源码编译装通（3m36s，源码 tarball 无 tag 故锁 sha256），官方示例 ex1_SNEMAYT 在 vignette m1 设定下收敛，AIC 4840.522 与上游存档 4840.5 对上（差 0.02，存档 round 造成），两次运行 4 个产物逐字节一致。与 SAM 同数据族但不同实现，是回答「换实现会不会换结论」的直接材料。仍为 L1：未做任何模拟-重估，覆盖率未知。六条实测 API 陷阱见 models/wham/model.yaml 的 applicability_rules（asap3 是无名 list、sdrep$sd 无名字、rep$Fbar 是矩阵、参数要用 opt$par、newton 失败≠结果无效、Rec 无区间）。"
+
+  - model_id: asap
+    name: "ASAP (Age Structured Assessment Program)"
+    role: assessment_model
+    family: age_structured_integrated
+    engine: "ADMB"
+    batch: 2
+    source_status: verified
+    license_status: clear
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    sources:
+      repo: "https://github.com/nmfs-ost/fit-binaries"
+      docs: "https://nmfs-ost.github.io/noaa-fit/ASAP"
+      website: "https://nmfs-ost.github.io/noaa-fit/"
+      license_evidence: "library/licenses.yaml#asap"
+    version_pin:
+      package_version: "ASAP 3.0（exe 自报）；ASAPV30.zip = 3.0.16"
+      commit: "file-sha256:a743acf368ae1415a1f6ec472f835b745da85181bdcb59eb74f8df10421e9d26"
+      accessed_on: "2026-11-30"
+    implements_model: "ASAP"
+    contains_methods: null
+    notes: "2026-11-30 跑通：走 NOAA 官方预编译二进制（fit-binaries 仓的 ASAPV30.zip，innoextract 解包，不执行安装程序），官方 Simple.dat 2.85 秒跑完、Hessian 61/61、obj_fun 984.405、SSB(2005)=1786.37、F(7-10)=0.0684，双跑 20 个字段逐字一致。三个实测坑：①exe 忽略命令行参数、固定读「自身所在目录」的 asap3.dat（不是进程 cwd），故 exe 必须拷进 run_dir；②Hessian 失败时 ADMB 仍写 .rep（写的是最后一次迭代值），「有 .rep」≠「收敛了」，收敛判据只能看 .cor/.std；③只吃自有 dat 格式不吃 CSV。仍 L1：未做回溯与真值回收。"
+
+  - model_id: multifan_cl
+    name: "MULTIFAN-CL"
+    role: assessment_model
+    family: age_structured_integrated
+    engine: "C++ (ADMB/AUTODIF)"
+    batch: 2
+    source_status: verified
+    license_status: clear
+    documentation_status: not_started
+    execution_status: blocked
+    validation_status: not_tested
+    agent_ready: false
+    sources:
+      repo: "https://github.com/PacificCommunity/multifan-cl"
+      docs: null
+      website: null
+      license_evidence: "library/licenses.yaml#multifan_cl"
+    # 2026-11-18 修正：mfcl.spc.int 与 www.spc.int 实测均返回 404，原记录的官方站地址不成立。
+    # 仓库地址经 curl 复核为 200，故只保留 repo；官方文档入口待重新核实，不填猜测地址。
+    version_pin:
+      package_version: "2.2.7.6"
+      commit: null
+      accessed_on: "2026-11-18"
+    implements_model: null
+    contains_methods: null
+    notes: >-
+      Fournier, Hampton & Sibert 1998。空间分解、体长型、年龄结构，整合标记重捕，
+      WCPFC 金枪鱼评估主力，本库唯一「空间分解 + 标记重捕」的模型。
+      2026-11-30 进展与卡点（blocked，不是没试）：官方 Windows 预编译包已拿到
+      （multifan-cl-v2.2.7.6-windows-x86_64.zip，11 MB，含 mfclo64.exe 与 7 个 DLL），
+      能起、能读 frq/par；官方示例输入也拿到了（ofp-sam-flr4mfcl/inst/extdata 的
+      skj.frq 1.14 MB、skj.tag 762 KB、skj.ini 128 KB、07.par 1.38 MB，WCPFC 2022 鲣鱼评估）。
+      卡在 ARRAY_MEMBLOCK_SIZE：预编译 exe 把它编成常量 25,000,000 字节，
+      SKJ 完整评估需要 25,000,120 字节 —— 超 120 字节即 `No memory for dvar_vectors`。
+      运行时 `-mbs` 救不了：MFCL 自己解析 argv[1..4]，前置会被当数据文件名、后置不生效；
+      par 文件里 parest_flags 首值改大到 400000 也无效（那是另一套内存池）。
+      要跑通只能重编译，而官方 buildMFCL.sh 只支持 Linux/MacOS，且依赖 ofp-sam-admb
+      （MFCL 自己的 ADMB fork）+ OpenBLAS + QD 源码 —— 那是另一件需要单独排期的事。
+      另：mfclo64 只吃 .par 格式参数文件，FLR4MFCL extdata 里的 skj.ini 是 ini 格式，
+      直接喂会报 `Error reading parameters from cifstream`，需经 FLR4MFCL 转写。
+
+  - model_id: sporc
+    name: "SPoRC"
+    role: assessment_model
+    family: age_structured_integrated
+    engine: "R + RTMB（TMB 的纯 R 重写）"
+    batch: 3
+    source_status: verified
+    license_status: clear        # GPL-3，DESCRIPTION 写明
+    documentation_status: in_progress
+    # 2026-11-29 本机实跑：随包 tests/testthat/test-sabie_sgl_rtmb.R，20 秒，
+    # 与测试里硬编码的 65 年 SSB/Rec 期望值吻合到 3.6e-7，pdHess 正定。
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    sources:
+      repo: "https://github.com/chengmatt/SPoRC"
+      docs: "https://chengmatt.github.io/SPoRC/articles/index.html"
+      website: null
+      license_evidence: "library/licenses.yaml#sporc"
+    version_pin:
+      package_version: "1.1.1"
+      # GitHub master 头（装包当时 git ls-remote），不是 tag
+      commit: "8c1d4cf7bd7625362f4a2216a7f71a58e13d614e"
+      accessed_on: "2026-11-29"
+    implements_model: "空间分区的年龄结构综合评估（多区域 Stock Synthesis 类模型），RTMB 实现"
+    contains_methods:
+      - "多区域 + 移动矩阵（示例为单区域、移动关闭）"
+      - "分性别年龄结构，长度组成经 SizeAgeTrans 转年龄"
+      - "渔具分块的选择性（logistic / gamma / exponential）与分块 q"
+      - "补充量偏差 + 偏置校正 ramp（Methot & Taylor 2011）"
+      - "标记重捕（示例关闭）"
+    execution:
+      adapter: "models/sporc/reference/run_sporc_test_example.R"
+      entrypoint: "Rscript models/sporc/reference/run_sporc_test_example.R"
+      status: "tested"
+      evidence:
+        script: "models/sporc/reference/run_sporc_test_example.R"
+        artifact: "models/sporc/validation/evidence/sporc_report.json"
+        checked_on: "2026-11-29"
+    notes: >-
+      新一代平台，同时支持空间、年龄与性别结构。
+      2026-11-29 实测（1.1.1）：随包测试脚本跑单区域 sablefish，SSB/Rec 与官方
+      硬编码期望值吻合到 3.6e-7 / 8.0e-8（官方自己用 1e-2 容差），pdHess=TRUE。
+      两个坑：①包内 vignette 是 eval=FALSE 的展示代码，引用了 rtmb_data / ageing_dat
+      三个未定义变量且对的是旧版 API —— 别拿它当示例，用 tests/ 下的；
+      ②fit_model() 返回 RTMB 的 AD 对象，nll 在 $optim$objective（写成 $objective(...)
+      会得到 "attempt to apply non-function"）。
+      只验了单区域 + 无移动 + 无标记重捕；多区域（它相对单区模型的存在理由）未验。
+
+  - model_id: amak
+    name: "AMAK"
+    role: assessment_model
+    family: age_structured_integrated
+    engine: "ADMB"
+    batch: 3
+    source_status: verified
+    license_status: clear
+    documentation_status: in_progress
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    sources:
+      repo: "https://github.com/afsc-assessments/AMAK"
+      docs: "https://github.com/afsc-assessments/AMAK/tree/master/docs"
+      website: null
+      license_evidence: "library/licenses.yaml#amak"
+    version_pin:
+      package_version: "Model_16.0b（examples/atka/2022）"
+      commit: "file-sha256:a42a32d2f0316a43a1535a10acecb7282a203c8c7dab9c5b4c04758e7dadd759"
+      accessed_on: "2026-11-30"
+    implements_model: "AMAK"
+    notes: >-
+      2026-11-30 跑通：ADMB 13.2 + Rtools45 g++14 编出 amak.exe（6.0 MB，
+      ADMB 只带 g++13 的静态库，复制为 g++14 命名后链接成功），
+      跑 AFSC 2022 年 Atka 鲭鱼评估 18.8 秒、578 参数、Hessian 与标准误全完成，
+      B100=265,432、MSY=57,187.9、终端年总生物量 532,393（95% CI 350,557–808,548）。
+      最大的坑是 tpl/ctl 版本必须配对：仓库 src/amak.tpl 配套
+      examples/atka/2022/mod22/amak1.dat，配 2014 年的 mod1.1.ctl 会从 SrType
+      之后整体错位，最后哨兵 test!=123456789 才报「控制文件读错」——
+      症状离原因极远。仍 L1：未做回溯与真值回收。
+
+  - model_id: casal
+    name: "CASAL2"
+    role: assessment_model
+    family: age_structured_integrated
+    engine: "C++ (ADOL-C), Windows 预编译二进制"
+    batch: 3
+    source_status: verified
+    license_status: clear
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    # 不进 assess.py 的 CSV 通道：它的输入是四份互相引用的 DSL 配置，
+    # 用 CSV 生成这四份文件等于替调用方决定年龄结构、选择性与观测误差模型。
+    agent_ready: false
+    sources:
+      repo: "https://github.com/Casal2/CASAL2"
+      docs: "https://casal2.github.io/"
+      website: "https://www.niwa.co.nz/"
+      license_evidence: "library/licenses.yaml#casal"
+    version_pin:
+      package_version: "26.06"
+      commit: "file-sha256:0ddb52442eb2d14a184c8f0b2dd2c369167f8bd66f0ec9c66a0b5ee90111df7a"
+      accessed_on: "2026-11-28"
+    implements_model: "CASAL2 通用年龄/体长结构种群模型"
+    contains_methods: ["MPD 估计", "MCMC", "profile likelihood", "simulation"]
+    # 不设 l2_exemption（2026-11-29 更正）：CASAL2 有完整似然，L2 方法上可达，
+    # 只是本包没跑 MCMC、没做正演回收。设定豁免要求「方法上不可达」，
+    # 而原本写的理由自述「不是做不到而是这一版没做」——恰好是 schema 排除的那类。
+    execution:
+      adapter: "models/casal/reference/run_casal2_demo.py（无 CSV 适配器，输入是四份 DSL）"
+      entrypoint: "casal2.exe -E MPD_run.dat（cwd = 示例目录）"
+      status: tested
+      evidence:
+        script: "models/casal/reference/run_casal2_demo.py"
+        artifact: "out/casal2/simple_result.json"
+        checked_on: "2026-11-29"
+    notes: >
+      2026-11-28 本机实跑 v26.06：官方 Examples/Simple（Chatham Rise hake）估出 B0=52706.6、
+      38 年 SSB 轨迹、末 SSB/SSB0=50.9%、目标函数 1367.28。
+      发布包自带一处笔误：Simple 的 estimation.csl2 把 profile 上下界写反（lower 1e5 > upper 1e4），
+      v26.06 解析期直接拒绝；跑通需要交换这两行（脚本里有记录）。
+      另两个示例（2stock / LengthBasedModel）在 v26.06 下因 categories 的 `+` 合并语法变更而报错，
+      未修——那是语法语义变更，修了就不是原示例了。
+      2026-11-29 补验证记录：连跑两遍 113 字段 0 差异（MPD 是确定性优化，容差可到 1e-9）；
+      边界警告 2 条，均为 2011/2012 的 recruitment_multiplier 贴在上界 3
+      —— 末两年补充量是被截住的，记进 L02。
+      补记：本轮才发现它一直缺 model.yaml/validation.yaml，而注册表早已写 runs_example。
+
+  - model_id: gadget2
+    name: "Gadget2"
+    role: assessment_model
+    family: age_structured_integrated
+    engine: "C++"
+    batch: 3
+    source_status: verified
+    license_status: clear
+    documentation_status: not_started
+    execution_status: dropped
+    drop_reason:
+      decided_on: "2026-11-30"
+      reason: "Gadget 的上一代（MFRI 体系）。同族 gadget3 已实测能组出模型、能出 nll，但 hist_* 全为 0、且属框架而非具体模型，本就未计为跑通；上一代没有独立价值，同时维护两代还会造成选型歧义。"
+      revisit_if: "需要复现某篇基于 Gadget 2 的既有评估，且该配置无法迁移到 gadget3。"
+    validation_status: not_tested
+    agent_ready: false
+    sources:
+      repo: "https://github.com/gadget-framework/gadget2"
+      docs: null
+      website: null
+      license_evidence: "library/licenses.yaml#gadget2"
+    version_pin: { package_version: null, commit: null, accessed_on: "2026-11-18" }
+    implements_model: null
+    contains_methods: null
+    notes: "冰岛 MFRI 体系，区域分解、多物种、生态系统式评估工具箱。配置为文本文件 + R 分析包。"
+
+  - model_id: gadget3
+    name: "Gadget3"
+    role: assessment_model
+    family: age_structured_integrated
+    engine: "R 定义 + TMB/C++ 编译"
+    batch: 3
+    source_status: verified
+    license_status: clear
+    documentation_status: in_progress
+    # blocked 而不是 not_tested：已经试过、也确实跑起来了（见 notes），
+    # 卡点不在环境，而在「把参数填对 + 把 report 取出来」这两步。
+    execution_status: blocked
+    validation_status: not_tested
+    agent_ready: false
+    sources:
+      repo: "https://github.com/gadget-framework/gadget3"
+      docs: "https://gadget-framework.github.io/gadget3/"
+      website: "https://gadget-framework.github.io/gadget-course/"
+      license_evidence: "library/licenses.yaml#gadget3"
+    version_pin: { package_version: "1.1-0", commit: null, accessed_on: "2026-11-28" }
+    implements_model: "Gadget 框架（模型由使用者用 R 的 action 列表定义）"
+    contains_methods: ["g3_to_r（纯 R 模型）", "g3_to_tmb（TMB 编译）"]
+    # 上面两个字段原先在条目末尾又各写了一遍（contains_methods: null / 一条通用 notes），
+    # YAML 后者覆盖前者 → 这段实测记录被静默吃掉，kb show 里看不到任何卡点。
+    # 症状是「有 notes 但内容对不上」，不报错；由 tests/test_registry_yaml_hygiene.py 拦住。
+    notes: >
+      Gadget 的下一代重构（Lentin et al. 2025），面向 ICES 场景。与 gadget2 并存，
+      选型必须锁定版本。
+      2026-11-28 实测：CRAN 二进制装上（1.1-0，依赖 TMB/RcppEigen 已在私有库），
+      能用 g3a_time + g3a_growmature + g3a_naturalmortality + g3a_initialconditions_normalcv
+      + g3a_renewal_normalcv + g3a_age 组出单种群模型，g3_to_r() 成功生成 R 函数，
+      用 parameter_template 跑出 nll 与 hist_* 数组（attr 里带 length×area×age×time 四维）。
+      卡点：hist_* 全为 0——初始条件与补充的参数命名（init.scalar × init.age、rec.scalar）
+      与我的赋值没对上，且 g3a_report_detail 的输出没有出现在返回值里。
+      结论：gadget3 是**框架**，不是「一个模型」。没有具体模型就没有可比的结论量，
+      所以不记为跑通；接它等于替调用方决定整个模型结构。
+
+  - model_id: gmacs
+    name: "GMACS (General Model for Assessing Crustacean Stocks)"
+    role: assessment_model
+    family: length_based
+    engine: "ADMB (tpl)"
+    batch: 3
+    source_status: verified
+    license_status: unknown
+    documentation_status: in_progress
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    sources:
+      repo: "https://github.com/GMACS-project/GMACS_tpl-cpp_code"
+      docs: "https://gmacs-project.github.io/gmr/"
+      website: null
+      license_evidence: "library/licenses.yaml#gmacs"
+    version_pin: { package_version: "v2.10.01（main）", commit: "file-sha256:896fdbcac52ecb26d0f30f256df3437ff91ae1917d49c08814e9bf6b8872359b", accessed_on: "2026-11-30" }
+    implements_model: "GMACS"
+    contains_methods: null
+    notes: >-
+      2026-11-30 跑通：从 TPL + 7 个 .cpp 用 ADMB 13.2 编出 gmacs.exe（6.7 MB），
+      跑官方 2024 年白令海 Tanner 蟹评估输入 145 秒、1467 次函数评估、
+      负对数似然合计 16,260.8（Catches -6,893.7 / Index 310.9 / Size_comp 22,759.4）。
+      本库第一个体长结构、分性别、分季节的模型（family 由 age_structured_integrated
+      更正为 length_based）。两个编译坑：tpl 必须与 personal.TPL 拼接；
+      `#include "include\libgmacs.h"` 是反斜杠相对路径，include/ 子目录必须一起拷。
+      一个能力边界：SSB/F 时序挂在 `if (mceval_phase()) write_eval();`
+      （gmacsbase.TPL:4966）上，普通 -nohess 模式拿不到，mcoutSSB.rep 为 0 字节 ——
+      所以本库不报 depletion；Hessian 跑到 30 分钟未结束，如实记为 fail。
+
+  # ---------- VPA 类与框架 ----------
+  - model_id: xsa
+    name: "XSA (Extended Survivors Analysis)"
+    role: assessment_model
+    family: age_structured_vpa
+    engine: "R (FLXSA) / 历史独立程序"
+    batch: 3
+    source_status: verified
+    license_status: clear
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    sources:
+      repo: "https://github.com/flr/FLXSA"
+      docs: "https://github.com/flr/FLXSA"
+      website: null
+      license_evidence: "library/licenses.yaml#xsa"
+    version_pin:
+      package_version: "FLXSA 2.6.6.9001"
+      commit: "file-sha256:29715122c629e001443019de9356762335952d16dfe0638d2982dbc27b217859"
+      accessed_on: "2026-11-30"
+    implements_model: "XSA（Darby & Flatman 1994；Needle 2001）：VPA 的扩展，用调查索引校准终端年捕捞强度"
+    contains_methods:
+      - "FLXSA"
+      - "FLAssess 的 VPA / SepVPA（行为见 notes）"
+    notes: "ICES 历史主力 VPA 类方法，现多由 SAM 取代；保留价值在历史复现与教学。 ｜ 2026-11-30 跑通（2.44 秒）：ple4 的 10 年龄组 × 61 年（1957-2017），终端 SSB 257,705、Fbar 0.418，SSB 区间 150,742~456,202、Fbar 0.282~0.801，5 套索引 975 个残差点合并 RMS 0.7605。两个环境事实：① XSA 不在 FLAssess 里，而在独立包 flr/FLXSA；② FLCore 已从 CRAN 下架，必须从 GitHub 装（上一轮判「无 R 4.6.1 版本」是因为只查了 CRAN）。两个数据事实：6 套索引里 BTS-Isis-early（1985-1995）落在 tsrange=20 窗口外，q 估成 0 且残差 -Inf，必须剔除后再算 RMS；回溯检验在市截短数据上抛 'negative length vectors are not allowed'，做不成——这是本包只到 L1 的关键原因。"
+
+  - model_id: fims
+    name: "FIMS (Fisheries Integrated Modeling System)"
+    role: framework
+    family: framework
+    engine: "C++ + R 绑定"
+    batch: 1
+    source_status: verified
+    license_status: clear
+    documentation_status: not_started
+    execution_status: dropped
+    drop_reason:
+      decided_on: "2026-11-30"
+      reason: "NOAA 研究性模块化框架，模块不全、接口未稳定。跑通框架不等于有可比结论量，接口变动还会让适配器长期失效。"
+      revisit_if: "FIMS 发布稳定版接口并提供带完整数据的官方示例。"
+    validation_status: not_tested
+    agent_ready: false
+    sources:
+      repo: "https://github.com/NOAA-FIMS/FIMS"
+      docs: "https://noaa-fims.github.io/FIMS/"
+      website: null
+      license_evidence: "library/licenses.yaml#fims"
+    version_pin:
+      package_version: null
+      commit: null
+      accessed_on: "2026-11-18"
+    implements_model: null
+    contains_methods: null
+    notes: "NOAA 下一代模块化框架，已有 FIMSFrame、模型初始化与拟合示例。定位仍是研究性框架：模块不全、接口未稳定，本轮只做 L0 文档跟踪，不进执行库。"
+
+  - model_id: flr
+    name: "FLR (Fisheries Library in R)"
+    role: framework
+    family: framework
+    engine: "R"
+    batch: 2
+    source_status: verified
+    license_status: review_required
+    documentation_status: in_progress
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    sources:
+      repo: "https://github.com/flr/FLAssess"
+      docs: "https://flrproject.org"
+      website: "https://flrproject.org"
+      license_evidence: "library/licenses.yaml#flr"
+    version_pin:
+      package_version: "FLCore 2.6.34 / FLAssess 2.6.3.9001 / FLXSA 2.6.6.9001"
+      commit: "file-sha256:1c182db62b91df8e43782b8ff460105628cea86f49330a4cc86d7f8218dde09a"
+      accessed_on: "2026-11-30"
+    implements_model: null
+    contains_methods:
+      - "FLStock / FLQuant（数据容器，已实测）"
+      - "FLXSA 的 XSA（已实测，单列 xsa 条目）"
+      - "FLAssess 的 VPA / SepVPA（行为不稳定，见 notes）"
+      - "FLSAM / FLa4a / FLife / mse（未装未测）"
+    notes: "欧盟 ICES 圈子的评估与 MSE 基础设施。含 FLa4a 这一独立评估模型，故按 framework + contains_methods 登记，不拆条以免破坏 ID 稳定性。 ｜ 2026-11-30 跑通：FLCore 2.6.34 / FLAssess 2.6.3.9001 / FLXSA 2.6.6.9001 从 GitHub 装齐（CRAN 上没有 FLCore，上一轮判「无 R 4.6.1 版本」是因为只查了 CRAN），ple4 上 XSA 2.3 秒出完整结论量。两个坑：① XSA 在独立包 FLXSA，不在 FLAssess，按包名找会扑空；② FLAssess 的 VPA() 会静默终止进程——三次复现里一次返回 FLVPA、两次零输出终止（退出码读到 0 与 1），try() 接不住，属最恶劣的失败模式，故 VPA 不纳入可用方法。注意 framework 条目的 runs_example 只代表「本轮验证过的组件」，FLSAM/FLa4a/FLife/mse 四个包未装未测。"
+
+  - model_id: vast
+    name: "VAST (Vector Autoregressive Spatio-Temporal)"
+    role: index_model
+    family: framework
+    engine: "R + TMB"
+    batch: 3
+    source_status: verified
+    license_status: clear
+    documentation_status: complete
+    # 2026-11-30 由 blocked 翻为 runs_example：换到包内 jacopever 数据后一次跑通。
+    # 上一轮判 blocked 的根因有两层：数据规模不匹配（真），以及把 check_fit 的
+    # FALSE 读成失败（假——它返回的是「是否发现问题」，TRUE 才是有问题）。
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    sources:
+      repo: "https://github.com/James-Thorson-NOAA/VAST"
+      docs: "https://github.com/James-Thorson-NOAA/VAST/wiki（未通读）"
+      website: null
+      license_evidence: "library/licenses.yaml#vast"
+    version_pin:
+      package_version: "4.0.0"
+      # 从 external/vast.tar.gz 装的（GitHub 归档没有 .git，取不到 commit）
+      commit: "tarball-sha256:98373a65465dc8c41e37d923e4b6f428c3742915a8e66d7a02d92401152a364f"
+      accessed_on: "2026-11-30"
+    implements_model: null
+    contains_methods:
+      - "空间 delta-GLM 混合模型（VAST 4.0 用 fmesher 建网格，不再强依赖 INLA）"
+      - "CPUE 标准化，产出评估可用的丰度指数"
+      - "分布指标：重心、有效面积（与三维生态位量化方向相关）"
+    notes: "Thorson 2019。空间 delta-GLM 混合模型，做 CPUE 标准化与分布指标。产出是评估的输入指数，不是资源状态结论。与用户的三维生态位方向高度相关。 ｜ 2026-11-30 跑通（286 秒）：索引 1985→2010 +130.78%，峰值 1999；分布重心南移 23.2 km、东移 11.9 km；有效面积仅 -3.14%（269,101~284,339 km²）；空间相关尺度 28.2/30.5 km。上一轮五轮失败的真实原因是数据规模与默认复杂度不匹配（EBS 12210 条 45 分钟未收敛、抽样破坏零值结构），换到包内 jacopever（1541 条、16 个有观测年份、零值 19.9%）即通。两个必须记住的坑：① t_i 要紧凑编码，按 Year-min+1 会让缺测年份得到 index=0（假数）；② check_fit() 返回「是否发现问题」，FALSE 才是健康。"
+
+  - model_id: sdmtmb
+    name: "sdmTMB"
+    role: index_model
+    family: framework
+    engine: "R + TMB（SPDE 空间随机场）"
+    batch: 3
+    source_status: verified
+    license_status: clear        # MIT
+    documentation_status: complete
+    # 2026-11-29 本机实跑：pcod（2143 行，2003-2017）Tweedie + 空间随机场，
+    # sanity() 9 项全过，同 mesh 重跑逐位一致，mesh 285→111 节点时固定效应变 9.06%。
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    sources:
+      repo: "https://github.com/pbs-assess/sdmTMB"
+      docs: "https://pbs-assess.github.io/sdmTMB"
+      website: null
+      license_evidence: "library/licenses.yaml#sdmtmb"
+    version_pin:
+      package_version: "1.2.0"
+      # CRAN 源码包的 sha256（本机从 cloud.r-project.org 下载后算的）。
+      # 没有 git commit 可引，但源码包哈希同样能锁住「当时装的是哪一份代码」。
+      commit: "tarball-sha256:249933b0d1e003f9a3dad98e6f67f198a96f896668725bd405a20f2a6624fcc1"
+      accessed_on: "2026-11-29"
+    implements_model: "地统计 GLMM（SPDE/GMRF 空间随机场 + Tweedie/Delta 等分布），用于物种分布与 CPUE 标准化"
+    contains_methods:
+      - "SPDE 三角网格空间随机场（可加时空：AR1 / 随机游走）"
+      - "Tweedie / Delta-gamma / 二项 / 泊松等分布"
+      - "sdmTMB_cv() 空间块交叉验证（本入口未接）"
+      - "sanity() —— 包自带的 9 项拟合健康检查"
+    execution:
+      adapter: "models/sdmtmb/reference/run_sdmtmb_example.R"
+      entrypoint: "Rscript models/sdmtmb/reference/run_sdmtmb_example.R"
+      status: "tested"
+      evidence:
+        script: "models/sdmtmb/reference/run_sdmtmb_example.R"
+        artifact: "models/sdmtmb/validation/evidence/sdmtmb_report.json"
+        checked_on: "2026-11-29"
+    notes: >-
+      Anderson et al. 2024，加拿大 DFO/PBS 体系。与 VAST 功能重叠，二者择一即可。
+      2026-11-29 实测（pcod，Tweedie + 空间随机场，logLik -6400.17、AIC 12812.34）：
+      sanity() 9 项全过，同一 mesh 连跑两次 logLik 逐位相同（TMB 确定性）。
+      **mesh 粒度是本模型的实质杠杆**：cutoff 8 → 285 节点，cutoff 15 → 111 节点，
+      固定效应（两个深度项 -1.995 / -1.519 → -2.079 / -1.381）最大变化 9.06%。
+      这个量级足以改变「深度效应有多强」的结论，所以报 sdmTMB 结果必须报 mesh 设定。
+      收敛码在 fit$model$convergence（fit$convergence 是 NULL）。
+
+  # ---------- 生态系统 ----------
+  - model_id: rceattle
+    name: "CEATTLE (Rceattle)"
+    role: assessment_model
+    family: ecosystem
+    engine: "R + TMB（Rceattle 5.72.1）"
+    batch: 3
+    source_status: verified
+    license_status: clear
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    execution:
+      adapter: ""
+      entrypoint: "Rscript models/rceattle/reference/run_rceattle_example.R <out_dir>"
+      status: tested
+      evidence:
+        script: "models/rceattle/reference/run_rceattle_example.R"
+        artifact: "models/rceattle/validation/evidence/rceattle_report.json"
+        checked_on: "2026-11-30"
+    sources:
+      repo: "https://github.com/grantdadams/Rceattle"
+      docs: "https://grantdadams.github.io/Rceattle/"
+      website: "https://doi.org/10.1016/j.fishres.2020.105643"
+      license_evidence: "library/licenses.yaml#rceattle"
+    version_pin: { package_version: "5.72.1", commit: "file-sha256:845337ff21807c24bbe578c80f468e88e4ebedd02d1af152770934039ed8705d", accessed_on: "2026-11-30" }
+    implements_model: "CEATTLE（Holmes et al.；气候与营养关系耦合的年龄结构多物种评估）"
+    contains_methods: null
+    notes: "气候增强、年龄结构、含温度相关营养关系的多物种模型，白令海底层鱼类应用。属多物种评估，不与单种模型混放。 ｜ 2026-11-30 实跑 BS2017SS：**本库第一个跑通的多物种评估模型**。310 个参数、3.8–6 秒收敛、目标函数 10241.03。三个物种：Pollock B0=1.027e7/耗竭 0.719/F=0.1009；Cod B0=6.525e5/耗竭 0.408/F=0.3021；Arrowtooth B0=2.346e5/耗竭 0.836/F=0.0259。两个坑：①CRAN 无此包，装 GitHub grantdadams/Rceattle（首字母大写）并带 TMB 编译；②数据集叫 BS2017SS 但 nspp=3，按名字判断物种数会错。注意 steepness 三物种都是 0.99——estimateMode=0 下是初值不是估计值，不能引用。"
+
+  - model_id: atlantis
+    name: "Atlantis"
+    role: framework
+    family: ecosystem
+    engine: "C++"
+    batch: 3
+    source_status: verified
+    # 不是 unknown：原文已取到（LICENSE.md）。也不是 clear：学术许可排除商业用途。
+    license_status: review_required
+    documentation_status: not_started
+    execution_status: dropped
+    drop_reason:
+      decided_on: "2026-11-30"
+      reason: "构建需 NetCDF4 开发库与 C++ 工具链，且每个应用还要一整套 BGM 几何、physics/biology/forcing 参数与初始化 NetCDF；框架编译成功不产生任何可核对的结论量。许可为 CSIRO 学术许可、排除商业用途，对外分发亦受限。"
+      revisit_if: "手上有参数齐全的 Atlantis 应用案例（含 BGM 与初始化文件）可直接复用。"
+    validation_status: not_tested
+    agent_ready: false
+    sources:
+      repo: "https://github.com/Atlantis-Ecosystem-Model/AtlantisTrunk"
+      docs: "https://atlantis-ecosystem-model.github.io/AtlantisManual/"
+      website: "https://research.csiro.au/atlantis"
+      license_evidence: "library/licenses.yaml#atlantis"
+    version_pin: { package_version: "3.6723", commit: null, accessed_on: "2026-11-29" }
+    implements_model: null
+    contains_methods: null
+    notes: >
+      2026-11-29 更正上一轮结论：源码**公开**在 AtlantisTrunk（v3.6723），含源码目录、
+      VS2005–2015 六套 sln、configure/Makefile 与 Dockerfile；「必须发邮件」是误读——
+      那封邮件只是推荐注册，LICENSE 明确写「装/用即视为同意」。
+      真实门槛在构建侧：要 NetCDF4 开发库 + C++ 编译器，且每个应用还要一整套
+      BGM 几何、physics/biology/forcing 参数与初始化 NetCDF——框架本身跑通不等于能出结论。
+      许可是 CSIRO 学术许可，排除商业用途，故 license_status=review_required。
+      参数化成本极高，仍只登记不排期。
+
+  - model_id: rpath
+    name: "Rpath"
+    role: assessment_model
+    family: ecosystem
+    engine: "R (Rcpp)"
+    batch: 3
+    source_status: verified
+    license_status: clear
+    documentation_status: complete
+    # 2026-11-28：EwE6.exe 无命令行入口，Ecopath 族的代码入口改为 Rpath。
+    # 实测两条：①Western Bering Sea 与 EwE 自身平衡结果 33 组对齐到 3.8e-8；
+    # ②7 功能群合成模型往返解析出 EE 到 4.4e-16。见 models/rpath/validation.yaml。
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    execution:
+      adapter: "adapters/rpath_adapter.py"
+      entrypoint: "RpathAdapter.run"
+      status: "tested"
+      evidence:
+        script: "models/rpath/reference/rpath_run.R"
+        artifact: "out/rpath_synth/result.json"
+        checked_on: "2026-11-28"
+    sources:
+      repo: "https://github.com/NOAA-EDAB/Rpath"
+      docs: "https://noaa-edab.github.io/Rpath/articles/Rpath.html"
+      website: "https://noaa-edab.github.io/Rpath/"
+      license_evidence: "library/licenses.yaml#rpath"
+    version_pin: { package_version: "1.2.0", commit: "tarball-sha256:0e4862b2c5345df33a54963cb5a370df7f1c949a6f25479a821933a46c267700", accessed_on: "2026-11-28" }
+    implements_model: "Ecopath（静态质量平衡部分）"
+    contains_methods: ["Ecopath 质量平衡", "EwE .eiixml 导入"]
+    # 与 models/rpath/model.yaml 同源，由 tools/check_registry.py 核对 evidence 一致性。
+    l2_exemption:
+      reason: "Ecopath 无似然：EE 是线性方程组的解，不存在抽样分布，覆盖率这个量不存在（L2 的分母为零）。"
+      evidence: "models/rpath/validation.yaml#interval_semantics_declared"
+    notes: "Lucey et al. 2020，Ecopath with Ecosim 的 R 实现。2026-11-28 接入：官方 Western Bering Sea 模型与 EwE 导出结果逐组对齐（33 组，max|ΔB|/B=3.8e-8，max|ΔEE|=2.1e-7），合成模型往返 EE 偏差 4.4e-16。**它不是评估模型**：无时间维度、无 B/Bmsy、无参考点，因此不走 assess.py 的渔获 CSV 通道；`agent_ready=false` 的原因不是验证等级，而是它还没接进选型通道。Ecosim（rsim）未接入。"
+
+  - model_id: mizer
+    name: "mizer"
+    role: framework
+    family: ecosystem
+    engine: "R（大小谱动力学，非个体模型）"
+    batch: 3
+    source_status: verified
+    license_status: clear        # GPL-3
+    documentation_status: in_progress
+    # 2026-11-29 本机实跑：NS_params（北海 12 物种 / 100 个体重档），
+    # steady() 0.38 s 收敛，project 10 年 0.24 s；但 validParams() 返回 FALSE（见 notes）。
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    sources:
+      repo: "https://github.com/sizespectrum/mizer"
+      docs: "https://sizespectrum.org/mizer/"
+      website: null
+      license_evidence: "library/licenses.yaml#mizer"
+    version_pin:
+      package_version: "3.4.0"
+      commit: "tarball-sha256:22dbfb9bace190b6e98bdb47aad6bf656c6bf60e62a4f072725011f25c18d086"
+      accessed_on: "2026-11-29"
+    implements_model: "基于个体大小谱的多物种群落模型（连续体重谱 + 捕食/生长/繁殖/死亡）"
+    contains_methods:
+      - "大小谱动力学：捕食核、生长、繁殖、自然死亡与捕捞死亡"
+      - "steady()：平衡态自洽求解"
+      - "project()：时间积分投影（可带 effort 情景）"
+      - "calibrateBiomass / matchBiomasses：把模型拉到观测生物量"
+    execution:
+      adapter: "models/mizer/reference/run_mizer_example.R"
+      entrypoint: "Rscript models/mizer/reference/run_mizer_example.R"
+      status: "tested"
+      evidence:
+        script: "models/mizer/reference/run_mizer_example.R"
+        artifact: "models/mizer/validation/evidence/mizer_report.json"
+        checked_on: "2026-11-29"
+    notes: >-
+      基于体谱的多物种生态模型。2026-11-29 实测（NS_params，12 物种 × 100 体重档）：
+      steady() 0.38 s 收敛、project 10 年 0.24 s；从稳态投影 10 年生物量最大相对变化 0.23%，
+      dt 由 0.1 减半到 0.05 后变化 4.1e-5（数值收敛的正常量级）。
+      **但 validParams(NS_params) 返回 FALSE**：Sprat 的 erepro 大于 1（包自己提示
+      "requires an unrealistic value greater than 1 for erepro"）。也就是说官方示例参数
+      通不过自己包的有效性检查——NS_params 是演示参数，不能直接当生产参数。
+      另一个坑：3.x 换了对象系统（MizerParams 不再是 S4），而包内 NS_sim 仍是旧 S4 对象，
+      两者不兼容，别拿 NS_sim 当参照。
+
+  # ---------- MSE 与决策支持 ----------
+  - model_id: openmse
+    name: "openMSE (MSEtool + DLMtool + SAMtool)"
+    role: mse_toolkit
+    family: mse
+    engine: "R (MSEtool 3.7.6 + DLMtool 6.0.7)"
+    batch: 1
+    source_status: verified
+    license_status: review_required
+    documentation_status: complete
+    # 2026-11-30：跑通。官方通路是 OMexample(dir) 导出 xlsx → XL2OM(xlsx) 读成 OM，
+    # 不需要自己 new("OM", ...)（上一轮判断只对了一半：确实没有现成 OM，
+    # 但官方给了「表 → OM」这条转换路）。4 个 MP × 8 次实现 × 10 年投影 5.5 秒。
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    execution:
+      adapter: ""
+      entrypoint: "Rscript models/openmse/reference/run_openmse_example.R <out_dir>"
+      status: tested
+      evidence:
+        script: "models/openmse/reference/run_openmse_example.R"
+        artifact: "models/openmse/validation/evidence/openmse_report.json"
+        checked_on: "2026-11-30"
+    sources:
+      repo: "https://github.com/Blue-Matter/openMSE"
+      docs: "https://openmse.openmse.com"
+      website: "https://openmse.com"
+      license_evidence: "library/licenses.yaml#openmse"
+    version_pin:
+      package_version: "MSEtool 3.7.6 / DLMtool 6.0.7"
+      commit: "file-sha256:6e38b1ed0beb282f1a74da68351e4c4cf6ed7c2e7f304478e1b4bc54988b0af2"
+      accessed_on: "2026-11-30"
+    implements_model: null
+    contains_methods:
+      - "MSEtool (operating models)"
+      - "DLMtool (management procedures)"
+      - "SAMtool (SCA / SP / DDSS / RCM)"
+    notes: >
+      关键边界：DLMtool 里是管理程序（MP），不是资源状态模型；SAMtool 里才有评估方法与 RCM。
+      一个包里同时装两类东西，是本库最易出错处，必须靠 role 与 contains_methods 拆开。
+      ｜ 2026-11-30 跑通（上一轮记为 not_tested「组装不出 OM」，本轮修正）：
+      runMSE 在 DLMtool 6.0.7 已不导出、搬到 MSEtool 3.7.6，形参从
+      (Data, MPs, proyears, nsim, interval) 改为 (OM, MPs, ...)，投影年与迭代数改在 OM 槽上设。
+      官方给了「表 → OM」的通路：OMexample(dir) 导出 Example_Chile_hake.xlsx，
+      再用 XL2OM(xlsx) 读回 OM 对象——不需要自己 new("OM", Stock=, Fleet=, Obs=)。
+      实测 110 个 MP 可用，4 个 MP × 8 次实现 × 10 年投影 5.5 秒出 MSE 对象。
+      ｜ **但最重要的结果是它不对劲**：FMSYref（真值 F_MSY 参照策略）末年
+      SB/SBMSY=0.605、F/FMSY=1.315——参照策略自己都跑偏，说明 XL2OM 读进来的 OM
+      与它的参考点不自洽。最可能原因：官方 xlsx 里 M2/Mexp/Period/Amplitude/Kgrad/Linfgrad
+      与 SelYears 一族在当前版本已不是合法槽，被静默忽略。所以本轮 4 个 MP 的排序不能用。
+      ｜ 另一个坑：只 attach MSEtool 时 MP 名找不到，runMSE 不报错、只 warning 后返回 Hist 对象，
+      看起来像「跑完了没结果」——脚本里用 is(mse,"MSE") 做硬断言。
+      ｜ 未覆盖：SAMtool（评估方法）与 OMtool（从真实工程搭 OM）都没碰，
+      所以「跑通」只等于「用包内示例表跑 4 个 MP」。
+
+  - model_id: ss3sim
+    name: "ss3sim"
+    role: mse_toolkit
+    family: mse
+    engine: "R（驱动包内自带的 SS3 可执行文件）"
+    batch: 2
+    source_status: verified
+    license_status: clear
+    documentation_status: in_progress
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    sources:
+      repo: "https://github.com/ss3sim/ss3sim"
+      docs: "https://ss3sim.github.io/ss3sim/（未通读）"
+      website: null
+      license_evidence: "library/licenses.yaml#ss3sim"
+    version_pin:
+      package_version: "1.24.0"
+      commit: "2d10a5714c9dab123f4955efcc408b93b0308fb5"
+      accessed_on: "2026-11-29"
+      # 包内自带 ss3.exe（V3.30.24.2）。它在运行时用自己的那份，改 PATH 无效——
+      # 实测把 G:/assess/SS3（3.30.26）放进 PATH 后，EM 的 Report.sso 首行仍是
+      # V3.30.24.2。所以本库的 ss3=3.30.26 这句话不覆盖 ss3sim 的运行结果。
+      companion_files:
+        - path: ".rlib/ss3sim/bin/Windows64/ss3.exe"
+          sha256: "772e9579d5b823a6c852be677e7b698385bfa4359c839032b8deb3787d049ac0"
+          why: "ss3sim 实际调用的 SS 可执行文件（V3.30.24.2），与 G:/assess/SS3/ss3_win.exe（3.30.26，cd3ceb35…）不是同一个文件"
+    implements_model: "SS3（Stock Synthesis）的模拟-重估工作流；本身不定义评估模型，用的是 SS3 的 OM/EM"
+    contains_methods:
+      - "操作模型（OM）正演：给定 F 轨迹与补充量离差，用 SS3 生成已知真值的轨迹"
+      - "观测抽样：调查指数（对数正态）、体长组成、年龄组成"
+      - "估计模型（EM）反演：把生成的数据交给 SS3 重估，与真值可比"
+      - "默认情景：恒定 F=0.1052（26–100）、指数隔年 CV 0.1、组成样本 50→100"
+      - "自建高对比度真值场景：F 0.02→0.22→0.04、指数 26–100 年每年一次 sd 0.15，耗竭率 1.00→0.165→0.478"
+      - "真值可直接喂给非 SS3 的模型（SPiCT / JABBA / CMSY / DB-SRA），做跨模型族回收检验"
+    execution:
+      adapter: "models/ss3sim/reference/run_ss3sim_example.R"
+      entrypoint: "Rscript models/ss3sim/reference/run_ss3sim_example.R；truth 场景用 run_truth_scenario.R，回收检验用 run_sp_recovery.py"
+      status: "tested"
+      evidence:
+        script: "models/ss3sim/reference/run_ss3sim_example.R"
+        artifact: "models/ss3sim/validation/evidence/ss3sim_om_em.json"
+        checked_on: "2026-11-29"
+    notes: "Anderson et al. 2014 / Doering et al. 2023，基于 SS3 的模拟测试框架。 ｜ 2026-11-29 已接入：GitHub master 1.24.0（CRAN 的 1.0.3 与 SS 3.30 不兼容），默认情景 125.6 s 跑出 OM+EM 两套完整 SS 输出（85 个文件）。**这是本库第一个有真值的东西**：SSB 末年偏 −11.0%、全期 mean|rel| 6.36%，补充量末年 +46.7%（剔除末年后 8.82%，属单年末梢效应）。SSB 的带符号均值 −6.34% 与绝对值均值几乎相等，说明是单向系统性低估而非噪声。同机连跑两次 OM/EM 六个序列逐位相同（n_diff=0），但可复现来自 get_recdevs 每轮重置全局 RNG，是副作用不是设计（见 L03）。只有 1 个 iteration，所以不得称 l2。 ｜ 同日扩展：自建高对比度场景（耗竭率 1.00→0.165→0.478、全程年度指数），把真值喂给 SPiCT/JABBA/CMSY/DB-SRA 做跨模型族回收检验。**迭代数已从 1 提到 5**（759.8 s 生成、1 h 20 m 回收、35 次拟合 + Pella_m 5 次）：参考点 5 次逐位相同，轨迹量随迭代变（末年耗竭率 0.3835–0.4819）。n=5 站得住的三条：①Schaefer 实现的 Bmsy/B0 相对误差**方差为零**（jabba/cmsy 两档五次连 8 位小数都相同，spread=0.00e+00）——是写死的常数，不是估计；②`rel(MSY/B0) ≈ rel(MSY) − rel(K)`，所以报这个比值必须同时报 K；③只用渔获的两个把末年耗竭率往相反方向错（CMSY −55%、DB-SRA +39%，均 5/5），而用指数的 JABBA 三档是 +16.0%/+10.0%/+7.5%。另查清上一轮「只留下 iteration 3」的原因：`run_ss3sim(iterations = 3)` 的 3 是迭代编号不是次数。详见 models/ss3sim/validation/evidence/sp_recovery_n5.md"
+
+  - model_id: ssmse
+    name: "SSMSE"
+    role: mse_toolkit
+    family: mse
+    engine: "R + SS3 3.30.24.2 (SSMSE 0.4.0 自带 ss3.exe)"
+    batch: 3
+    source_status: verified
+    license_status: clear
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    execution:
+      adapter: ""
+      entrypoint: "Rscript models/ssmse/reference/run_ssmse_example.R <out_dir>"
+      status: tested
+      evidence:
+        script: "models/ssmse/reference/run_ssmse_example.R"
+        artifact: "models/ssmse/validation/evidence/ssmse_report.json"
+        checked_on: "2026-11-30"
+    sources:
+      repo: "https://github.com/nmfs-ost/SSMSE"
+      docs: "https://nmfs-fish-tools.github.io/SSMSE/"
+      website: null
+      license_evidence: "library/licenses.yaml#ssmse"
+    version_pin: { package_version: "0.4.0", commit: "file-sha256:ee2e94876bc7ebcd3b03e4216a921633054ed5d46f758e2b79a49fc376926f95", accessed_on: "2026-11-30" }
+    implements_model: "Doering et al. 2023，用 SS3 做闭环 MSE（OM 生成数据 → EM 评估 → 策略定渔获 → 回灌 OM）"
+    contains_methods: null
+    notes: "Doering et al. 2023，用 SS3 做闭环 MSE。与 ss3sim 功能接近但目标不同（MSE vs 模拟测试）。 ｜ 2026-11-30 实跑：包内 cod 示例、MS=\"EM\"、投影 12 年每 6 年评估一次，**83.3 秒跑完、无失败迭代**。结果：建议渔获 207.7→174.5 Mt（−16.0%），106 年 EM 评估后回升 +3.2%（证明确实回灌了）；OM 真值 SSB 1.898e9→1.650e9（−13.1%），末期耗竭率 0.425；EM 终端 SSB 与真值比初始 +5.99%、106 年 +0.89%，SSB_Virgin 差 −0.19%。 ｜ 前三次尝试全部秒挂，根因不是环境：MS=\"EM\" 时 sample_struct 必填；create_sample_struct 对不规则采样年份返回 Yr=NA、对不存在成分返回 NA（不是 NULL）；而 run_SSMSE 用 tryCatch 把真错误塞进返回值 errored_iterations$error，不打出来只能看到一个空目录 + 「Iteration 1 failed」。 ｜ 两条结论边界：本例 EM 与 OM 是同一套文件（那 +0.89% 不含错配误差，不能当「评估够用」的证据）；iter=1 给不出分布，故不产出任何管理建议。"
+
+  - model_id: fishpath
+    name: "FishPath"
+    role: decision_support
+    family: advisory
+    engine: "Web 决策支持工具"
+    batch: 3
+    source_status: verified
+    license_status: unknown
+    documentation_status: not_started
+    execution_status: dropped
+    drop_reason:
+      decided_on: "2026-11-30"
+      reason: "角色 decision_support：官方用户指南明确它不是模拟或资源评估计算工具，而是一套决策树。没有「跑通」这个动作可做，它的价值已在选型档案层体现。"
+      revisit_if: "官方发布可执行实现并附可核对的算例。"
+    validation_status: not_tested
+    agent_ready: false
+    sources:
+      repo: null
+      docs: "https://fishpath.org"
+      website: "https://fishpath.org"
+      license_evidence: "library/licenses.yaml#fishpath"
+    version_pin: { package_version: null, commit: null, accessed_on: "2026-11-18" }
+    implements_model: null
+    contains_methods: null
+    notes: "角色修正：官方用户指南明确它不是模拟或资源评估计算工具，故由 mse_toolkit 改为 decision_support。它的价值是决策树本身，可作选型智能体的对照基线。"
+
+  - model_id: frdc_toolbox
+    name: "Stock Assessment Toolbox (FRDC)"
+    role: decision_support
+    family: advisory
+    engine: "Web 决策支持工具"
+    batch: 3
+    source_status: verified
+    license_status: unknown
+    documentation_status: not_started
+    execution_status: dropped
+    drop_reason:
+      decided_on: "2026-11-30"
+      reason: "角色 decision_support（Dichmont et al. 2021），功能是在多种评估工具之间做选择的决策流程，本身不产生评估结果。"
+      revisit_if: "发布可执行实现并附可核对的算例。"
+    validation_status: not_tested
+    agent_ready: false
+    sources:
+      repo: null
+      docs: "https://toolbox.frdc.com.au"
+      website: "https://toolbox.frdc.com.au"
+      license_evidence: "library/licenses.yaml#frdc_toolbox"
+    version_pin: { package_version: null, commit: null, accessed_on: "2026-11-18" }
+    implements_model: null
+    contains_methods: null
+    notes: "Dichmont et al. 2021，澳大利亚 FRDC，在多种评估工具间做选择的决策支持。"
+
+  # ---------- 工具链与数据 ----------
+  - model_id: r4ss
+    name: "r4ss"
+    role: interface
+    family: tooling
+    engine: "R"
+    batch: 1
+    source_status: verified
+    license_status: clear
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    execution:
+      adapter: ""
+      entrypoint: "Rscript models/r4ss/reference/run_r4ss_example.R <model_root> <out_dir> [--plots]"
+      status: tested
+      evidence:
+        script: "models/r4ss/reference/run_r4ss_example.R"
+        artifact: "models/r4ss/validation/evidence/r4ss_report.json"
+        checked_on: "2026-11-30"
+    sources:
+      repo: "https://github.com/r4ss/r4ss"
+      docs: "https://r4ss.github.io/r4ss/"
+      website: "https://github.com/nmfs-ost/ss3"
+      license_evidence: "library/licenses.yaml#r4ss"
+    version_pin: { package_version: "1.56.0", commit: "file-sha256:9b9232a03d8f94425767b5f0bf7828df5a9777340017208ae1b192d9f569e341", accessed_on: "2026-11-30" }
+    implements_model: null
+    contains_methods: null
+    notes: "Taylor et al. 2021，SS3 官方 R 后处理接口：读 report、画图、回顾性、敏感性。SS3 适配器必须复用 r4ss 解析，不要自己啃 report.sso。 ｜ 2026-11-30 实跑：读 ss3sim 的 10 个 SS3 目录（5 迭代 × em/om）全部解析成功，单目录 1.5–2.3 s、每个 410 条 derived_quants。拿 OM 目录的读数与 truth.json 对账：SSB_Virgin 4,084,180,000、SSB_MSY 1,417,980,000、Dead_Catch_MSY 164,172,000 三项 rel 全为 0.000%——本库 truth.json 的抽取逻辑第一次被独立解析器复核。em 组 5 次：SSB_Virgin 均值 +0.33%、CV 6.70%、区间 [−5.05%, +11.44%]，比四个剩余产量模型在同一份数据上的 |rel| 小一个量级（但数据同构性不同，不可并列）。未分组混算会得到 CV 4.47% 这个「既不是迭代变异也不是估计误差」的假数。SS_plots 通路未验证。"
+
+  - model_id: ss3diags
+    name: "ss3diags"
+    role: interface
+    family: tooling
+    engine: "R（ss3diags 2.2.2）"
+    batch: 2
+    source_status: verified
+    license_status: review_required
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    execution:
+      adapter: ""
+      entrypoint: "Rscript models/ss3diags/reference/run_ss3diags_example.R <ss3_dir> <out_dir>"
+      status: tested
+      evidence:
+        script: "models/ss3diags/reference/run_ss3diags_example.R"
+        artifact: "models/ss3diags/validation/evidence/ss3diags_report.json"
+        checked_on: "2026-11-30"
+    sources:
+      repo: "https://github.com/nmfs-ost/ss3diags"
+      docs: "https://nmfs-ost.github.io/ss3diags/"
+      website: null
+      license_evidence: "library/licenses.yaml#ss3diags"
+    version_pin: { package_version: "2.2.2", commit: "file-sha256:82e9088246c11b67b38b373f3131e8df3aafbb09bd82ae0b79e979ed3c5e757d", accessed_on: "2026-11-30" }
+    implements_model: null
+    contains_methods: null
+    notes: "主维护入口修正为 NOAA 的 nmfs-ost/ss3diags（有文档站、安装说明与诊断教程）；jabbamodel/ss3diags 记录为历史来源。 ｜ 2026-11-30 实跑：在 ss3sim 第 1 次迭代的 EM 目录上，SSrunstest 通（Survey runs.p=0.05、Passed、sigma3 区间 ±0.3716），SSrmse 通（CPUE RMSE=13.1%、75 个观测；len 0.09 s）。SSsettingsBratioF **失败**：`strsplit(ss3rep[[\"F_report_basis\"]], \";\") : non-character argument`——ss3sim 生成的模型该字段不是字符串，属输入口径不匹配，未绕过。SShcbias/SSplotRetro 需先跑 5 次 retro peels（约 12 分钟），本轮未做。踩坑一条：SSrunstest 直接返回 data.frame，不是 list$RunsTest。"
+
+  - model_id: ramlegacy
+    name: "RAM Legacy Stock Assessment Database (ramlegacy)"
+    role: data_source
+    family: data
+    engine: "R（ramlegacy 0.2.0）"
+    batch: 2
+    source_status: verified
+    license_status: clear
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    execution:
+      adapter: ""
+      entrypoint: "Rscript models/ramlegacy/reference/run_ramlegacy_example.R <out_dir>"
+      status: tested
+      evidence:
+        script: "models/ramlegacy/reference/run_ramlegacy_example.R"
+        artifact: "models/ramlegacy/validation/evidence/ramlegacy_report.json"
+        checked_on: "2026-11-30"
+    sources:
+      repo: "https://github.com/ropensci/ramlegacy"
+      docs: "https://docs.ropensci.org/ramlegacy/"
+      website: "https://www.ramlegacy.org/"
+      license_evidence: "library/licenses.yaml#ramlegacy"
+    version_pin: { package_version: "0.2.0", commit: "file-sha256:e5b30c5b0eff48933ecead1bd33eff94c0e7a3ab3cc5e9df2b9e2e0580680d62", accessed_on: "2026-11-30" }
+    implements_model: null
+    contains_methods: null
+    notes: "定位修正：它是评估结果汇编，普遍不含原始输入、参数配置与可执行工程，只能作 Benchmark 3 的辅助比较来源，不能替代原始评估工程。 ｜ 2026-11-30 实跑 v4.44：56 张表、1,372 个 stock、951,775 行时间序列，载入 1.7 s。两个坑：①`load_ramlegacy()` 直接坏——v4.44.rds 里某条 URL 含 NUL 字节，readRDS 报 embedded nul，回退到同包 DBdata.RData 才成功；②tsid 带单位后缀（\"SSB-MT\" 不是 \"SSB\"），按 SSB 精确匹配得 0 行。演示取到 PSOLEPCOAST（Eopsetta jordani）222 年 SSB 序列。再次强调：它是别人的评估结果，不是真值。"
+
+  - model_id: fishbase_fishlife
+    name: "FishBase / FishLife"
+    role: data_source
+    family: data
+    engine: "数据库 + R (rfishbase 5.0.3, duckdb)"
+    batch: 2
+    source_status: partial
+    license_status: unknown
+    documentation_status: complete
+    execution_status: runs_example
+    validation_status: l1_software_repro
+    agent_ready: false
+    execution:
+      adapter: ""
+      entrypoint: "Rscript models/fishbase_fishlife/reference/run_fishbase_example.R <out_dir> [species...]"
+      status: tested
+      evidence:
+        script: "models/fishbase_fishlife/reference/run_fishbase_example.R"
+        artifact: "models/fishbase_fishlife/validation/evidence/fishbase_report.json"
+        checked_on: "2026-11-30"
+    sources: { repo: "https://github.com/ropensci/rfishbase", docs: "https://docs.ropensci.org/rfishbase/", website: "https://www.fishbase.se/", license_evidence: "library/licenses.yaml#fishbase_fishlife" }
+    version_pin: { package_version: "rfishbase 5.0.3", commit: "file-sha256:a3a329f30d0b6b4ea04535a099471e254b758709d2ec5e250b7deb318ef3cbf9", accessed_on: "2026-11-30" }
+    implements_model: null
+    contains_methods: null
+    notes: "生活史参数来源，LBSPR/LBB/CMSY 的 r 与 M 先验都依赖它。 ｜ 2026-11-30 实跑：rfishbase 5.0.3（duckdb 后端）查 Gadus morhua，4 个接口全通，但**单物种冷启动 276.5 秒**——首调用会拉整份 FishBase 快照，比本库任何模型单次拟合都慢，不能进热路径。数值上暴露的真问题不是「查得到」而是「同一参数多套值」：Linf 148/115/116（极差比 1.29）、K 0.12/0.114/0.208（1.82），FishBase 并列存放不替你选，所以只能当先验不能当真值。length_weight 53 条里只有 40 条显式标 Type=TL，其余 Type 为 null（口径未声明，不能与 TL 混算）。 ｜ 覆盖范围要说清：只跑了 FishBase 半边，**FishLife 包没装没跑**，r/M 的预测值本轮没有任何实测。许可 verdict 仍为 unknown（有条款但非软件许可证），仓库内不分发数据，证据只留 3 行摘录。"
+
+candidate_watchlist:
+  - id: ocom
+    note: "Only Catch data method，与 CMSY 同族，参考实现待确认。"
+  - id: lime
+    note: "Length-based Integrated Mixed Effects，体长型混合效应模型，来源未确认。"
+  - id: fishstan
+    note: "贝叶斯评估工具，出现在近期中文综述中，官方入口未核实。"
+  - id: catch_msy_legacy
+    note: "Catch-MSY 原始脚本，已被 CMSY 覆盖，只登记不复刻。"

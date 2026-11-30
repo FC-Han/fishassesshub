@@ -1,0 +1,369 @@
+# 可执行入口清单
+# ---------------------------------------------------------------------------
+# 这个文件的唯一职责：告诉上层「某个模型怎么被机器调用」。
+# registry/models.yaml 回答「这个模型是什么、能不能用」，这里回答「怎么跑、跑出来什么」。
+#
+# 为什么必须单独一份，而不是塞进 registry：
+#   registry 是台账（科学属性、许可、验证状态），schema 不允许随手加字段；
+#   而调用方式是**工程契约**，会随脚本改动频繁变化。两者变更节奏不同，
+#   混在一起会让每次改个输出文件名都要动台账。
+#
+# arg_style 的取值，来自 tools/scan_executables.py 的实际扫描结果，不是约定：
+#   outdir        脚本读命令行参数，argv[1] = 输出目录，报告写在 <outdir>/<report>
+#   cwd           脚本不读参数，写当前工作目录 → 调用方把 cwd 设成 outdir 即可
+#   prefix_outdir 形如 <输入目录> <输出目录>（r4ss / ss3diags）
+#   csv_plus_outdir  形如 <输入.csv> <输出目录>（目前只有 jabba 的 data_entry）
+#
+# 历史上还有过 hardcoded（输出目录写死在源码里）。2026-11-30 已把最后四条
+# （cmsypp / jabba / lbb / ss3sim）全部改成 argv[1]，不传时退回原固定目录，
+# 所以这个取值现在应当不再出现；哪天又出现了，说明有人新写了个写死路径的脚本。
+#
+# data_input 为空 = 该脚本只跑包内/仓库自带的示例数据，**不接受用户数据**。
+# 这类必须 repro_only: true：它能证明「本库跑得通这个模型」，但不能对用户的数据
+# 出任何结论。把它当成「能分析你的数据」是最容易犯的错，所以这里显式区分。
+# ---------------------------------------------------------------------------
+schema: executables/1
+generated_at: "2026-11-30"
+rscript_key: rscript          # 指向 config/r_env.json 的 rscript 字段
+
+models:
+  # ===== 一、有手写 adapter 的：吃用户数据，走 CSV / 目录输入 =====
+  - model_id: spict
+    kind: adapter
+    entry: adapters/spict_adapter.py
+    data_input: [catch_series, abundance_index]
+    repro_only: false
+    powerbi: false
+    pool: auto
+
+  - model_id: cmsy
+    kind: adapter
+    entry: adapters/cmsy_adapter.py
+    data_input: [catch_series]
+    repro_only: false
+    pool: auto
+
+  - model_id: dbsra
+    kind: adapter
+    entry: adapters/dbsra_adapter.py
+    data_input: [catch_series]
+    repro_only: false
+    pool: auto
+
+  - model_id: aspic
+    kind: adapter
+    entry: adapters/aspic_adapter.py
+    data_input: [catch_series, abundance_index]
+    repro_only: false
+    pool: auto
+
+  - model_id: lbspr
+    kind: adapter
+    entry: adapters/lbsp_adapter.py
+    data_input: [length_composition]
+    repro_only: false
+    pool: auto
+
+  - model_id: rpath
+    kind: adapter
+    entry: adapters/rpath_adapter.py
+    data_input: [catch_series]
+    repro_only: false
+    pool: auto
+
+  - model_id: ss3
+    kind: adapter
+    entry: adapters/ss3_adapter.py
+    data_input: [catch_at_age, age_composition]
+    repro_only: false
+    input_kind: directory
+    pool: auto
+
+  - model_id: sam
+    kind: adapter
+    entry: adapters/sam_adapter.py
+    data_input: [catch_at_age, age_composition, abundance_index]
+    repro_only: false
+    input_kind: directory
+    pool: auto
+
+  - model_id: wham
+    kind: adapter
+    entry: adapters/wham_adapter.py
+    data_input: [catch_at_age, age_composition, abundance_index]
+    repro_only: false
+    input_kind: directory
+    pool: auto
+
+  # ===== 二、脚本类，argv[1] = 输出目录（可直接调度）=====
+  - model_id: mlz
+    kind: script
+    entry: models/mlz/reference/run_mlz_example.R
+    arg_style: outdir
+    report: mlz_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 20
+    timeout_seconds: 300
+
+  - model_id: tropfishr
+    kind: script
+    entry: models/tropfishr/reference/run_tropfishr_example.R
+    arg_style: outdir
+    report: tropfishr_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 90
+    timeout_seconds: 600
+
+  - model_id: r4ss
+    kind: script
+    entry: models/r4ss/reference/run_r4ss_example.R
+    # 用法是 <model_root> <out_dir>，两个位置参数。扫描脚本时只看 args[1] 会误判成
+    # 「单参 outdir」——那会把输出目录当成模型目录读，然后报一堆看不懂的错。
+    arg_style: prefix_outdir
+    default_input_dir: .rlib/r4ss/extdata/simple_small
+    report: r4ss_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 5
+    timeout_seconds: 300
+
+  - model_id: ss3diags
+    kind: script
+    entry: models/ss3diags/reference/run_ss3diags_example.R
+    arg_style: prefix_outdir
+    default_input_dir: .rlib/r4ss/extdata/simple_small
+    report: ss3diags_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 20
+    timeout_seconds: 300
+
+  - model_id: ramlegacy
+    kind: script
+    entry: models/ramlegacy/reference/run_ramlegacy_example.R
+    arg_style: outdir
+    report: ramlegacy_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 10
+    timeout_seconds: 300
+
+  - model_id: rceattle
+    kind: script
+    entry: models/rceattle/reference/run_rceattle_example.R
+    arg_style: outdir
+    report: rceattle_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 10
+    timeout_seconds: 300
+
+  - model_id: fishbase_fishlife
+    kind: script
+    entry: models/fishbase_fishlife/reference/run_fishbase_example.R
+    arg_style: outdir
+    report: fishbase_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 280
+    timeout_seconds: 900
+    note: "rfishbase 5.x 用 duckdb，首次调用要下拉整份 FishBase 快照，单物种约 276 秒"
+
+  - model_id: ssmse
+    kind: script
+    entry: models/ssmse/reference/run_ssmse_example.R
+    arg_style: outdir
+    report: ssmse_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 85
+    timeout_seconds: 900
+
+  - model_id: openmse
+    kind: script
+    entry: models/openmse/reference/run_openmse_example.R
+    arg_style: outdir
+    report: openmse_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 15
+    timeout_seconds: 600
+
+  - model_id: vast
+    kind: script
+    entry: models/vast/reference/run_vast_example.R
+    arg_style: outdir
+    report: vast_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 290
+    timeout_seconds: 1200
+
+  - model_id: xsa
+    kind: script
+    entry: models/xsa/reference/run_xsa_example.R
+    arg_style: outdir
+    report: xsa_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 5
+    timeout_seconds: 300
+
+  - model_id: flr
+    kind: script
+    entry: models/flr/reference/run_flr_example.R
+    arg_style: outdir
+    report: flr_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 5
+    timeout_seconds: 300
+
+  # ===== 三、脚本类，写当前目录（cwd 由调用方指定）=====
+  - model_id: mizer
+    kind: script
+    entry: models/mizer/reference/run_mizer_example.R
+    arg_style: cwd
+    report: mizer_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 60
+    timeout_seconds: 600
+
+  - model_id: sdmtmb
+    kind: script
+    entry: models/sdmtmb/reference/run_sdmtmb_example.R
+    arg_style: cwd
+    report: sdmtmb_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 120
+    timeout_seconds: 900
+
+  - model_id: sporc
+    kind: script
+    # 入口不是 run_sporc_example.R。那个是旧版 vignette 改写，在 RTMB 2.0 下
+    # 报 "attempt to apply non-function"（sabie$objective 不再是函数）。
+    # 真正能跑的是随包 testthat 的这份：21 秒、收敛、pdHess=TRUE，
+    # 末 2024 SSB=190.18 与官方测试期望值完全吻合（max|rel|=0.00004%）。
+    # 教训：scan_executables.py 按「run_<id>_example.R 优先」自动选主入口，
+    # 这条规则在这里选错了——自动选出来的入口必须人工核一次。
+    entry: models/sporc/reference/run_sporc_test_example.R
+    arg_style: cwd
+    report: sporc_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 25
+    timeout_seconds: 600
+
+  # ===== 四、曾写死输出目录，2026-11-30 已改造为 argv[1] =====
+  # 改造只动了「往哪儿写」，没动任何算法与参数：脚本里 argv[1] 缺省时仍退回
+  # 原固定目录，所以老的探测证据还能照着老命令复现。
+  - model_id: cmsypp
+    kind: script
+    entry: models/cmsypp/reference/run_cmsypp_example.R
+    arg_style: outdir
+    report: cmsypp_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 120
+    timeout_seconds: 1800
+    note: "输出目录 = 工作目录；每次运行前把官方包（CMSY++16.R/Train_*.csv/ffnn.bin）搬进 run_dir"
+
+  - model_id: jabba
+    kind: script
+    entry: models/jabba/reference/run_jabba_example.R
+    arg_style: outdir
+    report: jabba_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 150
+    timeout_seconds: 1800
+    note: "跑两个先验案例（base/tight）向量化先验杠杆，MCMC 8000×2，故比单案例久；吃用户数据的入口见 data_entry"
+    data_entry:
+      script: models/jabba/reference/run_jabba_from_csv.R
+      arg_style: csv_plus_outdir
+      report: key_quantities.json
+      data_input: [catch_series, abundance_index]
+      columns: [year, catch, index_rel, se_input]
+
+  - model_id: lbb
+    kind: script
+    entry: models/lbb/reference/run_lbb_example.R
+    arg_style: outdir
+    report: lbb_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 30
+    timeout_seconds: 900
+    note: "依赖 external/LBB 下的 LBB_33a.R 与官方示例表；脚本只 cat 到控制台，报告由包装器 sink 后正则抓取"
+
+  - model_id: ss3sim
+    kind: script
+    entry: models/ss3sim/reference/run_ss3sim_example.R
+    arg_style: outdir
+    report: ss3sim_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 130
+    timeout_seconds: 3600
+    note: "1.24.0 的 simdf 接口；工作目录即输出目录（om/em 子树建在里面）"
+
+  # ===== 四点五、官方预编译二进制（无包、无 R 接口，只有 exe）=====
+  # ASAP 是 ADMB 编译的独立程序，NOAA 的发布形态就是 setup.exe。
+  # 与 SS3 用预编译二进制同一个思路：跑官方发布形态，不改算法。
+  - model_id: asap
+    kind: python_script
+    entry: models/asap/reference/run_asap_example.py
+    arg_style: outdir
+    report: asap_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 3
+    timeout_seconds: 600
+    note: "exe 忽略命令行参数，固定读「自己所在目录」的 asap3.dat，故每次把 exe+dat 一起拷进 run_dir"
+
+  - model_id: amak
+    kind: python_script
+    entry: models/amak/reference/run_amak_example.py
+    arg_style: outdir
+    report: amak_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 20
+    timeout_seconds: 1800
+    note: "跑 AFSC 2022 年 Atka 鲭鱼评估（578 参数）；ctl 第一行是 ../am2022.dat，run_dir 内必须保留 mod22/ 这层"
+
+  - model_id: gmacs
+    kind: python_script
+    entry: models/gmacs/reference/run_gmacs_example.py
+    arg_style: outdir
+    report: gmacs_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 150
+    timeout_seconds: 3600
+    note: "跑 2024 年白令海 Tanner 蟹官方评估输入；-nohess 模式不给标准误，且 SSB 时序挂在 mceval_phase 上，普通模式拿不到"
+
+  # ===== 五、Python 入口 =====
+  - model_id: casal
+    kind: python_script
+    entry: models/casal/reference/run_casal2_demo.py
+    arg_style: outdir
+    report: casal_report.json
+    data_input: []
+    repro_only: true
+    typical_seconds: 30
+    timeout_seconds: 900
+    note: "跑官方 Examples/Simple（HAK4）；官方 zip 的 estimation.csl2 有上下界笔误，脚本按意图修正并记进 patches"
+
+  # ===== 六、明确不可执行（留档，避免以后又被当成「待办」）=====
+  - model_id: gadget3
+    kind: none
+    entry: null
+    pool: excluded
+    data_input: []
+    repro_only: true
+    note: "框架而非模型：能跑，但 hist_* 全 0 的原因是「没有具体模型」，接它等于替调用方决定模型结构"

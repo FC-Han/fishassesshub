@@ -1,0 +1,50 @@
+{
+  "check": "ss3sim 1.24.0 default scenario, run twice on same machine",
+  "run_a": "G:/assess/out/ss3sim_det/run_a/s1129095308",
+  "run_b": "G:/assess/out/ss3sim_det/run_b/s1129095527",
+  "elapsed_a_sec": 140.3,
+  "elapsed_b_sec": 125.7,
+  "seed_in_simdf": false,
+  "om_comparison": [
+    {
+      "column": "SpawnBio",
+      "identical": true,
+      "max_abs_rel": 0,
+      "n_diff": 0
+    },
+    {
+      "column": "Recruit_0",
+      "identical": true,
+      "max_abs_rel": 0,
+      "n_diff": 0
+    },
+    {
+      "column": "Bio_all",
+      "identical": true,
+      "max_abs_rel": 0,
+      "n_diff": 0
+    }
+  ],
+  "em_comparison": [
+    {
+      "column": "SpawnBio",
+      "identical": true,
+      "max_abs_rel": 0,
+      "n_diff": 0
+    },
+    {
+      "column": "Recruit_0",
+      "identical": true,
+      "max_abs_rel": 0,
+      "n_diff": 0
+    },
+    {
+      "column": "Bio_all",
+      "identical": true,
+      "max_abs_rel": 0,
+      "n_diff": 0
+    }
+  ],
+  "deterministic": true,
+  "note_json_ascii_only": true
+}

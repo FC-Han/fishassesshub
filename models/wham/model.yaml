@@ -1,0 +1,140 @@
+model_id: wham
+name: "Woods Hole Assessment Model (WHAM)"
+name_zh: "伍兹霍尔评估模型"
+role: assessment_model
+family: age_structured_integrated
+engine: "R + C++ (TMB)"
+batch: 2
+source_status: verified
+license_status: clear
+documentation_status: complete
+# 2026-11-26 本机实跑：R 4.6.1 + wham 2.1.0.9014（GitHub master 源码编译，3m36s），
+# 官方示例 ex1_SNEMAYT（SNEMA 黄尾比目鱼，1973-2016，6 龄，1 渔获 fleet + 2 指数）
+# 收敛且 AIC 与上游 vignette 存档逐位一致（4840.5 vs 4840.5，差 0.02 来自存档 round）。
+# 同设定两次运行 4 个产物文件逐字节一致。逐项见 models/wham/validation.yaml。
+execution_status: runs_example
+validation_status: l1_software_repro
+agent_ready: false
+
+sources:
+  repo: "https://github.com/timjmiller/wham"
+  docs: "https://timjmiller.github.io/wham/"
+  website: "https://timjmiller.github.io/wham/"
+  license_evidence: "library/licenses.yaml#wham"
+  # 上游 LICENSE 原文：「Software code created by U.S. Government employees is not subject to
+  # copyright in the United States (17 U.S.C. 105)」。只在**美国境内**成立，
+  # 境外权利由商务部保留——台账 verdict=clear 但 obligations 写明不得笼统称 public domain。
+
+version_pin:
+  package_version: "2.1.0.9014"
+  # 源码来自 codeload tarball（clone 被校园网中断），锁 tarball 的 sha256 而不是 commit：
+  #   sha256(.vendor/wham.tar.gz) = b2e81305...
+  # master 分支无 tag，所以没有可引用的发行版提交号，这一点必须写明，不能伪造 commit。
+  commit: "tarball-sha256:b2e81305e427e7c95c2cefd400700cefcb31a01b9467804fa382b8a42f017331"
+  accessed_on: "2026-11-26"
+
+implements_model: null
+contains_methods:
+  - "统计渔获-年龄分析（SCAA），补充量作为随机效应"
+  - "全龄状态空间（NAA_re sigma='rec+1'，NN 与 R 全为随机效应）"
+  - "年龄组成似然：multinomial / logistic-normal（miss0）"
+  - "环境协变量进入过程与观测模型"
+  - "从 ASAP3 .dat 直接建立输入（read_asap3_dat）"
+
+notes: "Stock & Miller 2021，NOAA 东北渔业中心的通用年龄结构框架，与 ASAP 同源演进（可直接读 ASAP3 的 .dat）。2026-11-26 本机以 GitHub 源码编译装通（3m36s），官方示例跑通并与上游 vignette 存档的 AIC 对上。它与 SAM 同一数据族（渔获 + 年龄组成 + 指数）但实现不同，是回答「同一份数据换实现会不会换结论」的直接材料——这正是把 SPiCT/SAM 的区间结论外推到「年龄结构族」之前必须做的一步。本轮只到 L1：**没有做任何模拟-重估，已知真值下的偏差与区间覆盖率均未知**，所以 agent_ready=false。"
+
+data_requirements:
+  required:
+    - "catch_series：逐年总移除量（可含 discard），需覆盖开发全过程"
+    - "age_composition：按年、按渔具的年龄组成（CAA 矩阵），或等价的体长→年龄转换结果"
+    - "abundance_index：至少一条覆盖评估期的相对丰度指数（未做标准化时结论受指数质量支配）"
+    - "natural_mortality：M（可给标量、按龄、或逐年按龄矩阵）"
+    - "maturity：成熟比例（fec_opt 决定 SSB 的定义方式，默认按成熟量）"
+    - "weights_at_age：渔获与种群的年均体重（WAA 矩阵）"
+  optional:
+    - "discard_data：按年、按渔具的丢弃量（否则被并进总移除量，选择性会失真）"
+    - "environmental_covariate：进入过程或观测模型的环境序列（WHAM 的强项之一，但会增加过拟合风险）"
+    - "stock_recruit_prior：换 recruit_model=3/4 时的 S-R 先验"
+
+applicability_rules:
+  - rule_id: R01
+    severity: block
+    statement: "`read_asap3_dat()` 返回的是**无名 list**，数据在 `[[1]]$dat`；写 `asap3$dat` 会做部分匹配并静默返回 NULL，随后 `range()` 得到 Inf/-Inf、下标越界在几十行之后才炸，错误信息完全不指向真正的原因。同理，`dat` 里**没有 years 字段**，只有 `n_years` 与 `year1`，年份轴必须自己拼成 `year1:(year1+n_years-1)`。"
+    machine_check: "models/wham/reference/wham_fit.R（dat0 <- asap3[[1]]$dat；years 拼接后断长度）+ tests/test_wham_official.py::test_year_axis_built_from_year1"
+  - rule_id: R02
+    severity: block
+    statement: "`selectivity` 设定是模型定义的一部分，不是绘图选项。实测：只给 recruit_model 与 NAA_re（用默认 logistic 选择性）也能收敛、也有 Hessian，但 objective 是 2495.986；补上官方的 age-specific 三 block 设定后是 2354.261，AIC 才与上游存档的 4840.5 对上。差 141.7 不是浮点，是换了一个模型——此时若拿它去和官方结果比对，比的是两个不同的东西。"
+    machine_check: "models/wham/reference/wham_fit.R（selectivity_m1 逐字对齐 vignette）+ validation.yaml#upstream_aic_match"
+  - rule_id: R03
+    severity: block
+    statement: "`m$sdrep$sd` 的 1833 个元素**全部没有名字**（names() 为空串），而 `m$sdrep$value` 每个都有名字。用 `sd[names(sd)=='log_SSB']` 取标准误不会报错，只返回长度 0，随后下标越界得到 NA，看起来就像「这个量没有区间」。唯一可靠出口是 `summary(m$sdrep, 'report')`，它给出 1833×2 的 (Estimate, Std. Error) 表。"
+    machine_check: "models/wham/reference/wham_fit.R（take() 只走 summary）+ tests/test_wham_official.py::test_ci_source_is_summary_report"
+  - rule_id: R04
+    severity: block
+    statement: "`m$rep$Fbar` 是 **n_years × n_fleets 的矩阵**，不是向量；只有 1 个渔获 fleet 时三列完全相同（另两列是 index 的占位）。按向量读取会得到长度 132 的序列，再与 44 个年份对齐就会错位。sdrep 里的 `log_Fbar` 条目按「年块」排列：`[1:44]` 对应第 1 列。"
+    machine_check: "models/wham/reference/wham_fit.R（fbar_mat[,1]；diagnostics#fbar_matrix_columns / fbar_columns_identical）"
+  - rule_id: R05
+    severity: block
+    statement: "取参数必须用 `m$opt$par`，不能用 `m$env$last.par.best`。实测两者在目标函数处相差 3 倍（2495.99 vs 7774.50），因为 last.par.best 里含尚未收敛的随机效应。**注意这条在 SAM 那里是反过来的**（SAM 只有 last.par.best 可用），照搬上一个模型的习惯就会错。"
+    machine_check: "models/wham/reference/wham_fit.R（diagnostics#objective_recomputed 用 opt$par 复算，并要求 abs_diff=0）"
+  - rule_id: R06
+    severity: warn
+    statement: "`newton_converged=FALSE` 不等于结果无效。官方 m1 在本机实测：Newton 阶段报 'Newton failed to find minimum'（两次，都发生在 log_NAA 上），但最终 `opt$convergence=0`、`pdHess=TRUE`、`max|gradient|=1.07e-12`，且 AIC 与上游存档逐位一致。判据必须是「收敛码 + Hessian + 梯度 + 与参考答案一致」，单看 newton 标志会误杀正确解。"
+    machine_check: "models/wham/reference/wham_fit.R（diagnostics#newton_converged 与 conv/pdHess/gradient 并列报告）+ validation.yaml#diagnostics_machine_checked"
+  - rule_id: R07
+    severity: warn
+    statement: "补充量**没有区间**：WHAM 不为 log_NAA 做 ADREPORT（实测 sdrep 里没有这个名字）。产物中 recruitment 的 low/high 写 null 并附原因，绝不用其它量的 se 冒充——把点估计当零宽度区间，会让下游误以为「补充量估得很准」。"
+    machine_check: "models/wham/reference/wham_fit.R（mk_records 对 se=NULL 写 NA；diagnostics#recruitment_note）+ tests/test_wham_official.py::test_recruitment_interval_is_null"
+  - rule_id: R08
+    severity: block
+    statement: "WHAM 的区间倍率是 `qnorm(0.975)=1.959964`，名义 95%；SAM 用的是 2×sd，名义 0.9545。两者数值接近但名义水平不同，跨模型比较区间宽度时必须先换算，否则会把 0.05 的名义差异读成方法差异。"
+    machine_check: "models/wham/reference/wham_fit.R（Z95 <- qnorm(0.975)）+ library/notes/wham.md"
+  - rule_id: R09
+    severity: block
+    statement: "**`pdHess=FALSE` 时点估计也不可信，不能只把区间标成 null 就交货。** 实测（nscod 同数据交叉检验）：收敛码 0、max|gradient| 1.99e-04，但 Hessian 非正定；此时 `rep$Fmax` 出现 `-Inf`、`log_NAA` 从第 2 个年龄起掉到 -10 量级（N2≈3e-5），是一个病态解。反过来也成立：**`pdHess=TRUE` 只说明 Hessian 在这个参数化下正定，不说明参数可辨识**——同一个不可辨识方向，换个参数化（如 SAM 的 F 按年龄成块共享）就可能仍然正定。所以判据不能是「看 pdHess 一项」，必须是「收敛码 + Hessian + 梯度量级 + 与可独立核对的参考一致」。"
+    machine_check: "models/wham/reference/wham_fit.R（diagnostics#pd_hess 与 na_sdrep / newton_converged 并列）+ scripts/compare_cross_impl.py（pdHess 为假时 verdict 强制 inconclusive_pdHess）+ tests/test_cross_impl.py::test_pdhess_false_forces_inconclusive"
+  - rule_id: R10
+    severity: block
+    statement: "**「强自然死亡 + 1 龄弱捕捞」的数据上，本模型给不出可信结果，属于拒绝理由而不是缺陷。** 实测（nscod：M1=1.2、渔获集中在 2-4 龄）：age 1 的 `C1≈N1·F1` 而 C1 极小，加上 M1 把 N1→N2 的传递几乎全吃掉，N1 的绝对尺度近不可辨识；整体把 N 放大 k 倍、F 缩小 k 倍渔获不变，只有招募惩罚能定 k。八种隔离设定（logistic / vignette fix_pars / M 全 0.3 / M1=0.4 / recruit_model=1 / fracyr_spawn=0.4167 / NAA_re sigma=none / 招募 λ=0）**全部 pdHess=FALSE**，而同一台机器官方示例为 TRUE。遇到这类数据要么补能钉住尺度的信息（固定 q、给 N1 或 F 加强先验），要么换实现，不能直接报数。"
+    machine_check: "library/notes/cross-impl-sam-wham.md §4（隔离实验表）+ models/wham/validation/evidence/cross_impl/comparison.json（verdict=inconclusive_pdHess）+ tests/test_cross_impl.py::TestNotesTellTheTruth"
+  - rule_id: R11
+    severity: warn
+    statement: "要改招募的约束强度，改 ASAP3 dat 里的 **`Recruitment CV by year`**；改 `NAA_re$sigma` 或 `Lambda for recruitment deviations` 在 `recruit_model=2` 下**完全不改变目标函数**（实测两者与基线逐位相同：objective 1111.128、终端 SSB 458,262）。三个名字看起来都在管招募，实际只有一个起作用——这种「改了没反应也不报错」的设定是最难查的一类。"
+    machine_check: "library/notes/cross-impl-sam-wham.md §4（两条「与基线完全相同」的记录）"
+
+execution:
+  adapter: "adapters/wham_adapter.py"
+  entrypoint: "models/wham/reference/wham_fit.R"
+  status: "tested"
+  evidence:
+    script: "scripts/run_wham_official.py"
+    artifact: "runs/wham_official_results.json"
+    checked_on: "2026-11-26"
+
+failure_modes:
+  - code: "E_ASAP3_NO_YEAR1"
+    symptom: "read_asap3_dat 返回的 dat 里 year1 为 NULL/NA，或 n_years 为 0"
+    action: "立即终止并报出缺哪个字段。不要用「第一行作为第一年」之类的猜测补齐——年份错位一年会让 SSB 序列整体平移，且不报错。"
+  - code: "E_CI_SILENT_NA"
+    symptom: "区间一列全是 null，但拟合收敛、pdHess=TRUE"
+    action: "先查是不是用了 sd[names(sd)==...] 取标准误（返回长度 0）。改用 summary(sdrep,'report')。这条不会抛异常，只会静默丢区间。"
+  - code: "E_OBJECTIVE_MISMATCH"
+    symptom: "objective_recomputed 与 opt$objective 的相对差 > 1e-6"
+    action: "说明参数向量取错（多半是 last.par.best）。结果作废，不得输出。"
+  - code: "E_NEWTON_FAILED"
+    symptom: "日志出现 'Newton failed to find minimum'"
+    action: "记录并随结果报告；不单独作为失败判据。以 conv + pdHess + gradient + 与参考答案一致四条合判（实测官方 m1 也会出现这条）。"
+
+known_limitations:
+  - limitation_id: L01
+    statement: "只做到 L1：官方示例可跑、收敛、AIC 与上游存档一致。**没有做任何模拟-重估**，所以不知道它在已知真值下的偏差与区间覆盖率。上游不带仿真验收工具，要做必须自建年龄结构正演（与 SAM 那条同一类工程）。"
+    affects: ["ssb_series", "fbar_series", "recruitment_series", "accuracy_claims", "interval_interpretation"]
+    evidence: "models/wham/validation.yaml#overall_status=l1_software_repro"
+  - limitation_id: L02
+    statement: "本轮只跑了一个模型设定（m1：recruit_model=2、NAA_re sigma='rec'、age-specific 选择性）。WHAM 的卖点是可配置到全龄状态空间（sigma='rec+1'）与环境协变量，那些设定本库一次都没跑过；它们的收敛行为、参数可识别性与区间性质都未知。"
+    affects: ["accuracy_claims", "selection_fitness"]
+    evidence: "models/wham/reference/wham_fit.R#selectivity_m1；validation.yaml#notes"
+  - limitation_id: L03
+    statement: "官方示例的存档基准（vignettes/articles/ex01_files/ex01_res.RData）只有 AIC 与 Mohn's rho 表，**没有模型对象**，所以「算对」只能比对 AIC 这一个标量。AIC 对上说明是同一个解，但不足以逐项验证 SSB/Fbar 序列——后者需要上游提供 fit 对象或逐年参考值。"
+    affects: ["reproducibility_across_implementations", "validation_claim"]
+    evidence: "models/wham/validation/evidence/official/upstream_check.json"

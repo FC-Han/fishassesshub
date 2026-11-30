@@ -1,0 +1,7213 @@
+{
+  "mode": "coverage",
+  "part": "",
+  "scenarios": [
+    0.2,
+    0.5,
+    0.8
+  ],
+  "nrep": 100,
+  "complete": true,
+  "cases": [
+    {
+      "seed": 1001,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 226.312780249521,
+      "max_grad": 9.46798195400333e-13,
+      "ssb_terminal": {
+        "est": 1127.65253660688,
+        "sd_log": 0.131508265533575,
+        "true": 1074.13605945637
+      },
+      "fbar_terminal": {
+        "est": 0.249924147334256,
+        "sd_log": 0.148051315282008,
+        "true": 0.241011599744606
+      },
+      "ssb_ratio": 1.04982281032218,
+      "fbar_ratio": 1.03697974536949,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1002,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 196.776029208773,
+      "max_grad": 2.65299067436775e-13,
+      "ssb_terminal": {
+        "est": 1087.2665823172,
+        "sd_log": 0.125932530819618,
+        "true": 973.355912487277
+      },
+      "fbar_terminal": {
+        "est": 0.174247867370183,
+        "sd_log": 0.128577792360984,
+        "true": 0.183758460767368
+      },
+      "ssb_ratio": 1.11702879529322,
+      "fbar_ratio": 0.948244051689003,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1003,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 233.377500991282,
+      "max_grad": 3.90798504668055e-13,
+      "ssb_terminal": {
+        "est": 2574.45539714604,
+        "sd_log": 0.106349687742889,
+        "true": 2654.40585518148
+      },
+      "fbar_terminal": {
+        "est": 0.0623434818757994,
+        "sd_log": 0.134339387703298,
+        "true": 0.0605108825420197
+      },
+      "ssb_ratio": 0.969880092797649,
+      "fbar_ratio": 1.03028545043129,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1004,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 172.836802300116,
+      "max_grad": 7.90537774131295e-13,
+      "ssb_terminal": {
+        "est": 1192.13334818567,
+        "sd_log": 0.100165273165768,
+        "true": 1192.38529161256
+      },
+      "fbar_terminal": {
+        "est": 0.168044871967156,
+        "sd_log": 0.128885983157596,
+        "true": 0.162541973524916
+      },
+      "ssb_ratio": 0.99978870636139,
+      "fbar_ratio": 1.03385524565073,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1005,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 230.437279077163,
+      "max_grad": 2.95541369155217e-13,
+      "ssb_terminal": {
+        "est": 1804.42554016586,
+        "sd_log": 0.108384575954304,
+        "true": 2035.98464813533
+      },
+      "fbar_terminal": {
+        "est": 0.356168235728883,
+        "sd_log": 0.142797719211287,
+        "true": 0.363102456094708
+      },
+      "ssb_ratio": 0.886266771126418,
+      "fbar_ratio": 0.980902854691744,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1006,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 278.825877425204,
+      "max_grad": 6.09290395914286e-13,
+      "ssb_terminal": {
+        "est": 1247.63136537347,
+        "sd_log": 0.104152253096679,
+        "true": 1518.68736016217
+      },
+      "fbar_terminal": {
+        "est": 0.597001572072753,
+        "sd_log": 0.164493909463614,
+        "true": 0.46385395361406
+      },
+      "ssb_ratio": 0.821519555703844,
+      "fbar_ratio": 1.28704642360228,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1007,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 213.214495732858,
+      "max_grad": 2.09457451383344e-13,
+      "ssb_terminal": {
+        "est": 2612.143629176,
+        "sd_log": 0.0948716508736012,
+        "true": 2548.74659739303
+      },
+      "fbar_terminal": {
+        "est": 0.0887303892331308,
+        "sd_log": 0.119840145936666,
+        "true": 0.0915276592381807
+      },
+      "ssb_ratio": 1.02487380732467,
+      "fbar_ratio": 0.969437981607607,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1008,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 225.749575435002,
+      "max_grad": 5.28466159721575e-13,
+      "ssb_terminal": {
+        "est": 1339.3961937989,
+        "sd_log": 0.107075373442403,
+        "true": 1501.93918678052
+      },
+      "fbar_terminal": {
+        "est": 0.166771626210942,
+        "sd_log": 0.130385368728749,
+        "true": 0.158352148384269
+      },
+      "ssb_ratio": 0.89177791323893,
+      "fbar_ratio": 1.05316933121893,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1009,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 223.268693450263,
+      "max_grad": 1.7785772854495e-13,
+      "ssb_terminal": {
+        "est": 1138.00430775839,
+        "sd_log": 0.105573877189927,
+        "true": 1160.65017501668
+      },
+      "fbar_terminal": {
+        "est": 0.337174000707236,
+        "sd_log": 0.140622343028531,
+        "true": 0.368077677246837
+      },
+      "ssb_ratio": 0.980488636674728,
+      "fbar_ratio": 0.916040340259816,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1010,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 218.987489656676,
+      "max_grad": 5.62216939670179e-13,
+      "ssb_terminal": {
+        "est": 3262.80894197394,
+        "sd_log": 0.116671780824613,
+        "true": 3551.20476414921
+      },
+      "fbar_terminal": {
+        "est": 0.0413764092963723,
+        "sd_log": 0.126546980633206,
+        "true": 0.0373582193446683
+      },
+      "ssb_ratio": 0.918789300722185,
+      "fbar_ratio": 1.10755839068859,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1011,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 189.435204441045,
+      "max_grad": 7.61030127804929e-13,
+      "ssb_terminal": {
+        "est": 928.696870066845,
+        "sd_log": 0.108555786170659,
+        "true": 899.882948637273
+      },
+      "fbar_terminal": {
+        "est": 0.264873439636929,
+        "sd_log": 0.13879215854878,
+        "true": 0.276139395080189
+      },
+      "ssb_ratio": 1.03201963263467,
+      "fbar_ratio": 0.959201926114206,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1012,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 242.465684730875,
+      "max_grad": 4.2499337382651e-13,
+      "ssb_terminal": {
+        "est": 863.479868730613,
+        "sd_log": 0.0898537464861795,
+        "true": 857.545313126877
+      },
+      "fbar_terminal": {
+        "est": 0.758752585553785,
+        "sd_log": 0.17108564391169,
+        "true": 0.65014108868192
+      },
+      "ssb_ratio": 1.00692039885577,
+      "fbar_ratio": 1.16705834896862,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1013,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 222.972722222273,
+      "max_grad": 4.51957915537093e-13,
+      "ssb_terminal": {
+        "est": 1522.71392528018,
+        "sd_log": 0.0996150697413671,
+        "true": 1577.58054852216
+      },
+      "fbar_terminal": {
+        "est": 0.31216217393917,
+        "sd_log": 0.152287611934505,
+        "true": 0.295507202948632
+      },
+      "ssb_ratio": 0.965221032109344,
+      "fbar_ratio": 1.05636062615175,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1014,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 212.118650883359,
+      "max_grad": 2.2859492077032e-13,
+      "ssb_terminal": {
+        "est": 1353.40750880366,
+        "sd_log": 0.122741823321808,
+        "true": 1685.23141173266
+      },
+      "fbar_terminal": {
+        "est": 0.135726875327898,
+        "sd_log": 0.14262899968526,
+        "true": 0.12742678800865
+      },
+      "ssb_ratio": 0.803098909373023,
+      "fbar_ratio": 1.06513612599796,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1015,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 258.770803231862,
+      "max_grad": 1.39221967287995e-13,
+      "ssb_terminal": {
+        "est": 1341.3051595065,
+        "sd_log": 0.0974544516685456,
+        "true": 1587.93454104792
+      },
+      "fbar_terminal": {
+        "est": 0.146819543022404,
+        "sd_log": 0.150171420709797,
+        "true": 0.119093579377841
+      },
+      "ssb_ratio": 0.844685423003228,
+      "fbar_ratio": 1.23280821509779,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1016,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 192.23272025294,
+      "max_grad": 1.26954002865887e-13,
+      "ssb_terminal": {
+        "est": 1129.41717147755,
+        "sd_log": 0.0968765670996782,
+        "true": 1121.15830327008
+      },
+      "fbar_terminal": {
+        "est": 0.297854606449173,
+        "sd_log": 0.140796669481788,
+        "true": 0.302086320171428
+      },
+      "ssb_ratio": 1.00736637117468,
+      "fbar_ratio": 0.985991706874202,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1017,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 191.062704702202,
+      "max_grad": 1.52211576676109e-13,
+      "ssb_terminal": {
+        "est": 1778.99240309063,
+        "sd_log": 0.113976336480493,
+        "true": 1749.44589101119
+      },
+      "fbar_terminal": {
+        "est": 0.235483172710184,
+        "sd_log": 0.150844375118137,
+        "true": 0.244423785074224
+      },
+      "ssb_ratio": 1.01688906883674,
+      "fbar_ratio": 0.963421676162472,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1018,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 230.759740008693,
+      "max_grad": 2.58737475888893e-13,
+      "ssb_terminal": {
+        "est": 976.69258657124,
+        "sd_log": 0.127615714561647,
+        "true": 904.418730416785
+      },
+      "fbar_terminal": {
+        "est": 0.532020795430248,
+        "sd_log": 0.159960785155156,
+        "true": 0.554093655992295
+      },
+      "ssb_ratio": 1.07991194092271,
+      "fbar_ratio": 0.96016402584051,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1019,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 215.202536027669,
+      "max_grad": 3.16080495110782e-13,
+      "ssb_terminal": {
+        "est": 2767.22425273922,
+        "sd_log": 0.10947076021942,
+        "true": 2931.88898683964
+      },
+      "fbar_terminal": {
+        "est": 0.367021101152728,
+        "sd_log": 0.153739504184378,
+        "true": 0.416820804995835
+      },
+      "ssb_ratio": 0.943836640868893,
+      "fbar_ratio": 0.880524908434921,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1020,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 249.390297930937,
+      "max_grad": 2.39808173319034e-13,
+      "ssb_terminal": {
+        "est": 1310.27388028391,
+        "sd_log": 0.111049304134028,
+        "true": 1306.07162275076
+      },
+      "fbar_terminal": {
+        "est": 0.261726713098485,
+        "sd_log": 0.157647946612835,
+        "true": 0.246898768250474
+      },
+      "ssb_ratio": 1.00321747862825,
+      "fbar_ratio": 1.0600567793557,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1021,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 220.052171288852,
+      "max_grad": 4.61464200185446e-13,
+      "ssb_terminal": {
+        "est": 2041.69712232145,
+        "sd_log": 0.110474636325341,
+        "true": 2008.88966370237
+      },
+      "fbar_terminal": {
+        "est": 0.0923840372462129,
+        "sd_log": 0.135517380334635,
+        "true": 0.0819841836791512
+      },
+      "ssb_ratio": 1.01633114013769,
+      "fbar_ratio": 1.12685194997808,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1022,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 246.566966888209,
+      "max_grad": 3.77003983587088e-13,
+      "ssb_terminal": {
+        "est": 492.283320123218,
+        "sd_log": 0.0995049351978584,
+        "true": 507.590066064788
+      },
+      "fbar_terminal": {
+        "est": 0.36005789778314,
+        "sd_log": 0.157081222938966,
+        "true": 0.408400438045463
+      },
+      "ssb_ratio": 0.969844275991767,
+      "fbar_ratio": 0.881629558250029,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1023,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 206.479481644521,
+      "max_grad": 5.32462962610225e-13,
+      "ssb_terminal": {
+        "est": 354.774306127092,
+        "sd_log": 0.0773522800284738,
+        "true": 394.512379479073
+      },
+      "fbar_terminal": {
+        "est": 0.640531174798614,
+        "sd_log": 0.157551236536412,
+        "true": 0.5293560902648
+      },
+      "ssb_ratio": 0.899272936873483,
+      "fbar_ratio": 1.21001946813949,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1024,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 240.382101583973,
+      "max_grad": 1.93400850889702e-13,
+      "ssb_terminal": {
+        "est": 1302.78305199484,
+        "sd_log": 0.111371975100945,
+        "true": 1186.44635557429
+      },
+      "fbar_terminal": {
+        "est": 0.283722870032585,
+        "sd_log": 0.154707318794073,
+        "true": 0.292244049655545
+      },
+      "ssb_ratio": 1.09805474632204,
+      "fbar_ratio": 0.970842247659091,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1025,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 186.966242880673,
+      "max_grad": 3.18280124478321e-13,
+      "ssb_terminal": {
+        "est": 1834.11490233012,
+        "sd_log": 0.100036163319201,
+        "true": 1797.5278091427
+      },
+      "fbar_terminal": {
+        "est": 0.110312537728462,
+        "sd_log": 0.128005133780797,
+        "true": 0.127370365360521
+      },
+      "ssb_ratio": 1.02035411802884,
+      "fbar_ratio": 0.866076951386789,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1026,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 247.739147479084,
+      "max_grad": 2.21378471110256e-13,
+      "ssb_terminal": {
+        "est": 823.105658733751,
+        "sd_log": 0.100136483105405,
+        "true": 902.595214457267
+      },
+      "fbar_terminal": {
+        "est": 0.391069040398645,
+        "sd_log": 0.146016771151428,
+        "true": 0.338661573273855
+      },
+      "ssb_ratio": 0.911932221165926,
+      "fbar_ratio": 1.15474878539707,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1027,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 241.525731330388,
+      "max_grad": 2.73003841755326e-13,
+      "ssb_terminal": {
+        "est": 2076.75114607582,
+        "sd_log": 0.124241981699903,
+        "true": 1909.66889319662
+      },
+      "fbar_terminal": {
+        "est": 0.0946952212640095,
+        "sd_log": 0.151039021506898,
+        "true": 0.0879018519923647
+      },
+      "ssb_ratio": 1.08749278656339,
+      "fbar_ratio": 1.07728357386867,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1028,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 195.680761713482,
+      "max_grad": 7.98472399310413e-13,
+      "ssb_terminal": {
+        "est": 612.534824074008,
+        "sd_log": 0.0744759384583529,
+        "true": 540.399555662635
+      },
+      "fbar_terminal": {
+        "est": 0.558493853399138,
+        "sd_log": 0.149700899624082,
+        "true": 0.768713131728126
+      },
+      "ssb_ratio": 1.13348506240521,
+      "fbar_ratio": 0.726530912960471,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 1029,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 181.248865590842,
+      "max_grad": 5.61439783552942e-13,
+      "ssb_terminal": {
+        "est": 1275.94721105603,
+        "sd_log": 0.122087584836611,
+        "true": 1030.76693299389
+      },
+      "fbar_terminal": {
+        "est": 0.261705151222116,
+        "sd_log": 0.136987036782178,
+        "true": 0.316022791715884
+      },
+      "ssb_ratio": 1.23786199403003,
+      "fbar_ratio": 0.828121129495616,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1030,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 253.433836810323,
+      "max_grad": 3.86357612569554e-13,
+      "ssb_terminal": {
+        "est": 1640.26648547452,
+        "sd_log": 0.0882778988867373,
+        "true": 1717.89654862922
+      },
+      "fbar_terminal": {
+        "est": 0.0342577607099858,
+        "sd_log": 0.126957376343714,
+        "true": 0.0303738062517585
+      },
+      "ssb_ratio": 0.954810979033257,
+      "fbar_ratio": 1.12787183884807,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1031,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 233.876488799705,
+      "max_grad": 2.69617661530219e-13,
+      "ssb_terminal": {
+        "est": 2067.64797529973,
+        "sd_log": 0.100093141733406,
+        "true": 1857.3456948379
+      },
+      "fbar_terminal": {
+        "est": 0.0320243629742142,
+        "sd_log": 0.125582118881876,
+        "true": 0.0325511572366244
+      },
+      "ssb_ratio": 1.11322732275759,
+      "fbar_ratio": 0.983816419840907,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1032,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 211.949987233749,
+      "max_grad": 3.47138984224671e-13,
+      "ssb_terminal": {
+        "est": 2711.84803983477,
+        "sd_log": 0.0980996668153653,
+        "true": 2666.03779793625
+      },
+      "fbar_terminal": {
+        "est": 0.0733376995178565,
+        "sd_log": 0.134197301534845,
+        "true": 0.0702247241611309
+      },
+      "ssb_ratio": 1.01718289288095,
+      "fbar_ratio": 1.04432876588569,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1033,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 230.923863185704,
+      "max_grad": 3.65263375101677e-13,
+      "ssb_terminal": {
+        "est": 1772.18482156549,
+        "sd_log": 0.102435518634856,
+        "true": 2000.10255539879
+      },
+      "fbar_terminal": {
+        "est": 0.117269538861188,
+        "sd_log": 0.133067799556342,
+        "true": 0.10248472076733
+      },
+      "ssb_ratio": 0.886046976332242,
+      "fbar_ratio": 1.1442636325021,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1034,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": false,
+      "objective": 224.890266366061,
+      "max_grad": 3.24540963263231e-07,
+      "ssb_terminal": {
+        "est": 1092.70278265454,
+        "sd_log": 0.12191056385272,
+        "true": 1193.11248554644
+      },
+      "fbar_terminal": {
+        "est": 0.192901595076779,
+        "sd_log": 0.113698347584756,
+        "true": 0.14132101774897
+      },
+      "ssb_ratio": 0.915842215961792,
+      "fbar_ratio": 1.36498871964984,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 1035,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 239.485026328819,
+      "max_grad": 1.10578213252666e-13,
+      "ssb_terminal": {
+        "est": 2951.35889577281,
+        "sd_log": 0.0915615119155382,
+        "true": 2622.50785691323
+      },
+      "fbar_terminal": {
+        "est": 0.041927340559666,
+        "sd_log": 0.132961765941674,
+        "true": 0.0410381016785946
+      },
+      "ssb_ratio": 1.12539563532391,
+      "fbar_ratio": 1.0216686163516,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1036,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 243.359203375801,
+      "max_grad": 2.18325357792537e-13,
+      "ssb_terminal": {
+        "est": 1561.53912384219,
+        "sd_log": 0.104350316605994,
+        "true": 1576.54398792905
+      },
+      "fbar_terminal": {
+        "est": 0.157214801016517,
+        "sd_log": 0.137600595213722,
+        "true": 0.151459475098436
+      },
+      "ssb_ratio": 0.990482432331896,
+      "fbar_ratio": 1.03799911437921,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1037,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 223.87373072304,
+      "max_grad": 3.25656168698174e-13,
+      "ssb_terminal": {
+        "est": 2256.27509419898,
+        "sd_log": 0.126434587608811,
+        "true": 1859.26681745282
+      },
+      "fbar_terminal": {
+        "est": 0.0681366751442363,
+        "sd_log": 0.137542142348913,
+        "true": 0.0751872017369637
+      },
+      "ssb_ratio": 1.2135294800184,
+      "fbar_ratio": 0.906227038247904,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1038,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 242.040928226486,
+      "max_grad": 1.38375422231718e-13,
+      "ssb_terminal": {
+        "est": 2196.42950113669,
+        "sd_log": 0.112397417919927,
+        "true": 2034.47658222099
+      },
+      "fbar_terminal": {
+        "est": 0.10795851726516,
+        "sd_log": 0.137953351196653,
+        "true": 0.116380535189303
+      },
+      "ssb_ratio": 1.07960421876122,
+      "fbar_ratio": 0.927633792794957,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1039,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 237.561722189142,
+      "max_grad": 2.92210700081341e-13,
+      "ssb_terminal": {
+        "est": 1181.2556562952,
+        "sd_log": 0.0999789266191044,
+        "true": 1252.95562884874
+      },
+      "fbar_terminal": {
+        "est": 0.311364953084841,
+        "sd_log": 0.144192902323824,
+        "true": 0.302776195321327
+      },
+      "ssb_ratio": 0.9427753298659,
+      "fbar_ratio": 1.02836668765984,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1040,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 214.219900127211,
+      "max_grad": 3.56027707315576e-13,
+      "ssb_terminal": {
+        "est": 1372.8070614768,
+        "sd_log": 0.102781422208032,
+        "true": 1442.47704063639
+      },
+      "fbar_terminal": {
+        "est": 0.212590499028937,
+        "sd_log": 0.140791499654243,
+        "true": 0.223884761637429
+      },
+      "ssb_ratio": 0.951701152117572,
+      "fbar_ratio": 0.949553232091863,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1041,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 214.866184386143,
+      "max_grad": 3.39887840095088e-13,
+      "ssb_terminal": {
+        "est": 1255.54618055134,
+        "sd_log": 0.114490927080562,
+        "true": 1594.41228231205
+      },
+      "fbar_terminal": {
+        "est": 0.160577934864369,
+        "sd_log": 0.127861982676359,
+        "true": 0.111475240391126
+      },
+      "ssb_ratio": 0.78746645047834,
+      "fbar_ratio": 1.44048072290278,
+      "ssb_covered": false,
+      "fbar_covered": false
+    },
+    {
+      "seed": 1042,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 246.391083286486,
+      "max_grad": 8.83182416089312e-13,
+      "ssb_terminal": {
+        "est": 1868.82020279716,
+        "sd_log": 0.122640751999543,
+        "true": 1661.73184516901
+      },
+      "fbar_terminal": {
+        "est": 0.121061471482522,
+        "sd_log": 0.149602175691583,
+        "true": 0.112920202469239
+      },
+      "ssb_ratio": 1.1246220069924,
+      "fbar_ratio": 1.07209754176186,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1043,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 239.210801653226,
+      "max_grad": 2.24043006369357e-13,
+      "ssb_terminal": {
+        "est": 1465.83743510567,
+        "sd_log": 0.112374746452783,
+        "true": 1317.37094400631
+      },
+      "fbar_terminal": {
+        "est": 0.296412077711296,
+        "sd_log": 0.151392208257572,
+        "true": 0.298396834836408
+      },
+      "ssb_ratio": 1.11269907824736,
+      "fbar_ratio": 0.993348598599581,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1044,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 224.430131572821,
+      "max_grad": 5.44675415881102e-13,
+      "ssb_terminal": {
+        "est": 3383.64130002399,
+        "sd_log": 0.104620191241779,
+        "true": 3314.0178974943
+      },
+      "fbar_terminal": {
+        "est": 0.0671418682881853,
+        "sd_log": 0.133549741601835,
+        "true": 0.0597110843085955
+      },
+      "ssb_ratio": 1.02100875875846,
+      "fbar_ratio": 1.12444563795201,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1045,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 211.13233047507,
+      "max_grad": 5.18578235908507e-13,
+      "ssb_terminal": {
+        "est": 3505.34423688282,
+        "sd_log": 0.104467359299608,
+        "true": 3658.18784019169
+      },
+      "fbar_terminal": {
+        "est": 0.0510887102064819,
+        "sd_log": 0.120645038012121,
+        "true": 0.0569290119703272
+      },
+      "ssb_ratio": 0.958218765687859,
+      "fbar_ratio": 0.897410800544204,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1046,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 214.556035257994,
+      "max_grad": 3.49845152847195e-13,
+      "ssb_terminal": {
+        "est": 2282.79009270115,
+        "sd_log": 0.10590134036122,
+        "true": 2162.99532266078
+      },
+      "fbar_terminal": {
+        "est": 0.137353253350442,
+        "sd_log": 0.139913984159771,
+        "true": 0.197085748362873
+      },
+      "ssb_ratio": 1.05538373975446,
+      "fbar_ratio": 0.696921286756606,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 1047,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 254.715908704785,
+      "max_grad": 9.68780611287912e-13,
+      "ssb_terminal": {
+        "est": 4032.93735974544,
+        "sd_log": 0.105794425236131,
+        "true": 3870.96721257648
+      },
+      "fbar_terminal": {
+        "est": 0.0426898225603515,
+        "sd_log": 0.127372722253456,
+        "true": 0.0468390289999588
+      },
+      "ssb_ratio": 1.04184229374063,
+      "fbar_ratio": 0.91141561795376,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1048,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 204.090634752284,
+      "max_grad": 1.98951966012828e-13,
+      "ssb_terminal": {
+        "est": 2756.28255846997,
+        "sd_log": 0.10162720857478,
+        "true": 2881.02003649752
+      },
+      "fbar_terminal": {
+        "est": 0.0707976695042961,
+        "sd_log": 0.116842880801362,
+        "true": 0.0779880687126232
+      },
+      "ssb_ratio": 0.956703710336152,
+      "fbar_ratio": 0.907801291569062,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1049,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 192.12652764112,
+      "max_grad": 3.0304231346534e-13,
+      "ssb_terminal": {
+        "est": 2165.7615927991,
+        "sd_log": 0.112683865676893,
+        "true": 2207.68678816643
+      },
+      "fbar_terminal": {
+        "est": 0.123134319070971,
+        "sd_log": 0.130851781587059,
+        "true": 0.104463513311787
+      },
+      "ssb_ratio": 0.981009445908694,
+      "fbar_ratio": 1.17873040229328,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1050,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 215.181389609726,
+      "max_grad": 4.0695086189757e-12,
+      "ssb_terminal": {
+        "est": 1106.04606624078,
+        "sd_log": 0.0938548809168993,
+        "true": 1365.25113619743
+      },
+      "fbar_terminal": {
+        "est": 0.2341278598854,
+        "sd_log": 0.146224811990975,
+        "true": 0.161338435066953
+      },
+      "ssb_ratio": 0.810141106581607,
+      "fbar_ratio": 1.45115985405611,
+      "ssb_covered": false,
+      "fbar_covered": false
+    },
+    {
+      "seed": 1051,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 217.080316848505,
+      "max_grad": 5.46895861930352e-13,
+      "ssb_terminal": {
+        "est": 2389.77790766071,
+        "sd_log": 0.114411253533149,
+        "true": 2717.39349876336
+      },
+      "fbar_terminal": {
+        "est": 0.0711671657529959,
+        "sd_log": 0.135666354326323,
+        "true": 0.0664976741942897
+      },
+      "ssb_ratio": 0.879437559833811,
+      "fbar_ratio": 1.07022037410005,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1052,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 245.102032578869,
+      "max_grad": 6.05737682235485e-13,
+      "ssb_terminal": {
+        "est": 869.426704849994,
+        "sd_log": 0.0855674651148702,
+        "true": 828.280676814719
+      },
+      "fbar_terminal": {
+        "est": 0.613390033227128,
+        "sd_log": 0.158601346157222,
+        "true": 0.590427318108268
+      },
+      "ssb_ratio": 1.04967643117489,
+      "fbar_ratio": 1.03889168812926,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1053,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 260.604448071965,
+      "max_grad": 4.68514116391816e-13,
+      "ssb_terminal": {
+        "est": 1988.38421419442,
+        "sd_log": 0.0962635912310398,
+        "true": 2022.16346219994
+      },
+      "fbar_terminal": {
+        "est": 0.0483953104062563,
+        "sd_log": 0.12563816619482,
+        "true": 0.0467869410612952
+      },
+      "ssb_ratio": 0.983295490875516,
+      "fbar_ratio": 1.03437645865443,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1054,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 219.269391579669,
+      "max_grad": 1.4432899320127e-13,
+      "ssb_terminal": {
+        "est": 2330.45659101069,
+        "sd_log": 0.0901523973321179,
+        "true": 2345.24980629913
+      },
+      "fbar_terminal": {
+        "est": 0.07229187461512,
+        "sd_log": 0.12282069654886,
+        "true": 0.0726240877871301
+      },
+      "ssb_ratio": 0.993692264572966,
+      "fbar_ratio": 0.995425578728316,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1055,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 186.833999858607,
+      "max_grad": 6.89934220865496e-13,
+      "ssb_terminal": {
+        "est": 3168.7412318174,
+        "sd_log": 0.106001442709864,
+        "true": 2624.54125812406
+      },
+      "fbar_terminal": {
+        "est": 0.0965197237369461,
+        "sd_log": 0.115579899964973,
+        "true": 0.108513291512232
+      },
+      "ssb_ratio": 1.20735051202141,
+      "fbar_ratio": 0.889473744569491,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1056,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 232.164072830903,
+      "max_grad": 8.14459610865015e-13,
+      "ssb_terminal": {
+        "est": 1371.35288751679,
+        "sd_log": 0.0950770602272536,
+        "true": 1512.90598222281
+      },
+      "fbar_terminal": {
+        "est": 0.18394514359867,
+        "sd_log": 0.131532694655004,
+        "true": 0.18080553418754
+      },
+      "ssb_ratio": 0.906436291237312,
+      "fbar_ratio": 1.01736456478082,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1057,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 192.512163106269,
+      "max_grad": 5.97299987248334e-13,
+      "ssb_terminal": {
+        "est": 2139.39192464487,
+        "sd_log": 0.105579759734032,
+        "true": 1861.73364012757
+      },
+      "fbar_terminal": {
+        "est": 0.182421045587346,
+        "sd_log": 0.129491100098925,
+        "true": 0.256093840977293
+      },
+      "ssb_ratio": 1.1491396398135,
+      "fbar_ratio": 0.712321096404347,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 1058,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 184.629939551929,
+      "max_grad": 7.85665803249014e-13,
+      "ssb_terminal": {
+        "est": 3499.05069987524,
+        "sd_log": 0.114590201213715,
+        "true": 3369.02462621853
+      },
+      "fbar_terminal": {
+        "est": 0.136793639788004,
+        "sd_log": 0.115801393287144,
+        "true": 0.147089669704546
+      },
+      "ssb_ratio": 1.03859457501284,
+      "fbar_ratio": 0.930001678994702,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1059,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 241.835028574594,
+      "max_grad": 2.25361396211099e-13,
+      "ssb_terminal": {
+        "est": 1944.01299140718,
+        "sd_log": 0.125916339639976,
+        "true": 1974.33833457358
+      },
+      "fbar_terminal": {
+        "est": 0.154087836684821,
+        "sd_log": 0.149264489160532,
+        "true": 0.138649140297205
+      },
+      "ssb_ratio": 0.984640250034477,
+      "fbar_ratio": 1.11135082665873,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1060,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 241.145780137286,
+      "max_grad": 2.30038210702332e-13,
+      "ssb_terminal": {
+        "est": 1922.47602068781,
+        "sd_log": 0.0940305767241177,
+        "true": 1946.59939363571
+      },
+      "fbar_terminal": {
+        "est": 0.0378172824623294,
+        "sd_log": 0.13020937888053,
+        "true": 0.0378807439182385
+      },
+      "ssb_ratio": 0.987607428099094,
+      "fbar_ratio": 0.998324704075345,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1061,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 241.237656016824,
+      "max_grad": 4.12982148478847e-13,
+      "ssb_terminal": {
+        "est": 1584.33728294369,
+        "sd_log": 0.109150269616289,
+        "true": 1539.06153190011
+      },
+      "fbar_terminal": {
+        "est": 0.282326157885083,
+        "sd_log": 0.149465136294197,
+        "true": 0.308795298191742
+      },
+      "ssb_ratio": 1.0294177653753,
+      "fbar_ratio": 0.914282566924892,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1062,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 215.653083539963,
+      "max_grad": 5.73319169916431e-13,
+      "ssb_terminal": {
+        "est": 414.715126760074,
+        "sd_log": 0.0876951603016386,
+        "true": 386.137502425665
+      },
+      "fbar_terminal": {
+        "est": 1.04280837320778,
+        "sd_log": 0.140918014047094,
+        "true": 1.42865629234605
+      },
+      "ssb_ratio": 1.07400893245253,
+      "fbar_ratio": 0.729922500460449,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 1063,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 259.08827275716,
+      "max_grad": 1.09068309939175e-12,
+      "ssb_terminal": {
+        "est": 784.502675400739,
+        "sd_log": 0.104413237461719,
+        "true": 781.183832428341
+      },
+      "fbar_terminal": {
+        "est": 0.309933873687534,
+        "sd_log": 0.154762951995846,
+        "true": 0.349630408188593
+      },
+      "ssb_ratio": 1.00424847882743,
+      "fbar_ratio": 0.88646143592966,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1064,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 197.101356029318,
+      "max_grad": 2.29594121492482e-13,
+      "ssb_terminal": {
+        "est": 2051.30062855707,
+        "sd_log": 0.107922520083902,
+        "true": 2551.92655345939
+      },
+      "fbar_terminal": {
+        "est": 0.0445192556364892,
+        "sd_log": 0.126283600665346,
+        "true": 0.0334966603928344
+      },
+      "ssb_ratio": 0.803824320796507,
+      "fbar_ratio": 1.32906549830301,
+      "ssb_covered": false,
+      "fbar_covered": false
+    },
+    {
+      "seed": 1065,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 244.5586839582,
+      "max_grad": 2.29011254404554e-13,
+      "ssb_terminal": {
+        "est": 1887.10139445721,
+        "sd_log": 0.104913137436487,
+        "true": 2301.81964175258
+      },
+      "fbar_terminal": {
+        "est": 0.221225815435371,
+        "sd_log": 0.155524659227197,
+        "true": 0.196878794721735
+      },
+      "ssb_ratio": 0.81983025960296,
+      "fbar_ratio": 1.12366502318367,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1066,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 225.574137491669,
+      "max_grad": 3.04950509288915e-13,
+      "ssb_terminal": {
+        "est": 1242.57818588933,
+        "sd_log": 0.110391272187486,
+        "true": 1253.92037947939
+      },
+      "fbar_terminal": {
+        "est": 0.209943322128942,
+        "sd_log": 0.147430326221005,
+        "true": 0.176479523198059
+      },
+      "ssb_ratio": 0.990954614203835,
+      "fbar_ratio": 1.18961859327627,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1067,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 234.101848078112,
+      "max_grad": 2.39613884289724e-13,
+      "ssb_terminal": {
+        "est": 1795.03540156697,
+        "sd_log": 0.1240822093825,
+        "true": 1996.9986361444
+      },
+      "fbar_terminal": {
+        "est": 0.113870331521884,
+        "sd_log": 0.133329206856546,
+        "true": 0.0812569717310858
+      },
+      "ssb_ratio": 0.898866613666118,
+      "fbar_ratio": 1.40136075829566,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 1068,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 186.753289502834,
+      "max_grad": 9.99311744465103e-13,
+      "ssb_terminal": {
+        "est": 3259.62370685858,
+        "sd_log": 0.0976723547706831,
+        "true": 3154.1860771919
+      },
+      "fbar_terminal": {
+        "est": 0.0680330562851417,
+        "sd_log": 0.124316643394597,
+        "true": 0.069852197018142
+      },
+      "ssb_ratio": 1.03342784068103,
+      "fbar_ratio": 0.973957286804767,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1069,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 231.431156932207,
+      "max_grad": 9.57567358739198e-13,
+      "ssb_terminal": {
+        "est": 2990.41009272318,
+        "sd_log": 0.120422154842185,
+        "true": 2670.61066070121
+      },
+      "fbar_terminal": {
+        "est": 0.0728650691026443,
+        "sd_log": 0.137261629516467,
+        "true": 0.0772576386522052
+      },
+      "ssb_ratio": 1.11974768045672,
+      "fbar_ratio": 0.943143880317969,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1070,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 226.213076853998,
+      "max_grad": 6.69464483848969e-13,
+      "ssb_terminal": {
+        "est": 1220.5669215125,
+        "sd_log": 0.110649150875503,
+        "true": 1032.72548481633
+      },
+      "fbar_terminal": {
+        "est": 0.220110012386676,
+        "sd_log": 0.150102104726939,
+        "true": 0.217616672628636
+      },
+      "ssb_ratio": 1.18188903000644,
+      "fbar_ratio": 1.01145748498,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1071,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 244.787493869082,
+      "max_grad": 2.93987056920741e-13,
+      "ssb_terminal": {
+        "est": 1571.14768065647,
+        "sd_log": 0.115689531453851,
+        "true": 1635.13928570677
+      },
+      "fbar_terminal": {
+        "est": 0.0809592399121248,
+        "sd_log": 0.136221131495075,
+        "true": 0.0707090682244536
+      },
+      "ssb_ratio": 0.960864737573324,
+      "fbar_ratio": 1.14496261858711,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1072,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 259.241779375385,
+      "max_grad": 1.62536650805123e-13,
+      "ssb_terminal": {
+        "est": 702.561823464598,
+        "sd_log": 0.102940587497297,
+        "true": 736.431141079614
+      },
+      "fbar_terminal": {
+        "est": 0.362999532082499,
+        "sd_log": 0.15895268212721,
+        "true": 0.390926370768057
+      },
+      "ssb_ratio": 0.95400884654964,
+      "fbar_ratio": 0.928562407722228,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1073,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 237.390691074115,
+      "max_grad": 8.77520278663724e-13,
+      "ssb_terminal": {
+        "est": 787.224312762111,
+        "sd_log": 0.0880126008611641,
+        "true": 822.853681511933
+      },
+      "fbar_terminal": {
+        "est": 0.343016136528752,
+        "sd_log": 0.143439140683634,
+        "true": 0.301851013679903
+      },
+      "ssb_ratio": 0.956700237781817,
+      "fbar_ratio": 1.1363756322929,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1074,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 222.843842202575,
+      "max_grad": 7.23532345148215e-13,
+      "ssb_terminal": {
+        "est": 1097.55539553605,
+        "sd_log": 0.106465117280971,
+        "true": 1330.08696314089
+      },
+      "fbar_terminal": {
+        "est": 0.168607738390547,
+        "sd_log": 0.137357944169228,
+        "true": 0.128138186644197
+      },
+      "ssb_ratio": 0.825175665916053,
+      "fbar_ratio": 1.31582741106461,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1075,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 212.384523526637,
+      "max_grad": 6.28767871102553e-13,
+      "ssb_terminal": {
+        "est": 1130.28787530539,
+        "sd_log": 0.132504739989175,
+        "true": 1090.83474196087
+      },
+      "fbar_terminal": {
+        "est": 0.260804408101858,
+        "sd_log": 0.146627859282044,
+        "true": 0.310485423576603
+      },
+      "ssb_ratio": 1.03616783718641,
+      "fbar_ratio": 0.839989217843307,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1076,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 214.341176731699,
+      "max_grad": 5.6576965334898e-13,
+      "ssb_terminal": {
+        "est": 1928.6552435191,
+        "sd_log": 0.112544459363865,
+        "true": 2052.74804078725
+      },
+      "fbar_terminal": {
+        "est": 0.0924472708116625,
+        "sd_log": 0.127096377523562,
+        "true": 0.0917902235722011
+      },
+      "ssb_ratio": 0.939547964580903,
+      "fbar_ratio": 1.00715813965683,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1077,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 229.596869508265,
+      "max_grad": 3.41393580072236e-13,
+      "ssb_terminal": {
+        "est": 1831.21105078368,
+        "sd_log": 0.112501140484998,
+        "true": 1919.56926581024
+      },
+      "fbar_terminal": {
+        "est": 0.202431862076299,
+        "sd_log": 0.147984546686274,
+        "true": 0.204375073078439
+      },
+      "ssb_ratio": 0.953969769885191,
+      "fbar_ratio": 0.990491937334288,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1078,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 235.041669744214,
+      "max_grad": 5.9402482932569e-13,
+      "ssb_terminal": {
+        "est": 2606.45531024465,
+        "sd_log": 0.116354805536986,
+        "true": 2302.57138123596
+      },
+      "fbar_terminal": {
+        "est": 0.193532667208431,
+        "sd_log": 0.139136154587608,
+        "true": 0.225202087315732
+      },
+      "ssb_ratio": 1.13197589941623,
+      "fbar_ratio": 0.859373327819559,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1079,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 200.690110865303,
+      "max_grad": 3.62154750632726e-13,
+      "ssb_terminal": {
+        "est": 2016.92254659726,
+        "sd_log": 0.111510022421077,
+        "true": 1944.03185077864
+      },
+      "fbar_terminal": {
+        "est": 0.0491232506349453,
+        "sd_log": 0.128136915200313,
+        "true": 0.0502736895367504
+      },
+      "ssb_ratio": 1.0374945995815,
+      "fbar_ratio": 0.977116481555146,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1080,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 204.928620548731,
+      "max_grad": 6.11496964175728e-13,
+      "ssb_terminal": {
+        "est": 2484.25435924648,
+        "sd_log": 0.0966387001935533,
+        "true": 2188.15307898041
+      },
+      "fbar_terminal": {
+        "est": 0.0683156425638359,
+        "sd_log": 0.116820026045044,
+        "true": 0.0840031540290389
+      },
+      "ssb_ratio": 1.13532018537023,
+      "fbar_ratio": 0.813250923176289,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1081,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 229.199255282638,
+      "max_grad": 2.3767099399663e-13,
+      "ssb_terminal": {
+        "est": 1907.61743011839,
+        "sd_log": 0.0995392438518586,
+        "true": 2025.76966824573
+      },
+      "fbar_terminal": {
+        "est": 0.0975113586166545,
+        "sd_log": 0.135120155424386,
+        "true": 0.0962037624102647
+      },
+      "ssb_ratio": 0.94167538393955,
+      "fbar_ratio": 1.01359194457295,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1082,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 222.064504938776,
+      "max_grad": 1.98030480902389e-12,
+      "ssb_terminal": {
+        "est": 1733.86439861263,
+        "sd_log": 0.104208320630034,
+        "true": 1406.36166027675
+      },
+      "fbar_terminal": {
+        "est": 0.198854483533299,
+        "sd_log": 0.13804311655789,
+        "true": 0.248071466692701
+      },
+      "ssb_ratio": 1.23287234541891,
+      "fbar_ratio": 0.801601595638686,
+      "ssb_covered": false,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1083,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 221.749339152157,
+      "max_grad": 8.07798272717264e-13,
+      "ssb_terminal": {
+        "est": 897.483902006031,
+        "sd_log": 0.0993270250733921,
+        "true": 897.096187473038
+      },
+      "fbar_terminal": {
+        "est": 0.306628650106214,
+        "sd_log": 0.151071352573808,
+        "true": 0.279750693603543
+      },
+      "ssb_ratio": 1.00043218836331,
+      "fbar_ratio": 1.09607824794444,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1084,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 205.264774926084,
+      "max_grad": 3.98681088142894e-13,
+      "ssb_terminal": {
+        "est": 2563.95635282434,
+        "sd_log": 0.0980701900231185,
+        "true": 2664.60700231715
+      },
+      "fbar_terminal": {
+        "est": 0.104044535582839,
+        "sd_log": 0.127059807153061,
+        "true": 0.0943994110207224
+      },
+      "ssb_ratio": 0.96222683142194,
+      "fbar_ratio": 1.10217356716346,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1085,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 202.057297921375,
+      "max_grad": 5.49393863735759e-13,
+      "ssb_terminal": {
+        "est": 1666.81000907723,
+        "sd_log": 0.110624708170129,
+        "true": 1752.62158681971
+      },
+      "fbar_terminal": {
+        "est": 0.0912635220429609,
+        "sd_log": 0.123604695215668,
+        "true": 0.0777001419839782
+      },
+      "ssb_ratio": 0.951038159983984,
+      "fbar_ratio": 1.17456055693926,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1086,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 200.521166400811,
+      "max_grad": 6.231681837221e-13,
+      "ssb_terminal": {
+        "est": 1725.73111787433,
+        "sd_log": 0.105258872255361,
+        "true": 1797.74585826147
+      },
+      "fbar_terminal": {
+        "est": 0.0781410705609997,
+        "sd_log": 0.127704828097767,
+        "true": 0.0691882085863444
+      },
+      "ssb_ratio": 0.959941645780351,
+      "fbar_ratio": 1.1293986671657,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1087,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 243.809613174217,
+      "max_grad": 5.21138687759048e-13,
+      "ssb_terminal": {
+        "est": 1955.63290917562,
+        "sd_log": 0.102527448099364,
+        "true": 1891.99156245235
+      },
+      "fbar_terminal": {
+        "est": 0.175816891122133,
+        "sd_log": 0.140153202323871,
+        "true": 0.184935349480445
+      },
+      "ssb_ratio": 1.03363722544342,
+      "fbar_ratio": 0.950693805246378,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1088,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 219.829328298021,
+      "max_grad": 3.64153152077051e-13,
+      "ssb_terminal": {
+        "est": 2736.97509531908,
+        "sd_log": 0.115264339449865,
+        "true": 2582.97882727723
+      },
+      "fbar_terminal": {
+        "est": 0.110729350398642,
+        "sd_log": 0.137842945748858,
+        "true": 0.0967668157512148
+      },
+      "ssb_ratio": 1.05961964008981,
+      "fbar_ratio": 1.1442905250011,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1089,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 214.848235996939,
+      "max_grad": 4.5058401454412e-13,
+      "ssb_terminal": {
+        "est": 1629.33229369902,
+        "sd_log": 0.108703210507137,
+        "true": 1809.5802243289
+      },
+      "fbar_terminal": {
+        "est": 0.359514923880454,
+        "sd_log": 0.154076066436132,
+        "true": 0.293776975812544
+      },
+      "ssb_ratio": 0.900392406920378,
+      "fbar_ratio": 1.22376821017403,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1090,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 268.071402098863,
+      "max_grad": 3.13402082063874e-13,
+      "ssb_terminal": {
+        "est": 587.742788611328,
+        "sd_log": 0.0881626979224513,
+        "true": 539.042359529417
+      },
+      "fbar_terminal": {
+        "est": 0.805145266693761,
+        "sd_log": 0.164321728712036,
+        "true": 0.969199125754266
+      },
+      "ssb_ratio": 1.09034620048121,
+      "fbar_ratio": 0.830732555672878,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1091,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 213.444943157995,
+      "max_grad": 3.33061703217119e-13,
+      "ssb_terminal": {
+        "est": 2411.64775077249,
+        "sd_log": 0.110021960427225,
+        "true": 2483.62596505872
+      },
+      "fbar_terminal": {
+        "est": 0.0558132590156485,
+        "sd_log": 0.127609588551461,
+        "true": 0.0562762056374226
+      },
+      "ssb_ratio": 0.971018899263067,
+      "fbar_ratio": 0.991773670301143,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1092,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 266.021671273112,
+      "max_grad": 1.08002495835535e-12,
+      "ssb_terminal": {
+        "est": 4246.8848504535,
+        "sd_log": 0.0996072448163108,
+        "true": 4133.50075504825
+      },
+      "fbar_terminal": {
+        "est": 0.0187166861008452,
+        "sd_log": 0.117430439157849,
+        "true": 0.0188717746793435
+      },
+      "ssb_ratio": 1.02743052490477,
+      "fbar_ratio": 0.991781982291891,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1093,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 266.429816068473,
+      "max_grad": 4.29212221320086e-13,
+      "ssb_terminal": {
+        "est": 1952.17291926339,
+        "sd_log": 0.117243813697795,
+        "true": 1826.63994996556
+      },
+      "fbar_terminal": {
+        "est": 0.213336045907048,
+        "sd_log": 0.158667225659908,
+        "true": 0.238426714994163
+      },
+      "ssb_ratio": 1.06872343359193,
+      "fbar_ratio": 0.894765697343397,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1094,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 177.271449137238,
+      "max_grad": 3.58602036953926e-13,
+      "ssb_terminal": {
+        "est": 1568.08459038445,
+        "sd_log": 0.0966665316207843,
+        "true": 1893.54669168379
+      },
+      "fbar_terminal": {
+        "est": 0.209347172076247,
+        "sd_log": 0.133414613681397,
+        "true": 0.180062059411907
+      },
+      "ssb_ratio": 0.828120371824611,
+      "fbar_ratio": 1.162638996577,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1095,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 223.635433330514,
+      "max_grad": 2.7383867742814e-13,
+      "ssb_terminal": {
+        "est": 903.619840173715,
+        "sd_log": 0.0889019470960218,
+        "true": 968.784834275685
+      },
+      "fbar_terminal": {
+        "est": 0.345329872180132,
+        "sd_log": 0.144728521868667,
+        "true": 0.28060009254825
+      },
+      "ssb_ratio": 0.932735328014614,
+      "fbar_ratio": 1.23068338660919,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1096,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 230.941923325293,
+      "max_grad": 3.47055717497824e-13,
+      "ssb_terminal": {
+        "est": 1876.62306320063,
+        "sd_log": 0.114096337066467,
+        "true": 2057.80902308237
+      },
+      "fbar_terminal": {
+        "est": 0.12996290724916,
+        "sd_log": 0.132408342901001,
+        "true": 0.134496428144637
+      },
+      "ssb_ratio": 0.911952004365136,
+      "fbar_ratio": 0.96629262978938,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1097,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 206.437261320089,
+      "max_grad": 2.18838835941426e-13,
+      "ssb_terminal": {
+        "est": 745.125471996691,
+        "sd_log": 0.109735931891463,
+        "true": 830.469251264959
+      },
+      "fbar_terminal": {
+        "est": 0.448597867777198,
+        "sd_log": 0.145544353941565,
+        "true": 0.409283766942319
+      },
+      "ssb_ratio": 0.897234269494898,
+      "fbar_ratio": 1.09605585173482,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1098,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 201.530526782,
+      "max_grad": 1.36241018466876e-12,
+      "ssb_terminal": {
+        "est": 2633.80472877341,
+        "sd_log": 0.0972244213072721,
+        "true": 2713.27400269464
+      },
+      "fbar_terminal": {
+        "est": 0.179994955367032,
+        "sd_log": 0.137248246534791,
+        "true": 0.179008169117592
+      },
+      "ssb_ratio": 0.97071092936345,
+      "fbar_ratio": 1.00551252076542,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1099,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 218.88886526995,
+      "max_grad": 5.06955588619462e-13,
+      "ssb_terminal": {
+        "est": 1998.2267344441,
+        "sd_log": 0.115716117719693,
+        "true": 1849.59770251686
+      },
+      "fbar_terminal": {
+        "est": 0.0690516957974994,
+        "sd_log": 0.13645796234643,
+        "true": 0.0669306882174586
+      },
+      "ssb_ratio": 1.08035749164534,
+      "fbar_ratio": 1.03168961259071,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 1100,
+      "Fbase": 0.2,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 214.578637868294,
+      "max_grad": 3.548272786702e-13,
+      "ssb_terminal": {
+        "est": 492.031091165109,
+        "sd_log": 0.0798353008738195,
+        "true": 520.130775257469
+      },
+      "fbar_terminal": {
+        "est": 0.701822546397041,
+        "sd_log": 0.16986723541097,
+        "true": 0.543453646517071
+      },
+      "ssb_ratio": 0.945975732586771,
+      "fbar_ratio": 1.29141197394651,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2001,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 215.480709245916,
+      "max_grad": 7.23865412055602e-13,
+      "ssb_terminal": {
+        "est": 458.672300397209,
+        "sd_log": 0.0687870082851284,
+        "true": 472.906301557885
+      },
+      "fbar_terminal": {
+        "est": 1.69293392781452,
+        "sd_log": 0.135586304177976,
+        "true": 2.12578427837855
+      },
+      "ssb_ratio": 0.969901011862635,
+      "fbar_ratio": 0.796380867538361,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2002,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 269.600438842243,
+      "max_grad": 1.10489395410696e-12,
+      "ssb_terminal": {
+        "est": 1253.3190303589,
+        "sd_log": 0.0767155941839145,
+        "true": 1298.65481290207
+      },
+      "fbar_terminal": {
+        "est": 0.189257628659195,
+        "sd_log": 0.132094490320103,
+        "true": 0.167078520483803
+      },
+      "ssb_ratio": 0.965090197878025,
+      "fbar_ratio": 1.13274661584966,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2003,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 238.290829888712,
+      "max_grad": 4.38760139331862e-13,
+      "ssb_terminal": {
+        "est": 390.785511027003,
+        "sd_log": 0.0750208428060318,
+        "true": 353.302656775797
+      },
+      "fbar_terminal": {
+        "est": 1.18086818471925,
+        "sd_log": 0.133313530890947,
+        "true": 1.10955763122767
+      },
+      "ssb_ratio": 1.10609276078836,
+      "fbar_ratio": 1.06426935517777,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2004,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 193.780211441956,
+      "max_grad": 6.27942142727989e-13,
+      "ssb_terminal": {
+        "est": 1862.23111679953,
+        "sd_log": 0.0726142028914302,
+        "true": 2011.73202063582
+      },
+      "fbar_terminal": {
+        "est": 0.21436189599065,
+        "sd_log": 0.119873529437596,
+        "true": 0.198140990880619
+      },
+      "ssb_ratio": 0.925685477835643,
+      "fbar_ratio": 1.08186546881561,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2005,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 175.148065639443,
+      "max_grad": 2.33590924381133e-13,
+      "ssb_terminal": {
+        "est": 1132.94983505676,
+        "sd_log": 0.0794009746077491,
+        "true": 1134.06569103577
+      },
+      "fbar_terminal": {
+        "est": 0.199866745156054,
+        "sd_log": 0.112574163123937,
+        "true": 0.196997199572528
+      },
+      "ssb_ratio": 0.99901605701695,
+      "fbar_ratio": 1.01456642830331,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2006,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 225.24466582571,
+      "max_grad": 5.6488147492928e-13,
+      "ssb_terminal": {
+        "est": 580.172362920965,
+        "sd_log": 0.0762222480241228,
+        "true": 550.168329707345
+      },
+      "fbar_terminal": {
+        "est": 0.550043730336031,
+        "sd_log": 0.128522030681464,
+        "true": 0.511002738490735
+      },
+      "ssb_ratio": 1.05453609666987,
+      "fbar_ratio": 1.07640074877212,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2007,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 231.475696148776,
+      "max_grad": 1.04094510788855e-12,
+      "ssb_terminal": {
+        "est": 918.925803029721,
+        "sd_log": 0.0757379992207944,
+        "true": 862.292600957779
+      },
+      "fbar_terminal": {
+        "est": 0.564540571602778,
+        "sd_log": 0.150294846421196,
+        "true": 0.713898260136773
+      },
+      "ssb_ratio": 1.06567747654223,
+      "fbar_ratio": 0.790785750751963,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2008,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 217.998204751294,
+      "max_grad": 2.74447131687339e-13,
+      "ssb_terminal": {
+        "est": 888.096701463827,
+        "sd_log": 0.0781958687259526,
+        "true": 891.206682087645
+      },
+      "fbar_terminal": {
+        "est": 0.476771562858156,
+        "sd_log": 0.143729429674066,
+        "true": 0.4436288382913
+      },
+      "ssb_ratio": 0.99651037106619,
+      "fbar_ratio": 1.07470822837963,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2009,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 241.979882716154,
+      "max_grad": 6.53699316899292e-13,
+      "ssb_terminal": {
+        "est": 61.2681901301354,
+        "sd_log": 0.0768805840803386,
+        "true": 57.2162734864718
+      },
+      "fbar_terminal": {
+        "est": 4.11021947818684,
+        "sd_log": 0.130877406909506,
+        "true": 4.67496963916809
+      },
+      "ssb_ratio": 1.07081755585885,
+      "fbar_ratio": 0.879197041997957,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2010,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 240.833759895145,
+      "max_grad": 4.40536496171262e-13,
+      "ssb_terminal": {
+        "est": 314.188333721722,
+        "sd_log": 0.0665689480343843,
+        "true": 296.154448631126
+      },
+      "fbar_terminal": {
+        "est": 1.54013319197483,
+        "sd_log": 0.163572279380937,
+        "true": 1.81809360523935
+      },
+      "ssb_ratio": 1.0608935140902,
+      "fbar_ratio": 0.847114355133585,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2011,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 216.23339874845,
+      "max_grad": 4.1000536299407e-13,
+      "ssb_terminal": {
+        "est": 240.112391549467,
+        "sd_log": 0.0689835672549023,
+        "true": 235.310497226029
+      },
+      "fbar_terminal": {
+        "est": 0.820771774135877,
+        "sd_log": 0.11524254959146,
+        "true": 0.77347756129333
+      },
+      "ssb_ratio": 1.02040663030356,
+      "fbar_ratio": 1.06114490608295,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2012,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 190.227605964167,
+      "max_grad": 7.62945262522408e-13,
+      "ssb_terminal": {
+        "est": 393.289374947343,
+        "sd_log": 0.0684503254833471,
+        "true": 371.152827335575
+      },
+      "fbar_terminal": {
+        "est": 0.998658688659873,
+        "sd_log": 0.133021183707654,
+        "true": 1.49425670850864
+      },
+      "ssb_ratio": 1.0596426754194,
+      "fbar_ratio": 0.668331407162693,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 2013,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 265.069893657349,
+      "max_grad": 8.81961170762224e-13,
+      "ssb_terminal": {
+        "est": 969.236119429323,
+        "sd_log": 0.0908758919754198,
+        "true": 1119.65740293198
+      },
+      "fbar_terminal": {
+        "est": 0.0962511123100759,
+        "sd_log": 0.123250894772968,
+        "true": 0.0746710196089982
+      },
+      "ssb_ratio": 0.865654187514182,
+      "fbar_ratio": 1.2890022503252,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 2014,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 260.441115167178,
+      "max_grad": 3.90798504668055e-13,
+      "ssb_terminal": {
+        "est": 64.7943355101913,
+        "sd_log": 0.0664364784911403,
+        "true": 68.5944967480212
+      },
+      "fbar_terminal": {
+        "est": 2.83379681869289,
+        "sd_log": 0.165597946526562,
+        "true": 2.45421870222362
+      },
+      "ssb_ratio": 0.944599619240744,
+      "fbar_ratio": 1.15466352535141,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2015,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 206.892613196374,
+      "max_grad": 2.45137243837235e-13,
+      "ssb_terminal": {
+        "est": 593.631507797553,
+        "sd_log": 0.0740634912207428,
+        "true": 594.743233368399
+      },
+      "fbar_terminal": {
+        "est": 0.776533207807753,
+        "sd_log": 0.143026806074742,
+        "true": 0.722938240583915
+      },
+      "ssb_ratio": 0.998130747003963,
+      "fbar_ratio": 1.07413491805406,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2016,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 210.837349258896,
+      "max_grad": 4.92050844513869e-13,
+      "ssb_terminal": {
+        "est": 904.492456664385,
+        "sd_log": 0.0836312778264252,
+        "true": 967.482150794179
+      },
+      "fbar_terminal": {
+        "est": 0.200810719128667,
+        "sd_log": 0.131948377493572,
+        "true": 0.149812425568517
+      },
+      "ssb_ratio": 0.934893171850161,
+      "fbar_ratio": 1.34041431053945,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 2017,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 235.016868151186,
+      "max_grad": 7.105427357601e-13,
+      "ssb_terminal": {
+        "est": 572.64124631416,
+        "sd_log": 0.0711376676894805,
+        "true": 527.350950769931
+      },
+      "fbar_terminal": {
+        "est": 0.78663567547131,
+        "sd_log": 0.145080343398422,
+        "true": 0.811903371413653
+      },
+      "ssb_ratio": 1.08588264698889,
+      "fbar_ratio": 0.968878444366664,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2018,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 242.349992310521,
+      "max_grad": 3.89022147828655e-13,
+      "ssb_terminal": {
+        "est": 798.431145086687,
+        "sd_log": 0.0747404955457929,
+        "true": 845.300569899789
+      },
+      "fbar_terminal": {
+        "est": 0.27333996204277,
+        "sd_log": 0.130977903532007,
+        "true": 0.239788046626335
+      },
+      "ssb_ratio": 0.944552947812802,
+      "fbar_ratio": 1.13992321922835,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2019,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 237.214638740341,
+      "max_grad": 7.43405337289005e-13,
+      "ssb_terminal": {
+        "est": 1543.21330222631,
+        "sd_log": 0.106565268773287,
+        "true": 1548.95700271943
+      },
+      "fbar_terminal": {
+        "est": 0.269770782466584,
+        "sd_log": 0.124743571289779,
+        "true": 0.211102322788493
+      },
+      "ssb_ratio": 0.996291891587028,
+      "fbar_ratio": 1.27791479934056,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2020,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 259.528735082468,
+      "max_grad": 3.05533376376843e-13,
+      "ssb_terminal": {
+        "est": 422.031132378733,
+        "sd_log": 0.0817297337136815,
+        "true": 395.38985481816
+      },
+      "fbar_terminal": {
+        "est": 1.64645690073583,
+        "sd_log": 0.185415846924372,
+        "true": 1.74022906613305
+      },
+      "ssb_ratio": 1.06737977020889,
+      "fbar_ratio": 0.946115044724775,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2021,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 253.312053172673,
+      "max_grad": 1.86517468137026e-13,
+      "ssb_terminal": {
+        "est": 1677.53866276528,
+        "sd_log": 0.0941854873934474,
+        "true": 1582.77337549533
+      },
+      "fbar_terminal": {
+        "est": 0.0884767166491276,
+        "sd_log": 0.1285270663217,
+        "true": 0.10562337689739
+      },
+      "ssb_ratio": 1.0598729348984,
+      "fbar_ratio": 0.8376622604585,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2022,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 233.978220454308,
+      "max_grad": 4.61963800546528e-13,
+      "ssb_terminal": {
+        "est": 859.860271989736,
+        "sd_log": 0.0846647467018075,
+        "true": 858.243510741716
+      },
+      "fbar_terminal": {
+        "est": 0.672920721371394,
+        "sd_log": 0.144650340259446,
+        "true": 0.626526818487202
+      },
+      "ssb_ratio": 1.00188380247306,
+      "fbar_ratio": 1.07404934875129,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2023,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 221.036820509237,
+      "max_grad": 5.95079541199084e-13,
+      "ssb_terminal": {
+        "est": 593.568172876649,
+        "sd_log": 0.0849186391042467,
+        "true": 587.882642938971
+      },
+      "fbar_terminal": {
+        "est": 1.16379128373225,
+        "sd_log": 0.158575987752628,
+        "true": 1.31879301126083
+      },
+      "ssb_ratio": 1.0096711988455,
+      "fbar_ratio": 0.882466978361989,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2024,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 213.763494623477,
+      "max_grad": 4.37150315946155e-13,
+      "ssb_terminal": {
+        "est": 1626.60969405497,
+        "sd_log": 0.0876855459613934,
+        "true": 1848.56506550959
+      },
+      "fbar_terminal": {
+        "est": 0.15743228615302,
+        "sd_log": 0.121771156932937,
+        "true": 0.118052281875664
+      },
+      "ssb_ratio": 0.879930993181762,
+      "fbar_ratio": 1.33358105113828,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 2025,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 214.79590669113,
+      "max_grad": 1.68032254777017e-13,
+      "ssb_terminal": {
+        "est": 876.078293563994,
+        "sd_log": 0.0746287286757613,
+        "true": 935.578404514757
+      },
+      "fbar_terminal": {
+        "est": 0.602031321038529,
+        "sd_log": 0.136242319045116,
+        "true": 0.569040100414883
+      },
+      "ssb_ratio": 0.936402859809891,
+      "fbar_ratio": 1.0579769696364,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2026,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 233.923945514358,
+      "max_grad": 5.08038056068472e-13,
+      "ssb_terminal": {
+        "est": 462.682068712059,
+        "sd_log": 0.080502609589706,
+        "true": 380.99596158969
+      },
+      "fbar_terminal": {
+        "est": 0.932129442113241,
+        "sd_log": 0.150918593739499,
+        "true": 0.983640564184042
+      },
+      "ssb_ratio": 1.2144015038415,
+      "fbar_ratio": 0.947632169771759,
+      "ssb_covered": false,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2027,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 240.896850060095,
+      "max_grad": 7.7804429565731e-13,
+      "ssb_terminal": {
+        "est": 97.6100975110449,
+        "sd_log": 0.077217705754319,
+        "true": 87.4317534862417
+      },
+      "fbar_terminal": {
+        "est": 2.25961499434856,
+        "sd_log": 0.197748949884723,
+        "true": 2.211739576803
+      },
+      "ssb_ratio": 1.11641473056359,
+      "fbar_ratio": 1.0216460464187,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2028,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 244.528190378545,
+      "max_grad": 3.5527136788005e-13,
+      "ssb_terminal": {
+        "est": 1976.28819393675,
+        "sd_log": 0.0895365312891929,
+        "true": 1874.56167886664
+      },
+      "fbar_terminal": {
+        "est": 0.459581581721857,
+        "sd_log": 0.138087367249618,
+        "true": 0.403562410848947
+      },
+      "ssb_ratio": 1.05426682739595,
+      "fbar_ratio": 1.13881166671362,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2029,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 253.744049470285,
+      "max_grad": 4.81392703477468e-13,
+      "ssb_terminal": {
+        "est": 1785.35929432683,
+        "sd_log": 0.0849220523326458,
+        "true": 1731.05280023875
+      },
+      "fbar_terminal": {
+        "est": 0.4830954107469,
+        "sd_log": 0.149641700925522,
+        "true": 0.472116244446907
+      },
+      "ssb_ratio": 1.03137194548924,
+      "fbar_ratio": 1.02325521824155,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2030,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 189.56009985799,
+      "max_grad": 7.38076266770804e-13,
+      "ssb_terminal": {
+        "est": 961.941230214456,
+        "sd_log": 0.0767942727085219,
+        "true": 965.031683799341
+      },
+      "fbar_terminal": {
+        "est": 0.266989671475439,
+        "sd_log": 0.126976819047311,
+        "true": 0.229949667927526
+      },
+      "ssb_ratio": 0.996797562570466,
+      "fbar_ratio": 1.16107874336913,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2031,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 214.122797188332,
+      "max_grad": 6.46593889541691e-13,
+      "ssb_terminal": {
+        "est": 308.308515203415,
+        "sd_log": 0.0714535498830823,
+        "true": 295.484830177487
+      },
+      "fbar_terminal": {
+        "est": 0.859830081950017,
+        "sd_log": 0.136598693927663,
+        "true": 1.01669689284255
+      },
+      "ssb_ratio": 1.04339879315708,
+      "fbar_ratio": 0.845709363334479,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2032,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 246.480778616508,
+      "max_grad": 3.90798504668055e-13,
+      "ssb_terminal": {
+        "est": 1630.8721297353,
+        "sd_log": 0.0848648047642706,
+        "true": 1640.46675424427
+      },
+      "fbar_terminal": {
+        "est": 0.239204537864132,
+        "sd_log": 0.127130304816901,
+        "true": 0.253203559933151
+      },
+      "ssb_ratio": 0.994151283783017,
+      "fbar_ratio": 0.944712380534003,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2033,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 220.985563563341,
+      "max_grad": 5.7218119131619e-13,
+      "ssb_terminal": {
+        "est": 557.8995675511,
+        "sd_log": 0.0838128336844129,
+        "true": 538.069408615449
+      },
+      "fbar_terminal": {
+        "est": 0.356962947885938,
+        "sd_log": 0.138208675007888,
+        "true": 0.363442107954356
+      },
+      "ssb_ratio": 1.03685427682402,
+      "fbar_ratio": 0.982172786458655,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2034,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 176.77793139187,
+      "max_grad": 4.35207425653061e-13,
+      "ssb_terminal": {
+        "est": 1746.97654901054,
+        "sd_log": 0.0857980361278034,
+        "true": 1756.8576344626
+      },
+      "fbar_terminal": {
+        "est": 0.152423557639053,
+        "sd_log": 0.112894847206466,
+        "true": 0.160397590194803
+      },
+      "ssb_ratio": 0.994375705089452,
+      "fbar_ratio": 0.950285833184493,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2035,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 215.782478327235,
+      "max_grad": 2.1049828546893e-13,
+      "ssb_terminal": {
+        "est": 262.713011244641,
+        "sd_log": 0.0680099688680389,
+        "true": 260.380581470961
+      },
+      "fbar_terminal": {
+        "est": 0.873331357048452,
+        "sd_log": 0.136254607450884,
+        "true": 0.905781213520461
+      },
+      "ssb_ratio": 1.00895777158382,
+      "fbar_ratio": 0.964174730069873,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2036,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 234.430359947032,
+      "max_grad": 8.33111357678717e-13,
+      "ssb_terminal": {
+        "est": 1047.99882120517,
+        "sd_log": 0.081208406165673,
+        "true": 1003.02319320788
+      },
+      "fbar_terminal": {
+        "est": 0.370144443466088,
+        "sd_log": 0.130666921405179,
+        "true": 0.337927579386712
+      },
+      "ssb_ratio": 1.04484006780885,
+      "fbar_ratio": 1.09533659294055,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2037,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 216.015202704496,
+      "max_grad": 2.48689957516035e-13,
+      "ssb_terminal": {
+        "est": 1892.26548123457,
+        "sd_log": 0.0745287445160197,
+        "true": 2100.75909677203
+      },
+      "fbar_terminal": {
+        "est": 0.262720037108245,
+        "sd_log": 0.126694817741696,
+        "true": 0.227424115704729
+      },
+      "ssb_ratio": 0.900753201136756,
+      "fbar_ratio": 1.15519867492567,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2038,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 215.746537744602,
+      "max_grad": 9.04165631254727e-13,
+      "ssb_terminal": {
+        "est": 632.971119696004,
+        "sd_log": 0.0900225999620217,
+        "true": 502.058118531953
+      },
+      "fbar_terminal": {
+        "est": 0.696571657431094,
+        "sd_log": 0.143333245928804,
+        "true": 0.748663135515325
+      },
+      "ssb_ratio": 1.260752682472,
+      "fbar_ratio": 0.930420671710548,
+      "ssb_covered": false,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2039,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 246.973809636377,
+      "max_grad": 6.06625860655186e-13,
+      "ssb_terminal": {
+        "est": 1186.08603910103,
+        "sd_log": 0.092261695059851,
+        "true": 1367.24024991232
+      },
+      "fbar_terminal": {
+        "est": 0.13367819442249,
+        "sd_log": 0.119428437525251,
+        "true": 0.109948353547594
+      },
+      "ssb_ratio": 0.86750374645355,
+      "fbar_ratio": 1.21582715983668,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2040,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 224.349189994334,
+      "max_grad": 4.31654711974261e-13,
+      "ssb_terminal": {
+        "est": 652.370896247332,
+        "sd_log": 0.0694163334516417,
+        "true": 606.227145394659
+      },
+      "fbar_terminal": {
+        "est": 0.291724142033435,
+        "sd_log": 0.135714477107749,
+        "true": 0.230361340467402
+      },
+      "ssb_ratio": 1.07611627292379,
+      "fbar_ratio": 1.26637630012713,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2041,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 193.31631089527,
+      "max_grad": 3.38395977905748e-13,
+      "ssb_terminal": {
+        "est": 968.564803746485,
+        "sd_log": 0.0718291524703562,
+        "true": 1042.28493319204
+      },
+      "fbar_terminal": {
+        "est": 0.227247430227886,
+        "sd_log": 0.122446693857939,
+        "true": 0.191953713341565
+      },
+      "ssb_ratio": 0.929270656134514,
+      "fbar_ratio": 1.18386576780371,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2042,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 248.573562773927,
+      "max_grad": 6.51922960059892e-13,
+      "ssb_terminal": {
+        "est": 877.531535557753,
+        "sd_log": 0.0794785910508545,
+        "true": 975.315677717949
+      },
+      "fbar_terminal": {
+        "est": 0.29011634966695,
+        "sd_log": 0.135655705899932,
+        "true": 0.2336925841824
+      },
+      "ssb_ratio": 0.899741033191436,
+      "fbar_ratio": 1.24144439876838,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2043,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 199.193098292423,
+      "max_grad": 4.14779321999958e-13,
+      "ssb_terminal": {
+        "est": 1103.01454615867,
+        "sd_log": 0.0800573779083315,
+        "true": 1187.77636723073
+      },
+      "fbar_terminal": {
+        "est": 0.207988135293348,
+        "sd_log": 0.116757623696715,
+        "true": 0.17284834637106
+      },
+      "ssb_ratio": 0.928638232405918,
+      "fbar_ratio": 1.20329838069062,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2044,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 186.11178020314,
+      "max_grad": 2.53130849614536e-13,
+      "ssb_terminal": {
+        "est": 1050.90989094948,
+        "sd_log": 0.0772567861771519,
+        "true": 1036.69789571969
+      },
+      "fbar_terminal": {
+        "est": 0.456363379594347,
+        "sd_log": 0.123717174818015,
+        "true": 0.550203337230131
+      },
+      "ssb_ratio": 1.01370890718354,
+      "fbar_ratio": 0.829444950101177,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2045,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 236.977407692231,
+      "max_grad": 1.90958360235527e-13,
+      "ssb_terminal": {
+        "est": 1268.82150495028,
+        "sd_log": 0.110829910108272,
+        "true": 1362.95390514806
+      },
+      "fbar_terminal": {
+        "est": 0.418386022538118,
+        "sd_log": 0.13742348419422,
+        "true": 0.414900267194374
+      },
+      "ssb_ratio": 0.930935008262396,
+      "fbar_ratio": 1.0084014294985,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2046,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 194.257293213937,
+      "max_grad": 7.35411731511704e-13,
+      "ssb_terminal": {
+        "est": 455.730049617412,
+        "sd_log": 0.0746131467548057,
+        "true": 441.454914133616
+      },
+      "fbar_terminal": {
+        "est": 0.669371804620155,
+        "sd_log": 0.133484149745143,
+        "true": 0.740320465928879
+      },
+      "ssb_ratio": 1.03233656490564,
+      "fbar_ratio": 0.904164933195916,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2047,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 178.489394490358,
+      "max_grad": 3.97903932025656e-13,
+      "ssb_terminal": {
+        "est": 127.46757059997,
+        "sd_log": 0.0581736114382504,
+        "true": 131.239978383937
+      },
+      "fbar_terminal": {
+        "est": 1.6470461051565,
+        "sd_log": 0.13490353494972,
+        "true": 1.96757017321055
+      },
+      "ssb_ratio": 0.971255650675805,
+      "fbar_ratio": 0.837096499825957,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2048,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 189.651285084307,
+      "max_grad": 6.92779167366098e-13,
+      "ssb_terminal": {
+        "est": 333.683388539124,
+        "sd_log": 0.0762022186783932,
+        "true": 319.621783941747
+      },
+      "fbar_terminal": {
+        "est": 0.710302299604052,
+        "sd_log": 0.133065829821562,
+        "true": 0.816983621807867
+      },
+      "ssb_ratio": 1.0439945125891,
+      "fbar_ratio": 0.869420488543277,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2049,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 230.057720417395,
+      "max_grad": 4.85833595575969e-13,
+      "ssb_terminal": {
+        "est": 488.654552911256,
+        "sd_log": 0.0673538597933311,
+        "true": 484.473226450103
+      },
+      "fbar_terminal": {
+        "est": 0.79668114977816,
+        "sd_log": 0.140341024778199,
+        "true": 0.887492067260556
+      },
+      "ssb_ratio": 1.00863066570632,
+      "fbar_ratio": 0.897676924862321,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2050,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 189.492441227672,
+      "max_grad": 1.41414657761629e-13,
+      "ssb_terminal": {
+        "est": 681.853356891417,
+        "sd_log": 0.067681718856311,
+        "true": 591.057715478489
+      },
+      "fbar_terminal": {
+        "est": 0.74557864916503,
+        "sd_log": 0.134274495301079,
+        "true": 0.898051747396726
+      },
+      "ssb_ratio": 1.15361552524431,
+      "fbar_ratio": 0.830217914865502,
+      "ssb_covered": false,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2051,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 241.457923759291,
+      "max_grad": 9.56568158017035e-13,
+      "ssb_terminal": {
+        "est": 2289.80222024859,
+        "sd_log": 0.0991188312472042,
+        "true": 2241.32979920307
+      },
+      "fbar_terminal": {
+        "est": 0.0569611021284202,
+        "sd_log": 0.123421580155959,
+        "true": 0.0486925621586663
+      },
+      "ssb_ratio": 1.02162663480526,
+      "fbar_ratio": 1.16981114985921,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2052,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 213.057477986577,
+      "max_grad": 5.83533221742982e-13,
+      "ssb_terminal": {
+        "est": 878.61989784355,
+        "sd_log": 0.0721524555063326,
+        "true": 937.399870060854
+      },
+      "fbar_terminal": {
+        "est": 0.228826138124315,
+        "sd_log": 0.124834448295118,
+        "true": 0.206829183660939
+      },
+      "ssb_ratio": 0.937294665708149,
+      "fbar_ratio": 1.10635324316435,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2053,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 251.063854430783,
+      "max_grad": 2.1316282072803e-13,
+      "ssb_terminal": {
+        "est": 1087.29427908681,
+        "sd_log": 0.0894560819129061,
+        "true": 1065.66057744579
+      },
+      "fbar_terminal": {
+        "est": 0.63293422031651,
+        "sd_log": 0.163341260480276,
+        "true": 0.618411767970578
+      },
+      "ssb_ratio": 1.02030074312486,
+      "fbar_ratio": 1.02348346700062,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2054,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 186.413930665993,
+      "max_grad": 1.33670852164869e-13,
+      "ssb_terminal": {
+        "est": 740.478101585732,
+        "sd_log": 0.0809730391883955,
+        "true": 742.058919190131
+      },
+      "fbar_terminal": {
+        "est": 0.378840342100235,
+        "sd_log": 0.11984379621193,
+        "true": 0.357519211241213
+      },
+      "ssb_ratio": 0.99786968721281,
+      "fbar_ratio": 1.05963632215735,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2055,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 192.906675530127,
+      "max_grad": 9.2459373490783e-13,
+      "ssb_terminal": {
+        "est": 761.618729546519,
+        "sd_log": 0.0753902806326041,
+        "true": 872.690763593112
+      },
+      "fbar_terminal": {
+        "est": 0.365619949678993,
+        "sd_log": 0.123567741521249,
+        "true": 0.308447246487587
+      },
+      "ssb_ratio": 0.87272463662927,
+      "fbar_ratio": 1.18535650372131,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2056,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 206.390050263719,
+      "max_grad": 2.37143638059933e-13,
+      "ssb_terminal": {
+        "est": 1817.06142645348,
+        "sd_log": 0.0755749338587074,
+        "true": 1786.82701372859
+      },
+      "fbar_terminal": {
+        "est": 0.49842652338065,
+        "sd_log": 0.134228370454517,
+        "true": 0.606430323482524
+      },
+      "ssb_ratio": 1.01692072735222,
+      "fbar_ratio": 0.821902375393029,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2057,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 192.578167184395,
+      "max_grad": 2.47663001218257e-13,
+      "ssb_terminal": {
+        "est": 2264.45941652872,
+        "sd_log": 0.0773955511327944,
+        "true": 2675.46320094789
+      },
+      "fbar_terminal": {
+        "est": 0.168567218449712,
+        "sd_log": 0.118164959669916,
+        "true": 0.130607543033786
+      },
+      "ssb_ratio": 0.846380326115658,
+      "fbar_ratio": 1.29063922752231,
+      "ssb_covered": false,
+      "fbar_covered": false
+    },
+    {
+      "seed": 2058,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 222.1589096415,
+      "max_grad": 1.78523862359725e-13,
+      "ssb_terminal": {
+        "est": 1229.75348730052,
+        "sd_log": 0.0686750165849607,
+        "true": 1244.32120048262
+      },
+      "fbar_terminal": {
+        "est": 0.246136737947608,
+        "sd_log": 0.129436690159412,
+        "true": 0.327257201982362
+      },
+      "ssb_ratio": 0.988292642465258,
+      "fbar_ratio": 0.752120156429356,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 2059,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 209.184262709669,
+      "max_grad": 3.60600438398251e-13,
+      "ssb_terminal": {
+        "est": 315.004174969371,
+        "sd_log": 0.0669064614017449,
+        "true": 381.801916329337
+      },
+      "fbar_terminal": {
+        "est": 0.861983546111903,
+        "sd_log": 0.15949652878431,
+        "true": 0.767322080889923
+      },
+      "ssb_ratio": 0.825046081480776,
+      "fbar_ratio": 1.12336601223856,
+      "ssb_covered": false,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2060,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 207.814490794439,
+      "max_grad": 2.00728322852228e-13,
+      "ssb_terminal": {
+        "est": 892.99731228843,
+        "sd_log": 0.077769916369202,
+        "true": 1052.21957860885
+      },
+      "fbar_terminal": {
+        "est": 0.123384264986078,
+        "sd_log": 0.126124104395292,
+        "true": 0.101220036902451
+      },
+      "ssb_ratio": 0.848679620150264,
+      "fbar_ratio": 1.21897075679776,
+      "ssb_covered": false,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2061,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 223.926572407323,
+      "max_grad": 2.29150032282632e-13,
+      "ssb_terminal": {
+        "est": 554.131123908591,
+        "sd_log": 0.0767592771383523,
+        "true": 566.486516308202
+      },
+      "fbar_terminal": {
+        "est": 0.818209966227965,
+        "sd_log": 0.151497131422036,
+        "true": 0.858619122812306
+      },
+      "ssb_ratio": 0.978189432503828,
+      "fbar_ratio": 0.95293704098741,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2062,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 264.101073934342,
+      "max_grad": 2.61596300177303e-13,
+      "ssb_terminal": {
+        "est": 1913.90950739175,
+        "sd_log": 0.0983537930309988,
+        "true": 1932.8877726245
+      },
+      "fbar_terminal": {
+        "est": 0.0956821689037148,
+        "sd_log": 0.123513246918156,
+        "true": 0.132757580994954
+      },
+      "ssb_ratio": 0.990181393094034,
+      "fbar_ratio": 0.72072847506427,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 2063,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 208.134522892975,
+      "max_grad": 1.25233157177718e-12,
+      "ssb_terminal": {
+        "est": 904.753376655169,
+        "sd_log": 0.0821600208708959,
+        "true": 902.667376232453
+      },
+      "fbar_terminal": {
+        "est": 0.430172267854893,
+        "sd_log": 0.135357464181048,
+        "true": 0.518352576978993
+      },
+      "ssb_ratio": 1.0023109292278,
+      "fbar_ratio": 0.829883532868645,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2064,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 182.060882439916,
+      "max_grad": 5.08038056068472e-13,
+      "ssb_terminal": {
+        "est": 1561.8775568074,
+        "sd_log": 0.0781019960689281,
+        "true": 1680.76361872505
+      },
+      "fbar_terminal": {
+        "est": 0.485787022748324,
+        "sd_log": 0.132364849687122,
+        "true": 0.602215087983198
+      },
+      "ssb_ratio": 0.929266637739441,
+      "fbar_ratio": 0.806666974046119,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2065,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 210.053582144692,
+      "max_grad": 2.79776202205539e-13,
+      "ssb_terminal": {
+        "est": 1826.08765510787,
+        "sd_log": 0.0864783926260795,
+        "true": 1784.04354013243
+      },
+      "fbar_terminal": {
+        "est": 0.080156522492931,
+        "sd_log": 0.117954885844562,
+        "true": 0.0817668276728459
+      },
+      "ssb_ratio": 1.02356675385418,
+      "fbar_ratio": 0.980306131156783,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2066,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 242.152797967305,
+      "max_grad": 2.59348098552437e-13,
+      "ssb_terminal": {
+        "est": 725.097628381968,
+        "sd_log": 0.0770249712241904,
+        "true": 771.481222372932
+      },
+      "fbar_terminal": {
+        "est": 0.597066875290443,
+        "sd_log": 0.142639878270141,
+        "true": 0.585873226737413
+      },
+      "ssb_ratio": 0.939877222353777,
+      "fbar_ratio": 1.01910592265048,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2067,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 247.823762183848,
+      "max_grad": 4.44089209850063e-13,
+      "ssb_terminal": {
+        "est": 780.994329599327,
+        "sd_log": 0.0930392318628304,
+        "true": 823.181655088228
+      },
+      "fbar_terminal": {
+        "est": 0.387455492663092,
+        "sd_log": 0.136495742758512,
+        "true": 0.33301509088112
+      },
+      "ssb_ratio": 0.948750892068434,
+      "fbar_ratio": 1.16347728157883,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2068,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 223.970087731336,
+      "max_grad": 2.79332112995689e-13,
+      "ssb_terminal": {
+        "est": 813.381905787846,
+        "sd_log": 0.0794627647494274,
+        "true": 905.822742923299
+      },
+      "fbar_terminal": {
+        "est": 0.315745010194231,
+        "sd_log": 0.127321558825406,
+        "true": 0.29813963983019
+      },
+      "ssb_ratio": 0.897948204703798,
+      "fbar_ratio": 1.05905075344583,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2069,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 272.26414045758,
+      "max_grad": 3.85469434149854e-13,
+      "ssb_terminal": {
+        "est": 2658.81984834854,
+        "sd_log": 0.101184770166934,
+        "true": 2452.72110117882
+      },
+      "fbar_terminal": {
+        "est": 0.0709167122030101,
+        "sd_log": 0.118563150199956,
+        "true": 0.0637132424066067
+      },
+      "ssb_ratio": 1.08402861094589,
+      "fbar_ratio": 1.11306079433899,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2070,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 217.816348189923,
+      "max_grad": 7.87425680215392e-14,
+      "ssb_terminal": {
+        "est": 706.406665670661,
+        "sd_log": 0.0822124914889492,
+        "true": 640.474215075686
+      },
+      "fbar_terminal": {
+        "est": 0.399877086057365,
+        "sd_log": 0.132444181579732,
+        "true": 0.42221691946405
+      },
+      "ssb_ratio": 1.10294317716941,
+      "fbar_ratio": 0.947089203731953,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2071,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 212.925396504386,
+      "max_grad": 6.25277607468888e-13,
+      "ssb_terminal": {
+        "est": 583.711412633298,
+        "sd_log": 0.0739074043007107,
+        "true": 548.243262889294
+      },
+      "fbar_terminal": {
+        "est": 0.47910738960278,
+        "sd_log": 0.132698909807354,
+        "true": 0.517579978510481
+      },
+      "ssb_ratio": 1.06469418257341,
+      "fbar_ratio": 0.925668320829529,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2072,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 256.438330928363,
+      "max_grad": 3.35731442646647e-13,
+      "ssb_terminal": {
+        "est": 902.416297090509,
+        "sd_log": 0.0804410297665272,
+        "true": 938.65970967
+      },
+      "fbar_terminal": {
+        "est": 0.817992888096831,
+        "sd_log": 0.159376827811617,
+        "true": 1.07364214028045
+      },
+      "ssb_ratio": 0.961388123719263,
+      "fbar_ratio": 0.76188597429974,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2073,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 196.679839744194,
+      "max_grad": 3.35731442646647e-13,
+      "ssb_terminal": {
+        "est": 1258.42912054088,
+        "sd_log": 0.0798388328818124,
+        "true": 1366.61983665974
+      },
+      "fbar_terminal": {
+        "est": 0.308237918322618,
+        "sd_log": 0.120456516885319,
+        "true": 0.319960842566575
+      },
+      "ssb_ratio": 0.920833348663151,
+      "fbar_ratio": 0.963361378380176,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2074,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 211.570801848577,
+      "max_grad": 1.59927626697254e-13,
+      "ssb_terminal": {
+        "est": 603.257438609671,
+        "sd_log": 0.0753303480036823,
+        "true": 560.065688203227
+      },
+      "fbar_terminal": {
+        "est": 0.831519674601276,
+        "sd_log": 0.144149671003144,
+        "true": 1.20492060289344
+      },
+      "ssb_ratio": 1.07711907962977,
+      "fbar_ratio": 0.690103291955091,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 2075,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 270.054579827354,
+      "max_grad": 1.04360964314765e-12,
+      "ssb_terminal": {
+        "est": 1180.28093310951,
+        "sd_log": 0.0867269891574247,
+        "true": 1124.05970572852
+      },
+      "fbar_terminal": {
+        "est": 0.379133611493553,
+        "sd_log": 0.144997820379662,
+        "true": 0.320122183064841
+      },
+      "ssb_ratio": 1.05001622875944,
+      "fbar_ratio": 1.18434032863246,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2076,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 264.484427622395,
+      "max_grad": 9.2192919964873e-13,
+      "ssb_terminal": {
+        "est": 270.249861280928,
+        "sd_log": 0.070508718760581,
+        "true": 271.017979901374
+      },
+      "fbar_terminal": {
+        "est": 1.0638776893015,
+        "sd_log": 0.143364598889578,
+        "true": 1.04460965797491
+      },
+      "ssb_ratio": 0.997165801985809,
+      "fbar_ratio": 1.01844519738019,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2077,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 287.961589861726,
+      "max_grad": 3.03757019537443e-13,
+      "ssb_terminal": {
+        "est": 48.7571533846015,
+        "sd_log": 0.0729978522244574,
+        "true": 51.0777654063569
+      },
+      "fbar_terminal": {
+        "est": 3.07875337140035,
+        "sd_log": 0.198839180288698,
+        "true": 3.97792212331167
+      },
+      "ssb_ratio": 0.954567080151345,
+      "fbar_ratio": 0.77396019227175,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2078,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 188.373966468222,
+      "max_grad": 4.89386309254769e-13,
+      "ssb_terminal": {
+        "est": 1117.05761848247,
+        "sd_log": 0.076286235059627,
+        "true": 1125.89737707398
+      },
+      "fbar_terminal": {
+        "est": 0.280345773478585,
+        "sd_log": 0.12245055682006,
+        "true": 0.25880003302755
+      },
+      "ssb_ratio": 0.992148699542686,
+      "fbar_ratio": 1.08325246407036,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2079,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 210.109655208447,
+      "max_grad": 2.73309153087098e-13,
+      "ssb_terminal": {
+        "est": 544.225440911533,
+        "sd_log": 0.0741959900292349,
+        "true": 661.350987856023
+      },
+      "fbar_terminal": {
+        "est": 0.466251564537601,
+        "sd_log": 0.132305647813894,
+        "true": 0.431866792941225
+      },
+      "ssb_ratio": 0.822899566047086,
+      "fbar_ratio": 1.0796189291661,
+      "ssb_covered": false,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2080,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 237.222498383222,
+      "max_grad": 3.27404769961959e-13,
+      "ssb_terminal": {
+        "est": 1719.6834924759,
+        "sd_log": 0.0980028099459275,
+        "true": 1589.85365119569
+      },
+      "fbar_terminal": {
+        "est": 0.179112562175233,
+        "sd_log": 0.126840786525418,
+        "true": 0.235715770779027
+      },
+      "ssb_ratio": 1.08166150461872,
+      "fbar_ratio": 0.759866688526086,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 2081,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 251.016369809547,
+      "max_grad": 4.44089209850063e-13,
+      "ssb_terminal": {
+        "est": 1007.22346037543,
+        "sd_log": 0.0735005488130425,
+        "true": 1015.33426454889
+      },
+      "fbar_terminal": {
+        "est": 0.0820238041643816,
+        "sd_log": 0.126497314292733,
+        "true": 0.0845357450114085
+      },
+      "ssb_ratio": 0.992011690675023,
+      "fbar_ratio": 0.970285459166559,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2082,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 259.603554508549,
+      "max_grad": 9.45021838560933e-13,
+      "ssb_terminal": {
+        "est": 43.5154128596515,
+        "sd_log": 0.0650450321821245,
+        "true": 45.0862641984754
+      },
+      "fbar_terminal": {
+        "est": 3.43105601683864,
+        "sd_log": 0.313598174910613,
+        "true": 3.11533544439877
+      },
+      "ssb_ratio": 0.965158982081355,
+      "fbar_ratio": 1.10134400550911,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2083,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 193.663458343171,
+      "max_grad": 1.27187149701058e-12,
+      "ssb_terminal": {
+        "est": 621.789287679335,
+        "sd_log": 0.0600958655453602,
+        "true": 628.180682854541
+      },
+      "fbar_terminal": {
+        "est": 0.961339689960812,
+        "sd_log": 0.195908718716611,
+        "true": 0.80743318412502
+      },
+      "ssb_ratio": 0.989825546455578,
+      "fbar_ratio": 1.19061206408376,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2084,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 245.935822676795,
+      "max_grad": 3.28626015289046e-13,
+      "ssb_terminal": {
+        "est": 514.925371048941,
+        "sd_log": 0.0832095623366835,
+        "true": 591.038862145686
+      },
+      "fbar_terminal": {
+        "est": 0.301974898799647,
+        "sd_log": 0.137954081895633,
+        "true": 0.202590558879409
+      },
+      "ssb_ratio": 0.871220835089549,
+      "fbar_ratio": 1.49056747989622,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 2085,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 266.566679039235,
+      "max_grad": 1.12887477143886e-12,
+      "ssb_terminal": {
+        "est": 2260.24087713429,
+        "sd_log": 0.101055437286802,
+        "true": 2283.12309159617
+      },
+      "fbar_terminal": {
+        "est": 0.12847396982582,
+        "sd_log": 0.132102325893815,
+        "true": 0.148718666261475
+      },
+      "ssb_ratio": 0.989977669383616,
+      "fbar_ratio": 0.863872525590966,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2086,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 224.224914700432,
+      "max_grad": 2.99343883014558e-13,
+      "ssb_terminal": {
+        "est": 401.316743045755,
+        "sd_log": 0.0735284959489382,
+        "true": 378.982222855684
+      },
+      "fbar_terminal": {
+        "est": 0.562609061009545,
+        "sd_log": 0.139847354544434,
+        "true": 0.56973141790007
+      },
+      "ssb_ratio": 1.05893289669837,
+      "fbar_ratio": 0.987498746485183,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2087,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 242.143928825987,
+      "max_grad": 6.23501250629488e-13,
+      "ssb_terminal": {
+        "est": 669.418548500732,
+        "sd_log": 0.0805355296882101,
+        "true": 557.686502998404
+      },
+      "fbar_terminal": {
+        "est": 1.12192320682802,
+        "sd_log": 0.154911809565314,
+        "true": 1.80101590963169
+      },
+      "ssb_ratio": 1.2003492013911,
+      "fbar_ratio": 0.622939087227417,
+      "ssb_covered": false,
+      "fbar_covered": false
+    },
+    {
+      "seed": 2088,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 188.374699748626,
+      "max_grad": 4.37871960912162e-13,
+      "ssb_terminal": {
+        "est": 346.219004033571,
+        "sd_log": 0.0661638278903685,
+        "true": 340.17854958221
+      },
+      "fbar_terminal": {
+        "est": 0.761420736842957,
+        "sd_log": 0.119769599568131,
+        "true": 0.744058185893713
+      },
+      "ssb_ratio": 1.01775671763778,
+      "fbar_ratio": 1.02333493707671,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2089,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 246.488438161529,
+      "max_grad": 1.67643676718399e-13,
+      "ssb_terminal": {
+        "est": 165.021806957455,
+        "sd_log": 0.0673538582439844,
+        "true": 196.970822252768
+      },
+      "fbar_terminal": {
+        "est": 0.991851968892137,
+        "sd_log": 0.222378755624366,
+        "true": 0.719692641344493
+      },
+      "ssb_ratio": 0.837798233616991,
+      "fbar_ratio": 1.37816049784698,
+      "ssb_covered": false,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2090,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 230.696959902167,
+      "max_grad": 7.94919685631612e-13,
+      "ssb_terminal": {
+        "est": 720.134634375525,
+        "sd_log": 0.0783991647055258,
+        "true": 790.402954591335
+      },
+      "fbar_terminal": {
+        "est": 0.547508954941396,
+        "sd_log": 0.138223940961957,
+        "true": 0.695338084612139
+      },
+      "ssb_ratio": 0.911098105330159,
+      "fbar_ratio": 0.78739963631763,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2091,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 184.161224930322,
+      "max_grad": 2.1049828546893e-13,
+      "ssb_terminal": {
+        "est": 695.700483782643,
+        "sd_log": 0.0713508964840151,
+        "true": 741.500227731118
+      },
+      "fbar_terminal": {
+        "est": 0.540925049656751,
+        "sd_log": 0.123078597827909,
+        "true": 0.50988156088856
+      },
+      "ssb_ratio": 0.938233675141792,
+      "fbar_ratio": 1.0608837250637,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2092,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 205.604472526384,
+      "max_grad": 5.21360732363974e-13,
+      "ssb_terminal": {
+        "est": 735.061621417682,
+        "sd_log": 0.0887457513914601,
+        "true": 687.042432706215
+      },
+      "fbar_terminal": {
+        "est": 0.341196727960642,
+        "sd_log": 0.122203354725835,
+        "true": 0.417479298264661
+      },
+      "ssb_ratio": 1.06989260986737,
+      "fbar_ratio": 0.81727819649716,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2093,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 225.219418174397,
+      "max_grad": 1.52766688188422e-13,
+      "ssb_terminal": {
+        "est": 2449.42094381283,
+        "sd_log": 0.0963325788184289,
+        "true": 2269.34939520208
+      },
+      "fbar_terminal": {
+        "est": 0.103677628043959,
+        "sd_log": 0.118570270919026,
+        "true": 0.0965709752246876
+      },
+      "ssb_ratio": 1.07934941573627,
+      "fbar_ratio": 1.07358994566158,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2094,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 246.899378946732,
+      "max_grad": 7.53175299905706e-13,
+      "ssb_terminal": {
+        "est": 1057.45340683411,
+        "sd_log": 0.0835348909799849,
+        "true": 1137.61341899203
+      },
+      "fbar_terminal": {
+        "est": 0.400487427272264,
+        "sd_log": 0.134185866893647,
+        "true": 0.320928368060459
+      },
+      "ssb_ratio": 0.929536685468297,
+      "fbar_ratio": 1.24790285661758,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2095,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 217.953833393442,
+      "max_grad": 7.76267938817909e-13,
+      "ssb_terminal": {
+        "est": 855.188116153123,
+        "sd_log": 0.0694208528365505,
+        "true": 896.434740470815
+      },
+      "fbar_terminal": {
+        "est": 0.384189777290728,
+        "sd_log": 0.139598270591405,
+        "true": 0.357078721273687
+      },
+      "ssb_ratio": 0.95398814609078,
+      "fbar_ratio": 1.07592459141877,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2096,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 232.425750809131,
+      "max_grad": 6.24389429049188e-13,
+      "ssb_terminal": {
+        "est": 1958.22737051778,
+        "sd_log": 0.0866182689545215,
+        "true": 1922.01428135849
+      },
+      "fbar_terminal": {
+        "est": 0.122158089030061,
+        "sd_log": 0.117622291510354,
+        "true": 0.114059991218147
+      },
+      "ssb_ratio": 1.01884121752399,
+      "fbar_ratio": 1.0709985835123,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2097,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 245.147015659474,
+      "max_grad": 1.76691994369094e-13,
+      "ssb_terminal": {
+        "est": 106.079496478608,
+        "sd_log": 0.0613464858239012,
+        "true": 101.82784877922
+      },
+      "fbar_terminal": {
+        "est": 1.925050326546,
+        "sd_log": 0.144308333068003,
+        "true": 3.33696690683989
+      },
+      "ssb_ratio": 1.04175328999246,
+      "fbar_ratio": 0.576886250385092,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 2098,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 231.738159188692,
+      "max_grad": 4.88498130835069e-13,
+      "ssb_terminal": {
+        "est": 2021.99907065051,
+        "sd_log": 0.0821691282950696,
+        "true": 1850.11040832181
+      },
+      "fbar_terminal": {
+        "est": 0.396891596497957,
+        "sd_log": 0.13633451659089,
+        "true": 0.426910431022733
+      },
+      "ssb_ratio": 1.09290724572736,
+      "fbar_ratio": 0.929683529978733,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 2099,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 209.78466741094,
+      "max_grad": 4.60076421404665e-13,
+      "ssb_terminal": {
+        "est": 768.8029321209,
+        "sd_log": 0.0848666530611703,
+        "true": 948.23720307823
+      },
+      "fbar_terminal": {
+        "est": 0.438452279616942,
+        "sd_log": 0.131765995803232,
+        "true": 0.314203051843694
+      },
+      "ssb_ratio": 0.810770690735569,
+      "fbar_ratio": 1.39544246004033,
+      "ssb_covered": false,
+      "fbar_covered": false
+    },
+    {
+      "seed": 2100,
+      "Fbase": 0.5,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 256.408820500914,
+      "max_grad": 1.99840144432528e-13,
+      "ssb_terminal": {
+        "est": 1836.15736360266,
+        "sd_log": 0.0822981039644944,
+        "true": 2194.08594512345
+      },
+      "fbar_terminal": {
+        "est": 0.11208922553748,
+        "sd_log": 0.121898576887139,
+        "true": 0.0901121884192054
+      },
+      "ssb_ratio": 0.836866654054129,
+      "fbar_ratio": 1.24388528903589,
+      "ssb_covered": false,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3001,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 268.951786050604,
+      "max_grad": 4.58300064565265e-13,
+      "ssb_terminal": {
+        "est": 1014.82909339503,
+        "sd_log": 0.081615304595777,
+        "true": 937.119404173664
+      },
+      "fbar_terminal": {
+        "est": 0.169337406277165,
+        "sd_log": 0.124284038142001,
+        "true": 0.203777413795741
+      },
+      "ssb_ratio": 1.08292399973287,
+      "fbar_ratio": 0.830992027639052,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3002,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 238.73303994325,
+      "max_grad": 4.63629135083465e-13,
+      "ssb_terminal": {
+        "est": 196.991792551746,
+        "sd_log": 0.0679169487192041,
+        "true": 193.369427374642
+      },
+      "fbar_terminal": {
+        "est": 0.833654141402046,
+        "sd_log": 0.160467140640096,
+        "true": 0.812786969887648
+      },
+      "ssb_ratio": 1.01873287430327,
+      "fbar_ratio": 1.0256736048774,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3003,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 223.38686106414,
+      "max_grad": 6.96331881044898e-13,
+      "ssb_terminal": {
+        "est": 48.069892496009,
+        "sd_log": 0.068488906538356,
+        "true": 50.4174928094197
+      },
+      "fbar_terminal": {
+        "est": 2.17511808796962,
+        "sd_log": 0.151452037080951,
+        "true": 2.21568822614354
+      },
+      "ssb_ratio": 0.95343678984029,
+      "fbar_ratio": 0.981689599784293,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3004,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 246.938498034327,
+      "max_grad": 5.55999690732278e-13,
+      "ssb_terminal": {
+        "est": 323.59329555137,
+        "sd_log": 0.0714564221146118,
+        "true": 325.492913066126
+      },
+      "fbar_terminal": {
+        "est": 0.753123830335026,
+        "sd_log": 0.158517572849287,
+        "true": 0.680929734523071
+      },
+      "ssb_ratio": 0.994163874423988,
+      "fbar_ratio": 1.10602282754258,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3005,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 252.298816602848,
+      "max_grad": 1.90070181815827e-13,
+      "ssb_terminal": {
+        "est": 760.708969972207,
+        "sd_log": 0.0790879366274342,
+        "true": 765.60490893292
+      },
+      "fbar_terminal": {
+        "est": 0.436790302836515,
+        "sd_log": 0.13766149266771,
+        "true": 0.48115282206297
+      },
+      "ssb_ratio": 0.993605136404445,
+      "fbar_ratio": 0.907799523992712,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3006,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 192.480632206926,
+      "max_grad": 6.67910171614494e-13,
+      "ssb_terminal": {
+        "est": 371.362065350384,
+        "sd_log": 0.0633920401923307,
+        "true": 368.39757106655
+      },
+      "fbar_terminal": {
+        "est": 0.626148698222384,
+        "sd_log": 0.132216349040418,
+        "true": 0.693027976252147
+      },
+      "ssb_ratio": 1.00804699736551,
+      "fbar_ratio": 0.903497001100241,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3007,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 278.57195060737,
+      "max_grad": 1.86961557346876e-13,
+      "ssb_terminal": {
+        "est": 101.799197921849,
+        "sd_log": 0.0643793045195557,
+        "true": 109.007181895784
+      },
+      "fbar_terminal": {
+        "est": 1.93964722081565,
+        "sd_log": 0.163191531464463,
+        "true": 1.90507543066616
+      },
+      "ssb_ratio": 0.933876063498038,
+      "fbar_ratio": 1.01814720277895,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3008,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 215.103386840769,
+      "max_grad": 6.30606677987089e-13,
+      "ssb_terminal": {
+        "est": 215.576153145124,
+        "sd_log": 0.0650566497189267,
+        "true": 229.522649017421
+      },
+      "fbar_terminal": {
+        "est": 1.71756892115752,
+        "sd_log": 0.148513048042216,
+        "true": 2.20794921887451
+      },
+      "ssb_ratio": 0.939236951420694,
+      "fbar_ratio": 0.777902365903615,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3009,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 231.239547843738,
+      "max_grad": 5.88862292261183e-13,
+      "ssb_terminal": {
+        "est": 625.249150628701,
+        "sd_log": 0.0679232727714044,
+        "true": 571.032879366693
+      },
+      "fbar_terminal": {
+        "est": 0.452267776886924,
+        "sd_log": 0.140148053496639,
+        "true": 0.594502488388015
+      },
+      "ssb_ratio": 1.09494421988824,
+      "fbar_ratio": 0.760750014879234,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3010,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 205.798218307854,
+      "max_grad": 1.27920243842006e-13,
+      "ssb_terminal": {
+        "est": 405.951186442321,
+        "sd_log": 0.0679867807414511,
+        "true": 383.270452395965
+      },
+      "fbar_terminal": {
+        "est": 0.633420155705776,
+        "sd_log": 0.126556028218347,
+        "true": 0.666976353498396
+      },
+      "ssb_ratio": 1.05917683949955,
+      "fbar_ratio": 0.949689074257863,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3011,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 275.003728147258,
+      "max_grad": 7.63833440942108e-14,
+      "ssb_terminal": {
+        "est": 77.4074264562857,
+        "sd_log": 0.0716077645048737,
+        "true": 72.573384881841
+      },
+      "fbar_terminal": {
+        "est": 2.79827296418759,
+        "sd_log": 0.247363849188351,
+        "true": 2.07150743993072
+      },
+      "ssb_ratio": 1.06660901351529,
+      "fbar_ratio": 1.35083896405469,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3012,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 204.865216853164,
+      "max_grad": 5.6665783176868e-13,
+      "ssb_terminal": {
+        "est": 680.550373858332,
+        "sd_log": 0.0639779442786686,
+        "true": 690.03133287207
+      },
+      "fbar_terminal": {
+        "est": 0.480499176352214,
+        "sd_log": 0.132441910900341,
+        "true": 0.544396466404967
+      },
+      "ssb_ratio": 0.986260103618373,
+      "fbar_ratio": 0.882627287288046,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3013,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 225.886461082566,
+      "max_grad": 2.78603529135779e-13,
+      "ssb_terminal": {
+        "est": 756.49984687412,
+        "sd_log": 0.0883847730219625,
+        "true": 782.515196003136
+      },
+      "fbar_terminal": {
+        "est": 0.407780392879379,
+        "sd_log": 0.130375927144481,
+        "true": 0.487629196109373
+      },
+      "ssb_ratio": 0.966754193066288,
+      "fbar_ratio": 0.836250979500242,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3014,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 275.336140512786,
+      "max_grad": 3.81916720471054e-13,
+      "ssb_terminal": {
+        "est": 32.1467970795746,
+        "sd_log": 0.0843499381433494,
+        "true": 30.0100985729089
+      },
+      "fbar_terminal": {
+        "est": 4.38121617716302,
+        "sd_log": 0.0760938841314156,
+        "true": 5.37969910118649
+      },
+      "ssb_ratio": 1.0711993165059,
+      "fbar_ratio": 0.814397997872548,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 3015,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 225.084316279806,
+      "max_grad": 1.52766688188422e-13,
+      "ssb_terminal": {
+        "est": 73.6546130395156,
+        "sd_log": 0.0663362571750369,
+        "true": 76.9728148192996
+      },
+      "fbar_terminal": {
+        "est": 3.79163520423341,
+        "sd_log": 0.134537137624291,
+        "true": 3.92644505563371
+      },
+      "ssb_ratio": 0.956891250663318,
+      "fbar_ratio": 0.965666181624807,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3016,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 248.649206428047,
+      "max_grad": 7.31859017832903e-13,
+      "ssb_terminal": {
+        "est": 52.5044990085867,
+        "sd_log": 0.0707333702901778,
+        "true": 49.7529469402185
+      },
+      "fbar_terminal": {
+        "est": 4.70333447084158,
+        "sd_log": 0.148657962194192,
+        "true": 5.46193494268853
+      },
+      "ssb_ratio": 1.05530430331442,
+      "fbar_ratio": 0.861111404693235,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3017,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 178.174648005328,
+      "max_grad": 8.22453216642316e-13,
+      "ssb_terminal": {
+        "est": 309.047308254354,
+        "sd_log": 0.072613363274943,
+        "true": 330.499896608373
+      },
+      "fbar_terminal": {
+        "est": 0.849334134754548,
+        "sd_log": 0.124421948200365,
+        "true": 0.734681582417084
+      },
+      "ssb_ratio": 0.935090483917943,
+      "fbar_ratio": 1.15605747453238,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3018,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 197.502384960893,
+      "max_grad": 6.07514039074886e-13,
+      "ssb_terminal": {
+        "est": 240.33856516907,
+        "sd_log": 0.0665813766862811,
+        "true": 257.319368574326
+      },
+      "fbar_terminal": {
+        "est": 1.21663828333103,
+        "sd_log": 0.11827618422431,
+        "true": 1.58866343245416
+      },
+      "ssb_ratio": 0.934008840844986,
+      "fbar_ratio": 0.765825069348749,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 3019,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 201.794556182275,
+      "max_grad": 3.78364006792253e-13,
+      "ssb_terminal": {
+        "est": 438.183218253803,
+        "sd_log": 0.0705938082491015,
+        "true": 428.976917728053
+      },
+      "fbar_terminal": {
+        "est": 1.10866439229031,
+        "sd_log": 0.123910525355908,
+        "true": 1.19655806158415
+      },
+      "ssb_ratio": 1.02146106269425,
+      "fbar_ratio": 0.926544584742107,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3020,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 213.754858299272,
+      "max_grad": 2.87769807982841e-13,
+      "ssb_terminal": {
+        "est": 418.18532614087,
+        "sd_log": 0.0711312909624944,
+        "true": 476.790485102594
+      },
+      "fbar_terminal": {
+        "est": 0.577303189741525,
+        "sd_log": 0.12355686605268,
+        "true": 0.546208800484092
+      },
+      "ssb_ratio": 0.877084042587148,
+      "fbar_ratio": 1.05692766068557,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3021,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 231.057614669818,
+      "max_grad": 7.42517158869305e-13,
+      "ssb_terminal": {
+        "est": 190.805150065101,
+        "sd_log": 0.0660308911468738,
+        "true": 180.182829396609
+      },
+      "fbar_terminal": {
+        "est": 1.50035474675953,
+        "sd_log": 0.164908797894129,
+        "true": 1.7381676495097
+      },
+      "ssb_ratio": 1.05895301291507,
+      "fbar_ratio": 0.86318183817467,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3022,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 234.348995375879,
+      "max_grad": 2.33368879776208e-13,
+      "ssb_terminal": {
+        "est": 1773.46601260675,
+        "sd_log": 0.0731270772605135,
+        "true": 1597.34266965053
+      },
+      "fbar_terminal": {
+        "est": 0.279973002303421,
+        "sd_log": 0.131687321688429,
+        "true": 0.361673040023931
+      },
+      "ssb_ratio": 1.11026021297907,
+      "fbar_ratio": 0.774105258951277,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3023,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 192.998319930439,
+      "max_grad": 6.57252030578093e-13,
+      "ssb_terminal": {
+        "est": 369.346911959753,
+        "sd_log": 0.0574116559357991,
+        "true": 327.591920175608
+      },
+      "fbar_terminal": {
+        "est": 1.44038680924608,
+        "sd_log": 0.124042587464632,
+        "true": 1.49874843771595
+      },
+      "ssb_ratio": 1.12746038352155,
+      "fbar_ratio": 0.961059756927044,
+      "ssb_covered": false,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3024,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 221.333267258103,
+      "max_grad": 5.7021054544748e-13,
+      "ssb_terminal": {
+        "est": 483.293865977049,
+        "sd_log": 0.0807540719595292,
+        "true": 494.671362835236
+      },
+      "fbar_terminal": {
+        "est": 0.473769499646673,
+        "sd_log": 0.139503654222362,
+        "true": 0.417919151979013
+      },
+      "ssb_ratio": 0.976999887778068,
+      "fbar_ratio": 1.13363911991874,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3025,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 243.30227171134,
+      "max_grad": 1.21147536447097e-12,
+      "ssb_terminal": {
+        "est": 1077.10705885476,
+        "sd_log": 0.0839259350297478,
+        "true": 1043.14784322852
+      },
+      "fbar_terminal": {
+        "est": 0.163568498972213,
+        "sd_log": 0.124802273244217,
+        "true": 0.15354088189677
+      },
+      "ssb_ratio": 1.03255455671666,
+      "fbar_ratio": 1.06530910172956,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3026,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 226.950419368232,
+      "max_grad": 1.09956488358876e-12,
+      "ssb_terminal": {
+        "est": 304.600292067426,
+        "sd_log": 0.0653579305377691,
+        "true": 312.170220044328
+      },
+      "fbar_terminal": {
+        "est": 1.1507019917296,
+        "sd_log": 0.143083949155252,
+        "true": 0.881897719421996
+      },
+      "ssb_ratio": 0.975750640224979,
+      "fbar_ratio": 1.30480209483224,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3027,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 267.832828418499,
+      "max_grad": 3.03757019537443e-13,
+      "ssb_terminal": {
+        "est": 373.168735893121,
+        "sd_log": 0.0707987560080334,
+        "true": 348.167201148731
+      },
+      "fbar_terminal": {
+        "est": 0.780775483630918,
+        "sd_log": 0.156201595499808,
+        "true": 0.935051079872453
+      },
+      "ssb_ratio": 1.07180898907738,
+      "fbar_ratio": 0.835008375946072,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3028,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 257.385135464563,
+      "max_grad": 4.2632564145606e-13,
+      "ssb_terminal": {
+        "est": 170.860910715518,
+        "sd_log": 0.0656833800172545,
+        "true": 200.004040430467
+      },
+      "fbar_terminal": {
+        "est": 0.996377540349073,
+        "sd_log": 0.17223370674148,
+        "true": 0.823665617226159
+      },
+      "ssb_ratio": 0.854287295135518,
+      "fbar_ratio": 1.20968694031997,
+      "ssb_covered": false,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3029,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 213.867500602316,
+      "max_grad": 9.75219904830738e-13,
+      "ssb_terminal": {
+        "est": 586.50522742955,
+        "sd_log": 0.067515129103231,
+        "true": 617.974720946375
+      },
+      "fbar_terminal": {
+        "est": 0.310132692203269,
+        "sd_log": 0.126770951281305,
+        "true": 0.354713778221095
+      },
+      "ssb_ratio": 0.949076406444859,
+      "fbar_ratio": 0.874318143937339,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3030,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 211.546431962586,
+      "max_grad": 1.97369898202737e-13,
+      "ssb_terminal": {
+        "est": 267.28264550453,
+        "sd_log": 0.0665878867323163,
+        "true": 289.196868181481
+      },
+      "fbar_terminal": {
+        "est": 1.16173680212318,
+        "sd_log": 0.165132735529927,
+        "true": 1.06075065604128
+      },
+      "ssb_ratio": 0.924223858941655,
+      "fbar_ratio": 1.09520252993176,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3031,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 200.711958280264,
+      "max_grad": 9.53903622757934e-13,
+      "ssb_terminal": {
+        "est": 160.17766712897,
+        "sd_log": 0.0588027140534653,
+        "true": 154.790100618345
+      },
+      "fbar_terminal": {
+        "est": 1.62783822458388,
+        "sd_log": 0.137606537839343,
+        "true": 2.51480661098967
+      },
+      "ssb_ratio": 1.03480562703366,
+      "fbar_ratio": 0.647301552918719,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 3032,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 239.605224688302,
+      "max_grad": 3.92574861507455e-13,
+      "ssb_terminal": {
+        "est": 149.519440899278,
+        "sd_log": 0.0702582025511108,
+        "true": 161.110083660941
+      },
+      "fbar_terminal": {
+        "est": 1.00443476082502,
+        "sd_log": 0.171484323433282,
+        "true": 1.29350041417125
+      },
+      "ssb_ratio": 0.928057620613894,
+      "fbar_ratio": 0.776524498810126,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3033,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 263.115781984755,
+      "max_grad": 4.18554080283684e-14,
+      "ssb_terminal": {
+        "est": 782.19945780182,
+        "sd_log": 0.0742124632178489,
+        "true": 753.896978485083
+      },
+      "fbar_terminal": {
+        "est": 0.413316165266053,
+        "sd_log": 0.135838404148976,
+        "true": 0.457468832664147
+      },
+      "ssb_ratio": 1.03754157414665,
+      "fbar_ratio": 0.903484862256159,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3034,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 201.290639476289,
+      "max_grad": 1.20614629395277e-12,
+      "ssb_terminal": {
+        "est": 237.554221893747,
+        "sd_log": 0.0615826808042969,
+        "true": 244.928210583424
+      },
+      "fbar_terminal": {
+        "est": 1.18850694337417,
+        "sd_log": 0.133166162429175,
+        "true": 1.11571758531707
+      },
+      "ssb_ratio": 0.969893265164874,
+      "fbar_ratio": 1.06523994872449,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3035,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 237.223587551516,
+      "max_grad": 5.24025267623074e-13,
+      "ssb_terminal": {
+        "est": 2059.76226488205,
+        "sd_log": 0.0940995397506033,
+        "true": 2117.86805982666
+      },
+      "fbar_terminal": {
+        "est": 0.16739758994199,
+        "sd_log": 0.109991578346431,
+        "true": 0.162703116145793
+      },
+      "ssb_ratio": 0.972564015650073,
+      "fbar_ratio": 1.02885300483114,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3036,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 244.969209543482,
+      "max_grad": 5.95079541199084e-13,
+      "ssb_terminal": {
+        "est": 180.996376807379,
+        "sd_log": 0.0611729262935022,
+        "true": 180.760002035968
+      },
+      "fbar_terminal": {
+        "est": 1.22744673217263,
+        "sd_log": 0.174627420347528,
+        "true": 1.28541941060989
+      },
+      "ssb_ratio": 1.00130767187845,
+      "fbar_ratio": 0.954899795382924,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3037,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 246.439871109645,
+      "max_grad": 4.49418280368263e-13,
+      "ssb_terminal": {
+        "est": 813.219178400247,
+        "sd_log": 0.0753445132640913,
+        "true": 780.669056533483
+      },
+      "fbar_terminal": {
+        "est": 0.560330320355073,
+        "sd_log": 0.13640665603939,
+        "true": 0.624714272105694
+      },
+      "ssb_ratio": 1.04169516082948,
+      "fbar_ratio": 0.896938561154357,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3038,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 206.716373980162,
+      "max_grad": 7.30082660993503e-13,
+      "ssb_terminal": {
+        "est": 208.538585991794,
+        "sd_log": 0.0625772099439463,
+        "true": 218.123985644748
+      },
+      "fbar_terminal": {
+        "est": 1.06210128364934,
+        "sd_log": 0.139402127282667,
+        "true": 0.947200389326818
+      },
+      "ssb_ratio": 0.956055270012512,
+      "fbar_ratio": 1.12130579296339,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3039,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 183.174918226375,
+      "max_grad": 2.67563748934663e-13,
+      "ssb_terminal": {
+        "est": 61.7527844137385,
+        "sd_log": 0.0604978801237529,
+        "true": 62.7012105598658
+      },
+      "fbar_terminal": {
+        "est": 2.70030027020639,
+        "sd_log": 0.105706212171007,
+        "true": 3.40509108889595
+      },
+      "ssb_ratio": 0.984873878228845,
+      "fbar_ratio": 0.793018512489169,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 3040,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 221.137095729276,
+      "max_grad": 1.72128977737884e-12,
+      "ssb_terminal": {
+        "est": 1079.48581393958,
+        "sd_log": 0.0737795468086689,
+        "true": 1177.36758515193
+      },
+      "fbar_terminal": {
+        "est": 0.375950911868975,
+        "sd_log": 0.124510692135846,
+        "true": 0.318504315824562
+      },
+      "ssb_ratio": 0.916863881385254,
+      "fbar_ratio": 1.18036363462044,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3041,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 232.884160541007,
+      "max_grad": 5.36459765498876e-13,
+      "ssb_terminal": {
+        "est": 897.60867374551,
+        "sd_log": 0.0691624103242476,
+        "true": 861.30807147811
+      },
+      "fbar_terminal": {
+        "est": 0.402084401540205,
+        "sd_log": 0.137179733704021,
+        "true": 0.347948150244911
+      },
+      "ssb_ratio": 1.0421458981629,
+      "fbar_ratio": 1.15558712198122,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3042,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 220.525926372716,
+      "max_grad": 7.7982065249671e-13,
+      "ssb_terminal": {
+        "est": 1021.19309833179,
+        "sd_log": 0.082237656043461,
+        "true": 1077.58974788023
+      },
+      "fbar_terminal": {
+        "est": 0.582475215349425,
+        "sd_log": 0.134391663124753,
+        "true": 0.479626304676651
+      },
+      "ssb_ratio": 0.9476640811966,
+      "fbar_ratio": 1.21443550879077,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3043,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 253.731078069856,
+      "max_grad": 6.75015598972095e-13,
+      "ssb_terminal": {
+        "est": 1173.72350997795,
+        "sd_log": 0.0828346445592691,
+        "true": 1495.2660447611
+      },
+      "fbar_terminal": {
+        "est": 0.0622371145758884,
+        "sd_log": 0.118564233727907,
+        "true": 0.0775174951594485
+      },
+      "ssb_ratio": 0.78495964921445,
+      "fbar_ratio": 0.802878297961907,
+      "ssb_covered": false,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3044,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 212.274541102911,
+      "max_grad": 1.4175327578414e-12,
+      "ssb_terminal": {
+        "est": 274.828466131531,
+        "sd_log": 0.0713695640483768,
+        "true": 281.096692067875
+      },
+      "fbar_terminal": {
+        "est": 0.95708670986029,
+        "sd_log": 0.14245590243683,
+        "true": 0.728293892099865
+      },
+      "ssb_ratio": 0.977700819279545,
+      "fbar_ratio": 1.31414902725705,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3045,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 238.4911176073,
+      "max_grad": 2.96651592179842e-13,
+      "ssb_terminal": {
+        "est": 1252.47236934048,
+        "sd_log": 0.0901718333493655,
+        "true": 1353.03936119209
+      },
+      "fbar_terminal": {
+        "est": 0.192055131864982,
+        "sd_log": 0.129818753993071,
+        "true": 0.166698094908822
+      },
+      "ssb_ratio": 0.925673269576569,
+      "fbar_ratio": 1.15211353777036,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3046,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 190.543379042267,
+      "max_grad": 5.91526827520283e-13,
+      "ssb_terminal": {
+        "est": 246.255191924452,
+        "sd_log": 0.0630635184465005,
+        "true": 241.238986004307
+      },
+      "fbar_terminal": {
+        "est": 0.94478762678978,
+        "sd_log": 0.132412710390215,
+        "true": 0.990945513051579
+      },
+      "ssb_ratio": 1.02079351270385,
+      "fbar_ratio": 0.953420358986583,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3047,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 257.514838026289,
+      "max_grad": 9.89763826453327e-14,
+      "ssb_terminal": {
+        "est": 251.887503096539,
+        "sd_log": 0.0720190672271496,
+        "true": 273.333338414201
+      },
+      "fbar_terminal": {
+        "est": 1.20236825324859,
+        "sd_log": 0.175532428782048,
+        "true": 0.890498809299101
+      },
+      "ssb_ratio": 0.921539628345068,
+      "fbar_ratio": 1.35021882195997,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3048,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 235.817067347924,
+      "max_grad": 2.78888023785839e-13,
+      "ssb_terminal": {
+        "est": 749.142333852763,
+        "sd_log": 0.073900854502848,
+        "true": 767.331108204558
+      },
+      "fbar_terminal": {
+        "est": 0.844632323537217,
+        "sd_log": 0.13823370369509,
+        "true": 1.03308115413947
+      },
+      "ssb_ratio": 0.976296055044147,
+      "fbar_ratio": 0.817585646735344,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3049,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 202.661023051049,
+      "max_grad": 8.82849349181924e-13,
+      "ssb_terminal": {
+        "est": 1305.76886190924,
+        "sd_log": 0.0724437492674425,
+        "true": 1282.01388853625
+      },
+      "fbar_terminal": {
+        "est": 0.295471510439025,
+        "sd_log": 0.123802457118034,
+        "true": 0.28734822888738
+      },
+      "ssb_ratio": 1.01852941967744,
+      "fbar_ratio": 1.02826981597589,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3050,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 251.733606628474,
+      "max_grad": 1.54543045027822e-13,
+      "ssb_terminal": {
+        "est": 984.350089672966,
+        "sd_log": 0.0729302801356764,
+        "true": 1097.08533207348
+      },
+      "fbar_terminal": {
+        "est": 0.242748261865534,
+        "sd_log": 0.130829007242053,
+        "true": 0.258701331264183
+      },
+      "ssb_ratio": 0.89724113603137,
+      "fbar_ratio": 0.938334026652695,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3051,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 257.468203328531,
+      "max_grad": 3.74811293113453e-13,
+      "ssb_terminal": {
+        "est": 703.041358611459,
+        "sd_log": 0.0877748846558855,
+        "true": 655.178610288351
+      },
+      "fbar_terminal": {
+        "est": 0.305132165629621,
+        "sd_log": 0.138985512960359,
+        "true": 0.345271104273122
+      },
+      "ssb_ratio": 1.07305297757209,
+      "fbar_ratio": 0.883746603330726,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3052,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 263.415724388963,
+      "max_grad": 8.06466005087714e-13,
+      "ssb_terminal": {
+        "est": 36.7130898289878,
+        "sd_log": 0.0742149273859674,
+        "true": 41.4817604901009
+      },
+      "fbar_terminal": {
+        "est": 4.97449847554864,
+        "sd_log": 0.195687702221033,
+        "true": 5.89159178227046
+      },
+      "ssb_ratio": 0.885041748354651,
+      "fbar_ratio": 0.844338620085386,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3053,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 229.084680779153,
+      "max_grad": 8.61533067109121e-13,
+      "ssb_terminal": {
+        "est": 971.692015456959,
+        "sd_log": 0.0685243245411025,
+        "true": 1007.54727549788
+      },
+      "fbar_terminal": {
+        "est": 0.341044572352421,
+        "sd_log": 0.122793390998188,
+        "true": 0.304159612043136
+      },
+      "ssb_ratio": 0.964413322418836,
+      "fbar_ratio": 1.12126843554776,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3054,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 198.070527413076,
+      "max_grad": 3.19230752943156e-13,
+      "ssb_terminal": {
+        "est": 570.043000185893,
+        "sd_log": 0.0742065765020724,
+        "true": 658.595776594991
+      },
+      "fbar_terminal": {
+        "est": 0.498334984430591,
+        "sd_log": 0.122917514181833,
+        "true": 0.345776379885013
+      },
+      "ssb_ratio": 0.865543054547168,
+      "fbar_ratio": 1.44120597420885,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 3055,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 214.612111760236,
+      "max_grad": 5.32907051820075e-13,
+      "ssb_terminal": {
+        "est": 863.999843599372,
+        "sd_log": 0.0726305292204419,
+        "true": 968.208575633181
+      },
+      "fbar_terminal": {
+        "est": 0.536728268784586,
+        "sd_log": 0.121800745490832,
+        "true": 0.468136604010354
+      },
+      "ssb_ratio": 0.892369542414289,
+      "fbar_ratio": 1.14652061852594,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3056,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 224.660162298559,
+      "max_grad": 4.51194637207664e-13,
+      "ssb_terminal": {
+        "est": 49.1430999679275,
+        "sd_log": 0.0836348733906592,
+        "true": 48.4819715378031
+      },
+      "fbar_terminal": {
+        "est": 4.86602699295774,
+        "sd_log": 0.192483595240615,
+        "true": 5.6304764003637
+      },
+      "ssb_ratio": 1.01363658302569,
+      "fbar_ratio": 0.86423006633034,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3057,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 224.458789875231,
+      "max_grad": 4.68958205601666e-13,
+      "ssb_terminal": {
+        "est": 567.355742145308,
+        "sd_log": 0.0697033251158234,
+        "true": 526.026623433874
+      },
+      "fbar_terminal": {
+        "est": 0.397597883258712,
+        "sd_log": 0.134401280334741,
+        "true": 0.425873343155261
+      },
+      "ssb_ratio": 1.07856849229729,
+      "fbar_ratio": 0.933605940942304,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3058,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 224.724315446889,
+      "max_grad": 3.66220942460416e-13,
+      "ssb_terminal": {
+        "est": 1205.43819681466,
+        "sd_log": 0.0719698742726059,
+        "true": 1252.76582662416
+      },
+      "fbar_terminal": {
+        "est": 0.423321963825159,
+        "sd_log": 0.129246468450898,
+        "true": 0.400165222138034
+      },
+      "ssb_ratio": 0.962221487205605,
+      "fbar_ratio": 1.05786795155112,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3059,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 223.577756465429,
+      "max_grad": 5.6843418860808e-13,
+      "ssb_terminal": {
+        "est": 1015.5217887624,
+        "sd_log": 0.0765968185030047,
+        "true": 939.822647163373
+      },
+      "fbar_terminal": {
+        "est": 0.228106225393351,
+        "sd_log": 0.134864048538591,
+        "true": 0.223020824244359
+      },
+      "ssb_ratio": 1.08054619861259,
+      "fbar_ratio": 1.0228023601214,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3060,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 195.612289742958,
+      "max_grad": 2.1138646388863e-13,
+      "ssb_terminal": {
+        "est": 246.527525666965,
+        "sd_log": 0.0649613572147055,
+        "true": 263.936589455266
+      },
+      "fbar_terminal": {
+        "est": 1.28962174056684,
+        "sd_log": 0.159987952736795,
+        "true": 1.12246508171487
+      },
+      "ssb_ratio": 0.934040733707168,
+      "fbar_ratio": 1.14891925065196,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3061,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 227.393337748668,
+      "max_grad": 2.71782596428238e-13,
+      "ssb_terminal": {
+        "est": 495.325609385857,
+        "sd_log": 0.0770504855371427,
+        "true": 517.815132870038
+      },
+      "fbar_terminal": {
+        "est": 0.273502563894142,
+        "sd_log": 0.138971934387114,
+        "true": 0.217216697102743
+      },
+      "ssb_ratio": 0.956568431363659,
+      "fbar_ratio": 1.25912311319592,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3062,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 210.120455822057,
+      "max_grad": 8.5087492607272e-13,
+      "ssb_terminal": {
+        "est": 413.648303272183,
+        "sd_log": 0.0628829309037658,
+        "true": 394.514876495612
+      },
+      "fbar_terminal": {
+        "est": 1.08227044207123,
+        "sd_log": 0.149102240200317,
+        "true": 1.47721523749902
+      },
+      "ssb_ratio": 1.04849861923213,
+      "fbar_ratio": 0.732642349332621,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 3063,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 248.903565571036,
+      "max_grad": 3.41060513164848e-13,
+      "ssb_terminal": {
+        "est": 492.753956353865,
+        "sd_log": 0.0745300519623986,
+        "true": 443.123154569611
+      },
+      "fbar_terminal": {
+        "est": 0.585258243738317,
+        "sd_log": 0.149056897900869,
+        "true": 0.659208684929142
+      },
+      "ssb_ratio": 1.11200227582885,
+      "fbar_ratio": 0.887819376653428,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3064,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 239.497284768792,
+      "max_grad": 6.83897383169096e-13,
+      "ssb_terminal": {
+        "est": 1497.67857438595,
+        "sd_log": 0.0986215092782479,
+        "true": 1643.31275194716
+      },
+      "fbar_terminal": {
+        "est": 0.172167818832049,
+        "sd_log": 0.116524712075819,
+        "true": 0.147240758571494
+      },
+      "ssb_ratio": 0.911377686694971,
+      "fbar_ratio": 1.16929456559715,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3065,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 262.346779435379,
+      "max_grad": 1.65201186064223e-13,
+      "ssb_terminal": {
+        "est": 599.274250686949,
+        "sd_log": 0.073180227060812,
+        "true": 581.393310777163
+      },
+      "fbar_terminal": {
+        "est": 0.554559530117011,
+        "sd_log": 0.149075640216698,
+        "true": 0.609676375975495
+      },
+      "ssb_ratio": 1.03075532445649,
+      "fbar_ratio": 0.909596553138054,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3066,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 238.418791807404,
+      "max_grad": 2.28927987677707e-13,
+      "ssb_terminal": {
+        "est": 1878.98393394299,
+        "sd_log": 0.0830804394991431,
+        "true": 2049.3424044153
+      },
+      "fbar_terminal": {
+        "est": 0.314568312552648,
+        "sd_log": 0.13389125669706,
+        "true": 0.303742308739385
+      },
+      "ssb_ratio": 0.91687164131027,
+      "fbar_ratio": 1.03564206731092,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3067,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 214.608729654982,
+      "max_grad": 3.80806497446429e-13,
+      "ssb_terminal": {
+        "est": 1436.57931128767,
+        "sd_log": 0.073286271437841,
+        "true": 1606.58085659227
+      },
+      "fbar_terminal": {
+        "est": 0.514745459539994,
+        "sd_log": 0.130367735251904,
+        "true": 0.487914508933755
+      },
+      "ssb_ratio": 0.894184258073886,
+      "fbar_ratio": 1.054991089863,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3068,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 250.785598318307,
+      "max_grad": 1.11910480882216e-13,
+      "ssb_terminal": {
+        "est": 251.103312691623,
+        "sd_log": 0.0629296785940563,
+        "true": 253.315169431231
+      },
+      "fbar_terminal": {
+        "est": 0.896221247801703,
+        "sd_log": 0.15548500538555,
+        "true": 0.840125606322655
+      },
+      "ssb_ratio": 0.991268360499003,
+      "fbar_ratio": 1.06677054128202,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3069,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 217.061020483808,
+      "max_grad": 3.83693077310454e-13,
+      "ssb_terminal": {
+        "est": 606.130268789894,
+        "sd_log": 0.0698939423898607,
+        "true": 557.658754857801
+      },
+      "fbar_terminal": {
+        "est": 0.558280692056778,
+        "sd_log": 0.135701459349293,
+        "true": 0.614262460094845
+      },
+      "ssb_ratio": 1.08691966818391,
+      "fbar_ratio": 0.908863439205739,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3070,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 212.076730978872,
+      "max_grad": 4.52970994047064e-13,
+      "ssb_terminal": {
+        "est": 222.890262502421,
+        "sd_log": 0.0691715527379971,
+        "true": 213.482272407439
+      },
+      "fbar_terminal": {
+        "est": 1.09054528633011,
+        "sd_log": 0.150028574159317,
+        "true": 0.9433874281801
+      },
+      "ssb_ratio": 1.04406918658345,
+      "fbar_ratio": 1.15598878441056,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3071,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 176.793603976335,
+      "max_grad": 3.24185123190546e-13,
+      "ssb_terminal": {
+        "est": 1108.74757509146,
+        "sd_log": 0.0863244821823081,
+        "true": 1118.27956187799
+      },
+      "fbar_terminal": {
+        "est": 0.402169602017009,
+        "sd_log": 0.11100931413366,
+        "true": 0.455601311332072
+      },
+      "ssb_ratio": 0.991476204062494,
+      "fbar_ratio": 0.882722661269695,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3072,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 254.257321299248,
+      "max_grad": 3.54133389279809e-13,
+      "ssb_terminal": {
+        "est": 286.005204769433,
+        "sd_log": 0.0733423718421488,
+        "true": 274.073033189555
+      },
+      "fbar_terminal": {
+        "est": 1.13114063911013,
+        "sd_log": 0.1413049453441,
+        "true": 1.41412064283144
+      },
+      "ssb_ratio": 1.04353646705411,
+      "fbar_ratio": 0.799889772378467,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3073,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 270.598025133697,
+      "max_grad": 3.23963078585621e-13,
+      "ssb_terminal": {
+        "est": 1819.03874564282,
+        "sd_log": 0.0805783677725763,
+        "true": 1903.73083340796
+      },
+      "fbar_terminal": {
+        "est": 0.247083419296453,
+        "sd_log": 0.115484209584254,
+        "true": 0.287426088296729
+      },
+      "ssb_ratio": 0.955512572324352,
+      "fbar_ratio": 0.859641589114809,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3074,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 212.669658578961,
+      "max_grad": 8.73967564984923e-13,
+      "ssb_terminal": {
+        "est": 237.547387427739,
+        "sd_log": 0.060426568967179,
+        "true": 255.694897364398
+      },
+      "fbar_terminal": {
+        "est": 1.3958883026206,
+        "sd_log": 0.138146374416063,
+        "true": 1.4613229425969
+      },
+      "ssb_ratio": 0.929026702825455,
+      "fbar_ratio": 0.955222327612258,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3075,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 212.614678857632,
+      "max_grad": 9.55679979597335e-13,
+      "ssb_terminal": {
+        "est": 208.34307536852,
+        "sd_log": 0.0689818703885344,
+        "true": 206.477753100441
+      },
+      "fbar_terminal": {
+        "est": 0.955868072465533,
+        "sd_log": 0.146922164594696,
+        "true": 0.933715164921408
+      },
+      "ssb_ratio": 1.00903401088044,
+      "fbar_ratio": 1.02372555183463,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3076,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 200.937305336503,
+      "max_grad": 2.64677169070637e-13,
+      "ssb_terminal": {
+        "est": 207.80728599129,
+        "sd_log": 0.0630359787878792,
+        "true": 221.475655316135
+      },
+      "fbar_terminal": {
+        "est": 1.0451371173652,
+        "sd_log": 0.137342781330866,
+        "true": 1.11458361631056
+      },
+      "ssb_ratio": 0.938285003354728,
+      "fbar_ratio": 0.93769287657822,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3077,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 229.868142962176,
+      "max_grad": 2.86319579156924e-13,
+      "ssb_terminal": {
+        "est": 497.173089239998,
+        "sd_log": 0.0644580755743259,
+        "true": 495.313571186862
+      },
+      "fbar_terminal": {
+        "est": 0.805799392821442,
+        "sd_log": 0.136295185335213,
+        "true": 0.826558313242223
+      },
+      "ssb_ratio": 1.0037542239125,
+      "fbar_ratio": 0.974885110840695,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3078,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 240.058989613607,
+      "max_grad": 4.65405491922866e-13,
+      "ssb_terminal": {
+        "est": 1468.20022401939,
+        "sd_log": 0.0649549710936623,
+        "true": 1527.16710838326
+      },
+      "fbar_terminal": {
+        "est": 0.304565842015014,
+        "sd_log": 0.121929011442671,
+        "true": 0.278447568261045
+      },
+      "ssb_ratio": 0.961388060258649,
+      "fbar_ratio": 1.09379961160043,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3079,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 206.276903886887,
+      "max_grad": 1.88293824976427e-13,
+      "ssb_terminal": {
+        "est": 60.0406960057786,
+        "sd_log": 0.0641282212522646,
+        "true": 67.0421442313194
+      },
+      "fbar_terminal": {
+        "est": 1.85982776505785,
+        "sd_log": 0.126098927396358,
+        "true": 2.12520206078141
+      },
+      "ssb_ratio": 0.895566463366935,
+      "fbar_ratio": 0.875129852064053,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3080,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 224.517594032107,
+      "max_grad": 3.5171865420125e-13,
+      "ssb_terminal": {
+        "est": 603.257441574123,
+        "sd_log": 0.0758592901575223,
+        "true": 606.475577669833
+      },
+      "fbar_terminal": {
+        "est": 0.781176052939949,
+        "sd_log": 0.149780858134704,
+        "true": 0.654424586370529
+      },
+      "ssb_ratio": 0.994693708676491,
+      "fbar_ratio": 1.19368383952747,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3081,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 213.989101508643,
+      "max_grad": 1.24344978758018e-12,
+      "ssb_terminal": {
+        "est": 237.27893124691,
+        "sd_log": 0.0687936798824191,
+        "true": 259.687662505259
+      },
+      "fbar_terminal": {
+        "est": 1.17012210261015,
+        "sd_log": 0.142548356193166,
+        "true": 0.899253836419015
+      },
+      "ssb_ratio": 0.913708910765467,
+      "fbar_ratio": 1.30121446828604,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3082,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 248.065457777307,
+      "max_grad": 1.38666855775682e-13,
+      "ssb_terminal": {
+        "est": 42.1814069376494,
+        "sd_log": 0.0855515636621909,
+        "true": 41.1121173526907
+      },
+      "fbar_terminal": {
+        "est": 6.18333280946292,
+        "sd_log": 0.172706011871534,
+        "true": 6.5164903436301
+      },
+      "ssb_ratio": 1.02600911005837,
+      "fbar_ratio": 0.948874698403743,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3083,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 255.852544427419,
+      "max_grad": 5.14255305006373e-13,
+      "ssb_terminal": {
+        "est": 1351.64072264905,
+        "sd_log": 0.0757663722175523,
+        "true": 1367.04079067093
+      },
+      "fbar_terminal": {
+        "est": 0.0618071727972479,
+        "sd_log": 0.120469778742045,
+        "true": 0.0693901980846034
+      },
+      "ssb_ratio": 0.988734741401298,
+      "fbar_ratio": 0.890719071328922,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3084,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 234.944422358482,
+      "max_grad": 2.10442774317698e-13,
+      "ssb_terminal": {
+        "est": 244.013811972723,
+        "sd_log": 0.0709522975878516,
+        "true": 242.805197116923
+      },
+      "fbar_terminal": {
+        "est": 0.803779928964705,
+        "sd_log": 0.169676402454718,
+        "true": 0.781893514937977
+      },
+      "ssb_ratio": 1.00497771411053,
+      "fbar_ratio": 1.02799155333634,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3085,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 238.977342821631,
+      "max_grad": 6.96331881044898e-13,
+      "ssb_terminal": {
+        "est": 469.562386463209,
+        "sd_log": 0.0602941705473955,
+        "true": 556.248732757298
+      },
+      "fbar_terminal": {
+        "est": 1.15586317696726,
+        "sd_log": 0.156371365254661,
+        "true": 0.948071290187786
+      },
+      "ssb_ratio": 0.844159022413608,
+      "fbar_ratio": 1.21917327202084,
+      "ssb_covered": false,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3086,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 196.987586564335,
+      "max_grad": 3.78086451036097e-13,
+      "ssb_terminal": {
+        "est": 356.855939761164,
+        "sd_log": 0.0645800874404974,
+        "true": 323.345111138699
+      },
+      "fbar_terminal": {
+        "est": 1.04599322668207,
+        "sd_log": 0.135838994220483,
+        "true": 1.31549922958797
+      },
+      "ssb_ratio": 1.10363796287024,
+      "fbar_ratio": 0.79513024649181,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3087,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 244.752391555658,
+      "max_grad": 3.97903932025656e-13,
+      "ssb_terminal": {
+        "est": 167.258827020162,
+        "sd_log": 0.0622448309832843,
+        "true": 158.075352659426
+      },
+      "fbar_terminal": {
+        "est": 1.81872633331122,
+        "sd_log": 0.142413159446234,
+        "true": 2.03801630442406
+      },
+      "ssb_ratio": 1.05809554877617,
+      "fbar_ratio": 0.892400286181808,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3088,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 243.56924785283,
+      "max_grad": 3.26849658449646e-13,
+      "ssb_terminal": {
+        "est": 295.641137800928,
+        "sd_log": 0.0681316768066525,
+        "true": 274.263071328616
+      },
+      "fbar_terminal": {
+        "est": 0.887474101267682,
+        "sd_log": 0.157550000487147,
+        "true": 0.997932827846312
+      },
+      "ssb_ratio": 1.07794730208755,
+      "fbar_ratio": 0.889312463227593,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3089,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 282.395765380166,
+      "max_grad": 8.13571432445315e-13,
+      "ssb_terminal": {
+        "est": 1665.92446184582,
+        "sd_log": 0.0922174138250948,
+        "true": 1724.94112216392
+      },
+      "fbar_terminal": {
+        "est": 0.0580321485004249,
+        "sd_log": 0.127939731154502,
+        "true": 0.053771421260613
+      },
+      "ssb_ratio": 0.965786275508315,
+      "fbar_ratio": 1.07923776496741,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3090,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 262.679866525755,
+      "max_grad": 1.15324416682938e-13,
+      "ssb_terminal": {
+        "est": 1907.39037355642,
+        "sd_log": 0.101243880233423,
+        "true": 2142.68479314303
+      },
+      "fbar_terminal": {
+        "est": 0.168040192528306,
+        "sd_log": 0.119744065241631,
+        "true": 0.178006895128404
+      },
+      "ssb_ratio": 0.890187105289778,
+      "fbar_ratio": 0.944009457651018,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3091,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 253.054315308636,
+      "max_grad": 5.95079541199084e-13,
+      "ssb_terminal": {
+        "est": 185.225917656207,
+        "sd_log": 0.0729662393138558,
+        "true": 185.646905148612
+      },
+      "fbar_terminal": {
+        "est": 2.56373439440393,
+        "sd_log": 0.323312877878416,
+        "true": 2.88310281990557
+      },
+      "ssb_ratio": 0.997732321516116,
+      "fbar_ratio": 0.889227528308512,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3092,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 199.987782246916,
+      "max_grad": 6.69686528453894e-13,
+      "ssb_terminal": {
+        "est": 730.781482749379,
+        "sd_log": 0.0952033191303671,
+        "true": 713.60060782506
+      },
+      "fbar_terminal": {
+        "est": 0.333715094789612,
+        "sd_log": 0.116195346785521,
+        "true": 0.291661434764631
+      },
+      "ssb_ratio": 1.02407631767115,
+      "fbar_ratio": 1.14418656363985,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3093,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 243.638127295444,
+      "max_grad": 9.53903622757934e-13,
+      "ssb_terminal": {
+        "est": 1691.12102429542,
+        "sd_log": 0.0950269128709791,
+        "true": 1484.49501844586
+      },
+      "fbar_terminal": {
+        "est": 0.204142922551307,
+        "sd_log": 0.125270924498475,
+        "true": 0.210689032003733
+      },
+      "ssb_ratio": 1.13918942352928,
+      "fbar_ratio": 0.968929994171173,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3094,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 306.370908640925,
+      "max_grad": 4.44089209850063e-13,
+      "ssb_terminal": {
+        "est": 1659.56769686686,
+        "sd_log": 0.0815161008101281,
+        "true": 1792.92502866471
+      },
+      "fbar_terminal": {
+        "est": 0.0600870034611201,
+        "sd_log": 0.127906145134417,
+        "true": 0.0613174810575523
+      },
+      "ssb_ratio": 0.925620240854592,
+      "fbar_ratio": 0.979932678655256,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3095,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 182.022670623964,
+      "max_grad": 5.97744076458184e-13,
+      "ssb_terminal": {
+        "est": 709.892432729787,
+        "sd_log": 0.0677004908853062,
+        "true": 800.217999216987
+      },
+      "fbar_terminal": {
+        "est": 0.554815403339825,
+        "sd_log": 0.101773642317739,
+        "true": 0.439195801014395
+      },
+      "ssb_ratio": 0.887123800544872,
+      "fbar_ratio": 1.26325297750659,
+      "ssb_covered": true,
+      "fbar_covered": false
+    },
+    {
+      "seed": 3096,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 215.69366798327,
+      "max_grad": 3.35731442646647e-13,
+      "ssb_terminal": {
+        "est": 1597.74323853832,
+        "sd_log": 0.101457886817855,
+        "true": 1706.7046709898
+      },
+      "fbar_terminal": {
+        "est": 0.399731973174816,
+        "sd_log": 0.127371159474177,
+        "true": 0.407534848427691
+      },
+      "ssb_ratio": 0.93615683234271,
+      "fbar_ratio": 0.980853477235186,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3097,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 227.013871703563,
+      "max_grad": 4.12114786740858e-13,
+      "ssb_terminal": {
+        "est": 227.821057999361,
+        "sd_log": 0.0664141967646308,
+        "true": 190.444127466106
+      },
+      "fbar_terminal": {
+        "est": 1.25038172787836,
+        "sd_log": 0.143907594909631,
+        "true": 1.31517593795952
+      },
+      "ssb_ratio": 1.19626192222655,
+      "fbar_ratio": 0.950733427968819,
+      "ssb_covered": false,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3098,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 206.659000403273,
+      "max_grad": 2.06057393370429e-13,
+      "ssb_terminal": {
+        "est": 1082.09163624632,
+        "sd_log": 0.0607458009228482,
+        "true": 1195.26571009553
+      },
+      "fbar_terminal": {
+        "est": 0.578709922127724,
+        "sd_log": 0.137034142887924,
+        "true": 0.575294417414308
+      },
+      "ssb_ratio": 0.905314715470113,
+      "fbar_ratio": 1.00593696828968,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3099,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 231.096854114862,
+      "max_grad": 3.09086090055644e-13,
+      "ssb_terminal": {
+        "est": 541.046240777506,
+        "sd_log": 0.0748301371821145,
+        "true": 523.730808789704
+      },
+      "fbar_terminal": {
+        "est": 0.754725772782175,
+        "sd_log": 0.137437651463069,
+        "true": 0.993374528146198
+      },
+      "ssb_ratio": 1.03306170211338,
+      "fbar_ratio": 0.759759538218298,
+      "ssb_covered": true,
+      "fbar_covered": true
+    },
+    {
+      "seed": 3100,
+      "Fbase": 0.8,
+      "nobs": 680,
+      "no_fleets": 3,
+      "convergence": 0,
+      "pd_hess": true,
+      "objective": 168.334418669149,
+      "max_grad": 6.3948846218409e-13,
+      "ssb_terminal": {
+        "est": 247.272906627963,
+        "sd_log": 0.0639195133659861,
+        "true": 252.653741913014
+      },
+      "fbar_terminal": {
+        "est": 0.84757165566871,
+        "sd_log": 0.11293218569274,
+        "true": 0.769876088662249
+      },
+      "ssb_ratio": 0.978702728705661,
+      "fbar_ratio": 1.10091957413753,
+      "ssb_covered": true,
+      "fbar_covered": true
+    }
+  ]
+}

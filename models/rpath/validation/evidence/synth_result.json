@@ -1,0 +1,111 @@
+{
+  "ecosystem": "synthetic_ecopath_demo",
+  "n_groups": 7,
+  "n_living": 6,
+  "n_detritus": 1,
+  "n_fleets": 1,
+  "balanced": true,
+  "unbalanced_notes": [],
+  "checker_messages": [],
+  "groups": [
+    {
+      "group": "Piscivore",
+      "type": 0,
+      "TL": 3.75,
+      "B": 1.2,
+      "PB": 0.3,
+      "QB": 2,
+      "EE_solved": 0.4,
+      "EE_input": null,
+      "GE": 0.15,
+      "landings": 0.144,
+      "mass_balance_residual": 0
+    },
+    {
+      "group": "Planktivore",
+      "type": 0,
+      "TL": 3,
+      "B": 6,
+      "PB": 0.9,
+      "QB": 4.5,
+      "EE_solved": 0.355555555555556,
+      "EE_input": null,
+      "GE": 0.2,
+      "landings": 0.6,
+      "mass_balance_residual": 0
+    },
+    {
+      "group": "Benthivore",
+      "type": 0,
+      "TL": 2.8,
+      "B": 4,
+      "PB": 0.7,
+      "QB": 3,
+      "EE_solved": 0.285714285714286,
+      "EE_input": null,
+      "GE": 0.233333333333333,
+      "landings": 0.2,
+      "mass_balance_residual": 0
+    },
+    {
+      "group": "Zooplankton",
+      "type": 0,
+      "TL": 2,
+      "B": 8,
+      "PB": 25,
+      "QB": 90,
+      "EE_solved": 0.1071,
+      "EE_input": null,
+      "GE": 0.277777777777778,
+      "landings": 0,
+      "mass_balance_residual": 0
+    },
+    {
+      "group": "Benthos",
+      "type": 0,
+      "TL": 2,
+      "B": 10,
+      "PB": 3,
+      "QB": 12,
+      "EE_solved": 0.548666666666667,
+      "EE_input": null,
+      "GE": 0.25,
+      "landings": 0.8,
+      "mass_balance_residual": 0
+    },
+    {
+      "group": "Phytoplankton",
+      "type": 1,
+      "TL": 1,
+      "B": 15,
+      "PB": 50,
+      "QB": 0,
+      "EE_solved": 0.912,
+      "EE_input": null,
+      "GE": null,
+      "landings": 0,
+      "mass_balance_residual": -1.13686837721616e-13
+    },
+    {
+      "group": "Detritus",
+      "type": 2,
+      "TL": 1,
+      "B": 30,
+      "PB": 24.0597333333333,
+      "QB": 0,
+      "EE_solved": 0.219453803865934,
+      "EE_input": null,
+      "GE": null,
+      "landings": 0,
+      "mass_balance_residual": null
+    }
+  ],
+  "totals": {
+    "total_biomass": 44.2,
+    "total_catch": 1.744,
+    "total_production": 724.744,
+    "primary_production": 684
+  },
+  "max_abs_residual": 1.13686837721616e-13,
+  "package_version": "1.2.0"
+}
