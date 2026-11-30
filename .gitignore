@@ -72,3 +72,6 @@ desktop.ini
 # 第三方教程样例（Chile hake + DLMtool 的 Rmd/xlsx），与主流程无关
 /Example_Chile_Hake.Rmd
 /Example_Chile_hake.xlsx
+
+# 本机实际配置（含绝对路径，不该跟着仓库走；模板见 config/r_env.example.json）
+config/r_env.json

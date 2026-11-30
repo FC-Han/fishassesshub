@@ -339,7 +339,8 @@ Rscript tools/install_r_deps.R --with-ss3   # 要跑 ss3 再加 r4ss（从 GitHu
 | `ASPIC_EXE` | `aspic7.exe` 路径（ASPIC 只发自安装包） |
 | `FAH_ROOT` | 仓库根；跑 `assess.py` 时自动注入，手工跑 R 脚本才需要自己设 |
 
-配置文件的三个字段都有探测兜底，**`config/r_env.json` 删掉也能跑**——它的价值是钉死版本、用于复现。
+配置文件是可选的：仓库只带模板 `config/r_env.example.json`，要钉死版本才复制成 `config/r_env.json`。
+三个字段都有探测兜底，**不建这个文件也能跑**。
 
 **CSV 流水线不需要任何外部二进制**，除了 `aspic`（要装 ASPIC）和 `ss3`（`models/ss3/bin/ss3_win.exe`
 随仓库提供，不用另下）。其余 29 个模型的官方示例要的各路二进制，见 `docs/download-checklist.md`。

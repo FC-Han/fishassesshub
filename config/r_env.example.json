@@ -1,0 +1,11 @@
+{
+  "_comment": "复制为 config/r_env.json 后按需修改。三个字段都可以留空——留空时由 core/r_env.py 自动探测（FISHASSESS_RSCRIPT 环境变量 → 本文件 → PATH → Windows 注册表 → 常见安装路径）。建议只在需要钉死版本时填。",
+  "rscript": "",
+  "r_libs": "",
+  "rtools_home": "",
+  "notes": [
+    "r_libs 留空 = <仓库根>/.rlib。刻意不指向 R_HOME/library 或 Documents/R/win-library，",
+    "否则「用的是哪个版本的包」答不上来。",
+    "spict 不在 CRAN，必须源码编译，所以装它时 Rtools 是硬依赖。"
+  ]
+}
