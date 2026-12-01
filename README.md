@@ -5,7 +5,7 @@
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![平台](https://img.shields.io/badge/平台-Windows%20x64-0078D6)
 ![测试](https://img.shields.io/badge/测试-665%20passing-2ea043)
-![模型台账](https://img.shields.io/badge/模型台账-43%20条-6f42c1)
+![模型台账](https://img.shields.io/badge/模型台账-32%20条-6f42c1)
 ![CSV 入口](https://img.shields.io/badge/CSV%20入口-5%20条-0ea5e9)
 
 > [!NOTE]
@@ -160,6 +160,24 @@ python -m agent.chat --data-dir "D:\项目\蓝鳕" "看看这片渔业的状态"
 `agent/traces/*.json`，`python -m agent.chat --trace` 可查当时到底怎么走的。
 
 细节见 [`agent/README.md`](agent/README.md)。
+
+### 接不接大模型都能用
+
+接待与选型都能用规则引擎跑完，接上大模型只是让「说人话」更宽容一点。**仓库里没有任何凭据**，
+key 只从下面三处来，一处都没配就自动退回规则引擎：
+
+```bash
+# 推荐：环境变量，凭据不落盘
+export DEEPSEEK_API_KEY=sk-xxx          # Windows: set DEEPSEEK_API_KEY=sk-xxx
+python -m agent.chat --llm-check        # 真发一次请求，确认通不通
+
+# 或者复制模板再填（该文件已被 .gitignore 忽略，不会跟着仓库走）
+cp config/llm.example.json config/llm.json
+```
+
+第三种是 `key_file`：key 已经在别的项目的 `.env` 里，指过去即可，不必复制凭据。
+任何 OpenAI 兼容接口都行（改 `base_url` + `model`）。留痕文件 `agent/traces/*.json`
+**只记模型名与是否配置**，不记 key 本身，`tests/test_agent_scan.py` 里有一条用例守着这件事。
 
 ---
 
