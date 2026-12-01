@@ -364,6 +364,7 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
             result_kind=res["result_kind"],
             headline=res["headline"], raw=res["report"],
             diagnostics=dg, trace_id=art.trace_id,
+            run_dir=str(work),
         )
     except AdapterError as exc:
         return Outcome(ok=False, model_id=model_id,
@@ -438,6 +439,7 @@ def _run_via_cli(model_id: str, catch: str | None, index: str | None,
         failed_checks=failed,
         error="" if ex.get("status") == "ok" else str(ex.get("reason") or "执行未产出结果"),
         trace_id=str(ex.get("trace_id") or ""),
+        run_dir=str((ex.get("artifact") or {}).get("run_dir") or out),
     )
 
 

@@ -1,0 +1,441 @@
+# -*- coding: utf-8 -*-
+"""数据预处理：把「用户手里那张表」变成「本库认得的表」。
+
+为什么需要这一层：
+  体检（core/data_probe）只认 `year,catch` 这种干净两列。真实数据是
+  「2023年渔获（吨）.xlsx」「CSV 前两行是说明」「从新到旧排」「1,234」。
+  这些都不该让用户手工改——但也不能由模型猜。这里的做法是：
+  **每一步改动都写下来，原文件一个字节都不动**，产物另存一份标准 CSV。
+
+三条硬边界：
+  1. 只读原文件。任何写入都发生在 outdir 里，文件名带来源前缀。
+  2. 不猜业务口径。同一年出现多行（多物种/多船队）不自动求和，直接报出来——
+     求和是个业务决定，猜错会让整条序列偏一个量级。
+  3. 改完必须自检。产物要通过 core.data_probe 的体检才算成功，否则如实报失败。
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import re
+import zipfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+from xml.etree import ElementTree as ET
+
+from core import data_probe
+
+# 单文件上限：再大就不是「一张渔获表」，多半是原始数据库导出。
+MAX_BYTES = 20 * 1024 * 1024
+MAX_ROWS = 200_000
+
+SUPPORTED = {".csv", ".tsv", ".txt", ".xlsx"}
+
+# 年龄组成表的列名。data_probe 不认这一类（它只做渔获/指数），所以在这里补。
+AGE_ALIASES = {"age", "ages", "ageclass", "age_class", "年龄", "龄", "年龄组"}
+COUNT_ALIASES = {"count", "counts", "number", "n", "frequency", "freq",
+                 "数量", "尾数", "频数", "个体数"}
+NSAMP_ALIASES = {"nsamp", "n_sample", "sample", "samples", "样本数", "取样数"}
+
+_NUM_JUNK = re.compile(r"[\s,，'\"¥$€£元吨t千克kg]+")
+_HEADER_NOISE = re.compile(r"^[#;%]+|^//")
+
+
+@dataclass
+class NormResult:
+    """一次预处理的结果。changes 是给人看的，必须能逐条对上。"""
+
+    ok: bool = False
+    role: str | None = None            # catch | index | age | unknown
+    path: str | None = None            # 标准化后的文件；失败时为 None
+    source: str = ""
+    changes: list[str] = field(default_factory=list)
+    blocking: list[str] = field(default_factory=list)
+    n_rows: int = 0
+    years: tuple[int, int] | None = None
+    columns: list[str] = field(default_factory=list)
+    skipped_rows: int = 0
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "ok": self.ok, "role": self.role, "path": self.path,
+            "source": self.source, "changes": self.changes,
+            "blocking": self.blocking, "n_rows": self.n_rows,
+            "years": list(self.years) if self.years else None,
+            "columns": self.columns, "skipped_rows": self.skipped_rows,
+        }
+
+
+# --------------------------------------------------------------------------- #
+# 读：编码、分隔符、表头位置
+# --------------------------------------------------------------------------- #
+def _read_text(path: Path) -> tuple[str, str]:
+    """按常见编码依次试。中文数据里 GBK 比 UTF-8 更常见——
+    直接 utf-8 读会得到一堆替换符，然后「找不到年份列」，用户以为数据坏了。"""
+    raw = path.read_bytes()
+    for enc in ("utf-8-sig", "gb18030", "utf-16", "latin-1"):
+        try:
+            return raw.decode(enc), enc
+        except (UnicodeDecodeError, UnicodeError):
+            continue
+    return raw.decode("utf-8", errors="replace"), "utf-8(replace)"
+
+
+def _read_xlsx(path: Path) -> list[list[str]]:
+    """最小 xlsx 读取：只取第一张表，只用标准库。
+
+    为什么自带一个：项目依赖只有 pyyaml + jsonschema，为读一张表装 openpyxl
+    不划算；而 xlsx 本质是个 zip + 两个 XML，读法固定、可测。
+    """
+    with zipfile.ZipFile(path) as z:
+        names = set(z.namelist())
+        shared: list[str] = []
+        if "xl/sharedStrings.xml" in names:
+            root = ET.fromstring(z.read("xl/sharedStrings.xml"))
+            ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+            for si in root.findall("m:si", ns):
+                shared.append("".join(t.text or "" for t in si.iter(
+                    "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}t")))
+        sheets = sorted(n for n in names if n.startswith("xl/worksheets/sheet") and n.endswith(".xml"))
+        if not sheets:
+            raise ValueError("xlsx 里没有工作表")
+        root = ET.fromstring(z.read(sheets[0]))
+
+    rows: list[list[str]] = []
+    for row in root.iter("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}row"):
+        cells: dict[int, str] = {}
+        for c in row:
+            ref = c.get("r") or ""
+            m = re.match(r"([A-Z]+)", ref)
+            if not m:
+                continue
+            idx = 0
+            for ch in m.group(1):
+                idx = idx * 26 + (ord(ch) - 64)
+            idx -= 1
+            t = c.get("t")
+            val = ""
+            if t == "s":
+                v = c.find("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}v")
+                if v is not None and v.text and v.text.isdigit():
+                    i = int(v.text)
+                    val = shared[i] if i < len(shared) else ""
+            elif t == "inlineStr":
+                val = "".join(x.text or "" for x in c.iter(
+                    "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}t"))
+            else:
+                v = c.find("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}v")
+                if v is not None and v.text is not None:
+                    val = v.text
+            cells[idx] = val
+        if cells:
+            width = max(cells) + 1
+            rows.append([str(cells.get(i, "")).strip() for i in range(width)])
+    return rows
+
+
+def _sniff_delimiter(lines: list[str]) -> str:
+    """按「切出来列数是否稳定」挑分隔符，而不是按出现次数。
+    逗号在带引号的字段里很常见，按次数会选中逗号。"""
+    best, best_score = ",", -1.0
+    for sep in (",", "\t", ";", "|"):
+        counts = [len(csv.reader([ln], delimiter=sep).__next__()) for ln in lines[:30] if ln.strip()]
+        if not counts:
+            continue
+        mode = max(set(counts), key=counts.count)
+        score = counts.count(mode) / len(counts) + (mode >= 2) * 0.5
+        if mode >= 2 and score > best_score:
+            best, best_score = sep, score
+    return best
+
+
+def _split_rows(text: str) -> tuple[list[list[str]], str]:
+    lines = text.splitlines()
+    sep = _sniff_delimiter(lines)
+    rows = [r for r in csv.reader(io.StringIO(text), delimiter=sep)]
+    rows = [[str(c).strip() for c in r] for r in rows if any(str(c).strip() for c in r)]
+    return rows, {",": "逗号", "\t": "制表符", ";": "分号", "|": "竖线"}[sep]
+
+
+def _looks_like_header(cells: list[str]) -> bool:
+    joined = " ".join(cells).lower()
+    if data_probe._match_column(cells, data_probe.YEAR_ALIASES) is not None:
+        return True
+    # 有些表年份列叫「统计年」「年份(年)」，_norm_header 会去掉括号，这里再兜一层
+    return bool(re.search(r"年份|年度|统计年|\byear\b|\byr\b", joined))
+
+
+def _find_header(rows: list[list[str]]) -> int | None:
+    for i, r in enumerate(rows[:25]):
+        if _looks_like_header(r):
+            return i
+    return None
+
+
+# --------------------------------------------------------------------------- #
+# 判定角色与清洗
+# --------------------------------------------------------------------------- #
+def guess_role(headers: list[str], filename: str = "") -> str:
+    if data_probe._match_column(headers, data_probe.CATCH_ALIASES) is not None:
+        return "catch"
+    if data_probe._match_column(headers, data_probe.INDEX_ALIASES) is not None:
+        return "index"
+    if data_probe._match_column(headers, AGE_ALIASES) is not None:
+        return "age"
+    low = filename.lower()
+    if re.search(r"catch|landing|yield|渔获|产量|捕捞", low):
+        return "catch"
+    if re.search(r"cpue|index|abund|survey|指数|丰度|密度", low):
+        return "index"
+    return "unknown"
+
+
+def _num(raw: Any) -> float | None:
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    # 括号表示负数（会计写法），先转成负号再清洗
+    neg = s.startswith("(") and s.endswith(")")
+    s = s.strip("()")
+    s = _NUM_JUNK.sub("", s)
+    if not s or s in {"-", "—", "NA", "N/A", "na", "null", "NULL", "nan"}:
+        return None
+    try:
+        v = float(s)
+    except ValueError:
+        return None
+    return -v if neg else v
+
+
+def _year(raw: Any) -> int | None:
+    s = str(raw or "").strip()
+    m = re.match(r"^(-?\d{4})(?:\.0+)?$", s) or re.match(r"^(\d{4})[-/年]\d{1,2}", s)
+    return int(m.group(1)) if m else None
+
+
+def _write_csv(path: Path, header: list[str], rows: list[list[str]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(header)
+        w.writerows(rows)
+
+
+def normalize(src: str | Path, outdir: str | Path, *, role_hint: str | None = None,
+              name: str | None = None) -> NormResult:
+    """把一份不规则表整理成标准 CSV。
+
+    返回的 changes 里每一行都对应一次真实发生的动作；没发生的动作不会写进去，
+    所以「什么都不用改」时 changes 是空的，而不是一句「已优化」。
+    """
+    p = Path(src)
+    res = NormResult(source=str(p), role=role_hint)
+    if not p.exists():
+        res.blocking.append(f"文件不存在：{p}")
+        return res
+    if p.suffix.lower() not in SUPPORTED:
+        res.blocking.append(
+            f"不支持的格式 {p.suffix or '(无扩展名)'}。支持 {', '.join(sorted(SUPPORTED))}；"
+            "Excel 请存成 .xlsx，不要另存为 HTML 伪装的 .xls")
+        return res
+    if p.stat().st_size > MAX_BYTES:
+        res.blocking.append(f"文件 {p.stat().st_size / 1e6:.1f} MB，超过 {MAX_BYTES // 1024 // 1024} MB 上限")
+        return res
+    if p.stat().st_size == 0:
+        res.blocking.append("文件是空的")
+        return res
+
+    # ---- 读成二维表 ----
+    if p.suffix.lower() == ".xlsx":
+        try:
+            rows = _read_xlsx(p)
+            res.changes.append("Excel 首张工作表已转成 CSV（只取第一张表）")
+        except (zipfile.BadZipFile, ET.ParseError, ValueError, KeyError) as exc:
+            res.blocking.append(f"读不了这个 xlsx：{exc}")
+            return res
+    else:
+        text, enc = _read_text(p)
+        rows, sep_zh = _split_rows(text)
+        if enc not in ("utf-8-sig", "utf-8"):
+            res.changes.append(f"编码识别为 {enc}，已转成 UTF-8")
+        if sep_zh != "逗号":
+            res.changes.append(f"分隔符是{sep_zh}，已按{sep_zh}切分并输出逗号 CSV")
+
+    if not rows:
+        res.blocking.append("表里没有任何内容")
+        return res
+    if len(rows) > MAX_ROWS:
+        res.blocking.append(f"行数 {len(rows)} 超过 {MAX_ROWS}，拒绝处理")
+        return res
+
+    # ---- 表头 ----
+    h = _find_header(rows)
+    if h is None:
+        sample = " / ".join(rows[0][:4])
+        res.blocking.append(
+            f"前 25 行里找不到年份列（表头示例：{sample}）。"
+            "需要一列 4 位年份，列名可以是 year / 年份 / 年度 / 统计年")
+        return res
+    if h > 0:
+        res.changes.append(f"跳过前 {h} 行说明/空行，第 {h + 1} 行是表头")
+    headers = [c.strip() for c in rows[h]]
+    body = rows[h + 1:]
+    res.columns = headers
+
+    role = role_hint or guess_role(headers, p.name)
+    res.role = role
+
+    ycol = data_probe._match_column(headers, data_probe.YEAR_ALIASES)
+    if ycol is None or ycol < 0:
+        # _match_column 用归一后的列名匹配，认不出时再按「内容像 4 位年份」兜一次
+        for i in range(len(headers)):
+            vals = [r[i] for r in body[:12] if i < len(r)]
+            if vals and sum(1 for v in vals if _year(v)) >= max(2, len(vals) * 0.6):
+                ycol = i
+                res.changes.append(f"年份列按内容识别为第 {i + 1} 列「{headers[i]}」")
+                break
+    if ycol is None or ycol < 0:
+        res.blocking.append(f"找不到年份列。表头是：{headers}")
+        return res
+
+    # ---- 按角色选值列 ----
+    if role == "age":
+        acol = data_probe._match_column(headers, AGE_ALIASES)
+        ccol = data_probe._match_column(headers, COUNT_ALIASES)
+        if acol is None or acol < 0 or ccol is None or ccol < 0:
+            res.blocking.append(f"年龄组成表需要「年龄 + 数量」两列。表头是：{headers}")
+            return res
+        table = _age_long(headers, body, ycol, acol, ccol, res)
+    else:
+        aliases = data_probe.CATCH_ALIASES if role == "catch" else data_probe.INDEX_ALIASES
+        vcol = data_probe._match_column(headers, aliases)
+        if vcol is None or vcol < 0:
+            vcol = _guess_value_col(headers, body, ycol)
+            if vcol is not None:
+                res.changes.append(f"数值列按内容识别为第 {vcol + 1} 列「{headers[vcol]}」")
+        if vcol is None or vcol < 0:
+            res.blocking.append(
+                f"找不到{'渔获' if role == 'catch' else '指数'}数值列。表头是：{headers}。"
+                "把「哪一列是数量」告诉我，我直接用")
+            return res
+        if headers[vcol] and headers[vcol] != ("catch" if role == "catch" else "index"):
+            res.changes.append(f"列「{headers[vcol]}」→ {'catch' if role == 'catch' else 'index'}")
+        table = _series_long(body, ycol, vcol, res)
+
+    if not table:
+        res.blocking.append("没有解析出任何有效行（年份或数值都读不出来）")
+        return res
+
+    # 年份重复：不自动求和。多物种/多船队混在一张表里，求和与取平均是两种业务口径，
+    # 猜错的代价是整条序列偏一个量级。
+    # 年龄组成例外：同一年本来就有多个年龄，那不是重复，是长表该有的样子。
+    years = [t[0] for t in table]
+    dup = [] if role == "age" else sorted({y for y in years if years.count(y) > 1})
+    if dup:
+        res.blocking.append(
+            f"{len(dup)} 个年份出现多行（如 {', '.join(map(str, dup[:5]))}）。"
+            "可能是多物种/多船队/多海域混在一起——按什么口径合并（求和、取平均、只留一个）"
+            "是业务决定，我不替你选。请先拆成一张表一个序列")
+        return res
+
+    # 排序：模型全部假定升序；年龄表还要按年龄排，否则同一年的箱是乱序的
+    if years != sorted(years):
+        res.changes.append("原表从新到旧排列，已按年份升序重排")
+    table.sort(key=lambda t: tuple(t[:2]) if role == "age" else (t[0],))
+
+    header_out = (["year", "age", "count"] if role == "age"
+                  else ["year", "catch" if role == "catch" else "index"])
+    out = Path(outdir) / (name or f"norm-{p.stem}-{role}.csv")
+    _write_csv(out, header_out, [[str(x) if not isinstance(x, float) else f"{x:g}" for x in t]
+                                 for t in table])
+
+    res.n_rows = len(table)
+    res.years = (int(table[0][0]), int(table[-1][0]))
+    res.path = str(out)
+
+    # ---- 自检：产物必须过体检，否则不算成功 ----
+    check = _selfcheck(out, role)
+    if check:
+        res.blocking.append(check)
+        return res
+    res.ok = True
+    return res
+
+
+def _guess_value_col(headers: list[str], body: list[list[str]], ycol: int) -> int | None:
+    """列名认不出时，找「几乎每行都能读成数字」的那一列。只认唯一一列，
+    两列都像数值就返回 None（例如「产量」和「产值」并排，猜错就是量纲错）。"""
+    cands: list[int] = []
+    for i in range(len(headers)):
+        if i == ycol:
+            continue
+        vals = [r[i] for r in body[:20] if i < len(r)]
+        if len(vals) >= 3 and sum(1 for v in vals if _num(v) is not None) >= len(vals) * 0.9:
+            cands.append(i)
+    return cands[0] if len(cands) == 1 else None
+
+
+def _series_long(body: list[list[str]], ycol: int, vcol: int,
+                 res: NormResult) -> list[tuple[int, float]]:
+    out: list[tuple[int, float]] = []
+    bad_year = bad_val = 0
+    for r in body:
+        if max(ycol, vcol) >= len(r):
+            bad_year += 1
+            continue
+        y = _year(r[ycol])
+        if y is None:
+            # 合计行、脚注行常落在这一支：静默跳过，但要计数
+            bad_year += 1
+            continue
+        v = _num(r[vcol])
+        if v is None:
+            bad_val += 1
+            out.append((y, float("nan")))
+            continue
+        out.append((y, v))
+    if bad_year:
+        res.skipped_rows += bad_year
+        res.changes.append(f"跳过 {bad_year} 行（年份不是 4 位数字，多为合计行/脚注）")
+    if bad_val:
+        res.changes.append(f"{bad_val} 行有年份但数值为空——体检会把它们算成缺年，不补 0")
+    return out
+
+
+def _age_long(headers: list[str], body: list[list[str]], ycol: int, acol: int,
+              ccol: int, res: NormResult) -> list[tuple[int, int, int]]:
+    out: list[tuple[int, int, int]] = []
+    bad = 0
+    for r in body:
+        if max(ycol, acol, ccol) >= len(r):
+            bad += 1
+            continue
+        y, a, c = _year(r[ycol]), _num(r[acol]), _num(r[ccol])
+        if y is None or a is None or c is None:
+            bad += 1
+            continue
+        out.append((y, int(a), int(round(c))))
+    if bad:
+        res.skipped_rows += bad
+        res.changes.append(f"跳过 {bad} 行（年份/年龄/数量不完整）")
+    return out
+
+
+def _selfcheck(path: Path, role: str) -> str:
+    """用体检层复核产物。这不是形式主义：预处理自己写出来的文件如果体检不认，
+    后面整条链路会以「数据不合格」告终，而用户会以为是自己的数据有问题。"""
+    if role == "age":
+        rows = list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8-sig"))))
+        if not rows:
+            return "产物为空"
+        if not all(r.get("year") and r.get("age") and r.get("count") for r in rows[:5]):
+            return "产物缺 year/age/count 列"
+        return ""
+    bundle = data_probe.probe(str(path), None)
+    if role == "index":
+        bundle2 = data_probe.probe(None, str(path))
+        blocking = [str(f) for f in bundle2.blocking() if f.code not in ("E_NO_CATCH",)]
+        return "；".join(blocking[:2])
+    return "；".join(str(f) for f in bundle.blocking()[:2])

@@ -29,7 +29,7 @@ from urllib.parse import urlparse
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from agent import llm  # noqa: E402
+from agent import llm, planner  # noqa: E402
 from agent.orchestrator import get as get_orchestrator  # noqa: E402
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -51,12 +51,26 @@ def _utf8_stdio() -> None:
             pass
 
 
+def _headline_zh(out: Any) -> list[dict[str, Any]]:
+    if out is None:
+        return []
+    try:
+        from agent.report_writer import zh_label
+        return [dict(h, name_zh=zh_label(h.get("name") or h.get("label") or ""))
+                for h in (out.headline or [])]
+    except Exception:
+        return list(out.headline or [])
+
+
 def _payload(turn) -> dict[str, Any]:
     """一轮对话的对外形状。原始报告单独放，避免把大 JSON 塞进对话气泡。"""
     from agent import trace as tr
 
     out = turn.outcome
     scan = turn.scan
+    plan = turn.plan or []
+    dry = any(s.get("id") == "execute" and s.get("status") == "skipped"
+              and "只出计划" in str(s.get("note") or "") for s in plan)
     return {
         "reply": turn.reply,
         # 网页有卡片时用短版：同一份文件清单不必「文本一遍 + 卡片一遍」
@@ -67,14 +81,27 @@ def _payload(turn) -> dict[str, Any]:
         "model_id": out.model_id if out else (turn.choice.model_id if turn.choice else None),
         "result_kind": out.result_kind if out else None,
         "usable": out.usable if out else None,
-        "headline": out.headline if out else [],
+        # 关键量补一份中文名：模型给的是 "B/Bmsy at last year" 这种，
+        # 终端已经翻译过（zh_label），网页拿到的也该是同一份措辞。
+        "headline": _headline_zh(out),
         "seconds": out.seconds if out else None,
+        # 有没有真的执行。网页右栏要区分「选中的模型」与「真跑过的模型」，
+        # 只出计划时把候选模型标成已运行，是最容易误导人的一处。
+        "executed": bool(out is not None and out.ok),
         "failed_checks": (out.failed_checks if out else [])[:8],
         "error": (out.error if out else None),
         "steps": turn.steps,
+        # 计划：这一轮打算做什么、做到哪一步。与 steps 分开——steps 是流水，
+        # plan 是意图；用户抱怨「为什么这么久/为什么没跑」时看的是后者。
+        "plan": plan,
+        "dry_run": dry,
+        "question": turn.ask.question if turn.ask else None,
+        "run_dir": (out.run_dir or None) if out else None,
         # 侦察与选型的细节放这里，前端用折叠区展示——它们不该抢结论的位置，
         # 但缺了就没法回答「你凭什么这么选」。
         "scan": scan.to_dict() if scan is not None and hasattr(scan, "to_dict") else None,
+        "preprocess": turn.preprocess,
+        "detail": turn.detail,
         "data": tr._plain(turn.data),
         "choice": tr._plain(turn.choice),
         "llm": llm.status(),
@@ -84,8 +111,61 @@ def _payload(turn) -> dict[str, Any]:
 # --------------------------------------------------------------------------- #
 # 网页
 # --------------------------------------------------------------------------- #
+# 每个浏览器标签一个编排器：会话记忆（上一轮的数据文件、上一轮结果）必须隔离，
+# 否则两个窗口互相把对方的「上一轮」覆盖掉，追问会答到别人的数据上。
+# 上限是硬的：本地工具没有鉴权，不设上限就是一个可以被无限撑大的字典。
+_SESSIONS: dict[str, Any] = {}
+_SESSION_CAP = 20
+
+
+def session(sid: str | None):
+    from agent.orchestrator import Orchestrator
+
+    key = (sid or "default")[:64]
+    if key not in _SESSIONS:
+        if len(_SESSIONS) >= _SESSION_CAP:
+            _SESSIONS.pop(next(iter(_SESSIONS)))
+        _SESSIONS[key] = Orchestrator()
+    return _SESSIONS[key]
+
+
+def _models_payload() -> dict[str, Any]:
+    """模型库：哪些能吃用户数据、哪些只跑示例、现在能不能真跑。
+
+    这三件事必须分开给，否则「32 个模型」会被读成「32 个能吃我的数据」。
+    """
+    from agent import tools
+
+    csv_set = tools.csv_capable()
+    rows: list[dict[str, Any]] = []
+    for r in tools.catalog():
+        mid = r["model_id"]
+        ex = tools.load_exec().get(mid) or {}
+        can = bool(ex) and (ex.get("pool") or "auto") == "auto" and ex.get("kind") != "none"
+        if mid in csv_set and mid != "ss3":
+            data_zh = "渔获 CSV（+ 可选指数）"
+        elif mid == "ss3":
+            data_zh = "渔获 + 指数 + 年龄组成 CSV"
+        elif r["data_input"]:
+            data_zh = "、".join(tools.ITEM_ZH.get(k, k) for k in r["data_input"])
+        else:
+            data_zh = "只跑包内示例"
+        rows.append({
+            **r,
+            "can_run": bool(can and r["runs"]),
+            "takes_csv": mid in csv_set,
+            "data_zh": data_zh,
+            "entry": (f"python assess.py --model {mid}" if mid in csv_set
+                      else f"python -m agent.chat \"跑一下 {mid}\""),
+        })
+    order = {"runs": 0}
+    rows.sort(key=lambda x: (not x["takes_csv"], not x["can_run"], x["model_id"]))
+    return {"rows": rows, "csv": sorted(csv_set), "total": len(rows),
+            "takes_csv": len(csv_set), "can_run": sum(1 for x in rows if x["can_run"])}
+
+
 class Handler(BaseHTTPRequestHandler):
-    server_version = "FishAssessAgent/0.1"
+    server_version = "FishAssessAgent/0.2"
 
     def log_message(self, fmt: str, *args: Any) -> None:  # 静音默认访问日志
         return
@@ -117,6 +197,23 @@ class Handler(BaseHTTPRequestHandler):
             from agent import tools
             self._json(200, {"llm": llm.status(), "catalog": tools.catalog_digest()})
             return
+        if p == "/api/models":
+            self._json(200, _models_payload())
+            return
+        if p == "/api/questions":
+            # 问题词表以 library/selection/dimensions.yaml 为准，不在前端硬编码：
+            # 硬编码的副本迟早和选型器漂移，漂移时前端还照样给人选。
+            import yaml as _yaml
+            try:
+                dims = _yaml.safe_load(
+                    (ROOT / "library" / "selection" / "dimensions.yaml").read_text(encoding="utf-8"))
+                rows = [{"id": q["id"], "label": q.get("label") or q["id"]}
+                        for q in (dims.get("questions") or []) if q.get("id")]
+            except Exception as exc:
+                self._json(500, {"error": f"读不到问题词表：{exc}", "rows": []})
+                return
+            self._json(200, {"rows": rows})
+            return
         if p == "/api/traces":
             from agent import trace as tr
             self._json(200, {"rows": tr.recent(30)})
@@ -138,8 +235,30 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._json(404, {"error": "not found"})
 
+    def _upload(self, body: dict[str, Any], stamp: str) -> dict[str, str]:
+        """把网页/拖拽传来的文本落成本轮临时文件。只取 basename，防目录穿越。"""
+        files: dict[str, str] = {}
+        UPLOADS.mkdir(parents=True, exist_ok=True)
+        for key in ("catch", "index", "file"):
+            f = body.get(key)
+            if isinstance(f, dict) and (f.get("content") or f.get("b64")):
+                name = Path(str(f.get("name") or f"{key}.csv")).name
+                dest = UPLOADS / f"{stamp}-{len(files)}-{name}"
+                if f.get("b64"):
+                    # Excel 是二进制，按文本传会坏。前端用 base64，这里解回字节。
+                    import base64
+                    try:
+                        dest.write_bytes(base64.b64decode(str(f["b64"])))
+                    except (ValueError, TypeError) as exc:
+                        raise ValueError(f"{name} 的 base64 解不开：{exc}") from exc
+                else:
+                    dest.write_text(str(f["content"]), encoding="utf-8")
+                files["catch" if key == "file" else key] = str(dest)
+        return files
+
     def do_POST(self) -> None:  # noqa: N802
-        if urlparse(self.path).path != "/api/chat":
+        path = urlparse(self.path).path
+        if path not in ("/api/chat", "/api/run", "/api/clean"):
             self._json(404, {"error": "not found"})
             return
         try:
@@ -150,28 +269,34 @@ class Handler(BaseHTTPRequestHandler):
             self._json(400, {"error": f"请求体不是合法 JSON: {exc}"})
             return
 
-        text = str(body.get("text") or "").strip()
-        files: dict[str, str] = {}
-        UPLOADS.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        for key in ("catch", "index"):
-            f = body.get(key)
-            if isinstance(f, dict) and f.get("content"):
-                # 文件名只取 basename，防目录穿越
-                name = Path(str(f.get("name") or f"{key}.csv")).name
-                dest = UPLOADS / f"{stamp}-{len(files)}-{name}"
-                dest.write_text(str(f["content"]), encoding="utf-8")
-                files[key] = str(dest)
-
+        try:
+            files = self._upload(body, stamp)
+        except ValueError as exc:
+            self._json(400, {"error": str(exc)})
+            return
+        text = str(body.get("text") or "").strip()
         params = body.get("params") if isinstance(body.get("params"), dict) else {}
+        params = dict(params)
         # 网页上填的数据文件夹：与命令行 --data-dir 等价，交给侦察角色。
         # 只接受本机路径——这个服务默认绑 127.0.0.1，不对外暴露。
         data_dir = body.get("data_dir")
         if isinstance(data_dir, str) and data_dir.strip():
-            params = dict(params, data_dir=data_dir.strip())
+            params["data_dir"] = data_dir.strip()
+
+        if path == "/api/run":
+            mid = str(body.get("model_id") or "").strip()
+            if not mid:
+                self._json(400, {"error": "缺少 model_id"})
+                return
+            text = text or f"跑一下 {mid}"
+            params["model_id"] = mid
+        if path == "/api/clean":
+            text = text or "整理这份数据"
 
         try:
-            turn = get_orchestrator().handle(text, files=files, params=params)
+            o = session(body.get("session") or body.get("session_id"))
+            turn = o.handle(text, files=files, params=params)
             self._json(200, _payload(turn))
         except Exception as exc:  # 未预期异常必须原样暴露，不吞
             self._json(500, {"error": f"{type(exc).__name__}: {exc}", "reply":
@@ -193,14 +318,21 @@ def serve(port: int, host: str) -> int:
 # 命令行
 # --------------------------------------------------------------------------- #
 def cli(text: str | None, catch: str | None, index: str | None,
-        data_dir: str | None = None) -> int:
+        data_dir: str | None = None, params: dict[str, Any] | None = None) -> int:
     o = get_orchestrator()
     files = {"catch": catch, "index": index} if catch else {}
-    params = {"data_dir": data_dir} if data_dir else {}
+    p = dict(params or {})
+    if data_dir:
+        p["data_dir"] = data_dir
 
     def run_one(line: str) -> None:
-        turn = o.handle(line, files=files, params=params)
+        turn = o.handle(line, files=files, params=p)
         print()
+        # 计划先打：用户看到「打算做什么」再看到结果，才知道结果是哪一步来的。
+        if turn.plan:
+            print("计划：" + planner.summary(turn.plan))
+            print(planner.to_text(turn.plan))
+            print()
         print(turn.reply)
         if turn.report_path:
             print(f"\n报表：{turn.report_path}")
@@ -212,8 +344,9 @@ def cli(text: str | None, catch: str | None, index: str | None,
         return 0
 
     print("模型评估助手。输入 q 退出。")
-    print("可以问：「支持哪些模型」「vast 是干什么的」，")
-    print("也可以只说数据在哪：「数据在 D:\\项目\\蓝鳕，看看资源状态」。")
+    print("可以问：「支持哪些模型」「vast 是干什么的」「跑一下 mizer」，")
+    print("也可以只说数据在哪：「数据在 D:////项目////蓝鳕，看看资源状态」。")
+    print("跑完之后接着问「诊断」「参数」「中间结果」「为什么选它」，都能对上那一轮。")
     while True:
         try:
             line = input("\n> ").strip()
@@ -258,9 +391,21 @@ def main() -> int:
     _utf8_stdio()
     ap = argparse.ArgumentParser(description="模型评估多智能体：对话入口")
     ap.add_argument("text", nargs="?", help="一句话提问；留空进入交互模式")
-    ap.add_argument("--catch", help="渔获 CSV")
+    ap.add_argument("--catch", help="渔获 CSV（也接受 xlsx/tsv，会自动整理）")
     ap.add_argument("--index", help="丰度指数 CSV")
     ap.add_argument("--data-dir", help="数据文件夹：让智能体自己进去找渔获与指数")
+    # 下面这几个与 assess.py 同名同义：网页端能点的参数，命令行也得能给，
+    # 否则「网页能跑出带先验的结果、命令行不能」会被当成两个产品。
+    ap.add_argument("--model", help="强制指定模型，跳过自动选型")
+    ap.add_argument("--question", help="要回答的问题 id，默认 status_vs_reference")
+    ap.add_argument("--resilience", help="恢复力档位：High/Medium/Low/Very low")
+    ap.add_argument("--agemat", type=int, help="成熟年龄（DB-SRA 必填）")
+    ap.add_argument("--depletion", help="耗竭率先验区间，如 0.2,0.7")
+    ap.add_argument("--m-prior", help="M 先验：中位数,对数标准差，如 0.25,0.4")
+    ap.add_argument("--dry-run", "--plan", dest="dry_run", action="store_true",
+                    help="只出计划与选型，不执行模型")
+    ap.add_argument("--clean", action="store_true",
+                    help="只整理数据（格式标准化），不做评估")
     ap.add_argument("--serve", action="store_true", help="启动网页对话服务")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--host", default="127.0.0.1")
@@ -284,7 +429,19 @@ def main() -> int:
 
     if args.serve:
         return serve(args.port, args.host)
-    return cli(args.text, args.catch, args.index, args.data_dir)
+
+    params: dict[str, Any] = {}
+    for key in ("model", "question", "resilience", "agemat", "depletion", "m_prior"):
+        val = getattr(args, key, None)
+        if val not in (None, ""):
+            params[key] = val
+    if args.dry_run:
+        params["dry_run"] = True
+
+    text = args.text
+    if args.clean:
+        text = text or "整理这份数据"
+    return cli(text, args.catch, args.index, args.data_dir, params)
 
 
 if __name__ == "__main__":

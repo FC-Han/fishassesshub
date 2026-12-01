@@ -87,6 +87,9 @@ class Outcome:
     failed_checks: list[dict[str, Any]] = field(default_factory=list)
     error: str = ""
     trace_id: str = ""
+    # 这次运行的落盘目录。细节追问（「中间结果在哪」）要按它去列文件；
+    # 不记下来就只能重跑一遍才知道产物在哪，等于让用户为一句追问付一次模型时间。
+    run_dir: str = ""
 
 
 @dataclass
@@ -108,6 +111,13 @@ class Turn:
     # 命令行没有卡片，仍用 reply 全文。空字符串表示「没有短版，用 reply」。
     reply_brief: str = ""
     steps: list[dict[str, Any]] = field(default_factory=list)
+    # 计划：动手前铺、动手后回填状态。它是「这一轮打算怎么做」的唯一存放处，
+    # 与 steps 分开——steps 是流水（做了什么），plan 是意图（打算做什么）。
+    plan: list[dict[str, Any]] = field(default_factory=list)
+    # 预处理报告：这一轮有没有改过格式、改了哪几处、产物在哪。没预处理就是 None。
+    preprocess: dict[str, Any] | None = None
+    # 细节追问的回答（结构化），只在 kind=detail 时有值。
+    detail: dict[str, Any] | None = None
 
     def log(self, role: str, act: str, detail: Any = None) -> None:
         self.steps.append({"role": role, "act": act, "detail": detail})

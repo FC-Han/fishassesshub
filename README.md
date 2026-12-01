@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![平台](https://img.shields.io/badge/平台-Windows%20x64-0078D6)
-![测试](https://img.shields.io/badge/测试-665%20passing-2ea043)
+![测试](https://img.shields.io/badge/测试-703%20passing-2ea043)
 ![模型台账](https://img.shields.io/badge/模型台账-32%20条-6f42c1)
 ![CSV 入口](https://img.shields.io/badge/CSV%20入口-5%20条-0ea5e9)
 
@@ -24,8 +24,19 @@ python assess.py --catch data/catch_ices.csv --resilience Low --out out/demo
 python web/server.py --open        # http://127.0.0.1:8848
 ```
 
-32 条已跑通模型的能力矩阵、选型向导、运行台与历史报告在同一屏。网页能直接跑其中 5 个
-（`spict dbsra cmsy ss3 aspic`），其余给出可复制的命令——为什么这么划，见 [web/README.md](web/README.md)。
+32 条已跑通模型的能力矩阵、选型向导、运行台与历史报告在同一屏。这个页面（确定性流水线）
+能直接跑其中 5 个（`spict dbsra cmsy ss3 aspic`），其余给出可复制的命令——为什么这么划，
+见 [web/README.md](web/README.md)。
+
+想要「32 个模型都能点、能对话、能追问」的，走工作台：
+
+```bash
+python -m agent.chat --serve      # http://127.0.0.1:8765
+```
+
+区别是**数据形态**，不是谁更全：只有 5 个模型吃「渔获 CSV」这类通用格式，其余 27 个
+要么只发官方脚本、要么要目录格式，所以它们只能在自己的示例数据上证明「本库跑得通」。
+工作台把这 32 条都摆出来并标明各自的边界，点一下就真跑，不会把「示例结果」说成「你的资源」。
 
 ---
 
@@ -158,6 +169,40 @@ python -m agent.chat --data-dir "D:\项目\蓝鳕" "看看这片渔业的状态"
 **拿不准就停下来问**，是这里的核心设计，不是能力不足。所有角色都不许造数：
 数字只从模型算出来，LLM 只帮忙理解口语与给候选排序。每轮都写
 `agent/traces/*.json`，`python -m agent.chat --trace` 可查当时到底怎么走的。
+
+### 网页工作台：和命令行同一套能力
+
+`--serve` 打开的是三栏工作台，不是精简版：
+
+| 位置 | 能做什么 |
+|---|---|
+| 左栏 · 模型库 | 32 条全在，按「能吃你的数据 / 只跑示例」分开；点一下就用示例数据真跑，按 `?` 看它要什么数据 |
+| 中栏 · 对话 | 说人话、拖 CSV/Excel、填路径；回答带计划、关键量、诊断、产物、追溯 |
+| 右栏 · 本轮 | 计划每一步的真实状态、模型与耗时、产物文件清单 |
+
+命令行的每个开关在网页上都有对应物，反过来也一样：
+
+| 命令行 | 网页 |
+|---|---|
+| `--data-dir` / `--catch` / `--index` | 数据文件夹输入框 / 选择文件 / 拖拽（`.xlsx` 也行） |
+| `--model` / `--question` / `--resilience` / `--agemat` / `--depletion` / `--m-prior` | 「参数」折叠区里同名输入 |
+| `--dry-run`（只出计划） | 「只出计划」按钮 |
+| `--clean`（只整理数据） | 「只整理数据」按钮 |
+| `--trace` | 每轮卡片底部的「本轮追溯」 |
+
+**跑完可以接着追问**：「诊断是什么」「参数多少」「中间结果在哪」「生成了哪些文件」
+「为什么选它」「怎么读这些数」——答案从上一轮运行目录与 `assessment.json` 里取，
+取不到就说取不到，不会用通用知识补一段。
+
+### 三个新角色，各有各的边界
+
+- **规划 Planner**：动手前铺一份计划，动手后把每步的真实状态填回去。计划里
+  **不写结果数字**，也不允许事后加计划外的步骤。
+- **数据预处理 Preprocessor**：编码、说明行、千分位、倒序、xlsx、年龄长表都在这里处理。
+  原文件一个字节不动；**同一年出现多行不自动合并**（多物种还是多船队，是业务口径）；
+  产物必须重新过一遍体检才算成功。
+- **解释 Detail**：只回答上一轮**真跑过**的那次，十类主题封闭登记。诊断没过时
+  不摆关键量——摆出来就会被引用。
 
 细节见 [`agent/README.md`](agent/README.md)。
 
@@ -490,12 +535,18 @@ Rscript tools/install_r_deps.R --with-ss3   # 要跑 ss3 再加 r4ss（从 GitHu
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-665 条，约 53 秒。六类各守一边：
+703 条，约 50 秒。七类各守一边：
 
 - `tests/test_assess_cli.py` — **链路层**的六种静默走偏：年限按跨度算而非按观测算、缺失值被当 0、倒序没纠正、报告只服务一个模型、没值的地方印 0、运行目录用相对路径被拼两次
 - `tests/test_explain.py` — **解释层**的四种「说得比算得还确定」：区间跨过 1.0 却给出方向判断、B/B0 被套上 B/Bmsy 的分级、先验驱动被说成数据满足、推导值没标成推导值
 - `tests/test_wham_official.py` 等 — **模型层**的复现与上游比对
 - `tests/test_agent_scan.py` — **多智能体层**：扫描只读（前后字节与 mtime 不变）、多个同分候选不自动挑、给侦察角色的 `data_dir` 不许透传给 `assess.py`、留痕里不许出现凭据
+- `tests/test_agent_planner.py` — **计划层**：执行步不因「只出计划」被删、mark 不许新增步骤、
+  没走到的步骤必须写明为什么
+- `tests/test_agent_preprocess.py` — **预处理层**：GBK/千分位/倒序/xlsx 都要修对，
+  同年多行必须拦下而不是求和，原文件字节不变
+- `tests/test_agent_detail.py` — **追问层**：没跑过就直说、诊断没过不摆数、
+  「跑一下 spict」不许被当成问参数
 - `tests/test_csv_plugins.py` — **扩展层**：插件放进去就会被发现、占位插件不进调度、
   一个插件写崩不连累其余模型、脚手架插 YAML 要插对列表（插错回滚而不是留半截）
 - `tests/test_drop_decision.py`、`tests/test_kb_display.py` — **台账层**：放弃一个模型必须留下理由与重启条件（且双向绑死，理由不许挂在别的状态上）；知识库那四张展示表必须覆盖全部分桶，档位表各列之和要等于该档总数

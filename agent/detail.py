@@ -1,0 +1,327 @@
+# -*- coding: utf-8 -*-
+"""细节追问：跑完之后，用户接着问「诊断是什么」「参数多少」「中间结果在哪」。
+
+为什么单列一个模块：
+  这类问题最容易被 LLM 用「看起来很专业」的话糊过去——它记得住 B/Bmsy 这个词，
+  记不住这次跑出来的区间。所以这里全部走**取数**：从上一轮的 Turn 与运行目录里
+  取，取不到就说取不到，绝不用通用知识补一段。
+
+能回答的只有七类，多一类都要先在 classify 里显式登记。范围窄是有意的：
+窄才能保证每条回答都能指到出处。
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from pathlib import Path
+from typing import Any
+
+# 主题 → (正则, 中文名)。顺序即优先级：越具体的越靠前。
+TOPICS: list[tuple[str, re.Pattern[str], str]] = [
+    ("error", re.compile(r"报错|错误|失败原因|为什么没跑|没跑起来|err\b|异常"), "失败原因"),
+    ("diagnostics", re.compile(r"诊断|检查项|合格|usable|收敛|通过没有|过没过"), "诊断"),
+    ("params", re.compile(r"参数|估计值|先验|设置|用了什么|配置"), "参数"),
+    ("series", re.compile(r"中间结果|时间序列|轨迹|逐年|序列|逐年值|过程"), "中间结果"),
+    ("files", re.compile(r"产物|输出文件|生成了|文件在哪|目录里|存哪|artifact"), "产物清单"),
+    ("why", re.compile(r"为什么选|为什么是|凭什么|选型理由|别的模型|换一个|落选"), "选型理由"),
+    ("limits", re.compile(r"限制|局限|注意什么|能引用|靠谱吗|可信"), "限制说明"),
+    ("reading", re.compile(r"怎么读|怎么解释|什么意思|区间|这两个数|结论"), "结论怎么读"),
+    ("data", re.compile(r"这份数据|数据情况|体检结果|缺什么|多少年"), "数据体检"),
+    ("timing", re.compile(r"跑了多久|耗时|多长时间|几秒"), "耗时"),
+]
+
+# 只问一个词的短句（「诊断」「参数」）也算追问；但含这些词说明是在下新指令。
+# 「这份数据」本身不是追问信号——「用这份数据看看状态」是命令。所以动作词优先：
+# 见到动作词就不当追问，宁可让它去跑模型，也不要拦下来答一段「数据体检」。
+_NEW_TASK = re.compile(
+    r"跑一下|运行|评估|帮我跑|换数据|上传|看看|看一下|查一下|分析|估一下|"
+    r"状态|换成|用这份|用这个|重新跑|再来一次|整理")
+
+
+def classify(text: str) -> str | None:
+    """判断这句话是不是在追问上一轮细节。返回主题 id 或 None。
+
+    判据刻意保守：宁可不认（走正常流程），也不要把「跑一下 spict」误判成
+    「问参数」——后者会让用户点了运行却得到一段解释。
+    """
+    t = (text or "").strip()
+    if not t or _NEW_TASK.search(t):
+        return None
+    for tid, pat, _ in TOPICS:
+        if pat.search(t):
+            return tid
+    return None
+
+
+def _fmt(v: Any) -> str:
+    if v is None:
+        return "—"
+    if isinstance(v, bool):
+        return "是" if v else "否"
+    if isinstance(v, (int,)):
+        return str(v)
+    if isinstance(v, float):
+        if v != 0 and abs(v) < 1e-3:
+            return f"{v:.3e}"
+        return f"{v:.4g}"
+    return str(v)
+
+
+def _files(run_dir: str | None) -> list[dict[str, Any]]:
+    """列运行目录里的产物。只列，不读内容——读内容容易把大 JSON 塞进对话。"""
+    if not run_dir:
+        return []
+    root = Path(run_dir)
+    if not root.exists():
+        return []
+    out: list[dict[str, Any]] = []
+    for dirpath, _dirs, names in os.walk(root):
+        for n in names:
+            p = Path(dirpath) / n
+            try:
+                size = p.stat().st_size
+            except OSError:
+                continue
+            out.append({"path": str(p.relative_to(root)).replace("\\", "/"),
+                        "size": size, "abs": str(p)})
+    out.sort(key=lambda r: (-r["size"], r["path"]))
+    return out[:40]
+
+
+FILE_ZH = {
+    "assessment.json": "结构化结果（数值、参数、诊断、限制）",
+    "assessment.html": "可双击打开的完整报告",
+    "agent_stdout.log": "命令行原始输出（排错用）",
+}
+
+
+def _limit_lines(lim: Any) -> list[str]:
+    """把 limitations 里的「人话」捞出来。
+
+    这个字段是嵌套结构（interval_semantics / must_not_say / run_scope），
+    直接 str() 打印会得到一段带引号的字典，用户看不懂——等于把限制藏起来。
+    只取带文字说明的键，取不到就返回空，不硬凑。
+    """
+    out: list[str] = []
+    if not lim:
+        return out
+    if isinstance(lim, str):
+        return [lim[:300]]
+
+    def walk(node: Any, depth: int = 0) -> None:
+        if depth > 4 or len(out) >= 6:
+            return
+        if isinstance(node, dict):
+            for key in ("statement", "label", "text", "note", "reason", "description"):
+                v = node.get(key)
+                if isinstance(v, str) and len(v) > 8:
+                    out.append(v if len(v) <= 300 else v[:300] + "…")
+            # 不 return：interval_semantics 与 run_scope 是并列的两类限制，
+            # 取到第一个就返回，等于把后面那几条更具体的限制藏起来。
+            for v in node.values():
+                if isinstance(v, (dict, list)):
+                    walk(v, depth + 1)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v, depth + 1)
+        elif isinstance(node, str) and len(node) > 8:
+            out.append(node[:300])
+
+    walk(lim)
+    seen: set[str] = set()
+    uniq = []
+    for x in out:
+        if x not in seen:
+            seen.add(x)
+            uniq.append(x)
+    return uniq
+
+
+def answer(topic: str | None, turn: Any) -> dict[str, Any]:
+    """按主题取数。返回 {topic, title, text, rows?}；turn 为空时明确说没得答。"""
+    if turn is None:
+        return {
+            "topic": topic, "title": "没有可追问的运行",
+            "text": ("还没有跑过任何一轮，所以没有可查的细节。\n"
+                     "先给我数据（文件夹或 CSV）跑一次评估，之后问「诊断」「参数」"
+                     "「中间结果」「为什么选它」都能对上那一轮。"),
+            "rows": [],
+        }
+    out = getattr(turn, "outcome", None)
+    title = dict((t[0], t[2]) for t in TOPICS).get(topic or "", "运行细节")
+
+    if topic == "error":
+        if out is None:
+            return {"topic": topic, "title": "失败原因", "text": "这一轮没有执行模型。", "rows": []}
+        if out.ok:
+            text = f"这一轮没失败：{out.model_id} 跑完了，用时 {out.seconds}s。"
+            if not out.usable:
+                text += "\n但诊断没过，数不能引用——问「诊断」可以看到具体哪几项。"
+            return {"topic": topic, "title": title, "text": text, "rows": []}
+        return {"topic": topic, "title": title,
+                "text": f"{out.model_id} 没跑起来：\n{out.error}\n\n"
+                        "失败原样返回，没有换模型重试——换一个模型糊出来的数比失败更糟。",
+                "rows": []}
+
+    if topic == "timing":
+        if out is None:
+            return {"topic": topic, "title": title, "text": "这一轮没有执行模型，没有耗时。", "rows": []}
+        return {"topic": topic, "title": title,
+                "text": f"{out.model_id} 用了 {out.seconds}s（模型墙钟，不含体检与报告）。",
+                "rows": []}
+
+    if topic == "diagnostics":
+        if out is None:
+            return {"topic": topic, "title": title, "text": "这一轮没有执行模型，没有诊断。", "rows": []}
+        diag = out.diagnostics or {}
+        items = diag.get("items") or {}
+        if not items:
+            return {"topic": topic, "title": title,
+                    "text": ("这一轮没有诊断项。脚本类模型（只跑包内示例）只校验"
+                             "「产物写出来了、JSON 合法」，不做拟合质量诊断。"),
+                    "rows": []}
+        rows = []
+        for k, v in items.items():
+            if not isinstance(v, dict):
+                continue
+            rows.append({"check": k, "pass": v.get("pass"),
+                         "criterion": v.get("criterion"), "value": v.get("value")})
+        n_pass = sum(1 for r in rows if r["pass"] is True)
+        verdict = ("全部通过，数可以引用" if out.usable
+                   else "有未通过项，这些数不能引用")
+        return {"topic": topic, "title": title,
+                "text": f"{out.model_id} 的诊断：{n_pass}/{len(rows)} 项通过。{verdict}",
+                "rows": rows}
+
+    if topic == "params":
+        if out is None:
+            return {"topic": topic, "title": title, "text": "这一轮没有执行模型，没有参数。", "rows": []}
+        params = (out.raw or {}).get("parameters") if isinstance(out.raw, dict) else None
+        if not params:
+            return {"topic": topic, "title": title,
+                    "text": (f"{out.model_id} 这一轮的结果里没有参数估计表。"
+                             "两种可能：模型本身不估单点参数（如 cmsy 只搜可行解域），"
+                             "或者它的产物只给了量、没给参数。"
+                             "assess.json 的 results.parameters 里没有，我就不编一份。"),
+                    "rows": []}
+        rows = []
+        for name, v in (params.items() if isinstance(params, dict) else []):
+            if isinstance(v, dict):
+                rows.append({"name": name, "value": v.get("value"),
+                             "unit": v.get("unit"), "note": v.get("note") or v.get("sd_source")})
+            else:
+                rows.append({"name": name, "value": v})
+        return {"topic": topic, "title": title,
+                "text": f"{out.model_id} 估计出的参数（共 {len(rows)} 项）：",
+                "rows": rows}
+
+    if topic == "series":
+        if out is None:
+            return {"topic": topic, "title": title, "text": "这一轮没有执行模型，没有中间结果。", "rows": []}
+        series = (out.raw or {}).get("series") if isinstance(out.raw, dict) else None
+        rows = []
+        if isinstance(series, dict):
+            for name, node in series.items():
+                if isinstance(node, dict) and isinstance(node.get("values"), list):
+                    vals = node["values"]
+                    rows.append({"name": name, "n": len(vals),
+                                 "first": vals[0], "last": vals[-1],
+                                 "years": node.get("years") or node.get("year")})
+                elif isinstance(node, list):
+                    rows.append({"name": name, "n": len(node),
+                                 "first": node[0] if node else None,
+                                 "last": node[-1] if node else None})
+        files = [f for f in _files(out.run_dir) if re.search(r"\.csv$|\.json$", f["path"])]
+        if rows:
+            text = f"{out.model_id} 的逐年序列：{len(rows)} 条。"
+        else:
+            names = "、".join(f["path"] for f in files[:6])
+            text = (f"{out.model_id} 没有把序列放进结果 JSON。"
+                    + (f"产物里这些文件可能装着逐年结果：{names}。" if names
+                       else "运行目录里也没有 csv/json 产物。")
+                    + "问「产物文件」可以看完整清单与大小。")
+        return {"topic": topic, "title": title, "text": text,
+                "rows": rows, "files": files[:8]}
+
+    if topic == "files":
+        if out is None:
+            return {"topic": topic, "title": title, "text": "这一轮没有执行模型，没有产物。", "rows": []}
+        files = _files(out.run_dir)
+        if not files:
+            return {"topic": topic, "title": title,
+                    "text": "这一轮没有落盘产物（或运行目录已被清理）。", "rows": []}
+        rows = [{"path": f["path"], "size": f["size"],
+                 "what": FILE_ZH.get(Path(f["path"]).name, "")} for f in files]
+        names = "、".join(r["path"] for r in rows[:5])
+        more = f" 等 {len(rows)} 个" if len(rows) > 5 else ""
+        return {"topic": topic, "title": title,
+                "text": f"运行目录：{out.run_dir}\n{names}{more}（完整清单在下方）",
+                "rows": rows}
+
+    if topic == "why":
+        ch = getattr(turn, "choice", None)
+        if ch is None:
+            return {"topic": topic, "title": title,
+                    "text": "这一轮没有做选型（目录侦察/能力查询/用户点名都不走选型）。",
+                    "rows": []}
+        alts = [a.get("model_id") for a in (ch.alternatives or []) if a.get("model_id") != ch.model_id]
+        rej = [f"{r.get('model_id')}：{str(r.get('reason') or '')[:80]}"
+               for r in (ch.rejected or [])[:5]]
+        text = ch.why or "本轮没有记录选型理由。"
+        if alts:
+            text += f"\n同档位还能用：{'、'.join(alts[:4])}。"
+        if rej:
+            text += "\n被排除的：\n" + "\n".join("  · " + r for r in rej)
+        return {"topic": topic, "title": title, "text": text, "rows": []}
+
+    if topic in ("limits", "reading"):
+        if out is None:
+            return {"topic": topic, "title": title, "text": "这一轮没有执行模型，没有可读的结论。", "rows": []}
+        if not out.ok:
+            return {"topic": topic, "title": title,
+                    "text": "这一轮没跑出结果，没有结论可读。", "rows": []}
+        if not out.usable:
+            return {"topic": topic, "title": title,
+                    "text": ("这一轮的诊断没过，所以不列关键量——"
+                             "一个不可引用的点估计摆出来就会被当成结论。"
+                             "问「诊断」可以看具体哪几项没过。"),
+                    "rows": []}
+        lines = []
+        for h in out.headline[:6]:
+            name = h.get("name") or h.get("label")
+            val = _fmt(h.get("value"))
+            lo, hi = h.get("lo"), h.get("hi")
+            seg = f"  · {name} = {val}"
+            if lo is not None and hi is not None:
+                seg += f"，区间 [{_fmt(lo)}, {_fmt(hi)}]"
+                if lo <= 1 <= hi:
+                    seg += "，区间跨过 1，方向不确定"
+            lines.append(seg)
+        lim = (out.raw or {}).get("limitations") if isinstance(out.raw, dict) else None
+        got = _limit_lines(lim)
+        if got:
+            lines.append("\n限制（模型自己给的，随数一起看）：")
+            lines += ["  · " + x for x in got[:3]]
+        return {"topic": topic, "title": title,
+                "text": "关键量与读法：\n" + "\n".join(lines), "rows": []}
+
+    if topic == "data":
+        d = getattr(turn, "data", None)
+        if d is None:
+            return {"topic": topic, "title": title, "text": "这一轮没有体检数据。", "rows": []}
+        rows = [{"name": k, "value": v} for k, v in (d.items or {}).items()]
+        text = d.summary or "数据体检没有给出摘要。"
+        if d.blocking:
+            text += "\n阻断项：\n" + "\n".join("  · " + b for b in d.blocking[:5])
+        if d.warnings:
+            text += "\n提醒：\n" + "\n".join("  · " + w for w in d.warnings[:5])
+        return {"topic": topic, "title": title, "text": text, "rows": rows}
+
+    return {
+        "topic": topic, "title": "能查的细节",
+        "text": ("我能按上一轮的实际记录回答这些：诊断 / 参数 / 中间结果 / 产物文件 / "
+                 "为什么选它 / 限制 / 怎么读结论 / 数据体检 / 耗时 / 失败原因。\n"
+                 "每一条都从运行目录与追溯文件里取，不重新编。"),
+        "rows": [],
+    }

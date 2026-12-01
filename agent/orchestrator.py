@@ -25,7 +25,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-from agent import llm, scout, tools
+from agent import detail as detail_mod
+from agent import llm, planner, preprocess, scout, tools
 from agent.contracts import Ask, Choice, DataReport, Outcome, Turn
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -97,6 +98,12 @@ class Intake:
         catch = files.get("catch") or files.get("csv")
         index = files.get("index")
         has_data = bool(catch)
+
+        # 例外：明确说「整理/清洗/标准化」时，用户要的不是评估，是把数据弄干净。
+        # 这条必须先于 has_data 判断——否则「帮我整理一下这份表」会直接跑起模型来。
+        if has_data and re.search(r"整理|清洗|标准化|规整|预处理|转成\s*csv|格式", t):
+            return Ask(kind="clean", catch_path=catch, index_path=index, params=p,
+                       rationale="用户要求整理数据格式，不做评估", confidence=0.85)
 
         # 指定的模型名
         mentioned = self._match_model(t)
@@ -341,6 +348,13 @@ class Reporter:
                     "  · 「这是我的渔获数据，看看资源状态」+ 附 CSV——做评估\n"
                     "  · 「vast 是干什么的」——了解某个模型")
 
+        if ask.kind == "detail":
+            d = turn.detail or {}
+            return str(d.get("text") or "这一轮没有可回答的细节。")
+
+        if ask.kind == "clean":
+            return self._clean_reply(turn)
+
         if ask.kind == "scan":
             return self._scan_reply(turn)
 
@@ -362,6 +376,10 @@ class Reporter:
                 "（体长组成 / SS3 模型目录 / 生态模型配置）",
                 f"· 其余 {d['repro_only']} 个是「软件复现」：能证明本库跑得通，"
                 "但报告反映的是包内示例数据，不是你的资源",
+                # 「只接了 5 个」不是前端偷懒，是数据形态决定的：其余模型要么只发脚本，
+                # 要么要目录格式。这句话必须写出来，否则用户会以为网页端是残废版。
+                "  —— 想确认某个能不能跑，直接说「跑一下 <模型 id>」，"
+                "它会用包内示例真跑一遍，并标明「这不是你的数据」。",
                 # 登记了但没跑过的条目必须单独说。混进上面任何一档都是承诺
                 # 本库没有的能力——而用户要的恰恰是「你说能跑，就真能跑」。
                 (f"· 另有 {len(d['pending'])} 个已登记但还没跑过："
@@ -384,13 +402,21 @@ class Reporter:
                     lines.append("注意：这是**包内示例数据**上的结果，不是你数据的评估。"
                                  "它证明的是工程链路通，不是任何真实资源的状况。")
                 if out.headline:
-                    lines.append("\n它产出的量（示例数据）：")
                     from agent.report_writer import fmt as fmt_num
-                    lines += [f"  · {h.get('label')}: {fmt_num(h['value'])}"
-                              for h in out.headline[:6]]
+                    # 只摆数字。示例报告里混着 model/script_md5 这类元信息，
+                    # 当「产出的量」列出来会让人误以为它们是结果。
+                    nums = [h for h in out.headline
+                            if isinstance(h.get("value"), (int, float))
+                            and not isinstance(h.get("value"), bool)]
+                    if nums:
+                        lines.append("\n它产出的量（示例数据）：")
+                        lines += [f"  · {h.get('label')}: {fmt_num(h['value'])}" for h in nums[:6]]
                 return "\n".join(lines)
             if out and not out.ok:
                 return f"{ask.model_id} 没跑起来：\n  {out.error}\n\n失败原样返回，不包装成「环境问题」。"
+            if out is None and self._is_dry_run(turn):
+                return (f"只出计划：{ask.model_id} 的入口已确认（{ex.get('kind')}），"
+                        "但按你的选择没有执行。去掉「只出计划」就会真跑。")
             if ex.get("repro_only"):
                 return (f"{ask.model_id} 只跑包内自带的示例数据（不是你的数据）。"
                         f"{ex.get('note') or ''}\n"
@@ -424,6 +450,16 @@ class Reporter:
                               for r in (choice.rejected if choice else [])[:4]))
 
         if not out or not out.ok:
+            if out is None and self._is_dry_run(turn):
+                # 「只出计划」不是失败：选型已经做完，只是没执行。
+                target = (choice.model_id if choice else "—")
+                extra = ""
+                if choice is not None and choice.alternatives:
+                    alts = [a["model_id"] for a in choice.alternatives if a["model_id"] != target]
+                    if alts:
+                        extra = f"\n同档位还能用：{'、'.join(alts[:3])}。"
+                return (f"只出计划，没有执行。\n选中的是 {target}：{choice.why if choice else ''}"
+                        f"{extra}\n去掉「只出计划」就会真跑。")
             return (f"选中的 {choice.model_id} 执行失败：\n  {out.error if out else '未知'}\n\n"
                     "失败就是失败，不会换一个模型糊一个能看的数出来。")
 
@@ -485,6 +521,33 @@ class Reporter:
                 body.append(f"  ……另外 {len(out.headline) - 4} 个量在报表里")
         body += ["", self._limit_note(out, choice)]
         return "\n".join(body)
+
+    def _clean_reply(self, turn: Turn) -> str:
+        """整理数据的答复：改了什么、产物在哪、原文件没动。
+
+        不写「已优化」这种话——没改动时就说没改动，改动时逐条列出来。
+        """
+        pre = turn.preprocess or {}
+        items = pre.get("items") or []
+        if not items:
+            return ("没有可整理的数据。把 CSV / xlsx / tsv 一起给我（或填数据文件夹），"
+                    "我会先把格式问题处理掉，再做别的。")
+        lines: list[str] = []
+        for it in items:
+            name = Path(str(it.get("source") or "")).name
+            if not it.get("ok"):
+                lines.append(f"{name}：没能整理 —— " + "；".join(it.get("blocking") or ["原因未知"]))
+                continue
+            yrs = it.get("years") or []
+            span = f"{yrs[0]}–{yrs[1]}" if len(yrs) == 2 else "年份未识别"
+            lines.append(f"{name} → {Path(str(it['path'])).name}（{it.get('n_rows')} 行，{span}）")
+            changes = it.get("changes") or []
+            lines += [f"  · {c}" for c in changes] or ["  · 不用改，本来就是标准格式"]
+        lines.append("\n原文件一个字节都没动，产物在 agent/runs/…/normalized/ 下。")
+        if any(i.get("ok") for i in items):
+            lines.append("要接着评估，直接说「用这份数据看资源状态」。")
+        turn.reply_brief = lines[0] if lines else ""
+        return "\n".join(lines)
 
     def _scan_reply(self, turn: Turn) -> str:
         """侦察了目录但没能定下用哪个文件时，把看到的实况摆出来。
@@ -592,6 +655,14 @@ class Reporter:
         return ("这些数与它们的限制要一起看。没有诊断通过不等于结论成立；"
                 "换一个模型可能给出方向不同的答案，那本身就是信息。")
 
+    @staticmethod
+    def _is_dry_run(turn: Turn) -> bool:
+        """这一轮是不是「只出计划」。判据只看计划本身，不看别的状态——
+        执行步被跳过且原因是用户选了只出计划，才算。"""
+        return any(s.get("id") == "execute" and s.get("status") == planner.SKIPPED
+                   and "只出计划" in str(s.get("note") or "")
+                   for s in (turn.plan or []))
+
 
 class Orchestrator:
     """把五个角色串起来。每步都记进 turn.steps，可回放。"""
@@ -610,6 +681,14 @@ class Orchestrator:
         # 上一轮的侦察结果。用户看到候选清单后回一句「用 xxx」，要能接上，
         # 否则「我不替你挑」就成了一句无法回应的死话。
         self._last_scan: Any | None = None
+        # 上一轮「真的跑过」的那一轮。细节追问（诊断/参数/中间结果）对着它回答；
+        # 只存整轮，不存单独的数字——数字离开上下文就会过期。
+        self._last_turn: Turn | None = None
+        self._last_user_text: str = ""
+        # 上一轮用过的评估参数（恢复力档、成熟年龄、耗竭先验…）。不记的话，
+        # 用户说完「恢复力低」跑完一轮，再问「换成 spict 呢」会被重新问一遍档位——
+        # 那不是谨慎，是失忆。
+        self._last_params: dict[str, Any] = {}
 
     @staticmethod
     def _pick_in(text: str, res: Any) -> Any | None:
@@ -672,14 +751,157 @@ class Orchestrator:
                             (("catch", ask.catch_path), ("index", ask.index_path)) if v}
         return True
 
+    def _detail_turn(self, turn: Turn, topic: str, write_report: bool) -> Turn:
+        """追问细节：只读上一轮的记录，不重新跑模型。"""
+        turn.ask = Ask(kind="detail", rationale=f"追问上一轮运行细节：{topic}", confidence=0.85)
+        turn.log(self.intake.name, "detail", {"topic": topic, "on": self._last_user_text})
+        turn.plan = planner.build(turn.ask)
+        planner.mark(turn.plan, "understand", planner.DONE, f"识别为「{topic}」类追问")
+        if self._last_turn is not None:
+            planner.mark(turn.plan, "recall", planner.DONE, "找到上一轮的运行记录")
+        else:
+            planner.mark(turn.plan, "recall", planner.SKIPPED, "还没有跑过任何一轮")
+        turn.detail = detail_mod.answer(topic, self._last_turn)
+        planner.mark(turn.plan, "answer", planner.DONE,
+                     f"取自 {'上一轮运行记录' if self._last_turn else '空'}")
+        planner.finish(turn.plan)
+        # 追问也要留痕：用户事后问「我当时问的是什么」，答案同样要能查。
+        turn.reply = self.reporter.compose(turn)
+        return self._finish(turn, write_report=False)
+
+    def _finish(self, turn: Turn, write_report: bool = True) -> Turn:
+        """收尾：报表 + 留痕 + 计划收口。三条都不许把异常吞掉。"""
+        turn.reply = turn.reply or self.reporter.compose(turn)
+
+        if write_report and turn.ask is not None and turn.ask.kind not in ("detail", "catalog", "explain", "unclear"):
+            try:
+                from agent.report_writer import write_html
+                turn.report_path = str(write_html(turn))
+                turn.log(self.reporter.name, "write_report", {"path": turn.report_path})
+            except Exception as exc:  # 报表生成失败不该把答复也弄丢
+                turn.log(self.reporter.name, "write_report_failed", str(exc))
+
+        # 留痕：每轮都写，不只是真跑了模型的那轮——「为什么没跑」同样是结论的一部分。
+        try:
+            from agent import trace
+            turn.trace_path = trace.write(turn) or None
+        except Exception as exc:
+            turn.log("留痕", "trace_failed", str(exc))
+
+        planner.finish(turn.plan, "前面的步骤已经停下，没有走到这一步")
+        # 细节追问要对着「有结果的那一轮」，而不是对着追问本身。只出计划/没跑成
+        # 也算「一轮」——用户问「为什么没跑」时要能答，不能答成「还没跑过」。
+        substantive = (turn.outcome is not None
+                       or (turn.ask is not None and turn.ask.kind in ("assess", "run_one", "clean")
+                           and (turn.choice is not None or turn.data is not None
+                                or turn.preprocess is not None)))
+        if substantive:
+            self._last_turn = turn
+            self._last_user_text = turn.user_text
+            if turn.ask is not None and turn.ask.params:
+                keep = {k: v for k, v in turn.ask.params.items() if k in tools.ASSESS_FLAGS}
+                if keep:
+                    self._last_params = keep
+        return turn
+
+    @staticmethod
+    def _file_ok(path: str, role: str) -> bool:
+        """这份文件单看能不能过体检。用来决定「要不要预处理」——
+        能过的文件不该被重写一遍，否则用户拿到一份内容相同但 mtime 变了的副本。"""
+        from core import data_probe as dp
+
+        try:
+            if role == "catch":
+                return dp.probe(path, None).ok()
+            b = dp.probe(None, path)
+            return not [f for f in b.blocking() if f.code != "E_NO_CATCH"]
+        except Exception:
+            return False
+
+    def _normalize_inputs(self, turn: Turn, *, force: bool = False) -> list[dict[str, Any]]:
+        """把格式不规整的输入整理成标准 CSV。原文件不动，产物另存。
+
+        触发条件是「这份文件自己过不了体检」或「根本不是 CSV」——不是「看起来脏」。
+        没有触发就不做：多做一步会多一份产物，用户会分不清该用哪份。
+        """
+        ask = turn.ask
+        assert ask is not None
+        outdir = ROOT / "agent" / "runs" / time.strftime("%Y%m%d-%H%M%S") / "normalized"
+        items: list[dict[str, Any]] = []
+        for role in ("catch", "index"):
+            src = getattr(ask, f"{role}_path", None)
+            if not src:
+                continue
+            p = Path(src)
+            if not force and p.suffix.lower() == ".csv" and self._file_ok(src, role):
+                continue
+            res = preprocess.normalize(src, outdir, role_hint=role, name=f"{role}.csv")
+            items.append(res.to_dict())
+            turn.log("数据预处理", "normalize", res.to_dict())
+            if res.ok:
+                setattr(ask, f"{role}_path", res.path)
+        if items:
+            turn.preprocess = {
+                "changed": any(i["ok"] for i in items),
+                "items": items,
+                "ok": all(i["ok"] for i in items),
+            }
+        return items
+
+    def _build_plan(self, turn: Turn, *, dry_run: bool) -> list[dict[str, Any]]:
+        """铺计划并回填已经做完的步骤。计划里只写「做了什么」，不写结论数字。"""
+        ask = turn.ask
+        assert ask is not None
+        plan = planner.build(ask, scan=turn.scan is not None,
+                             preprocess=bool(turn.preprocess), dry_run=dry_run)
+        planner.mark(plan, "understand", planner.DONE, f"意图：{ask.kind}")
+        if turn.scan is not None:
+            n = len(getattr(turn.scan, "candidates", None) or [])
+            planner.mark(plan, "scout", planner.DONE,
+                         f"扫了 {getattr(turn.scan, 'n_scanned', 0)} 个文件，{n} 个候选")
+        if turn.preprocess:
+            items = turn.preprocess.get("items") or []
+            note = "；".join(f"{Path(i['source']).name}：{len(i['changes'])} 处调整"
+                             for i in items) or "无需调整"
+            planner.mark(plan, "preprocess",
+                         planner.DONE if turn.preprocess.get("ok") else planner.FAILED, note)
+        if turn.data is not None and ask.kind == "assess":
+            if turn.data.ok:
+                planner.mark(plan, "inspect", planner.DONE, turn.data.summary)
+            else:
+                planner.mark(plan, "inspect", planner.FAILED,
+                             "；".join(turn.data.blocking[:2]) or "体检未通过")
+        elif ask.kind == "run_one":
+            # 点名跑示例数据：没有用户数据可体检，这不是失败，是本来不需要。
+            planner.mark(plan, "inspect", planner.SKIPPED, "点名跑包内示例，不需要用户数据")
+        return plan
+
     def handle(self, text: str, files: dict[str, str] | None = None,
                params: dict[str, Any] | None = None,
                write_report: bool = True) -> Turn:
         turn = Turn(user_text=text)
 
-        files = {k: v for k, v in (files or {}).items() if v}
-        p = dict(params or {})
+        raw_files = {k: v for k, v in (files or {}).items() if v}
+        # 评估参数跨轮记忆：用户说过一次「恢复力低」，后面每轮都算数。
+        # 只继承白名单里的评估参数，控制类参数（dry_run/model/question）每轮重来。
+        p = {k: v for k, v in self._last_params.items() if k in tools.ASSESS_FLAGS}
+        p.update(params or {})
+        # 这三个是编排层参数，不能混进 ask.params 透传给 assess.py
+        dry_run = bool(p.pop("dry_run", False))
+        forced_model = p.pop("model_id", None)
+        forced_q = p.pop("question", None)
+
+        # 细节追问：没给新数据、没给新目录，才走这条。先判这个再判意图，
+        # 否则「诊断是什么」会被「关键词里有评估」规则接走，变成又跑一遍模型。
+        if not raw_files and not p.get("data_dir"):
+            topic = detail_mod.classify(text)
+            if topic:
+                # 没跑过也走这条：答案会是「还没有跑过，先跑一次」，
+                # 比回一句「没太听明白」有用——用户问的是细节，不是不会表达。
+                return self._detail_turn(turn, topic, write_report)
+
         inherited = False
+        files = raw_files
         if not files and self._last_files:
             files = dict(self._last_files)
             inherited = True
@@ -687,6 +909,12 @@ class Orchestrator:
             self._last_files = dict(files)
 
         turn.ask = self.intake.interpret(text, files, p)
+        if forced_model:
+            turn.ask.model_id = forced_model
+            turn.ask.rationale += f"；指定模型 {forced_model}"
+        if forced_q:
+            turn.ask.question = forced_q
+            turn.ask.rationale += f"；指定问题 {forced_q}"
         if inherited and turn.ask.kind in ("assess", "run_one"):
             turn.ask.rationale += "；沿用上一轮的数据文件"
             turn.ask.kind = "assess"
@@ -732,12 +960,32 @@ class Orchestrator:
                     "why": "目录里只有一个明确的渔获文件，直接采用",
                 })
 
+        # 只整理、不评估：用户说「帮我整理一下这份表」时走这条。
+        if turn.ask.kind == "clean":
+            self._normalize_inputs(turn, force=True)
+            items = (turn.preprocess or {}).get("items") or []
+            turn.plan = planner.build(turn.ask, preprocess=True)
+            planner.mark(turn.plan, "understand", planner.DONE, "意图：只整理数据，不评估")
+            planner.mark(turn.plan, "preprocess",
+                         planner.DONE if items and all(i.get("ok") for i in items) else planner.FAILED,
+                         f"{len(items)} 份文件")
+            turn.reply = self.reporter.compose(turn)
+            planner.mark(turn.plan, "answer", planner.DONE)
+            return self._finish(turn, write_report=False)
+
+        # 格式层面的问题先在这里解决：编码乱、表头前有说明、千分位、倒序、xlsx。
+        # 放在体检之前，否则体检只会报「找不到年份列」，而真实原因在文件格式上。
+        if turn.ask.kind in ("assess", "run_one") and turn.ask.catch_path:
+            self._normalize_inputs(turn)
+
         if turn.ask.kind in ("assess", "run_one"):
             turn.data = self.steward.inspect(turn.ask)
             turn.log(self.steward.name, "inspect", {
                 "ok": turn.data.ok, "items": turn.data.items,
                 "blocking": turn.data.blocking, "summary": turn.data.summary,
             })
+
+        turn.plan = self._build_plan(turn, dry_run=dry_run)
 
         # 点名要跑某个模型：用户说「跑一下 rceattle」就该真的跑起来，
         # 只回一句「它只跑示例数据」等于把话说了却没做事。
@@ -752,42 +1000,52 @@ class Orchestrator:
                 )
                 turn.log(self.selector.name, "bypass", {"model_id": turn.ask.model_id,
                                                         "reason": "用户点名"})
-                turn.outcome = self.runner.execute(turn.choice, turn.ask, turn.data)
-                turn.log(self.runner.name, "execute", {
-                    "ok": turn.outcome.ok, "seconds": turn.outcome.seconds,
-                    "error": turn.outcome.error, "result_kind": turn.outcome.result_kind,
-                })
+                planner.mark(turn.plan, "choose", planner.DONE, "按你点名的模型，不走自动选型")
+                if dry_run:
+                    planner.mark(turn.plan, "execute", planner.SKIPPED,
+                                 "你选了只出计划，没有执行")
+                else:
+                    turn.outcome = self.runner.execute(turn.choice, turn.ask, turn.data)
+                    planner.mark(turn.plan, "execute",
+                                 planner.DONE if turn.outcome.ok else planner.FAILED,
+                                 f"{turn.outcome.seconds}s" if turn.outcome.ok
+                                 else str(turn.outcome.error)[:160])
+                    turn.log(self.runner.name, "execute", {
+                        "ok": turn.outcome.ok, "seconds": turn.outcome.seconds,
+                        "error": turn.outcome.error, "result_kind": turn.outcome.result_kind,
+                    })
+            else:
+                planner.mark(turn.plan, "choose", planner.FAILED,
+                             f"{turn.ask.model_id} 没有可执行入口")
 
         if turn.ask.kind == "assess" and turn.data and turn.data.ok:
             turn.choice = self.selector.choose(turn.data, turn.ask)
+            planner.mark(turn.plan, "choose",
+                         planner.DONE if turn.choice.ok else planner.SKIPPED,
+                         turn.choice.why or "没有满足条件的模型")
             turn.log(self.selector.name, "choose", {
                 "model_id": turn.choice.model_id, "ok": turn.choice.ok, "why": turn.choice.why,
             })
-            if turn.choice.ok:
+            if turn.choice.ok and dry_run:
+                planner.mark(turn.plan, "execute", planner.SKIPPED, "你选了只出计划，没有执行")
+            elif turn.choice.ok:
                 turn.outcome = self.runner.execute(turn.choice, turn.ask, turn.data)
+                planner.mark(turn.plan, "execute",
+                             planner.DONE if turn.outcome.ok else planner.FAILED,
+                             f"{turn.outcome.seconds}s" if turn.outcome.ok
+                             else str(turn.outcome.error)[:160])
                 turn.log(self.runner.name, "execute", {
                     "ok": turn.outcome.ok, "seconds": turn.outcome.seconds,
                     "error": turn.outcome.error, "trace_id": turn.outcome.trace_id,
                 })
+            else:
+                planner.mark(turn.plan, "execute", planner.SKIPPED, "没有可执行的模型")
 
         turn.reply = self.reporter.compose(turn)
-
-        if write_report:
-            try:
-                from agent.report_writer import write_html
-                turn.report_path = str(write_html(turn))
-                turn.log(self.reporter.name, "write_report", {"path": turn.report_path})
-            except Exception as exc:  # 报表生成失败不该把答复也弄丢
-                turn.log(self.reporter.name, "write_report_failed", str(exc))
-
-        # 留痕：每轮都写，不只是真跑了模型的那轮——「为什么没跑」同样是结论的一部分。
-        try:
-            from agent import trace
-            turn.trace_path = trace.write(turn) or None
-        except Exception as exc:
-            turn.log("留痕", "trace_failed", str(exc))
-
-        return turn
+        planner.mark(turn.plan, "report", planner.DONE if turn.reply else planner.FAILED)
+        # 问答类意图只有「回答」这一步；mark 找不到步骤时不会新增，所以这里可以无脑打。
+        planner.mark(turn.plan, "answer", planner.DONE)
+        return self._finish(turn, write_report=write_report)
 
 
 _DEFAULT: Orchestrator | None = None
