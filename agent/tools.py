@@ -434,12 +434,18 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
     # 输入项以 data_entry 优先：顶层 data_input 是「示例入口要什么」（通常是空），
     # 真正吃用户数据的清单写在 data_entry 里。
     needs = [x for x in (de.get("data_input") or ex.get("data_input") or []) if x]
-    # 「能吃用户数据」看两条：manifest 里声明了 data_input，且要么不再是 repro_only，
-    # 要么另给了 data_entry（示例入口保留、用户入口另开）。
+    # 有些模型的「用户输入」既不是文件也不是目录，而是一个查询串
+    # （fishbase 要物种名、ramlegacy 要 stock id）。这类在 data_entry 里声明
+    # query_args，走 params 传——不为它们发明假文件。
+    query_args = de.get("query_args") or []
+    query_given = {k: (params or {}).get(k) for k in query_args if (params or {}).get(k)}
+    # 「能吃用户数据」看两条：声明了 data_input（或查询串），且要么不再是
+    # repro_only，要么另给了 data_entry（示例入口保留、用户入口另开）。
     # 只写 data_input 不给驱动脚本，等于承诺了跑不了的事。
-    takes_data = bool(needs) and (not ex.get("repro_only") or bool(de.get("script")))
+    takes_data = (bool(needs or query_args)
+                  and (not ex.get("repro_only") or bool(de.get("script"))))
 
-    given = bool(catch or index or data_dir)
+    given = bool(catch or index or data_dir or query_given)
     if given and not takes_data:
         return Outcome(
             ok=False, model_id=model_id,
@@ -448,10 +454,10 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
                    "不静默忽略。"),
         )
     if takes_data and not given:
+        what = "、".join(ITEM_ZH.get(k, k) for k in needs) or "、".join(query_args)
         return Outcome(
             ok=False, model_id=model_id,
-            error=(f"{model_id} 需要用户数据（{'、'.join(ITEM_ZH.get(k, k) for k in needs)}），"
-                   "这一轮没给。"),
+            error=f"{model_id} 需要用户输入（{what}），这一轮没给。",
         )
 
     config: dict[str, Any] = {}
@@ -469,7 +475,13 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
             extra.append(f"--index={index_abs}")
         usable_keys = allowed_params(ex)
         for key, val in (params or {}).items():
-            if key not in usable_keys or val in (None, "", False):
+            if key not in usable_keys:
+                continue
+            # 判空必须写成 `is None / == ""`，不能写 `in (None, "", False)`：
+            # Python 里 0 == False 成立，写成后者会把 **数值 0 的参数整体丢掉**。
+            # 实测症状：--t0=0（von Bertalanffy 的 t0 常取 0）被静默丢弃，
+            # 驱动脚本报「缺必需参数 --t0」，而用户明明给了。
+            if val is None or val == "" or val is False:
                 continue
             extra.append(f"--{key.replace('_', '-')}={val}")
         if catch:

@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![平台](https://img.shields.io/badge/平台-Windows%20x64-0078D6)
-![测试](https://img.shields.io/badge/测试-733%20passing-2ea043)
+![测试](https://img.shields.io/badge/测试-735%20passing-2ea043)
 ![模型台账](https://img.shields.io/badge/模型台账-32%20条-6f42c1)
 ![CSV 入口](https://img.shields.io/badge/CSV%20入口-5%20条-0ea5e9)
 
@@ -34,14 +34,15 @@ python web/server.py --open        # http://127.0.0.1:8848
 python -m agent.chat --serve      # http://127.0.0.1:8765
 ```
 
-区别是**数据形态**，不是谁更全。按「现在能不能读你的数据」分四档：
+区别是**数据形态**，不是谁更全。按「现在能不能读你的数据」分五档：
 
 | 档 | 条数 | 模型 | 说明 |
 |---|---|---|---|
 | 吃渔获（+指数）CSV | 6 | `spict` `aspic` `cmsy` `dbsra` `ss3` `jabba` | 给两份 CSV 就出结论 |
-| 吃体长组成 CSV | 2 | `lbb` `lbspr` | `lbb` 自动整理成官方要求的两份表；`lbspr` 把长表聚成 0–Linf 的等宽网格。单位换算、重分箱、不可用年份的剔除都记进报告 |
+| 吃体长数据 | 3 | `lbb` `lbspr` `mlz` | `lbb` 自动整理成官方要求的两份表；`lbspr` 把长表聚成 0–Linf 的等宽网格；`mlz` 吃「逐年平均体长」。单位换算、重分箱、不可用年份的剔除都记进报告 |
 | 吃模型原生格式 | 3 | `rpath` `sam` `wham` | `rpath` 吃 Ecopath 规格 JSON；`sam` 吃一整套 ICES `.dat`；`wham` 吃 ASAP3 `.dat`。**不给它们造中间格式**——转换错时它们照样收敛，只是给出别的数据的结论 |
-| 只跑包内示例 | 21 | 其余 | 官方只发脚本或要专门格式，尚未接用户入口 |
+| 只要一个查询串 | 1 | `fishbase_fishlife` | 给物种名，取 Linf / K / M / Lm——正好是上面那些模型缺的先验 |
+| 只跑包内示例 | 19 | 其余 | 官方只发脚本或要专门格式，尚未接用户入口 |
 
 > **「能跑通」和「能解决实际问题」差的不是模型，是数据装配层。**
 > 模型跑通只证明「给它对的输入，它能算」；要算你的数据，中间还差三步：
@@ -49,8 +50,9 @@ python -m agent.chat --serve      # http://127.0.0.1:8765
 > 以及判断这份数据在它的假设下能不能用。这三步没人替你做，数就是假的。
 > 本项目把它们做成可见的一层：`lbb` 的用户入口会把 cm 换成 mm、把频率聚成官方格式，
 > 还会按 LBB 自己的判据剔除掉不可用的年份；`lbspr` 的网格上界写成
-> `max(最大观测, Linf·(1+3·CVLinf))` 并在报告里写明理由——每一处改动都落在报告里。
-> 21 条「只跑示例」的模型不是不能接，是**尚未接**；接入方式见
+> `max(最大观测, Linf·(1+3·CVLinf))` 并在报告里写明理由；`mlz` 把 ML 与 MLCR
+> 两种读法并列给出来，不替用户挑一个。每一处改动都落在报告里。
+> 19 条「只跑示例」的模型不是不能接，是**尚未接**；接入方式见
 > [`docs/extend.md`](docs/extend.md) 的「给模型接用户入口」。
 
 工作台把这 32 条都摆出来并标明各自的边界，点一下就真跑，不会把「示例结果」说成「你的资源」。
@@ -361,6 +363,7 @@ out/
 | `lbspr` | 体长频率 + Linf/MK/L50/L95 | 数据贫乏、只有体长频率，想知道 SPR | `models/lbspr/reference/run_lbsp_from_csv.py` |
 | `sam` | ICES `.dat` 文件集 | 有分龄渔获与指数，想要 SSB/F 轨迹与区间 | `models/sam/reference/run_sam_from_dat.py` |
 | `wham` | ASAP3 `.dat` | 同上，另一实现（可与 SAM 互校） | `models/wham/reference/run_wham_from_dat.py` |
+| `mlz` | 逐年平均体长 + Linf/K/t0/M | 只有「年份 + 平均体长 + 样品数」的报表，连体长频率都没有 | `models/mlz/reference/run_mlz_from_csv.R` |
 | `sporc` | 分龄数据目录（SSB/Rec/Catch/组成） | 有分龄结构，想要 RTMB 的高速综合模型 | `models/sporc/reference/run_sporc_test_example.R` |
 | `rpath` | Ecopath 规格 JSON（功能群 + 食物矩阵 + 渔获） | 生态系统的物质流：EE、营养级、谁在吃什么（**稳态，没有 B/Bmsy**） | `models/rpath/reference/run_rpath_from_spec.py` |
 | `sdmtmb` | 长表（渔获 + 经纬度 + 年份） | 有空间坐标，想做时空分布或指数标准化 | `models/sdmtmb/reference/run_sdmtmb_example.R` |
@@ -368,6 +371,7 @@ out/
 | `casal` | 四份互相引用的 DSL 配置 | 分龄综合评估的第二个实现；**目前只复现官方示例，不吃你的数据** | `models/casal/reference/run_casal2_demo.py` |
 | `jabba` | 渔获 + 一条 CPUE（+se） | 有指数、想要**显式后验**而不只是点估计 | `models/jabba/reference/run_jabba_example.R` |
 | `lbb` | 体长频率 + 一份 ID 表 | 只有体长、连渔获都不全；只想判「是不是在未成年时被捕光」 | `models/lbb/reference/run_lbb_from_csv.R` |
+| `fishbase_fishlife` | 物种名（查询串） | 缺 Linf/K/M/Lm 先验；也是上面几个模型的参数来源 | `models/fishbase_fishlife/reference/run_fishbase_example.R --species=` |
 | `ss3sim` | **情景表**（不是观测数据） | 需要**已知真值**来检验方法本身，而不是评估某个资源 | `models/ss3sim/reference/run_ss3sim_example.R` |
 
 `ss3` 是唯一能为「年龄组成」数据给出结果的入口（`sam`/`wham` 要的是目录格式，不走 CSV）。
@@ -560,7 +564,7 @@ Rscript tools/install_r_deps.R --with-ss3   # 要跑 ss3 再加 r4ss（从 GitHu
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-733 条，约 100 秒。八类各守一边：
+735 条，约 55 秒。八类各守一边：
 
 - `tests/test_assess_cli.py` — **链路层**的六种静默走偏：年限按跨度算而非按观测算、缺失值被当 0、倒序没纠正、报告只服务一个模型、没值的地方印 0、运行目录用相对路径被拼两次
 - `tests/test_explain.py` — **解释层**的四种「说得比算得还确定」：区间跨过 1.0 却给出方向判断、B/B0 被套上 B/Bmsy 的分级、先验驱动被说成数据满足、推导值没标成推导值

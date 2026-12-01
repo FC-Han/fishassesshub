@@ -43,9 +43,12 @@ class TestManifestDataEntry(unittest.TestCase):
             with self.subTest(model=mid):
                 self.assertIn(de.get("arg_style"), ARGS_OK,
                               f"{mid} 的 data_entry.arg_style 不是已知取值")
-                self.assertTrue(de.get("data_input"),
-                                f"{mid} 声明了 data_entry 却没写 data_input，"
-                                "上层无法判断该把哪份数据交给它")
+                # 输入要么是一份数据（data_input），要么是一个查询串（query_args）。
+                # fishbase 这类「输入就是一个物种名」的模型，逼它写 data_input
+                # 只能填个假条目——那比留空更坏。
+                self.assertTrue(de.get("data_input") or de.get("query_args"),
+                                f"{mid} 声明了 data_entry 却没写 data_input / query_args，"
+                                "上层无法判断该把什么交给它")
 
     def test_data_entry_models_are_marked_repro_still_or_unset(self) -> None:
         """双入口模型保留 repro_only=true 是对的（默认入口确实跑示例）。
@@ -208,6 +211,51 @@ class TestParamWhitelist(unittest.TestCase):
                 continue
             with self.subTest(model=mid):
                 self.assertEqual(de.get("arg_style"), "prefix_outdir")
+
+
+    def test_zero_valued_param_is_not_dropped(self) -> None:
+        """回归：`--t0=0` 曾被当成空值丢掉。
+
+        `_run_via_script` 原来写 `if val in (None, "", False)`，而 Python 里
+        `0 == False`，于是数值 0 的参数整体被过滤。实测症状：用户给 `--t0=0`
+        （von Bertalanffy 的 t0 常取 0），驱动脚本报「缺必需参数 --t0」，
+        而参数明明在 params 里。这里直接测拼 argv 的那一段。
+        """
+        from unittest import mock
+
+        from agent import tools
+
+        captured: dict = {}
+
+        class FakeAdapter:
+            def __init__(self, *a, **k):
+                pass
+
+            def run(self, data, config, **k):
+                captured["config"] = config
+                # 用 AdapterError 收尾而不是普通异常：_run_via_script 只接这一类，
+                # 抛别的会让测试在「异常没被接住」上失败，测不到参数拼装。
+                from core.assessment_adapter import AdapterError
+                raise AdapterError("到此为止")
+
+        with mock.patch("adapters.script_adapter.ScriptAdapter", FakeAdapter):
+            tools._run_via_script(
+                "mlz", str(ROOT / "data" / "catch.csv"), None,
+                ROOT / "agent" / "runs", 10.0, 0.0,
+                {"t0": 0, "k": 0.16, "linf": 86.9, "m": 0.0}, None,
+            )
+        extra = captured["config"]["extra_args"]
+        self.assertIn("--t0=0", extra)
+        self.assertIn("--m=0.0", extra)
+        self.assertIn("--k=0.16", extra)
+
+    def test_query_models_are_reachable_without_files(self) -> None:
+        """输入是查询串的模型（fishbase）不该被要求交文件。"""
+        from agent import tools
+
+        de = entries()["fishbase_fishlife"]["data_entry"]
+        self.assertEqual(de.get("query_args"), ["species"])
+        self.assertIn("fishbase_fishlife", tools.other_data_capable())
 
 
 class TestResultKind(unittest.TestCase):

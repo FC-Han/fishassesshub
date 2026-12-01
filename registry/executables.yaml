@@ -150,6 +150,19 @@ models:
     repro_only: true
     typical_seconds: 20
     timeout_seconds: 300
+    # 双入口：不给数据跑官方 MuttonSnapper 示例；给了「逐年平均体长」CSV 就走
+    # 用户入口。MLZ 要的不是体长频率矩阵而是平均体长序列——很多渔业报表只有这个，
+    # 而 LBB/LBSPR 都吃不了，这份数据以前在本库里无路可走。
+    data_entry:
+      script: models/mlz/reference/run_mlz_from_csv.R
+      arg_style: csv_plus_outdir
+      report: mlz_report.json
+      data_input: [length_composition, growth_params, natural_mortality]
+      columns: [year, mean_length, sample_size, cpue]
+      data_zh: "逐年平均体长 CSV（year/mean_length/sample_size/cpue）+ Linf/K/t0/M"
+      # Linf/K/t0 是公式分母，估不出来；M 决定能否从 Z 得到 F。
+      # 缺任何一个都直接拒绝，不填默认值。
+      optional_args: [--linf, --k, --t0, --m, --lc, --unit, --cpue, --lwb, --stock]
   - model_id: tropfishr
     kind: script
     entry: models/tropfishr/reference/run_tropfishr_example.R
@@ -207,8 +220,27 @@ models:
     data_input: []
     repro_only: true
     typical_seconds: 280
-    timeout_seconds: 900
-    note: "rfishbase 5.x 用 duckdb，首次调用要下拉整份 FishBase 快照，单物种约 276 秒"
+    # 冷启动要下拉整份 FishBase duckdb 快照：本机实测 2026-12-01 单物种 1006 秒
+    # （热启动才接近 280 秒）。给到 1500 秒，否则第一次查询会在下载中途被掐掉，
+    # 报成「超时」而真实原因只是快照还没下完。
+    timeout_seconds: 1500
+    note: "rfishbase 5.x 用 duckdb，首次调用要下拉整份 FishBase 快照：本机实测 1006 秒，之后接近 280 秒"
+    # 双入口：不给物种名默认查 Gadus morhua（官方示例）；给了 --species= 就查你的种。
+    # 它的输入不是文件而是查询串，所以在 data_entry 里用 query_args 声明，
+    # 不为了「形状统一」去伪造一个 CSV。
+    # 为什么这条值得接：LBSPR / LBB / MLZ / CMSY 都要 Linf、K、M、Lm 的先验，
+    # 而这些先验最常见的来源就是这里——先验错了，后面所有区间都错。
+    data_entry:
+      script: models/fishbase_fishlife/reference/run_fishbase_example.R
+      arg_style: outdir
+      report: fishbase_report.json
+      data_input: []
+      query_args: [species]
+      data_zh: "物种名（如 Gadus morhua，多个用逗号分隔）"
+      optional_args: [--species]
+      # 产物是「可拿去当先验的参数」，不是资源状态。标成「资源评估」会让
+      # Loo/K/M 看起来像某个种群的评估结果。
+      result_kind: data_query
   - model_id: ssmse
     kind: script
     entry: models/ssmse/reference/run_ssmse_example.R

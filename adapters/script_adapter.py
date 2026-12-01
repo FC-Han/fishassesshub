@@ -154,7 +154,11 @@ class ScriptAdapter(AssessmentAdapter):
         """
         cfg = config or {}
         de = self.spec.get("data_entry") or {}
-        if (cfg.get("input_csv") or cfg.get("input_dir") or cfg.get("input_query")) and de.get("script"):
+        # 「这一轮有没有用户输入」的判定要覆盖三种形态：文件、目录、查询串/参数。
+        # 少了最后一项，fishbase 这类「输入就是一个物种名」的模型永远走示例入口，
+        # 跑完给你大西洋鳕的数据，而报告上一切正常。
+        has_input = any(cfg.get(k) for k in ("input_csv", "input_dir", "input_query", "extra_args"))
+        if has_input and de.get("script"):
             self.entry = (ROOT / str(de["script"])).resolve()
             self.report_name = de.get("report") or self.report_name
             self._style = de.get("arg_style")
@@ -272,7 +276,11 @@ class ScriptAdapter(AssessmentAdapter):
         cfg = config or {}
         de = self.spec.get("data_entry") or {}
         needs = [x for x in ((self.spec.get("data_input") or de.get("data_input") or [])) if x]
-        given = bool(cfg.get("input_csv") or cfg.get("input_dir") or cfg.get("input_query"))
+        # 「给了输入」有三种形态：文件、目录、以及参数形式送来的查询串
+        # （fishbase 的 --species=）。只认前两种的话，query 类模型会被判成
+        # 「没把数据交给它」而拒绝，尽管参数已经拼进 argv 了。
+        given = bool(cfg.get("input_csv") or cfg.get("input_dir") or cfg.get("input_query")
+                     or cfg.get("extra_args"))
         # manifest 里有 data_entry 的模型不是「只能跑示例」——它只是默认入口是示例。
         # 这类必须放行用户数据，否则刚接好的入口永远走不到。
         repro = bool(self.spec.get("repro_only")) and not (
@@ -313,13 +321,26 @@ class ScriptAdapter(AssessmentAdapter):
         else:
             base = [self._rscript() or "Rscript", str(self.entry)]
 
+        def tail_args() -> list[str]:
+            """把 config['extra_args'] 接到最后。
+
+            为什么要抽出来：原先只有 csv_plus_outdir 会拼这批参数，其余风格
+            （outdir / prefix_outdir）直接丢掉。于是 fishbase 这种「位置参数只要
+            输出目录、真正的输入是 --species=」的模型，参数永远送不到——
+            脚本退回自己的默认值（Gadus morhua）照常跑完，报告上写着大西洋鳕，
+            用户以为查的是自己要的那个种。
+            只收标量，避免把 list/dict 拼进命令行。
+            """
+            extra = (config or {}).get("extra_args") or []
+            return [str(a) for a in extra if isinstance(a, (str, int, float))]
+
         if style == "outdir":
             # 显式传绝对路径：脚本里对相对路径的处理各写各的，别赌
             base.append(str(run_dir))
         elif style == "csv_plus_outdir":
-            # 形如 <输入.csv> <输出目录> [--key value …]
+            # 形如 <输入.csv> <输出目录> [--key=value …]
             # 用户数据从 config['input_csv'] 来；额外开关走 config['extra_args']，
-            # 由编排层按 manifest 的 data_input 组装（如 --index <path>）。
+            # 由编排层按 manifest 的 data_input 组装（如 --index=<path>）。
             src = (config or {}).get("input_csv")
             if not src:
                 raise InputValidationError(
@@ -331,9 +352,6 @@ class ScriptAdapter(AssessmentAdapter):
             if not src_path.exists():
                 raise InputValidationError(f"{self.model_id} 的输入文件不存在: {src_path}")
             base.extend([str(src_path), str(run_dir)])
-            extra = (config or {}).get("extra_args") or []
-            # 只收字符串，且拒绝形如 "--out=..." 的重复控制：输出目录已由上面固定。
-            base.extend(str(a) for a in extra if isinstance(a, (str, int, float)))
 
         elif style == "query_outdir":
             # 输入端不是文件而是查询串（物种名、stock id）：<q1> <q2> … <out_dir>
@@ -360,6 +378,8 @@ class ScriptAdapter(AssessmentAdapter):
             if not src_path.exists():
                 raise InputValidationError(f"{self.model_id} 的输入目录不存在: {src_path}")
             base.extend([str(src_path), str(run_dir)])
+
+        base.extend(tail_args())
         return base
 
     def _invoke(self, data: Any, config: dict[str, Any], run_dir: Path,

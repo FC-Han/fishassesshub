@@ -256,6 +256,7 @@ def _result_card(turn: Turn) -> str:
         "software_repro": "软件复现",
         "ecosystem_model": "生态系统平衡",
         "index_model": "指数标准化",
+        "data_query": "参数查询",
     }
     kind = kind_map.get(o.result_kind, "资源评估")
     tag_cls = "warn" if o.result_kind == "software_repro" else "ok"

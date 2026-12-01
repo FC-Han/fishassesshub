@@ -145,11 +145,14 @@ def _entry_hint(mid: str, ex: dict[str, Any], is_csv: bool) -> str:
     if script:
         runner = "Rscript" if str(script).endswith(".R") else "python"
         style = de.get("arg_style")
+        # 输入是查询串的（fishbase 要物种名），示例命令里得把那个开关写出来，
+        # 否则用户照着跑只会得到默认物种的结果。
+        q = "".join(f" --{a.replace('_', '-')}=<值>" for a in (de.get("query_args") or []))
         if style == "csv_plus_outdir":
             return f"{runner} {script} <你的输入文件> <输出目录>"
         if style == "prefix_outdir":
             return f"{runner} {script} <你的输入目录> <输出目录>"
-        return f"{runner} {script} <输出目录>"
+        return f"{runner} {script} <输出目录>{q}"
     return f'python -m agent.chat "跑一下 {mid}"'
 
 

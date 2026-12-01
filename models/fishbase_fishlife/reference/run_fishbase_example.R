@@ -26,6 +26,17 @@ suppressPackageStartupMessages({
 args <- commandArgs(trailingOnly = TRUE)
 out_dir <- if (length(args) >= 1) args[1] else "out/fishbase"
 species_in <- if (length(args) >= 2) args[-1] else c("Gadus morhua")
+
+## 也接受 --species=名1,名2 的形式：调度层统一用 --key=value 传参，
+## 而位置参数在那种拼法下会把 "--species=..." 当成第二个物种名去查。
+## 两种写法都认，避免「脚本收到参数但其实没收到」这种最难查的失败。
+.sp_opt <- grep("^--species=", args, value = TRUE)
+if (length(.sp_opt)) {
+  species_in <- unlist(strsplit(sub("^--species=", "", .sp_opt), "[,;，、]"))
+  species_in <- trimws(species_in[nzchar(trimws(species_in))])
+}
+if (!length(species_in)) species_in <- c("Gadus morhua")
+rm(.sp_opt)
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
 t0 <- Sys.time()
@@ -77,6 +88,25 @@ payload <- list(
   n_queries = length(species_in),
   seconds = round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1),
   results = res,
+  ## headline 只放「能直接拿去当先验」的四个量，取首个物种的 popgrowth 第一条。
+  ## 不写的话上层会把整份 JSON 扁平化，species$Family、CommonName 这些
+  ## 元信息会跟 Linf/K 一起摆到第一屏，看起来像结论。
+  headline = local({
+    r1 <- res[[1]]
+    pg <- if (!is.null(r1$popgrowth) && length(r1$popgrowth)) r1$popgrowth[[1]] else NULL
+    if (is.null(pg)) return(list())
+    mk <- function(label, label_zh, v, unit) {
+      if (is.null(v) || length(v) == 0 || is.na(v)) return(NULL)
+      list(label = label, label_zh = label_zh, value = as.numeric(v), lo = NA_real_,
+           hi = NA_real_, unit = unit)
+    }
+    Filter(Negate(is.null), list(
+      mk("Linf", "渐近体长 Linf", pg$Loo, "cm"),
+      mk("K", "生长系数 K", pg$K, "1/yr"),
+      mk("M", "自然死亡系数 M", pg$M, "1/yr"),
+      mk("Lm", "50% 成熟体长 Lm", pg$Lm, "cm")
+    ))
+  }),
   provenance_note = paste(
     "FishBase 是二次汇编：它的 Lmax/K/tmax 来自各文献，FishLife 的 r 是预测值而非观测值。",
     "所以这些数适合做先验，不适合做真值；引用时必须写明 rfishbase 版本与查询日期，",

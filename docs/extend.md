@@ -270,6 +270,30 @@ return _run_via_script(...)       # 有数据：走驱动脚本
 驱动脚本的公共簿记（参数解析、报告落盘、失败也要留产物）抽在
 `core/entry_driver.py`，新写一个 `run_*_from_*.py` 直接复用，别各抄一份。
 
+两种不那么像「CSV 进、JSON 出」的入口，也在这套机制里：
+
+- **输入是「逐年平均体长」而不是频率矩阵**（`mlz`）。同一份渔业报表，有的给
+  体长频率、有的只给逐年平均体长；后者 LBB/LBSPR 都吃不了。`mlz` 的
+  `data_entry` 声明 `columns: [year, mean_length, sample_size, cpue]`，
+  缺的 Linf/K/t0/M 用 `optional_args` 走参数——**缺了就直接拒绝**，不填默认值。
+- **输入是一个查询串**（`fishbase_fishlife` 要物种名）。这类不伪造文件，
+  在 `data_entry` 里写 `query_args: [species]`：
+
+  ```yaml
+      data_entry:
+        script: models/fishbase_fishlife/reference/run_fishbase_example.R
+        arg_style: outdir          # 位置参数只有输出目录，物种名走 --species=
+        query_args: [species]
+        optional_args: [--species]
+        result_kind: data_query    # 产物是「可当先验的参数」，不是资源状态
+  ```
+
+  三个连带改动缺一不可，少一个都会静默退回示例：
+  1. `_argv` 的**所有**风格都要拼 `extra_args`（原先只有 `csv_plus_outdir` 拼，
+     其余风格把它丢了 → `--species=` 永远送不到，脚本返回默认的 Gadus morhua）；
+  2. `given` 的判定要包含查询串，否则会被判成「没给数据」而拒绝；
+  3. `ScriptAdapter.run()` 的入口切换条件要认 `extra_args`，否则永远走示例入口。
+
 自检：`tests/test_script_data_entry.py` 里的
 `test_previously_unwired_adapters_now_take_user_data`（不能回到「待接」）、
 `test_allowed_params_include_declared_optional_args`（不许再静默丢参数）、
