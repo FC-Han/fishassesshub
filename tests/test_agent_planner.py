@@ -17,7 +17,10 @@ class PlannerTest(unittest.TestCase):
     def test_assess_plan_covers_data_to_report(self) -> None:
         plan = planner.build(Ask(kind="assess"), preprocess=True)
         ids = [s["id"] for s in plan]
-        self.assertEqual(ids, ["understand", "preprocess", "inspect", "choose", "execute", "report"])
+        # critique 排在 execute 之后、report 之前：核查必须发生在「数已经出来」之后，
+        # 而报表要带着核查结论一起出。
+        self.assertEqual(ids, ["understand", "preprocess", "inspect", "choose",
+                               "execute", "critique", "report"])
         self.assertTrue(all(s["status"] == planner.PENDING for s in plan))
 
     def test_scan_plan_has_scout_step_only_when_scanning(self) -> None:

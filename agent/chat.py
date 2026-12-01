@@ -84,6 +84,8 @@ def _payload(turn) -> dict[str, Any]:
         # 关键量补一份中文名：模型给的是 "B/Bmsy at last year" 这种，
         # 终端已经翻译过（zh_label），网页拿到的也该是同一份措辞。
         "headline": _headline_zh(out),
+        # 纠错结论：网页右栏与卡片要显示「能不能引用」，否则用户只看到漂亮的数
+        "critique": turn.critique,
         "seconds": out.seconds if out else None,
         # 有没有真的执行。网页右栏要区分「选中的模型」与「真跑过的模型」，
         # 只出计划时把候选模型标成已运行，是最容易误导人的一处。
@@ -129,6 +131,28 @@ def session(sid: str | None):
     return _SESSIONS[key]
 
 
+def _entry_hint(mid: str, ex: dict[str, Any], is_csv: bool) -> str:
+    """模型列表里那行「怎么调它」。
+
+    这里不是装饰：sam 那类吃目录的模型，写成 `python -m agent.chat "跑一下 sam"`
+    会让人以为一句话就能跑，而它实际需要先准备好一整套 .dat。
+    提示写错比不写更坏——用户会照着做，然后疑惑为什么不行。
+    """
+    if is_csv:
+        return f"python assess.py --model {mid}"
+    de = ex.get("data_entry") or {}
+    script = de.get("script")
+    if script:
+        runner = "Rscript" if str(script).endswith(".R") else "python"
+        style = de.get("arg_style")
+        if style == "csv_plus_outdir":
+            return f"{runner} {script} <你的输入文件> <输出目录>"
+        if style == "prefix_outdir":
+            return f"{runner} {script} <你的输入目录> <输出目录>"
+        return f"{runner} {script} <输出目录>"
+    return f'python -m agent.chat "跑一下 {mid}"'
+
+
 def _models_payload() -> dict[str, Any]:
     """模型库：哪些能吃用户数据、哪些只跑示例、现在能不能真跑。
 
@@ -137,6 +161,10 @@ def _models_payload() -> dict[str, Any]:
     from agent import tools
 
     csv_set = tools.csv_capable()
+    other_set = tools.other_data_capable()
+    # 有适配器但入口还没接上的，单独标出来。他们的 data_input 非空，
+    # 若只看 data_input 就会被标成「能吃你的数据」，点下去却返回 skipped。
+    unwired = set(tools.adapter_not_wired())
     rows: list[dict[str, Any]] = []
     for r in tools.catalog():
         mid = r["model_id"]
@@ -146,22 +174,32 @@ def _models_payload() -> dict[str, Any]:
             data_zh = "渔获 CSV（+ 可选指数）"
         elif mid == "ss3":
             data_zh = "渔获 + 指数 + 年龄组成 CSV"
-        elif r["data_input"]:
-            data_zh = "、".join(tools.ITEM_ZH.get(k, k) for k in r["data_input"])
+        elif mid in other_set:
+            # 有 data_entry 的以它自己声明的说法为准：同一个 data_input
+            # （比如 catch_at_age）在 sam 那里是「一整套 ICES .dat」，
+            # 写成「渔获年龄矩阵」会让人去找一张根本不存在的表。
+            data_zh = ((ex.get("data_entry") or {}).get("data_zh")
+                       or "、".join(tools.ITEM_ZH.get(k, k) for k in r["data_input"]))
+        elif mid in unwired:
+            data_zh = "适配器已就绪，入口待接"
         else:
             data_zh = "只跑包内示例"
         rows.append({
             **r,
             "can_run": bool(can and r["runs"]),
+            # 「能吃你的数据」= 现在真能把文件交给它并跑起来，不是「台账里有 data_input」
+            "takes_user_data": mid in csv_set or mid in other_set,
             "takes_csv": mid in csv_set,
             "data_zh": data_zh,
-            "entry": (f"python assess.py --model {mid}" if mid in csv_set
-                      else f"python -m agent.chat \"跑一下 {mid}\""),
+            "entry": _entry_hint(mid, ex, mid in csv_set),
         })
     order = {"runs": 0}
     rows.sort(key=lambda x: (not x["takes_csv"], not x["can_run"], x["model_id"]))
     return {"rows": rows, "csv": sorted(csv_set), "total": len(rows),
-            "takes_csv": len(csv_set), "can_run": sum(1 for x in rows if x["can_run"])}
+            "takes_csv": len(csv_set),
+            # 「能吃你的数据」比「吃渔获 CSV」更宽：体长组成那一档也算。
+            "takes_user_data": sum(1 for x in rows if x["takes_user_data"]),
+            "can_run": sum(1 for x in rows if x["can_run"])}
 
 
 class Handler(BaseHTTPRequestHandler):

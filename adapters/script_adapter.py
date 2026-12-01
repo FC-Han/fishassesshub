@@ -139,6 +139,27 @@ class ScriptAdapter(AssessmentAdapter):
             )
         self.entry = ROOT / str(self.spec["entry"])
         self.report_name = self.spec.get("report")
+        # 双入口：给了用户数据就走 entry_user，否则仍走 entry（跑包内示例）。
+        # 两种入口的 arg_style 也常常不同，各自记一份。
+        self._style: str | None = None
+        # 这一轮到底喂的是用户数据还是包内示例。报表用什么口吻陈述结论
+        # 全看这个标记，所以它必须在 run 里定死，不能在 extract 时再猜。
+        self._user_input = False
+
+    def run(self, data: Any, config: dict[str, Any] | None = None, **kwargs: Any):
+        """带用户数据时切到 entry_user。
+
+        为什么不在 __init__ 里决定：适配器是先构造、后拿 config 的。构造时
+        还不知道这一轮有没有数据，只能等到 run。
+        """
+        cfg = config or {}
+        de = self.spec.get("data_entry") or {}
+        if (cfg.get("input_csv") or cfg.get("input_dir") or cfg.get("input_query")) and de.get("script"):
+            self.entry = (ROOT / str(de["script"])).resolve()
+            self.report_name = de.get("report") or self.report_name
+            self._style = de.get("arg_style")
+            self._user_input = True
+        return super().run(data, config, **kwargs)
 
     # ---------------- 环境 ----------------
     def preflight(self) -> dict[str, Any]:
@@ -247,12 +268,19 @@ class ScriptAdapter(AssessmentAdapter):
     # ---------------- 输入 ----------------
     def validate_input(self, data: Any, config: dict[str, Any] | None = None) -> list[Issue]:
         issues: list[Issue] = []
-        repro = bool(self.spec.get("repro_only"))
         payload = data or {}
+        cfg = config or {}
+        de = self.spec.get("data_entry") or {}
+        needs = [x for x in ((self.spec.get("data_input") or de.get("data_input") or [])) if x]
+        given = bool(cfg.get("input_csv") or cfg.get("input_dir") or cfg.get("input_query"))
+        # manifest 里有 data_entry 的模型不是「只能跑示例」——它只是默认入口是示例。
+        # 这类必须放行用户数据，否则刚接好的入口永远走不到。
+        repro = bool(self.spec.get("repro_only")) and not (
+            (self.spec.get("data_entry") or {}).get("script") and given)
 
         # repro_only 的脚本吃的是包内示例数据。用户数据塞进来只会被忽略，
         # 然后产出一份「跟你无关」的报告——这比报错危险得多。
-        if repro and payload:
+        if repro and (payload or given):
             issues.append(Issue(
                 rule_id="R01",
                 severity="block",
@@ -262,11 +290,23 @@ class ScriptAdapter(AssessmentAdapter):
                 ),
                 location=str(self.spec.get("entry")),
             ))
+
+        # 声明了 data_input 却不 repro_only，就必须真拿到数据。
+        # 不查这一条，脚本会带着空输入跑起来，然后在模型内部报一个
+        # 看起来像「模型有问题」的错——实际是上游没把数据交到它手上。
+        if (not repro) and needs and not given:
+            issues.append(Issue(
+                rule_id="R03",
+                severity="block",
+                message=(f"{self.model_id} 需要用户数据（{'、'.join(needs)}），"
+                         "但这一轮没有把数据交给它。"),
+                location=str(self.spec.get("entry")),
+            ))
         return issues
 
     # ---------------- 执行 ----------------
     def _argv(self, run_dir: Path, config: dict[str, Any]) -> list[str]:
-        style = self.spec.get("arg_style") or "cwd"
+        style = self._style or self.spec.get("arg_style") or "cwd"
         if self.entry.suffix == ".py":
             import sys
             base = [sys.executable, str(self.entry)]
@@ -276,6 +316,35 @@ class ScriptAdapter(AssessmentAdapter):
         if style == "outdir":
             # 显式传绝对路径：脚本里对相对路径的处理各写各的，别赌
             base.append(str(run_dir))
+        elif style == "csv_plus_outdir":
+            # 形如 <输入.csv> <输出目录> [--key value …]
+            # 用户数据从 config['input_csv'] 来；额外开关走 config['extra_args']，
+            # 由编排层按 manifest 的 data_input 组装（如 --index <path>）。
+            src = (config or {}).get("input_csv")
+            if not src:
+                raise InputValidationError(
+                    f"{self.model_id} 需要一个输入 CSV（config['input_csv']）"
+                )
+            src_path = Path(str(src))
+            if not src_path.is_absolute():
+                src_path = (ROOT / src_path).resolve()
+            if not src_path.exists():
+                raise InputValidationError(f"{self.model_id} 的输入文件不存在: {src_path}")
+            base.extend([str(src_path), str(run_dir)])
+            extra = (config or {}).get("extra_args") or []
+            # 只收字符串，且拒绝形如 "--out=..." 的重复控制：输出目录已由上面固定。
+            base.extend(str(a) for a in extra if isinstance(a, (str, int, float)))
+
+        elif style == "query_outdir":
+            # 输入端不是文件而是查询串（物种名、stock id）：<q1> <q2> … <out_dir>
+            qs = (config or {}).get("input_query") or []
+            if isinstance(qs, str):
+                qs = [qs]
+            if not qs:
+                raise InputValidationError(f"{self.model_id} 需要一个查询串（config['input_query']）")
+            base.extend(str(q) for q in qs)
+            base.append(str(run_dir))
+
         elif style == "prefix_outdir":
             # 形如 r4ss/ss3diags：<输入目录> <输出目录>。
             # 输入目录只能由调用方给，或退回 manifest 里的 default_input_dir
@@ -353,26 +422,55 @@ class ScriptAdapter(AssessmentAdapter):
         except json.JSONDecodeError as exc:
             raise ModelRunError(f"报告不是合法 JSON（{rp.name}）: {exc}") from exc
 
-        headline = [
-            {"label": path, "value": val}
-            for path, val in _flatten(report)
-            if not _looks_like_meta(path, val)
-        ][:14]
+        # 结论量优先用驱动脚本自己声明的 headline：脚本作者知道哪些是结论、
+        # 哪些是元信息，扁平化 + 关键词过滤只能猜（会把 stock / unit_in /
+        # n_records 这类一起端上来）。没有声明才退回扁平化。
+        raw_head = report.get("headline") if isinstance(report, dict) else None
+        if isinstance(raw_head, list) and raw_head:
+            headline = []
+            for h in raw_head:
+                if not isinstance(h, dict) or "value" not in h:
+                    continue
+                headline.append({
+                    "name": h.get("label") or h.get("name") or "",
+                    "name_zh": h.get("label_zh") or h.get("name_zh") or "",
+                    "value": h.get("value"),
+                    "lo": h.get("lo"),
+                    "hi": h.get("hi"),
+                    "unit": h.get("unit"),
+                })
+        else:
+            headline = [
+                {"label": path, "value": val}
+                for path, val in _flatten(report)
+                if not _looks_like_meta(path, val)
+            ][:14]
 
+        user_data = bool(self._user_input)
+        # 默认：吃了用户数据 = 资源评估。但有模型天然不是这一档（rpath 是生态
+        # 系统质量平衡，没有 B/Bmsy、没有时间维度），它自己的 data_entry 里
+        # 声明的 result_kind 优先——否则报表会把「生态系统总生物量」标成资源量。
+        declared_kind = (self.spec.get("data_entry") or {}).get("result_kind")
         return {
             "status": "ok",
             "model_id": self.model_id,
             # 这个字段决定了报表能说什么。software_repro 只能陈述「跑通了、这些是它
             # 自己示例数据上的产出」，不能翻译成「你的资源处于 X 状态」。
-            "result_kind": "software_repro" if self.spec.get("repro_only") else "stock_assessment",
+            # 真正喂了用户数据（entry_user）才允许说成 stock_assessment。
+            "result_kind": (declared_kind if (user_data and declared_kind)
+                            else "stock_assessment" if (user_data or not self.spec.get("repro_only"))
+                            else "software_repro"),
             "report_file": rp.name,
             "report": report,
             "headline": headline,
             "provenance": {
                 "adapter": f"script_adapter/{self.adapter_version}",
-                "entry": str(self.spec.get("entry")),
-                "arg_style": self.spec.get("arg_style"),
+                # 记实际跑的那个入口，不是默认入口：双入口模型上，
+                # 「跑的是示例脚本还是用户数据脚本」是事后核对的第一件事。
+                "entry": str(getattr(self, "entry", self.spec.get("entry"))),
+                "arg_style": self._style or self.spec.get("arg_style"),
                 "data_input": self.spec.get("data_input") or [],
+                "user_data": user_data,
                 "elapsed_s": round(artifact.duration_s, 2),
                 "trace_id": artifact.trace_id,
                 "run_dir": str(artifact.run_dir),
@@ -397,5 +495,7 @@ class ScriptAdapter(AssessmentAdapter):
             "checks": checks,
             "all_passed": all(c["passed"] for c in checks),
             # 明确写出「诊断通过 ≠ 结论可用」。跑通脚本只说明工程链路通。
-            "scope": "software_repro_only" if self.spec.get("repro_only") else "assessment",
+            "scope": ("software_repro_only"
+                      if (self.spec.get("repro_only") and not self._user_input)
+                      else "assessment"),
         }

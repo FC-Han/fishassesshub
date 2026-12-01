@@ -59,12 +59,40 @@ models:
     data_input: [length_composition]
     repro_only: false
     pool: auto
+    timeout_seconds: 900
+    # 适配器早就写好了，缺的是「把用户体长数据装配成 LbspInput」这一步：
+    # assess.py 的 CSV 入口只认渔获+指数，不认体长组成，于是这条路一直没通。
+    # 现在另开 data_entry，由驱动脚本做装配，算法仍走同一个 R 入口、同一份适配器。
+    data_entry:
+      script: models/lbspr/reference/run_lbsp_from_csv.py
+      arg_style: csv_plus_outdir
+      report: lbspr_report.json
+      data_input: [length_composition]
+      columns: [year, length, count]
+      data_zh: "体长频率 CSV（year/length/count）+ Linf、M/K、L50/L95"
+      # 四个生物学参数是**输入**不是输出：模型只估 SL50/SL95 与 F/M。
+      # 驱动脚本缺参数时直接拒绝，不用默认值顶替。
+      optional_args: [--unit, --linf, --mk, --l50, --l95, --cv-linf, --bin-width,
+                      --stock, --mll, --f-disc, --sd-legal]
   - model_id: rpath
     kind: adapter
     entry: adapters/rpath_adapter.py
     data_input: [catch_series]
     repro_only: false
     pool: auto
+    timeout_seconds: 900
+    # 顶层 data_input 是历史登记（按「渔业」理解），实际吃的是整个 Ecopath 规格：
+    # 功能群的 B/PB/QB、食物矩阵、渔获分配。data_entry 里按真实输入重写。
+    data_entry:
+      script: models/rpath/reference/run_rpath_from_spec.py
+      arg_style: csv_plus_outdir
+      report: rpath_report.json
+      data_input: [diet_composition]
+      data_zh: "Ecopath 规格 JSON（功能群 B/PB/QB + 食物矩阵 + 渔获）"
+      # 稳态质量平衡模型：没有时间维度、没有 B/Bmsy。标成「资源评估」会让
+      # 系统总生物量被当成单种群资源量引用，所以这里改口径。
+      result_kind: ecosystem_model
+      optional_args: [--stock]
   - model_id: ss3
     kind: adapter
     entry: adapters/ss3_adapter.py
@@ -79,6 +107,19 @@ models:
     repro_only: false
     input_kind: directory
     pool: auto
+    timeout_seconds: 1800
+    # SAM 的原生输入就是 ICES 那一套 .dat 文件集（cn/cw/lf/sw/mo/nm/pf/pm/vb/survey）。
+    # 不给用户造中间格式：转换错时 SAM 会把缺项当成「没有这条 fleet」照常收敛，
+    # 静默给出少了几路数据的评估。
+    # fbar 区间是**年龄索引**（1 = 最年轻年龄组），写反会让 Fbar 整表为零而其余全对。
+    data_entry:
+      script: models/sam/reference/run_sam_from_dat.py
+      arg_style: prefix_outdir
+      report: sam_report.json
+      data_input: [catch_at_age, age_composition]
+      input_kind: directory
+      data_zh: "ICES .dat 文件集（cn/cw/lf/sw/mo/nm/pf/pm/vb/survey）"
+      optional_args: [--fbar-lo, --fbar-hi, --cor-flag, --stock]
   - model_id: wham
     kind: adapter
     entry: adapters/wham_adapter.py
@@ -86,6 +127,18 @@ models:
     repro_only: false
     input_kind: directory
     pool: auto
+    timeout_seconds: 1800
+    # WHAM 的 prepare_wham_input() 读的就是 ASAP3 dat，直接吃它。
+    # 目录里有多个 .dat 时驱动脚本会报错而不挑一个——挑错文件不会跑挂，
+    # 只会给出另一份数据的、平滑可信但不对的 SSB 曲线。
+    data_entry:
+      script: models/wham/reference/run_wham_from_dat.py
+      arg_style: prefix_outdir
+      report: wham_report.json
+      data_input: [catch_at_age, age_composition]
+      input_kind: directory
+      data_zh: "ASAP3 .dat 文件"
+      optional_args: [--stock]
 
   # ===== 二、脚本类，argv[1] = 输出目录（可直接调度）=====
   - model_id: mlz
@@ -273,9 +326,20 @@ models:
     report: lbb_report.json
     data_input: []
     repro_only: true
-    typical_seconds: 30
-    timeout_seconds: 900
-    note: "依赖 external/LBB 下的 LBB_33a.R 与官方示例表；脚本只 cat 到控制台，报告由包装器 sink 后正则抓取"
+    typical_seconds: 40
+    timeout_seconds: 1800
+    note: "官方 LBB_33a.R 只 cat 到控制台，报告由包装器 sink 后正则抓取"
+    # 双入口：不给数据时跑官方示例；给了长度频率 CSV 就走 data_entry，
+    # 由它把用户数据整理成官方要求的两份表（长度表 mm / ID 表 cm），算法不改。
+    # 用户入口会自动剔除 LBB 判据认为不合适的年份，并在报告里列出剔了哪些年。
+    data_entry:
+      script: models/lbb/reference/run_lbb_from_csv.R
+      arg_style: csv_plus_outdir
+      report: lbb_report.json
+      data_input: [length_composition]
+      columns: [year, length, count]
+      data_zh: "体长频率 CSV（year/length/count，单位二选一）"
+      optional_args: [--unit, --linf, --lm50, --years, --max-drop]
   - model_id: ss3sim
     kind: script
     entry: models/ss3sim/reference/run_ss3sim_example.R

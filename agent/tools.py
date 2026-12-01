@@ -39,15 +39,49 @@ EXECUTABLES = ROOT / "registry" / "executables.yaml"
 # 为什么不用手写常量：本轮就踩过。一开始把 jabba / cmsypp 也写进来（它们确实
 # 有吃 CSV 的脚本），但这两个的主入口是硬编码输出目录的示例脚本，agent 走
 # run() 会直接拒绝——于是「目录说有 7 个能吃 CSV」和「实际只能跑 5 个」对不上。
+def input_items(e: dict[str, Any]) -> list[str]:
+    """这个模型吃用户数据的清单。data_entry 优先。
+
+    顶层 data_input 记的是「示例入口要什么」，对双入口模型通常是空的；
+    真正吃用户数据的清单写在 data_entry 里。两处取一处，否则新接的入口
+    在台账上永远是「什么都不吃」。
+    """
+    de = e.get("data_entry") or {}
+    return [x for x in (de.get("data_input") or e.get("data_input") or []) if x]
+
+
+def has_user_entry(e: dict[str, Any]) -> bool:
+    """有没有接「吃用户数据」的入口。
+
+    两种形态：manifest 里另开 data_entry（脚本类），或者根本不再是 repro_only
+    且声明了 data_input（adapter 类）。只有 data_input 没有入口的不算——
+    那等于承诺了一件跑不到的事。
+    """
+    if (e.get("data_entry") or {}).get("script"):
+        return True
+    return bool(e.get("data_input")) and not e.get("repro_only")
+
+
 def csv_capable() -> set[str]:
-    """能吃「渔获 CSV」且本进程能真正调起的模型。"""
+    """能吃「渔获(+指数) CSV」的模型。
+
+    python 插件（assess.py 的 5 个）加上「有用户入口且吃渔获序列」的脚本模型——
+    jebba 这类接好 CSV 驱动的脚本模型，如果只认插件表，会一直被判成
+    「不能吃用户数据」，然后被选型器过滤掉，用户永远看不到它。
+    """
+    out: set[str] = set()
     try:
-        return set(_assess_module().CSV_MODELS)
+        out |= set(_assess_module().CSV_MODELS)
     except Exception:
-        return {
-            mid for mid, e in load_exec().items()
-            if e.get("kind") == "adapter" and "catch_series" in (e.get("data_input") or [])
-        }
+        pass
+    for mid, e in load_exec().items():
+        # 只补 script 类。adapter 类若不在 CSV_MODELS 里，说明它没接进
+        # assess.py 的 CSV 入口，这时把它算成「能吃渔获」就是假阳性——
+        # 用户照这个去跑会得到一句 skipped。宁可少报，不可虚报。
+        if (e.get("kind") == "script" and has_user_entry(e)
+                and "catch_series" in input_items(e)):
+            out.add(mid)
+    return out
 
 
 def other_data_capable() -> set[str]:
@@ -60,10 +94,29 @@ def other_data_capable() -> set[str]:
     reg = load_registry()
     return {
         mid for mid, e in load_exec().items()
-        if e.get("kind") == "adapter" and e.get("data_input")
-        and mid not in csv_capable()
+        if has_user_entry(e) and mid not in csv_capable()
+        # 只有 script 类能靠 data_entry 调起；adapter 类若既不在 CSV_MODELS
+        # 又没有 data_entry，说明它的入口还没接进统一调度——算进来就是
+        # 「说能吃、真跑返回 skipped」，这比少报更坏。
+        and (e.get("kind") == "script" or (e.get("data_entry") or {}).get("script"))
         and (reg.get(mid) or {}).get("execution_status") == "runs_example"
     }
+
+
+def adapter_not_wired() -> list[str]:
+    """有手写适配器、能吃用户数据，但入口还没接进统一调度的模型。
+
+    单独列出来，而不是混进「能吃其他形态数据」：前者是「本库有能力但没接通」，
+    后者是「现在就能用」。两件事混着说，用户会照前者去跑，然后拿到 skipped。
+    """
+    csv_ok = csv_capable()
+    other = other_data_capable()
+    return sorted(
+        mid for mid, e in load_exec().items()
+        if e.get("kind") == "adapter" and e.get("data_input")
+        and not e.get("repro_only")
+        and mid not in csv_ok and mid not in other
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -103,7 +156,8 @@ def catalog() -> list[dict[str, Any]]:
         e = ex.get(mid) or {}
         status = m.get("execution_status")
         pool = e.get("pool") or ("auto" if e else "none")
-        data_input = e.get("data_input") or []
+        data_input = input_items(e)
+        user_entry = has_user_entry(e)
         runs = status == "runs_example"
         rows.append({
             "model_id": mid,
@@ -115,9 +169,13 @@ def catalog() -> list[dict[str, Any]]:
             # 声称能力的唯一依据是本项目真跑过，而不是台账里有一行字。
             "pending": not runs,
             "schedulable": pool == "auto" and runs,
-            "takes_user_data": bool(data_input) and runs,
+            "takes_user_data": user_entry and runs,
             "data_input": data_input,
-            "repro_only": bool(e.get("repro_only")) or not data_input,
+            # repro_only 的判据是「有没有用户入口」，不是 manifest 里那个布尔值。
+            # LBB 的 repro_only 仍是 true（默认入口确实跑示例），但它同时有
+            # data_entry，所以它不属于「只能跑示例」。
+            "repro_only": not user_entry,
+            "user_entry": bool(user_entry),
             "agent_ready": bool(m.get("agent_ready")),
             "pool": pool,
         })
@@ -314,7 +372,29 @@ ASSESS_FLAGS = {
 }
 
 
+def allowed_params(ex: dict[str, Any]) -> set[str]:
+    """这个模型认哪些参数名。
+
+    ASSESS_FLAGS 是 assess.py 的 argparse 白名单，只对 5 个 CSV 插件有效。
+    脚本类模型的参数是自己脚本里解析的（lbb 认 --linf / --years，lbspr 认
+    --mk / --l50），拿 ASSESS_FLAGS 去过滤它们，后果是**静默丢参数**：
+    用户给了 --linf=23，脚本收不到，改用自己估的 Linf 照常跑完，
+    产出一份「看着正常、其实是另一组参数」的报告。
+
+    所以脚本类的白名单以 manifest 自己声明的 data_entry.optional_args 为准
+    ——那是模型自己的契约，写在登记表里，改脚本时改登记表就行，
+    不需要回来改这里一份看不见的常量。
+    """
+    out = set(ASSESS_FLAGS)
+    for a in (ex.get("data_entry") or {}).get("optional_args") or []:
+        name = str(a).strip().lstrip("-").replace("-", "_")
+        if name:
+            out.add(name)
+    return out
+
+
 def run(model_id: str, *, catch: str | None = None, index: str | None = None,
+        data_dir: str | None = None,
         params: dict[str, Any] | None = None, outdir: str | Path | None = None,
         timeout_s: float = 900.0, reuse: bool = False) -> Outcome:
     reg = load_registry().get(model_id)
@@ -331,34 +411,89 @@ def run(model_id: str, *, catch: str | None = None, index: str | None = None,
     #   adapter 类吃结构化 CSV，参数多，走 assess.py 的既有组装逻辑；
     #   script 类只跑脚本，走 ScriptAdapter。
     # 不让一条路径兼顾两者——assess.py 有 4 步体检/选型的副作用，对脚本类模型不适用。
-    if ex.get("kind") == "adapter":
+    #
+    # 但 adapter 类里有一批（lbspr / rpath / sam / wham）自己声明了
+    # data_entry：它们的适配器早就写好，只是 assess.py 的 CSV 入口不认识它们的
+    # 输入形态。这类模型一旦用户真的给了数据，就必须走脚本入口——否则会掉进
+    # _run_via_cli，然后在「本入口不支持」那句话上失败，而入口明明已经接通了。
+    de = ex.get("data_entry") or {}
+    if ex.get("kind") == "adapter" and not (de.get("script") and (catch or index or data_dir)):
         return _run_via_cli(model_id, catch, index, params, outdir, timeout_s, reuse)
-    return _run_via_script(model_id, catch, index, outdir, timeout_s, started)
+    return _run_via_script(model_id, catch, index, outdir, timeout_s, started, params, data_dir)
 
 
 def _run_via_script(model_id: str, catch: str | None, index: str | None,
-                    outdir: str | Path | None, timeout_s: float, started: float) -> Outcome:
+                    outdir: str | Path | None, timeout_s: float, started: float,
+                    params: dict[str, Any] | None = None,
+                    data_dir: str | None = None) -> Outcome:
     from adapters.script_adapter import ScriptAdapter
     from core.assessment_adapter import AdapterError
 
-    if catch:
+    ex = load_exec().get(model_id) or {}
+    de = ex.get("data_entry") or {}
+    # 输入项以 data_entry 优先：顶层 data_input 是「示例入口要什么」（通常是空），
+    # 真正吃用户数据的清单写在 data_entry 里。
+    needs = [x for x in (de.get("data_input") or ex.get("data_input") or []) if x]
+    # 「能吃用户数据」看两条：manifest 里声明了 data_input，且要么不再是 repro_only，
+    # 要么另给了 data_entry（示例入口保留、用户入口另开）。
+    # 只写 data_input 不给驱动脚本，等于承诺了跑不了的事。
+    takes_data = bool(needs) and (not ex.get("repro_only") or bool(de.get("script")))
+
+    given = bool(catch or index or data_dir)
+    if given and not takes_data:
         return Outcome(
             ok=False, model_id=model_id,
             error=(f"{model_id} 没有接用户数据的入口：它只跑包内自带示例。"
                    "把用户数据喂进去只会产出一份与用户无关的报告——所以这里直接拒绝，"
                    "不静默忽略。"),
         )
+    if takes_data and not given:
+        return Outcome(
+            ok=False, model_id=model_id,
+            error=(f"{model_id} 需要用户数据（{'、'.join(ITEM_ZH.get(k, k) for k in needs)}），"
+                   "这一轮没给。"),
+        )
+
+    config: dict[str, Any] = {}
+    data: dict[str, Any] = {}
+    if given:
+        # 路径一律先转绝对：驱动脚本的 cwd 是本次 run_dir，相对路径在那儿
+        # 指向的是 run_dir 下的同名文件——报错会变成「文件不存在」，
+        # 而用户明明给了路径。
+        extra: list[str] = []
+        index_abs = str(Path(index).resolve()) if index else None
+        # 一律用 --key=value 传：驱动脚本里的解析器都是按 "^--key=" 匹配的，
+        # 传成 "--key value" 会被静默忽略（脚本拿不到值，然后在内部报「缺指数」，
+        # 看起来像数据问题，实际是参数没送到）。
+        if index_abs and "abundance_index" in needs:
+            extra.append(f"--index={index_abs}")
+        usable_keys = allowed_params(ex)
+        for key, val in (params or {}).items():
+            if key not in usable_keys or val in (None, "", False):
+                continue
+            extra.append(f"--{key.replace('_', '-')}={val}")
+        if catch:
+            config["input_csv"] = str(Path(catch).resolve())
+        if data_dir:
+            # 年龄结构类模型（sam/wham）吃的是一个装着 .dat 的目录，
+            # 不是某一张 CSV。给目录就走 input_dir，让驱动脚本按自己的
+            # 文件命名约定去找——替它猜文件名只会猜错。
+            config["input_dir"] = str(Path(data_dir).resolve())
+        if extra:
+            config["extra_args"] = extra
+        data = {"catch": int(bool(catch)), "index": int(bool(index)),
+                "dir": int(bool(data_dir))}
+
     work = Path(outdir or (ROOT / "agent" / "runs"))
     try:
         a = ScriptAdapter(work, model_id)
-        art = a.run({}, {}, timeout_s=timeout_s, reuse=False)
+        art = a.run(data, config, timeout_s=timeout_s, reuse=False)
         res = a.extract_results(art)
         dg = a.diagnose(art)
         return Outcome(
             ok=True, model_id=model_id,
-            # 脚本类模型的诊断只是「产物写出来了、JSON 合法」，本来就到不了
-            # 「结论可用」这一层，故 usable 跟着 all_passed，且在报告里由
-            # result_kind=software_repro 再拦一道
+            # 吃了用户数据的脚本，结果能不能引用，取决于它自己的诊断；
+            # 只跑示例的那批天生到不了这一层，由 result_kind 再拦一道。
             usable=bool(dg.get("all_passed")),
             seconds=round(time.monotonic() - started, 1),
             result_kind=res["result_kind"],
@@ -367,9 +502,15 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
             run_dir=str(work),
         )
     except AdapterError as exc:
+        # 把脚本的最后一句话带出来。驱动脚本失败时会把原因写进报告和 stdout，
+        # 只报「以退出码 1 结束」等于让用户去翻 run_dir 才知道缺什么——
+        # 而他要的信息（缺参数、目录里有多个 .dat）就在那一行里。
+        tail = (exc.detail or {}).get("tail") or []
+        lines = [str(x).strip() for x in tail if str(x).strip()]
+        hint = " | ".join(lines[-2:])[:400] if lines else ""
         return Outcome(ok=False, model_id=model_id,
                        seconds=round(time.monotonic() - started, 1),
-                       error=f"{exc.code}: {exc.message}")
+                       error=f"{exc.code}: {exc.message}" + (f" —— {hint}" if hint else ""))
 
 
 def _run_via_cli(model_id: str, catch: str | None, index: str | None,

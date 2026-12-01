@@ -118,6 +118,10 @@ class Turn:
     preprocess: dict[str, Any] | None = None
     # 细节追问的回答（结构化），只在 kind=detail 时有值。
     detail: dict[str, Any] | None = None
+    # 纠错角色的核查结果（agent/critic.py）：verdict + findings。
+    # 它不是「再评价一遍」，是把「这一轮的结论能不能引用、为什么」写死在这一轮里，
+    # 让报表、网页、追踪文件读到的是同一份判断。
+    critique: dict[str, Any] | None = None
 
     def log(self, role: str, act: str, detail: Any = None) -> None:
         self.steps.append({"role": role, "act": act, "detail": detail})

@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![平台](https://img.shields.io/badge/平台-Windows%20x64-0078D6)
-![测试](https://img.shields.io/badge/测试-703%20passing-2ea043)
+![测试](https://img.shields.io/badge/测试-733%20passing-2ea043)
 ![模型台账](https://img.shields.io/badge/模型台账-32%20条-6f42c1)
 ![CSV 入口](https://img.shields.io/badge/CSV%20入口-5%20条-0ea5e9)
 
@@ -34,8 +34,25 @@ python web/server.py --open        # http://127.0.0.1:8848
 python -m agent.chat --serve      # http://127.0.0.1:8765
 ```
 
-区别是**数据形态**，不是谁更全：只有 5 个模型吃「渔获 CSV」这类通用格式，其余 27 个
-要么只发官方脚本、要么要目录格式，所以它们只能在自己的示例数据上证明「本库跑得通」。
+区别是**数据形态**，不是谁更全。按「现在能不能读你的数据」分四档：
+
+| 档 | 条数 | 模型 | 说明 |
+|---|---|---|---|
+| 吃渔获（+指数）CSV | 6 | `spict` `aspic` `cmsy` `dbsra` `ss3` `jabba` | 给两份 CSV 就出结论 |
+| 吃体长组成 CSV | 2 | `lbb` `lbspr` | `lbb` 自动整理成官方要求的两份表；`lbspr` 把长表聚成 0–Linf 的等宽网格。单位换算、重分箱、不可用年份的剔除都记进报告 |
+| 吃模型原生格式 | 3 | `rpath` `sam` `wham` | `rpath` 吃 Ecopath 规格 JSON；`sam` 吃一整套 ICES `.dat`；`wham` 吃 ASAP3 `.dat`。**不给它们造中间格式**——转换错时它们照样收敛，只是给出别的数据的结论 |
+| 只跑包内示例 | 21 | 其余 | 官方只发脚本或要专门格式，尚未接用户入口 |
+
+> **「能跑通」和「能解决实际问题」差的不是模型，是数据装配层。**
+> 模型跑通只证明「给它对的输入，它能算」；要算你的数据，中间还差三步：
+> 把用户表整理成模型要的形态（单位、分箱、列名）、补齐它缺的生物学参数（Linf/K/M）、
+> 以及判断这份数据在它的假设下能不能用。这三步没人替你做，数就是假的。
+> 本项目把它们做成可见的一层：`lbb` 的用户入口会把 cm 换成 mm、把频率聚成官方格式，
+> 还会按 LBB 自己的判据剔除掉不可用的年份；`lbspr` 的网格上界写成
+> `max(最大观测, Linf·(1+3·CVLinf))` 并在报告里写明理由——每一处改动都落在报告里。
+> 21 条「只跑示例」的模型不是不能接，是**尚未接**；接入方式见
+> [`docs/extend.md`](docs/extend.md) 的「给模型接用户入口」。
+
 工作台把这 32 条都摆出来并标明各自的边界，点一下就真跑，不会把「示例结果」说成「你的资源」。
 
 ---
@@ -194,7 +211,12 @@ python -m agent.chat --data-dir "D:\项目\蓝鳕" "看看这片渔业的状态"
 「为什么选它」「怎么读这些数」——答案从上一轮运行目录与 `assessment.json` 里取，
 取不到就说取不到，不会用通用知识补一段。
 
-### 三个新角色，各有各的边界
+**每轮都会落一份可存档的 HTML 报表**（卡片底部「完整报表」）。第一屏是结论概览：
+判定标签 + 关键量（带区间）+ 一句话，往下依次是数据体检、执行计划（每步真实状态）、
+数据整理（改了哪几处、产物在哪）、选型依据、结果表、自查发现（按严重度着色、
+每条可展开看证据）、逐步追溯。报表里的数字全部来自模型输出，页面不复算任何一个。
+
+### 四个新角色，各有各的边界
 
 - **规划 Planner**：动手前铺一份计划，动手后把每步的真实状态填回去。计划里
   **不写结果数字**，也不允许事后加计划外的步骤。
@@ -203,6 +225,9 @@ python -m agent.chat --data-dir "D:\项目\蓝鳕" "看看这片渔业的状态"
   产物必须重新过一遍体检才算成功。
 - **解释 Detail**：只回答上一轮**真跑过**的那次，十类主题封闭登记。诊断没过时
   不摆关键量——摆出来就会被引用。
+- **纠错 Critic**：结论交出去之前核一遍。判 `block`（诊断未过、只跑示例、没跑成）
+  或 `warn`（序列太短、缺年、无区间、区间跨一个数量级、B/Bmsy 与 F/Fmsy 同侧矛盾）。
+  确定性规则，每条结论都带 evidence；**只标问题，不改数字、不重跑模型**。
 
 细节见 [`agent/README.md`](agent/README.md)。
 
@@ -333,16 +358,16 @@ out/
 | `cmsypp` | 渔获 + 一条 CPUE（+ 恢复力先验） | 同上，但想要**显式后验分位**而不只是一个可行区间 | `models/cmsypp/reference/run_cmsypp_example.R` |
 | `aspic` | 渔获 + 一条相对丰度指数 | 有指数、年份连续 ≥15 年，想要 MSY 与 K | `assess.py` |
 | `ss3` | 渔获 + 年龄组成（+指数） | **有 10 年以上年龄组成**，想要轨迹与分龄结构 | `assess.py --age-csv` |
-| `lbspr` | 渔获 + 体长组成 | 数据贫乏、只有体长频率 | 脚本直接调用 |
-| `sam` | 年龄组成目录 | 有分龄渔获与指数 | 脚本直接调用 |
-| `wham` | ASAP3 `.dat` | 同上，另一实现（可与 SAM 互校） | 脚本直接调用 |
+| `lbspr` | 体长频率 + Linf/MK/L50/L95 | 数据贫乏、只有体长频率，想知道 SPR | `models/lbspr/reference/run_lbsp_from_csv.py` |
+| `sam` | ICES `.dat` 文件集 | 有分龄渔获与指数，想要 SSB/F 轨迹与区间 | `models/sam/reference/run_sam_from_dat.py` |
+| `wham` | ASAP3 `.dat` | 同上，另一实现（可与 SAM 互校） | `models/wham/reference/run_wham_from_dat.py` |
 | `sporc` | 分龄数据目录（SSB/Rec/Catch/组成） | 有分龄结构，想要 RTMB 的高速综合模型 | `models/sporc/reference/run_sporc_test_example.R` |
-| `rpath` | Ecopath 模型规格（功能群 + 食物矩阵 + 渔获） | 生态系统的物质流：EE、营养级、谁在吃什么 | `RpathAdapter` |
+| `rpath` | Ecopath 规格 JSON（功能群 + 食物矩阵 + 渔获） | 生态系统的物质流：EE、营养级、谁在吃什么（**稳态，没有 B/Bmsy**） | `models/rpath/reference/run_rpath_from_spec.py` |
 | `sdmtmb` | 长表（渔获 + 经纬度 + 年份） | 有空间坐标，想做时空分布或指数标准化 | `models/sdmtmb/reference/run_sdmtmb_example.R` |
 | `mizer` | 物种参数 + 体长谱 | 多物种群落、体长谱动力学 | `models/mizer/reference/run_mizer_example.R` |
 | `casal` | 四份互相引用的 DSL 配置 | 分龄综合评估的第二个实现；**目前只复现官方示例，不吃你的数据** | `models/casal/reference/run_casal2_demo.py` |
 | `jabba` | 渔获 + 一条 CPUE（+se） | 有指数、想要**显式后验**而不只是点估计 | `models/jabba/reference/run_jabba_example.R` |
-| `lbb` | 体长频率 + 一份 ID 表 | 只有体长、连渔获都不全；只想判「是不是在未成年时被捕光」 | `models/lbb/reference/run_lbb_example.R` |
+| `lbb` | 体长频率 + 一份 ID 表 | 只有体长、连渔获都不全；只想判「是不是在未成年时被捕光」 | `models/lbb/reference/run_lbb_from_csv.R` |
 | `ss3sim` | **情景表**（不是观测数据） | 需要**已知真值**来检验方法本身，而不是评估某个资源 | `models/ss3sim/reference/run_ss3sim_example.R` |
 
 `ss3` 是唯一能为「年龄组成」数据给出结果的入口（`sam`/`wham` 要的是目录格式，不走 CSV）。
@@ -535,7 +560,7 @@ Rscript tools/install_r_deps.R --with-ss3   # 要跑 ss3 再加 r4ss（从 GitHu
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-703 条，约 50 秒。七类各守一边：
+733 条，约 100 秒。八类各守一边：
 
 - `tests/test_assess_cli.py` — **链路层**的六种静默走偏：年限按跨度算而非按观测算、缺失值被当 0、倒序没纠正、报告只服务一个模型、没值的地方印 0、运行目录用相对路径被拼两次
 - `tests/test_explain.py` — **解释层**的四种「说得比算得还确定」：区间跨过 1.0 却给出方向判断、B/B0 被套上 B/Bmsy 的分级、先验驱动被说成数据满足、推导值没标成推导值
@@ -547,6 +572,11 @@ python -m unittest discover -s tests -p "test_*.py"
   同年多行必须拦下而不是求和，原文件字节不变
 - `tests/test_agent_detail.py` — **追问层**：没跑过就直说、诊断没过不摆数、
   「跑一下 spict」不许被当成问参数
+- `tests/test_agent_critic.py` — **纠错层**：诊断没过必须判 block、只跑示例不许说成资源状态、
+  没执行模型时不许出「未发现问题」、区间跨一个数量级要点名、两轮结论方向相反要提示
+- `tests/test_script_data_entry.py` — **接入层**：每个 `data_entry.script` 必须存在、
+  `arg_style` 合法、`--key=value` 传参不丢；`csv_capable()` 里列出的 adapter
+  必须真在 `assess.py` 的 CSV 入口里（防「台账说能跑、实际 skipped」）
 - `tests/test_csv_plugins.py` — **扩展层**：插件放进去就会被发现、占位插件不进调度、
   一个插件写崩不连累其余模型、脚手架插 YAML 要插对列表（插错回滚而不是留半截）
 - `tests/test_drop_decision.py`、`tests/test_kb_display.py` — **台账层**：放弃一个模型必须留下理由与重启条件（且双向绑死，理由不许挂在别的状态上）；知识库那四张展示表必须覆盖全部分桶，档位表各列之和要等于该档总数

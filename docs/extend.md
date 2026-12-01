@@ -163,6 +163,118 @@ def run(bundle: data_probe.DataBundle, opts: argparse.Namespace) -> dict[str, An
 
 `pool: auto` 意味着**智能体会自己选它跑你的数据**。只在它确实适合自动跑时才写。
 
+### 2.4 路径 C：脚本模型怎么吃用户数据（`data_entry`）
+
+上面两条路都假设「输入就是渔获 CSV」。但本库 32 条里大多数是 **R 包 / 官方脚本**，
+它们要的输入各不相同：体长频率、年龄组成、SS3 模型目录、物种名。
+`assess.py` 的 catch/index bundle 表达不了这些格式，硬塞进去只会逼着脚本去猜。
+
+所以给脚本模型另开一个入口，manifest 里写 `data_entry`：
+
+```yaml
+  - model_id: lbb
+    kind: script
+    entry: models/lbb/reference/run_lbb_example.R     # 默认入口：跑官方示例
+    arg_style: outdir
+    data_input: []                                     # 示例入口不吃数据
+    repro_only: true
+    data_entry:                                        # ← 用户数据入口
+      script: models/lbb/reference/run_lbb_from_csv.R
+      arg_style: csv_plus_outdir                       # <输入.csv> <输出目录> [--k=v …]
+      report: lbb_report.json
+      data_input: [length_composition]
+      columns: [year, length, count]                   # 写给人看：它要什么列
+```
+
+调度时：**给了用户数据就走 `data_entry`，没给仍走 `entry` 跑示例**。
+两个入口共用同一份算法，只有「数据从哪来」不同。
+
+驱动的三条纪律：
+
+1. **脚本自己读数据、自己装配模型输入。** 不要让 python 侧替它拼模型格式——
+   那等于把「LBB 的 ID 表有 20 列」这种知识复制到两个地方，改一处忘一处。
+   `arg_style: csv_plus_outdir` 只负责把「用户 CSV 路径 + 输出目录」传进去，
+   额外的开关用 `--key=value`（`_run_via_script` 统一按这个形式拼）。
+2. **在报告里写 `headline`。** 形如
+   `[{"label": "B/Bmsy", "label_zh": "状态比值", "value": 0.4, "lo": 0.21, "hi": 0.56}]`。
+   不写的话上层只能把整个 JSON 扁平化，`stock`、`unit_in`、`n_records` 这些元信息
+   会跟结论量一起摆到第一屏。写了就以后者为准。
+3. **失败也要写一份报告再退出。** 退出码非 0 时上层只看到「以退出码 1 结束」，
+   而真正的原因（缺列、年份不可用、参数越界）都在 stdout 里，没人读得到。
+
+两个踩过的坑，接新模型前先看：
+
+- **单位换算必须显式记录。** LBB 的长度频率表要求 mm、ID 表要求 cm。用户给 cm 时脚本
+  乘 10，同时把 `unit_in` / `converted_to_mm` 写进报告。搞反了 Linf 会差 10 倍，
+  而模型照样「跑出结果」——这种错只能靠报告里的记录被人看出来。
+- **参数别用空格传。** `--index path` 会被多数驱动脚本的 `grep("^--index=")` 漏掉，
+  脚本拿不到值就报「缺指数」，看起来像数据问题。统一 `--index=path`。
+
+自检：`python -m unittest tests.test_script_data_entry`。
+它会检查每个 `data_entry.script` 是否存在、`arg_style` 是否合法、`data_input` 是否为空，
+以及「`csv_capable()` 里列出的 adapter 是否真在 `assess.py` 的 CSV 入口里」——
+最后这条防的是「台账说能跑、实际返回 skipped」。
+
+### 2.5 路径 D：已经有 adapter 的模型，怎么接入口
+
+`lbspr` / `rpath` / `sam` / `wham` 这四条一度是「适配器已就绪，入口待接」：
+`adapters/*_adapter.py` 写好了、校验规则成套、L2 也过了，但 `assess.py` 的
+CSV 入口只认渔获+指数，不认它们的输入形态，于是能力清单上看着有、真调返回 skipped。
+
+接法不是改 `assess.py`，而是给它们也加 `data_entry`——`kind` 仍写 `adapter`：
+
+```yaml
+  - model_id: sam
+    kind: adapter
+    entry: adapters/sam_adapter.py
+    data_input: [catch_at_age, age_composition, abundance_index]
+    repro_only: false
+    input_kind: directory            # 吃目录，不是单张表
+    data_entry:
+      script: models/sam/reference/run_sam_from_dat.py
+      arg_style: prefix_outdir       # <输入目录> <输出目录>
+      report: sam_report.json
+      data_input: [catch_at_age, age_composition]
+      data_zh: "ICES .dat 文件集（cn/cw/lf/sw/mo/nm/pf/pm/vb/survey）"
+      optional_args: [--fbar-lo, --fbar-hi, --cor-flag, --stock]
+```
+
+调度层按「有没有给用户数据」分流：给了数据且 `data_entry.script` 存在 → 走驱动脚本；
+没给 → 仍走 `assess.py`。分流条件写在 `agent/tools.py: run()` 里，一句就够：
+
+```python
+if ex.get("kind") == "adapter" and not (de.get("script") and (catch or index or data_dir)):
+    return _run_via_cli(...)      # 没数据：走原来的 CSV 入口
+return _run_via_script(...)       # 有数据：走驱动脚本
+```
+
+四条纪律：
+
+1. **不替模型发明中间格式。** `sam` 要一整套 ICES `.dat`、`wham` 要 ASAP3 `.dat`、
+   `rpath` 要 Ecopath 规格。给它们造一套「CSV → .dat」的翻译层，等于让人在两处维护
+   同一份含义；而**转换错时它们不会报错**——sam 会把缺项当成「没有这条 fleet」，
+   照常收敛，给出少了几路数据的评估。让用户交原生输入，是唯一不会静默失真的路径。
+2. **`optional_args` 必须写全。** 这是脚本参数的白名单来源。
+   本轮的真实 bug：`lbb` 声明了 `--linf` / `--years`，但 `_run_via_script` 只按
+   `ASSESS_FLAGS`（assess.py 的 argparse 名单）过滤，用户给的 `--linf=23` 被**静默丢弃**，
+   脚本改用自己估的 Linf 照常跑完——产出一份「看着正常、其实是另一组参数」的报告。
+   现在白名单 = `ASSESS_FLAGS` ∪ 本模型 `data_entry.optional_args`。
+3. **`result_kind` 只在模型真的不是资源评估时才写。** `rpath` 声明
+   `ecosystem_model`：它是稳态质量平衡，没有 B/Bmsy、没有时间维度。
+   不写就会按默认值标成「资源评估」，系统总生物量会被当成单种群资源量引用。
+4. **能不能算，先问网格。** `lbspr` 本轮踩了两次「跑成功但算错」：
+   只用观测到的体长档建网格 → SPR 0.68（官方 0.44）；网格截到 Linf → 0.54。
+   完整网格 `[0, max(最大观测, Linf·(1+3·CVLinf))]` 才对，且逐年与官方参考值逐位一致
+   （`0.437238776510891`）。这类错不会报错，只能靠「先钉死约定再跑」防住。
+
+驱动脚本的公共簿记（参数解析、报告落盘、失败也要留产物）抽在
+`core/entry_driver.py`，新写一个 `run_*_from_*.py` 直接复用，别各抄一份。
+
+自检：`tests/test_script_data_entry.py` 里的
+`test_previously_unwired_adapters_now_take_user_data`（不能回到「待接」）、
+`test_allowed_params_include_declared_optional_args`（不许再静默丢参数）、
+`test_directory_entries_use_prefix_outdir`（吃目录的必须用 `prefix_outdir`）。
+
 ---
 
 ## 3. 五本账，谁跟谁必须同答

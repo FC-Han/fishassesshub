@@ -25,6 +25,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from agent import critic
 from agent import detail as detail_mod
 from agent import llm, planner, preprocess, scout, tools
 from agent.contracts import Ask, Choice, DataReport, Outcome, Turn
@@ -520,7 +521,25 @@ class Reporter:
             if len(out.headline) > 4:
                 body.append(f"  ……另外 {len(out.headline) - 4} 个量在报表里")
         body += ["", self._limit_note(out, choice)]
+        crit = turn.critique or {}
+        if crit.get("findings"):
+            body += ["", self._critique_reply(crit)]
         return "\n".join(body)
+
+    @staticmethod
+    def _critique_reply(crit: dict) -> str:
+        """把核查结果压成几行。不排成表格——终端宽度不够时会折行，
+        折完就分不清哪条是阻断项。"""
+        icon = {"block": "✕", "warn": "!", "info": "·"}
+        lines = [f"自查：{crit.get('summary')}"]
+        fs = crit.get("findings") or []
+        for f in fs[:5]:
+            lines.append(f"  {icon.get(f['severity'], '·')} {f['title']}")
+            if f.get("action"):
+                lines.append(f"    → {f['action'][:120]}")
+        if len(fs) > 5:
+            lines.append(f"  …另有 {len(fs) - 5} 条在报表里")
+        return "\n".join(lines)
 
     def _clean_reply(self, turn: Turn) -> str:
         """整理数据的答复：改了什么、产物在哪、原文件没动。
@@ -1040,6 +1059,18 @@ class Orchestrator:
                 })
             else:
                 planner.mark(turn.plan, "execute", planner.SKIPPED, "没有可执行的模型")
+
+        # 纠错：交到用户手上之前先按确定性规则核一遍。放在 compose 之前，
+        # 是因为答复、报表、网页右栏读到的必须是同一份核查结果——
+        # 三处各算一遍的话，迟早出现「网页说能用、报告说不能用」。
+        try:
+            turn.critique = critic.critique(turn, prev=self._last_turn)
+            planner.mark(turn.plan, "critique", planner.DONE,
+                         turn.critique.get("summary") or "")
+            turn.log("纠错", "critique", turn.critique.get("counts"))
+        except Exception as exc:            # 核查本身出错，不该把结论一起弄丢
+            turn.log("纠错", "critique_failed", str(exc))
+            planner.mark(turn.plan, "critique", planner.FAILED, str(exc)[:160])
 
         turn.reply = self.reporter.compose(turn)
         planner.mark(turn.plan, "report", planner.DONE if turn.reply else planner.FAILED)

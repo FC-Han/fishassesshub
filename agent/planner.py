@@ -83,6 +83,8 @@ def build(ask: Any, *, scan: bool = False, preprocess: bool = False,
     else:
         add("execute", "执行模型", "执行",
             "调模型、收产物；失败原样返回，不换模型糊一个数")
+    add("critique", "核查结论能不能引用", "纠错",
+        "按确定性规则查数据与结果的自洽性；只标问题、不改数字")
     add("report", "出报表与结论", "汇报",
         "数值连同限制一起写进报告，并留一份可回查的追溯")
     return plan

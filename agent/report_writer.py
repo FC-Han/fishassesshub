@@ -65,6 +65,68 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px;margin:8px 0}
 .answer{white-space:pre-wrap;font-size:15px;line-height:1.75}
 footer{color:var(--muted);font-size:12px;margin-top:32px;border-top:1px solid var(--line);
   padding-top:14px}
+
+/* ---- 顶部概览：先把「能不能用、最关键的那个数是多少」摆在第一屏 ---- */
+.hero{background:linear-gradient(135deg,#f2f6fd 0%,#f7f8fa 60%);border:1px solid var(--line);
+  border-radius:14px;padding:20px 22px;margin:10px 0 18px}
+.hero h2{margin:0 0 10px}
+.verdict{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;
+  padding:3px 11px;border-radius:999px;border:1px solid var(--line);background:#fff}
+.verdict.ok{color:var(--ok);border-color:#bfe3cd;background:#f2fbf5}
+.verdict.warn{color:var(--warn);border-color:#f0dca8;background:#fdf8ea}
+.verdict.bad{color:var(--bad);border-color:#f5c2bd;background:#fdf3f2}
+.verdict.muted{color:var(--muted)}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:10px;margin:14px 0 6px}
+.metric{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.metric .v{font-size:25px;font-weight:700;letter-spacing:-.6px;font-variant-numeric:tabular-nums;
+  line-height:1.2}
+.metric .l{font-size:12px;color:var(--muted);margin-top:3px}
+.metric .ci{font-size:11px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.lede{font-size:14px;color:#374151;margin:10px 0 0}
+
+/* ---- 计划：一条竖直的时间线，状态用颜色区分 ---- */
+.plan{list-style:none;padding:0;margin:0}
+.plan li{display:grid;grid-template-columns:22px 1fr;gap:10px;padding:7px 0;
+  border-bottom:1px dashed var(--line)}
+.plan li:last-child{border-bottom:0}
+.plan .dot{width:8px;height:8px;border-radius:50%;margin-top:8px;background:var(--line)}
+.plan .done .dot{background:var(--ok)}
+.plan .skipped .dot{background:#c7cbd1}
+.plan .failed .dot{background:var(--bad)}
+.plan .t{font-size:14px}
+.plan .n{font-size:12px;color:var(--muted);margin-top:1px}
+.plan .who{font-size:11px;color:var(--muted)}
+
+/* ---- 自查发现：按严重度着色，证据折叠 ---- */
+.finding{border-left:3px solid var(--accent);background:#f7f9fd;padding:10px 14px;
+  border-radius:0 8px 8px 0;margin:9px 0;font-size:14px}
+.finding.block{border-color:var(--bad);background:#fdf3f2}
+.finding.warn{border-color:#d4a72c;background:#fdf8ea}
+.finding.info{border-color:var(--accent);background:#f7f9fd}
+.finding .fh{font-weight:600;margin-bottom:3px}
+.finding .sev{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
+  margin-right:6px;opacity:.85}
+.finding p{margin:4px 0;color:#374151}
+.finding .act{color:var(--ink);font-size:13px}
+.finding .act b{color:var(--muted);font-weight:600;margin-right:4px}
+.finding details{margin-top:4px}
+.finding pre{max-height:180px}
+
+/* ---- 参数、量的表格 ---- */
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px 20px;
+  font-size:14px}
+.kv div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dotted var(--line);
+  padding:4px 0}
+.kv span{color:var(--muted)}
+.kv b{font-variant-numeric:tabular-nums}
+.ci{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;padding:1px 8px;border-radius:6px;background:var(--code);
+  font-size:12px;margin:2px 4px 2px 0;font-family:ui-monospace,Consolas,monospace}
+@media (max-width:640px){
+  .wrap{padding:20px 14px 48px}
+  dl{grid-template-columns:1fr}
+  .big{grid-template-columns:repeat(2,1fr)}
+}
 """
 
 
@@ -187,7 +249,15 @@ def _result_card(turn: Turn) -> str:
         return (f'<div class="card"><h2>执行</h2><div class="notice warn">'
                 f'<b>{esc(o.model_id)} 未产出结果</b>{esc(o.error)}</div></div>')
 
-    kind = "软件复现" if o.result_kind == "software_repro" else "资源评估"
+    # 标签必须与「这份产物到底回答了什么」一致。rpath 这类质量平衡模型
+    # 给的是整个生态系统的流量与平衡残差，它没有 B/Bmsy，也没有时间维度；
+    # 把它标成「资源评估」会让人以为里面的总生物量是某种单种群的资源量。
+    kind_map = {
+        "software_repro": "软件复现",
+        "ecosystem_model": "生态系统平衡",
+        "index_model": "指数标准化",
+    }
+    kind = kind_map.get(o.result_kind, "资源评估")
     tag_cls = "warn" if o.result_kind == "software_repro" else "ok"
     note = ""
     if o.result_kind == "software_repro":
@@ -235,6 +305,121 @@ def _trace_card(turn: Turn) -> str:
             f'<dl>{extra}</dl></div>')
 
 
+_PLAN_ZH = {"pending": "未开始", "done": "完成", "skipped": "跳过", "failed": "失败"}
+_SEV_ZH = {"block": "不能引用", "warn": "需注意", "info": "提示"}
+_VERDICT = {
+    "usable": ("结论可用", "ok"),
+    "usable_with_caveats": ("可用，但有保留", "warn"),
+    "not_usable": ("结论不可引用", "bad"),
+    "not_run": ("这一轮没有执行模型", "muted"),
+}
+
+
+def _hero_card(turn: Turn) -> str:
+    """第一屏：能不能用、最关键的那几个数、一句话结论。
+
+    为什么单独做一块：原来报表第一屏是「你问的」。用户翻到报表是为了看结果，
+    不是为了复习自己问过什么。判定与关键量必须先在眼前。
+    """
+    crit = turn.critique or {}
+    v = str(crit.get("verdict") or "")
+    if not v:
+        return ""
+    label, cls = _VERDICT.get(v, ("", "muted"))
+
+    cells: list[str] = []
+    o = turn.outcome
+    # 只有「跑通且判定可用」才把数字顶到第一屏。不可引用时把数摆在最显眼处，
+    # 等于用排版替它背书——这比不显示更危险。
+    if o is not None and o.ok and o.usable:
+        for h in (o.headline or [])[:4]:
+            val = h.get("value")
+            if isinstance(val, bool) or not isinstance(val, (int, float)):
+                continue
+            name = zh_label(h.get("name_zh") or h.get("name") or h.get("label"))
+            ci = ""
+            if h.get("lo") is not None and h.get("hi") is not None:
+                ci = f'<div class="ci">{fmt(h["lo"])} – {fmt(h["hi"])}</div>'
+            cells.append(
+                f'<div class="metric"><div class="v">{fmt(val)}{esc(_unit(h.get("unit")))}</div>'
+                f'<div class="l">{esc(name)}</div>{ci}</div>')
+
+    big = f'<div class="big">{"".join(cells)}</div>' if cells else ""
+    lede = esc(crit.get("summary") or "")
+    if o is not None and o.ok:
+        lede = (f'用 {esc(o.model_id)} 在 {o.seconds:.1f} 秒内跑完；'
+                + (f'{len(o.headline)} 个关键量。' if o.headline else '但没有可引用的关键量。')
+                + (f'　{lede}' if lede else ''))
+
+    return (f'<div class="hero"><h2>结论概览</h2>'
+            f'<span class="verdict {cls}">{esc(label)}</span>'
+            f'{big}<p class="lede">{lede}</p></div>')
+
+
+def _plan_card(turn: Turn) -> str:
+    if not turn.plan:
+        return ""
+    rows = []
+    for st in turn.plan:
+        status = str(st.get("status") or "pending")
+        note = st.get("note") or ""
+        rows.append(
+            f'<li class="{esc(status)}"><span class="dot"></span><div>'
+            f'<div class="t">{esc(st.get("title"))}'
+            f' <span class="who">· {esc(st.get("agent"))}</span></div>'
+            f'<div class="n">{esc(_PLAN_ZH.get(status, status))}'
+            f'{"：" + esc(note) if note else ""}</div></div></li>')
+    done = sum(1 for x in turn.plan if x.get("status") == "done")
+    return (f'<div class="card"><h2>执行计划 · {done}/{len(turn.plan)} 完成</h2>'
+            f'<ul class="plan">{"".join(rows)}</ul></div>')
+
+
+def _preprocess_card(turn: Turn) -> str:
+    pre = turn.preprocess or {}
+    items = pre.get("items") or []
+    if not items:
+        return ""
+    blocks = []
+    for it in items:
+        if not it.get("ok"):
+            blocks.append(
+                f'<div class="finding block"><div class="fh">'
+                f'{esc((it.get("source") or "").split("/")[-1])} 没能整理</div>'
+                f'<p>{esc("；".join(it.get("blocking") or ["原因未知"]))}</p></div>')
+            continue
+        changes = it.get("changes") or []
+        chips = "".join(f'<span class="chip">{esc(c)}</span>' for c in changes[:10])
+        blocks.append(
+            f'<div class="finding info"><div class="fh">'
+            f'{esc((it.get("source") or "").split("/")[-1])} → '
+            f'{esc((it.get("path") or "").split("/")[-1])}</div>'
+            f'<p>{it.get("n_rows")} 行，{len(changes)} 处调整</p>{chips}</div>')
+    return (f'<div class="card"><h2>数据整理</h2>{"".join(blocks)}'
+            f'<p class="ci">原文件一个字节都没动；上面是本次用的副本。</p></div>')
+
+
+def _critique_card(turn: Turn) -> str:
+    crit = turn.critique or {}
+    fs = crit.get("findings") or []
+    if not fs:
+        return ""
+    blocks = []
+    for f in fs:
+        sev = str(f.get("severity") or "info")
+        ev = f.get("evidence") or {}
+        ev_html = (f'<details><summary>这条判断读的是哪些字段</summary>'
+                   f'<pre>{esc(json.dumps(ev, ensure_ascii=False, indent=2))}</pre></details>'
+                   if ev else "")
+        act = (f'<p class="act"><b>怎么办</b>{esc(f.get("action"))}</p>'
+               if f.get("action") else "")
+        blocks.append(
+            f'<div class="finding {esc(sev)}"><div class="fh">'
+            f'<span class="sev">{esc(_SEV_ZH.get(sev, sev))}</span>{esc(f.get("title"))}</div>'
+            f'<p>{esc(f.get("detail"))}</p>{act}{ev_html}</div>')
+    return (f'<div class="card"><h2>自查 · {esc(crit.get("summary"))}</h2>'
+            f'{"".join(blocks)}</div>')
+
+
 def write_html(turn: Turn, path: str | Path | None = None) -> Path:
     now = datetime.now()
     if path is None:
@@ -255,6 +440,8 @@ def write_html(turn: Turn, path: str | Path | None = None) -> Path:
   <div class="sub">{esc(now.strftime('%Y-%m-%d %H:%M:%S'))}　·　FishAssessHub</div>
 </header>
 
+{_hero_card(turn)}
+
 <div class="card"><h2>你问的</h2>
   <div class="answer">{esc(turn.user_text)}</div>
 </div>
@@ -264,8 +451,11 @@ def write_html(turn: Turn, path: str | Path | None = None) -> Path:
 </div>
 
 {_data_card(turn)}
+{_plan_card(turn)}
+{_preprocess_card(turn)}
 {_choice_card(turn)}
 {_result_card(turn)}
+{_critique_card(turn)}
 {_trace_card(turn)}
 
 <footer>
