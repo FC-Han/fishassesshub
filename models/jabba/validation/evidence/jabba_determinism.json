@@ -1,0 +1,52 @@
+{
+  "model": "JABBA",
+  "version": "2.3.7",
+  "seed_r": 20261201,
+  "seed_jags": 20261201,
+  "mcmc": {
+    "ni": 2000,
+    "nt": 1,
+    "nb": 500
+  },
+  "runtime_seconds": 32.5,
+  "dims_match": true,
+  "pars_dim": [7, 5],
+  "refpts_dim": [2, 4],
+  "max_abs_diff_pars": 0,
+  "max_abs_diff_refpts": 0,
+  "bitwise_identical": true,
+  "key_quantities": {
+    "K": {
+      "run_a": 1240.885363593258,
+      "run_b": 1240.885363593258,
+      "identical": true
+    },
+    "r": {
+      "run_a": 0.1702867743819,
+      "run_b": 0.1702867743819,
+      "identical": true
+    },
+    "q": {
+      "run_a": 0.4301398302569,
+      "run_b": 0.4301398302569,
+      "identical": true
+    },
+    "MSY": {
+      "run_a": 53.588339511092,
+      "run_b": 53.588339511092,
+      "identical": true
+    },
+    "Bmsy": {
+      "run_a": 620.442681796629,
+      "run_b": 620.442681796629,
+      "identical": true
+    },
+    "Fmsy": {
+      "run_a": 0.08514338719095,
+      "run_b": 0.08514338719095,
+      "identical": true
+    }
+  },
+  "key_all_identical": true,
+  "notes": ["i", "JAGS g'\re-\u0010g\u00141 fit_jabba(seed=) f\u000e'e\b6o<\u001be\u000f*h.> set.seed() d8\re$\u001fc", "g\u001f-i\u0013>o<\bni=2000o<\te\u000f*g\u0014(d:\u000eg!.e.\u001af"]
+}

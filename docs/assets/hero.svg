@@ -16,7 +16,7 @@
     <text x="48" y="88" font-size="44" font-weight="700" fill="#0f172a">FishAssessHub</text>
     <text x="48" y="134" font-size="24" font-weight="600" fill="#475569">渔获数据 → 资源评估</text>
     <text x="48" y="174" font-size="16" fill="#64748b">给一份 CSV，返回带限制、可追溯、可复现的结论</text>
-    <text x="48" y="218" font-size="15" font-weight="600" fill="#334155">43 条模型台账　·　5 条 CSV 入口　·　628 项测试</text>
+    <text x="48" y="218" font-size="15" font-weight="600" fill="#334155">43 条模型台账　·　5 条 CSV 入口　·　638 项测试</text>
 
     <text x="540" y="70" font-size="13" font-weight="600" fill="#6366f1">确定性流水线</text>
 

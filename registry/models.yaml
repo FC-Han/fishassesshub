@@ -868,10 +868,12 @@ models:
       能用 g3a_time + g3a_growmature + g3a_naturalmortality + g3a_initialconditions_normalcv
       + g3a_renewal_normalcv + g3a_age 组出单种群模型，g3_to_r() 成功生成 R 函数，
       用 parameter_template 跑出 nll 与 hist_* 数组（attr 里带 length×area×age×time 四维）。
-      卡点：hist_* 全为 0——初始条件与补充的参数命名（init.scalar × init.age、rec.scalar）
-      与我的赋值没对上，且 g3a_report_detail 的输出没有出现在返回值里。
-      结论：gadget3 是**框架**，不是「一个模型」。没有具体模型就没有可比的结论量，
-      所以不记为跑通；接它等于替调用方决定整个模型结构。
+      2026-12-01 修掉 hist_* 全 0：根因有两条——parameter_template 是命名 list 不是 data.frame
+      （旧写法 `params$value[grep(...)]` 往 NULL 里写，参数没改到），以及 hist_* 来自
+      g3a_report_history() 而不是 g3a_report_detail()。修完实测 hist_fish__num 全非零，
+      首年末各龄数量随龄递减（449k/235k/122k/64k/33k）。
+      结论不变：gadget3 是**框架**，不是「一个模型」。没有官方可估示例，就没有可比的结论量，
+      所以不记为 runs_example；接它等于替调用方决定整个模型结构。
 
   - model_id: gmacs
     name: "GMACS (General Model for Assessing Crustacean Stocks)"

@@ -290,7 +290,7 @@ python web/server.py --open
 python tools/check_registry.py        # 台账 / schema / 词表 / 链接纪律
 python tools/license_audit.py check   # 许可台账与 registry 是否一致
 python tools/kb.py --audit            # 43 条档案与状态是否自洽
-python -m unittest discover -s tests  # 628 项，约 1 分钟
+python -m unittest discover -s tests  # 638 项，约 1 分 15 秒
 ```
 
 四条全绿才说明仓库本身没坏。跑模型相关的用例会在缺少对应外部二进制时**跳过**，不是失败。

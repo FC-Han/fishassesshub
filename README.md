@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![平台](https://img.shields.io/badge/平台-Windows%20x64-0078D6)
-![测试](https://img.shields.io/badge/测试-628%20passing-2ea043)
+![测试](https://img.shields.io/badge/测试-638%20passing-2ea043)
 ![模型台账](https://img.shields.io/badge/模型台账-43%20条-6f42c1)
 ![CSV 入口](https://img.shields.io/badge/CSV%20入口-5%20条-0ea5e9)
 
@@ -432,7 +432,7 @@ Rscript tools/install_r_deps.R --with-ss3   # 要跑 ss3 再加 r4ss（从 GitHu
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-628 条，约 1 分钟。四个文件各守一类：
+638 条，约 1 分 15 秒。四个文件各守一类：
 
 - `tests/test_assess_cli.py` — **链路层**的六种静默走偏：年限按跨度算而非按观测算、缺失值被当 0、倒序没纠正、报告只服务一个模型、没值的地方印 0、运行目录用相对路径被拼两次
 - `tests/test_explain.py` — **解释层**的四种「说得比算得还确定」：区间跨过 1.0 却给出方向判断、B/B0 被套上 B/Bmsy 的分级、先验驱动被说成数据满足、推导值没标成推导值

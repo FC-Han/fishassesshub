@@ -91,16 +91,17 @@ checks:
   - check_id: determinism
     benchmark: software_repro
     category: reproducibility
-    description: "同一先验、同一种子跑两次，关键量是否逐位一致。"
-    method: "未做——见 notes"
-    pass_criteria: "五个量与两个区间端点两次运行完全相等"
-    status: pending
+    description: "同一先验、同一 R 种子与 JAGS 种子跑两次，参数与参考点是否逐位一致。"
+    method: "Rscript models/jabba/reference/check_determinism.R out/jabba_determinism"
+    pass_criteria: "pars 7×5 与 refpts 2×4 的数值矩阵两次运行 max|diff| = 0"
+    status: pass
     gating: false
-    evidence: "models/jabba/validation/evidence/jabba_report.json"
+    evidence: "models/jabba/validation/evidence/jabba_determinism.json"
     notes: >-
-      未做，且不打算假装做过：JAGS 的 MCMC 在同一 seed 下通常可复现，
-      但 set.seed() 只控制 R 侧，JAGS 的 RNG 由 jags.seed 单独控制，
-      要真验得固定两层种子。这是一个待补的空缺，不是通过项。
+      两层种子都钉死：set.seed(20261201) 管 R 侧，fit_jabba(seed=20261201) 管 JAGS。
+      实测 32.5 秒（ni=2000/nt=1/nb=500 的短链，只验确定性不验收敛）：
+      pars 与 refpts 的 max|diff| 都是 0，K/r/q/MSY/Bmsy/Fmsy 六个量逐个 identical。
+      短链结论不能外推成「主示例的 MCMC 质量」——那是另一项。
 
   - check_id: interval_semantics_declared
     benchmark: not_applicable

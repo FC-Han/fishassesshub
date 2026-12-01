@@ -92,15 +92,18 @@ checks:
   - check_id: retrospective
     benchmark: software_repro
     category: statistical_validation
-    description: "截断终端若干年重估，比较同一年 SSB 的一致性（Mohn's rho）。"
-    method: "未做"
-    pass_criteria: "|rho| < 0.2"
-    status: pending
+    description: "截断终端 5 年重估，比较同一历史年份 SSB 与 F 的一致性（Mohn's rho）。"
+    method: "python models/asap/reference/asap_retrospective.py out/asap_retro --peels 5"
+    pass_criteria: "|rho| < 0.2（SSB 与 F 各算一个）"
+    status: pass
     gating: false
-    evidence: "models/asap/model.yaml"
+    evidence: "models/asap/validation/evidence/asap_retrospective.json"
     notes: >-
-      需要改 dat 里的终端年并重建输入，属于「按数据改写」而不是「换参数」。
-      本轮只验证了调度链路，没有动输入文件。这是 L1 到 L2 之间最该补的一项。
+      用官方包自带的 ASAPRETRO.exe，不自己截断 dat——固定格式的多段矩阵手写截断
+      错一处就静默错位。实测 5 层、13.6 秒：SSB 的 rho = -0.0118，F 的 rho = +0.0222，
+      都远低于 0.2。逐层偏差最大的是 2002 年（SSB -6.5%），方向不一致（两负三正），
+      不像单向漂移。参数语义有个坑：第二个参数是「回溯到的最后一年」而不是层数，
+      传 2001 会跑 5 次（2005…2001），已在脚本 docstring 里写清。
 
   - check_id: truth_recovery
     benchmark: simulated_truth
@@ -116,8 +119,10 @@ checks:
       ss3sim 正演出年龄结构数据再转成 ASAP 的 dat —— 但转换本身要写映射，
       本轮未做。
 
-# L1 = 官方示例跑通 + 双跑一致 + 收敛判据明确 + 数值形态合理。
-# 为什么不是 L2：无真值；回溯一致性未做；且不能吃用户数据（dat 格式需人工建模）。
+# L1 = 官方示例跑通 + 双跑一致 + 收敛判据明确 + 数值形态合理 + 回溯一致性通过。
+# 为什么不是 L2：无真值回收（Simple.dat 是 fake data，没有配套真值）；
+# 且不能吃用户数据（dat 格式需人工建模）。回溯只说明「结论对数据末端不敏感」，
+# 不说明「估得准」。
 # 为什么 agent_ready=false：repro_only，只能证明「本库跑得通 ASAP」，
 # 不能对用户的渔获序列出任何结论。
 overall_status: l1_software_repro

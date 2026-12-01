@@ -1,0 +1,79 @@
+{
+  "model": "asap",
+  "software": "ASAPRETRO.exe（ASAP 3.0 官方包自带）",
+  "input": "G:\\assess\\external\\asap\\app\\app\\Example\\Simple.dat",
+  "first_year": 1986,
+  "last_year_in_model": 2005,
+  "last_year_in_retrospective": 2000,
+  "peels_requested": 5,
+  "peels_completed": 5,
+  "missing_peels": [],
+  "runtime_seconds": 13.64,
+  "returncode": 0,
+  "peels": [
+    {
+      "peel": 1,
+      "last_year": 2004,
+      "ssb": 1513.22,
+      "ssb_base": 1568.03,
+      "ssb_rel": -0.034955,
+      "f": 0.105157,
+      "f_base": 0.101962,
+      "f_rel": 0.031335
+    },
+    {
+      "peel": 2,
+      "last_year": 2003,
+      "ssb": 1351.38,
+      "ssb_base": 1403.11,
+      "ssb_rel": -0.036868,
+      "f": 0.034115,
+      "f_base": 0.032566,
+      "f_rel": 0.047543
+    },
+    {
+      "peel": 3,
+      "last_year": 2002,
+      "ssb": 1219.68,
+      "ssb_base": 1304.51,
+      "ssb_rel": -0.065028,
+      "f": 0.083527,
+      "f_base": 0.077785,
+      "f_rel": 0.073815
+    },
+    {
+      "peel": 4,
+      "last_year": 2001,
+      "ssb": 1311.31,
+      "ssb_base": 1283.95,
+      "ssb_rel": 0.021309,
+      "f": 0.081772,
+      "f_base": 0.082305,
+      "f_rel": -0.006477
+    },
+    {
+      "peel": 5,
+      "last_year": 2000,
+      "ssb": 1143.44,
+      "ssb_base": 1082.0,
+      "ssb_rel": 0.056784,
+      "f": 0.131876,
+      "f_base": 0.136696,
+      "f_rel": -0.035261
+    }
+  ],
+  "mohn_rho": {
+    "ssb": -0.011752,
+    "f": 0.022191
+  },
+  "acceptance": {
+    "threshold_abs": 0.2,
+    "ssb": "pass",
+    "f": "pass"
+  },
+  "notes": [
+    "第二个参数是回溯到的最后一年，不是层数：传 last_year - N 会跑 N+1 次（含基准）。",
+    "rho 只用每次回溯的终端年与基准同一年比较，不是比较各自的终端年。",
+    "|rho| < 0.2 是常见的宽松界限，不是普适标准；跨模型比较前先看阈值来源。"
+  ]
+}

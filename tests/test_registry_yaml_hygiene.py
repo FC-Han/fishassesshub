@@ -87,14 +87,16 @@ class YamlDuplicateKeyTest(unittest.TestCase):
     def test_gadget3_notes_survive(self):
         """反证：这条守卫要能抓住它被造出来的那个案例。
 
-        gadget3 的 notes 必须同时含「框架」与实测卡点（hist_* 全为 0）。
+        gadget3 的 notes 必须同时含「框架」与 hist_* 的那段实测记录。
+        2026-12-01 卡点修掉后，记录从「全为 0」改成「全 0 + 根因」——
+        守卫跟着结论走，但不能因为结论变了就把实测段落删掉。
         若哪天有人又把一段通用 notes 追加在后面，上面那条测试会报重复键；
         若有人把实测段落删了，这条会报内容缺失。两条各管一半。
         """
         data = yaml.safe_load((ROOT / "registry" / "models.yaml").read_text(encoding="utf-8"))
         g3 = next(m for m in data["models"] if m["model_id"] == "gadget3")
         notes = g3["notes"]
-        for needle in ("hist_* 全为 0", "框架", "g3_to_r"):
+        for needle in ("hist_* 全 0", "g3a_report_history", "框架", "g3_to_r"):
             self.assertIn(needle, notes, f"gadget3 的实测记录缺了 {needle!r}")
         self.assertIsNotNone(g3.get("contains_methods"),
                              "contains_methods 不得为 null（曾被后面的 null 覆盖过）")
