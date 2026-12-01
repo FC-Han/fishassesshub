@@ -217,6 +217,46 @@ if (do_plots && length(ok_names)) {
 }
 
 ## ---- 落地 ------------------------------------------------------------------
+## headline：把 SS3 报告里能直接当结论的四个量挑出来。
+## 不挑的话上层只能扁平化整份 JSON，n_models / n_ok / gradient 会跟 SSB 一起
+## 摆到第一屏——「模型读了几份」和「资源有多少」看起来同样重要，那是错的。
+hl <- list()
+`%||%` <- function(a, b) if (is.null(a)) b else a
+if (length(ok_names)) {
+  m1 <- results[[ok_names[1]]]
+  rp <- m1$refpoints %||% list()
+  ser <- m1$series %||% list()
+  # 逐年记录有三种可能形状：list、list of list、data.frame。
+  # 直接 ser[[length(ser)]] 在 data.frame 上取到的是最后一**列**（原子向量），
+  # 于是 term$spawnbio 恒为 NULL —— headline 里少了 SSB 却不报错。
+  term <- if (is.data.frame(ser) && nrow(ser)) {
+    as.list(ser[nrow(ser), , drop = FALSE])
+  } else if (length(ser)) {
+    as.list(ser[[length(ser)]])
+  } else {
+    list()
+  }
+  mk <- function(label, label_zh, v, unit, lo = NA_real_, hi = NA_real_) {
+    if (is.null(v) || length(v) == 0 || !is.finite(suppressWarnings(as.numeric(v)))) return(NULL)
+    list(label = label, label_zh = label_zh, value = as.numeric(v),
+         lo = lo, hi = hi, unit = unit)
+  }
+  ssb_t <- term$spawnbio
+  ssb_msy <- (rp$SSB_MSY %||% list())$value
+  yr_lab <- if (is.null(term$year)) "末期" else as.character(term$year)
+  hl <- Filter(Negate(is.null), list(
+    mk("SSB_terminal", paste0("末期产卵亲体量 SSB（", yr_lab, "）"), ssb_t, "t"),
+    mk("SSB_MSY", "SSB_MSY（模型参考点）", ssb_msy, "t"),
+    ## 这个比值是**相除算出来的**，不是 SS3 直接输出的 Bratio：
+    ## SS3 的 Bratio 依赖 F_report_basis 与年份选择，口径与这里不同。
+    ## 标清「由 SSB/SSB_MSY 相除」，避免被当成模型原生的 B/Bmsy。
+    mk("SSB_over_SSB_MSY", "SSB 末端 / SSB_MSY（相除所得）",
+       if (!is.null(ssb_t) && !is.null(ssb_msy) && is.finite(ssb_msy) && ssb_msy > 0)
+         ssb_t / ssb_msy else NULL, "ratio"),
+    mk("gradient", "最大梯度（收敛判据）", m1$gradient, "—")
+  ))
+}
+
 payload <- list(
   generated_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
   r4ss_version = as.character(packageVersion("r4ss")),
@@ -225,6 +265,7 @@ payload <- list(
   n_ok = length(ok_names),
   models = results,
   summary = summ,
+  headline = hl,
   n_plots = if (is.null(plots_ok)) NULL else plots_ok
 )
 write_json(payload, file.path(out_dir, "r4ss_report.json"),

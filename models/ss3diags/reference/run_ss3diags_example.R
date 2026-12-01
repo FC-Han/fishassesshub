@@ -94,6 +94,38 @@ out$checks$hindcast_bias <- list(
                  "先用 r4ss::SS_doRetro() 跑 5 次剥离，每次约 2.4 分钟；本轮未做。")
 )
 
+## 5) headline：把「判断能不能采信这份评估」的判据挑出来。
+## 不挑的话上层会扁平化整份 JSON，checks.*.id / checks.*.error 这些簿记字段
+## 会跟真正的结果混在一起——「游程检验过了几个指数」被埋在一堆 id 中间。
+## 注意这些是**诊断量**，不是资源状态：它们回答「这份 SS3 输出站不站得住」，
+## 不回答「资源有多少」。所以 data_entry 里标 result_kind=data_query。
+hl <- list()
+mk <- function(label, label_zh, v, unit) {
+  if (is.null(v) || length(v) == 0 || !is.finite(suppressWarnings(as.numeric(v)))) return(NULL)
+  list(label = label, label_zh = label_zh, value = as.numeric(v),
+       lo = NA_real_, hi = NA_real_, unit = unit)
+}
+rt <- out$checks$runs_test$summary
+if (!is.null(rt)) {
+  hl <- c(hl, Filter(Negate(is.null), list(
+    mk("runs_test_passed", paste0("残差游程检验通过指数数（共 ", rt$n_index, " 条）"),
+       rt$n_passed, "条")
+  )))
+}
+rc <- out$checks$rmse_cpue$summary
+if (!is.null(rc)) {
+  hl <- c(hl, Filter(Negate(is.null), list(
+    mk("rmse_cpue_max_perc", "CPUE 拟合 RMSE 最大（百分比）", rc$max_rmse_perc, "%")
+  )))
+}
+rl <- out$checks$rmse_len$summary
+if (!is.null(rl)) {
+  hl <- c(hl, Filter(Negate(is.null), list(
+    mk("rmse_len_max_perc", "体长组成拟合 RMSE 最大（百分比）", rl$max_rmse_perc, "%")
+  )))
+}
+out$headline <- hl
+
 write_json(out, file.path(out_dir, "ss3diags_report.json"),
            auto_unbox = TRUE, digits = 10, pretty = TRUE, na = "null")
 

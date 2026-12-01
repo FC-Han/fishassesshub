@@ -184,6 +184,18 @@ models:
     repro_only: true
     typical_seconds: 5
     timeout_seconds: 300
+    # 双入口：不给目录读包内 simple_small；给了目录就读**你自己的 SS3 运行输出**。
+    # 这类「后处理层」的真实使用场景本来就是「我跑完 SS3，看看它到底说了什么」，
+    # 而不是「跑包里的示例」。
+    data_entry:
+      script: models/r4ss/reference/run_r4ss_example.R
+      arg_style: prefix_outdir
+      report: r4ss_report.json
+      data_input: [catch_at_age, age_composition]
+      input_kind: directory
+      data_zh: "SS3 运行目录（含 Report.sso），或装着多个模型目录的根目录"
+      optional_args: [--plots]
+      result_kind: data_query
   - model_id: ss3diags
     kind: script
     entry: models/ss3diags/reference/run_ss3diags_example.R
@@ -194,6 +206,16 @@ models:
     repro_only: true
     typical_seconds: 20
     timeout_seconds: 300
+    # 同 r4ss：吃你自己的 SS3 输出目录，跑残差游程、RMSE、hindcast、Kobe 这些判据。
+    # 注意 SShcbias/SSplotRetro 需要先做 retro peels（约 5×2.4 分钟），本入口不代跑。
+    data_entry:
+      script: models/ss3diags/reference/run_ss3diags_example.R
+      arg_style: prefix_outdir
+      report: ss3diags_report.json
+      data_input: [catch_at_age, age_composition]
+      input_kind: directory
+      data_zh: "SS3 运行目录（含 Report.sso）"
+      result_kind: data_query
   - model_id: ramlegacy
     kind: script
     entry: models/ramlegacy/reference/run_ramlegacy_example.R

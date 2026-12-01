@@ -41,8 +41,9 @@ python -m agent.chat --serve      # http://127.0.0.1:8765
 | 吃渔获（+指数）CSV | 6 | `spict` `aspic` `cmsy` `dbsra` `ss3` `jabba` | 给两份 CSV 就出结论 |
 | 吃体长数据 | 3 | `lbb` `lbspr` `mlz` | `lbb` 自动整理成官方要求的两份表；`lbspr` 把长表聚成 0–Linf 的等宽网格；`mlz` 吃「逐年平均体长」。单位换算、重分箱、不可用年份的剔除都记进报告 |
 | 吃模型原生格式 | 3 | `rpath` `sam` `wham` | `rpath` 吃 Ecopath 规格 JSON；`sam` 吃一整套 ICES `.dat`；`wham` 吃 ASAP3 `.dat`。**不给它们造中间格式**——转换错时它们照样收敛，只是给出别的数据的结论 |
+| 吃你跑完的 SS3 目录 | 2 | `r4ss` `ss3diags` | 指一个含 `Report.sso` 的目录，读出 SSB、参考点、收敛梯度，或跑残差游程/RMSE 判据。它们是后处理层，真实用法本来就是「我跑完 SS3，看它到底说了什么」 |
 | 只要一个查询串 | 1 | `fishbase_fishlife` | 给物种名，取 Linf / K / M / Lm——正好是上面那些模型缺的先验 |
-| 只跑包内示例 | 19 | 其余 | 官方只发脚本或要专门格式，尚未接用户入口 |
+| 只跑包内示例 | 17 | 其余 | 官方只发脚本或要专门格式，尚未接用户入口 |
 
 > **「能跑通」和「能解决实际问题」差的不是模型，是数据装配层。**
 > 模型跑通只证明「给它对的输入，它能算」；要算你的数据，中间还差三步：
@@ -52,7 +53,7 @@ python -m agent.chat --serve      # http://127.0.0.1:8765
 > 还会按 LBB 自己的判据剔除掉不可用的年份；`lbspr` 的网格上界写成
 > `max(最大观测, Linf·(1+3·CVLinf))` 并在报告里写明理由；`mlz` 把 ML 与 MLCR
 > 两种读法并列给出来，不替用户挑一个。每一处改动都落在报告里。
-> 19 条「只跑示例」的模型不是不能接，是**尚未接**；接入方式见
+> 17 条「只跑示例」的模型不是不能接，是**尚未接**；接入方式见
 > [`docs/extend.md`](docs/extend.md) 的「给模型接用户入口」。
 
 工作台把这 32 条都摆出来并标明各自的边界，点一下就真跑，不会把「示例结果」说成「你的资源」。
@@ -360,6 +361,8 @@ out/
 | `cmsypp` | 渔获 + 一条 CPUE（+ 恢复力先验） | 同上，但想要**显式后验分位**而不只是一个可行区间 | `models/cmsypp/reference/run_cmsypp_example.R` |
 | `aspic` | 渔获 + 一条相对丰度指数 | 有指数、年份连续 ≥15 年，想要 MSY 与 K | `assess.py` |
 | `ss3` | 渔获 + 年龄组成（+指数） | **有 10 年以上年龄组成**，想要轨迹与分龄结构 | `assess.py --age-csv` |
+| `r4ss` | SS3 运行目录（含 `Report.sso`） | 已有 SS3 评估结果，想读出 SSB/参考点/收敛诊断 | `models/r4ss/reference/run_r4ss_example.R <目录> <输出>` |
+| `ss3diags` | SS3 运行目录 | 想知道这份 SS3 评估站不站得住（残差游程、RMSE） | `models/ss3diags/reference/run_ss3diags_example.R <目录> <输出>` |
 | `lbspr` | 体长频率 + Linf/MK/L50/L95 | 数据贫乏、只有体长频率，想知道 SPR | `models/lbspr/reference/run_lbsp_from_csv.py` |
 | `sam` | ICES `.dat` 文件集 | 有分龄渔获与指数，想要 SSB/F 轨迹与区间 | `models/sam/reference/run_sam_from_dat.py` |
 | `wham` | ASAP3 `.dat` | 同上，另一实现（可与 SAM 互校） | `models/wham/reference/run_wham_from_dat.py` |
