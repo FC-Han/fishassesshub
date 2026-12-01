@@ -74,6 +74,18 @@ models:
       # 驱动脚本缺参数时直接拒绝，不用默认值顶替。
       optional_args: [--unit, --linf, --mk, --l50, --l95, --cv-linf, --bin-width,
                       --stock, --mll, --f-disc, --sd-legal]
+      # 参数表单：前端据此渲染输入框，后端据此在开跑前判断「少什么」。
+      # required 的四项没有默认值——给默认值等于替用户假设一个种群，
+      # 而 SPR 会随 Linf/L50 明显移动，报告上看不出来。
+      param_ui:
+        - {arg: --linf, zh: 渐近体长 Linf, unit: 同体长单位, type: number, example: 100, required: true}
+        - {arg: --mk, zh: M/K 比, unit: 比值, type: number, example: 1.5, required: true}
+        - {arg: --l50, zh: 50% 成熟体长 L50, unit: 同体长单位, type: number, example: 66, required: true}
+        - {arg: --l95, zh: 95% 成熟体长 L95, unit: 同体长单位, type: number, example: 70, required: true}
+        - {arg: --unit, zh: 体长单位, type: choice, choices: [cm, mm], example: cm}
+        - {arg: --bin-width, zh: 体长组宽度, unit: 同输入单位, type: number, example: 5}
+        - {arg: --cv-linf, zh: Linf 变异系数, type: number, example: 0.1}
+        - {arg: --stock, zh: 资源名称（写进报告）, type: text, example: USER}
   - model_id: rpath
     kind: adapter
     entry: adapters/rpath_adapter.py
@@ -120,6 +132,13 @@ models:
       input_kind: directory
       data_zh: "ICES .dat 文件集（cn/cw/lf/sw/mo/nm/pf/pm/vb/survey）"
       optional_args: [--fbar-lo, --fbar-hi, --cor-flag, --stock]
+      # fbar 区间是**年龄索引**不是年龄：1 = 最年轻年龄组。写反会让 Fbar 整表
+      # 为零而其余结果全对，所以 UI 里把单位写死在标签上。
+      param_ui:
+        - {arg: --fbar-lo, zh: Fbar 起始年龄组索引, unit: 索引（1 = 最年轻组）, type: number, example: 2}
+        - {arg: --fbar-hi, zh: Fbar 结束年龄组索引, unit: 索引, type: number, example: 4}
+        - {arg: --stock, zh: 资源名称（写进报告）, type: text, example: nscod}
+        - {arg: --cor-flag, zh: 相关性标志（0/1）, type: number, example: 0}
   - model_id: wham
     kind: adapter
     entry: adapters/wham_adapter.py
@@ -139,6 +158,8 @@ models:
       input_kind: directory
       data_zh: "ASAP3 .dat 文件"
       optional_args: [--stock]
+      param_ui:
+        - {arg: --stock, zh: 资源名称（写进报告与图标题）, type: text, example: SNEMAYT}
 
   # ===== 二、脚本类，argv[1] = 输出目录（可直接调度）=====
   - model_id: mlz
@@ -163,6 +184,15 @@ models:
       # Linf/K/t0 是公式分母，估不出来；M 决定能否从 Z 得到 F。
       # 缺任何一个都直接拒绝，不填默认值。
       optional_args: [--linf, --k, --t0, --m, --lc, --unit, --cpue, --lwb, --stock]
+      param_ui:
+        - {arg: --linf, zh: 渐近体长 Linf, unit: 同体长单位, type: number, example: 86.9, required: true}
+        - {arg: --k, zh: 生长系数 K, unit: 1/yr, type: number, example: 0.16, required: true}
+        - {arg: --t0, zh: 理论零龄 t0, unit: yr, type: number, example: 0, required: true}
+        - {arg: --m, zh: 自然死亡 M（不给就只能报 Z，报不出 F）, unit: 1/yr, type: number, example: 0.3}
+        - {arg: --lc, zh: 最小可捕体长 Lc, unit: 同体长单位, type: number, example: 30}
+        - {arg: --unit, zh: 体长单位, type: choice, choices: [cm, mm], example: cm}
+        - {arg: --lwb, zh: 体长-体重指数 b（MLCR 需要，未给按 3.0 记 lwb_assumed）, type: number, example: 3.05}
+        - {arg: --stock, zh: 资源名称（写进报告）, type: text, example: USER}
   - model_id: tropfishr
     kind: script
     entry: models/tropfishr/reference/run_tropfishr_example.R
@@ -260,6 +290,12 @@ models:
       query_args: [species]
       data_zh: "物种名（如 Gadus morhua，多个用逗号分隔）"
       optional_args: [--species]
+      # 物种名是必填：脚本在缺省时会退回查询 Gadus morhua（官方示例的种），
+      # 于是「跑了一下 fishbase」返回的是鳕鱼的参数，和用户的种毫无关系，
+      # 而报告上看不出它查错了种。前端必须拦住这种静默默认。
+      param_ui:
+        - {arg: --species, zh: 物种学名, type: text, example: Larimichthys crocea, required: true,
+           hint: "多个用逗号分隔；拉丁名，不是俗名"}
       # 产物是「可拿去当先验的参数」，不是资源状态。标成「资源评估」会让
       # Loo/K/M 看起来像某个种群的评估结果。
       result_kind: data_query
@@ -394,6 +430,14 @@ models:
       columns: [year, length, count]
       data_zh: "体长频率 CSV（year/length/count，单位二选一）"
       optional_args: [--unit, --linf, --lm50, --years, --max-drop]
+      # 全部可选：不给 Linf 时驱动脚本会用「最大观测体长 × 1.05」兜底并记进报告，
+      # 不给年份就按官方判据自动剔除不可用年份。所以这里不设 required。
+      param_ui:
+        - {arg: --unit, zh: 体长单位, type: choice, choices: [cm, mm], example: cm}
+        - {arg: --linf, zh: 渐近体长 Linf（空＝按最大观测体长 ×1.05 兜底）, unit: cm, type: number, example: 23}
+        - {arg: --lm50, zh: 50% 成熟体长 Lm50, unit: cm, type: number, example: 12}
+        - {arg: --years, zh: "只用这几年（如 2016-2022）", type: text, example: 2016-2022}
+        - {arg: --max-drop, zh: 最多剔除几个不可用年份, type: number, example: 3}
   - model_id: ss3sim
     kind: script
     entry: models/ss3sim/reference/run_ss3sim_example.R

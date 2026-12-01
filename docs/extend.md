@@ -215,6 +215,40 @@ def run(bundle: data_probe.DataBundle, opts: argparse.Namespace) -> dict[str, An
 以及「`csv_capable()` 里列出的 adapter 是否真在 `assess.py` 的 CSV 入口里」——
 最后这条防的是「台账说能跑、实际返回 skipped」。
 
+#### 2.4.1 让网页也能调用：`param_ui` + `input_kind`
+
+只写 `data_entry` 还不够。命令行能跑 ≠ 网页能跑，中间差两样东西：
+
+```yaml
+    data_entry:
+      script: models/lbspr/reference/run_lbsp_from_csv.py
+      arg_style: csv_plus_outdir
+      input_kind: directory        # 输入是「一整个目录」（SS3 输出 / ICES .dat 集）
+      param_ui:                    # 必填项与单位：前端照着画、后端照着校验
+        - {arg: --linf, zh: 渐近体长 Linf, unit: 同体长单位, type: number, example: 100, required: true}
+        - {arg: --mk,   zh: M/K 比,                          type: number, example: 1.5, required: true}
+        - {arg: --unit, zh: 体长单位, type: choice, choices: [cm, mm], example: cm}
+```
+
+- **`param_ui` 是唯一一份参数声明。** 前端用它渲染输入框，`tools.required_params()`
+  用它判「缺什么」，`allowed_params()` 用它扩展白名单。写在这一处，三处自动一致；
+  另抄一份的下场是「表单画了、填了、被白名单丢了」——报告里用的是脚本默认值，
+  而报告本身看不出这一点。
+- **`required: true` 要有理由。** 只标「不给就一定错」的。给 Linf 一个默认值等于
+  替用户假设一个种群，SPR 会随它明显移动；这类参数宁可拦住，也不许兜底。
+- **`input_kind: directory`** 影响三处：接待层把目录直接交给模型（而不是进去找
+  catch.csv）、`Runner.execute` 把路径放进 `data_dir` 而不是 `catch`、
+  前端提示「用数据文件夹，不用选文件」。
+- **`query_args`**（如 fishbase 的 `species`）用于「输入是一个查询串」的模型，
+  同样要配 `param_ui` 与 `required: true`——否则脚本会静默退回它自带的示例物种。
+
+自检：`python -m unittest tests.test_frontend_entry`。四条关键断言：
+
+1. 点名体长模型 + 体长表 → 走 `run_one`，**不进渔获体检、不做 `year,catch` 改写**；
+2. 模型参数能一路到执行器（不是被接待层收走）；
+3. 目录类模型拿到 `data_dir`，渔获 CSV 模型拿不到；
+4. `param_ui` 里的每个字段都在执行层白名单里。
+
 ### 2.5 路径 D：已经有 adapter 的模型，怎么接入口
 
 `lbspr` / `rpath` / `sam` / `wham` 这四条一度是「适配器已就绪，入口待接」：

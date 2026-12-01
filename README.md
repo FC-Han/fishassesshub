@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![平台](https://img.shields.io/badge/平台-Windows%20x64-0078D6)
-![测试](https://img.shields.io/badge/测试-735%20passing-2ea043)
+![测试](https://img.shields.io/badge/测试-745%20passing-2ea043)
 ![模型台账](https://img.shields.io/badge/模型台账-32%20条-6f42c1)
 ![CSV 入口](https://img.shields.io/badge/CSV%20入口-5%20条-0ea5e9)
 
@@ -198,6 +198,7 @@ python -m agent.chat --data-dir "D:\项目\蓝鳕" "看看这片渔业的状态"
 |---|---|
 | 左栏 · 模型库 | 32 条全在，按「能吃你的数据 / 只跑示例」分开；点一下就用示例数据真跑，按 `?` 看它要什么数据 |
 | 中栏 · 对话 | 说人话、拖 CSV/Excel、填路径；回答带计划、关键量、诊断、产物、追溯 |
+| 中栏 · 参数折叠区 | 指定模型后，**按该模型的 `param_ui` 现画必填项**（lbspr 的 Linf/MK/L50/L95、mlz 的 Linf/K/t0、fishbase 的物种名）。缺哪项、什么单位、示例值都给在标签上 |
 | 右栏 · 本轮 | 计划每一步的真实状态、模型与耗时、产物文件清单 |
 
 命令行的每个开关在网页上都有对应物，反过来也一样：
@@ -209,6 +210,13 @@ python -m agent.chat --data-dir "D:\项目\蓝鳕" "看看这片渔业的状态"
 | `--dry-run`（只出计划） | 「只出计划」按钮 |
 | `--clean`（只整理数据） | 「只整理数据」按钮 |
 | `--trace` | 每轮卡片底部的「本轮追溯」 |
+
+**模型专属参数不在网页上另写一份**：它们在 `registry/executables.yaml` 的
+`data_entry.param_ui` 里声明（`arg` / 中文名 / 单位 / 类型 / 示例 / 是否必填），
+`/api/models` 原样下发，前端照着画。这样「命令行的 `--linf` 在网页上填哪儿」
+不需要两边各维护一份，白名单也不会和表单漂移——`tests/test_frontend_entry.py`
+里有一条专门守这件事：**表单里出现的每个字段都必须被执行层的白名单接受**，
+否则就是「填了、被丢了、报告里用的是脚本默认值」。
 
 **跑完可以接着追问**：「诊断是什么」「参数多少」「中间结果在哪」「生成了哪些文件」
 「为什么选它」「怎么读这些数」——答案从上一轮运行目录与 `assessment.json` 里取，
@@ -567,7 +575,7 @@ Rscript tools/install_r_deps.R --with-ss3   # 要跑 ss3 再加 r4ss（从 GitHu
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-735 条，约 55 秒。八类各守一边：
+745 条，约 75 秒。九类各守一边：
 
 - `tests/test_assess_cli.py` — **链路层**的六种静默走偏：年限按跨度算而非按观测算、缺失值被当 0、倒序没纠正、报告只服务一个模型、没值的地方印 0、运行目录用相对路径被拼两次
 - `tests/test_explain.py` — **解释层**的四种「说得比算得还确定」：区间跨过 1.0 却给出方向判断、B/B0 被套上 B/Bmsy 的分级、先验驱动被说成数据满足、推导值没标成推导值
@@ -584,6 +592,9 @@ python -m unittest discover -s tests -p "test_*.py"
 - `tests/test_script_data_entry.py` — **接入层**：每个 `data_entry.script` 必须存在、
   `arg_style` 合法、`--key=value` 传参不丢；`csv_capable()` 里列出的 adapter
   必须真在 `assess.py` 的 CSV 入口里（防「台账说能跑、实际 skipped」）
+- `tests/test_frontend_entry.py` — **网页入口层**：点名体长模型不许被渔获体检拦、
+  模型参数要一路到执行器（不被接待层收走）、目录类模型拿到 `data_dir` 而渔获模型
+  拿不到、`param_ui` 里每个字段都必须在执行层白名单里
 - `tests/test_csv_plugins.py` — **扩展层**：插件放进去就会被发现、占位插件不进调度、
   一个插件写崩不连累其余模型、脚手架插 YAML 要插对列表（插错回滚而不是留半截）
 - `tests/test_drop_decision.py`、`tests/test_kb_display.py` — **台账层**：放弃一个模型必须留下理由与重启条件（且双向绑死，理由不许挂在别的状态上）；知识库那四张展示表必须覆盖全部分桶，档位表各列之和要等于该档总数

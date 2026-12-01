@@ -195,9 +195,30 @@ contrast=0.0004、参数贴边，四项诊断全不过，流程却报「成功�
 `ask.params` 里被透传，argparse 会以**退出码 2 退出、stdout 为空**——上层只看到
 「退出码 2:」，看起来像模型跑失败，实际是参数没被认识。实测踩过一次。
 
-两道防线，都锁在测试里：
-- `orchestrator` 在解析后立刻把非评估参数清掉，并在 `steps` 里记一笔；
-- `tools.ASSESS_FLAGS` 白名单在拼命令行时再挡一次。
+但白名单不能是**一张全局常量**。`--linf` 不属于 `assess.py`，它属于 `lbspr`；
+拿 `ASSESS_FLAGS` 去过滤所有模型的参数，结果是这些参数在接待层就被丢掉，
+前端参数区填了也等于没填，脚本只能用自己估的值照常跑完。
+
+现在按**这个模型的契约**取白名单：
+
+```python
+allowed = tools.allowed_params(ex_named) if 点名了 else set(tools.ASSESS_FLAGS)
+```
+
+`allowed_params()` = `ASSESS_FLAGS` ∪ `data_entry.optional_args` ∪ `param_ui` 的字段名。
+`data_dir` 永远不在其中（它走 `ask.data_dir`，由执行层按模型的 `input_form` 决定给不给）。
+
+## 意图分派要按「模型吃什么」判，不能只看「有没有文件」
+
+只要给了文件就判 `assess`，是一个看起来最自然的错。后果分两层：
+
+- 轻的：体长表被送进渔获体检，报「找不到 catch 列」——而模型根本不认这一列；
+- 重的：预处理会把 `year,length_mm,count` 改写成 `year,catch`（实测产物
+  `2005,900`，900 是体长档计数），模型照常收敛，报告上完全看不出异常。
+
+所以接待层先看模型：点名的若是「不吃渔获序列」的那批（`catch_series_capable()`
+之外），直接走 `run_one`，文件原样交给它；给的是目录且模型 `input_kind: directory`
+时，也不进侦察，目录本身就是输入。
 
 ## 能力口径只有一个真相源
 

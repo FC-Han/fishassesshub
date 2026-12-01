@@ -206,6 +206,16 @@
   .pfield input,.pfield select{font-family:var(--mono);font-size:12px;padding:5px 8px;border-radius:7px;
     border:1px solid var(--line);background:var(--card);color:var(--tx)}
   .pfield input:focus,.pfield select:focus{outline:none;border-color:var(--accent)}
+  /* 模型专属参数：与通用参数同一套控件，但单独成组，并在还没选模型时整块消失——
+     摆一排空的 Linf/K/t0 给只跑渔获 CSV 的用户看，只会让人以为必须填。 */
+  .pfield.wide{grid-column:1/-1}
+  .pform{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px;margin-top:9px}
+  .pform:empty{display:none}
+  .pform .req{color:var(--bad);font-style:normal;margin-left:2px}
+  .pform .lname{white-space:normal}
+  .pnote{font-size:11px;color:var(--tx-3);margin-top:7px;line-height:1.55}
+  .pnote:empty{display:none}
+  .pnote b{color:var(--tx-2);font-weight:600}
   /* 右栏卡片 */
   .card{border:1px solid var(--line);border-radius:11px;padding:10px 11px;background:var(--card);margin-bottom:10px}
   .card h4{margin:0 0 7px;font-size:12px;color:var(--tx-2);font-weight:600;letter-spacing:.2px}
@@ -358,8 +368,11 @@
     </div>
     <div class="attached" id="attached"></div>
     <details class="params" id="paramBox">
-      <summary>参数（问题 / 先验 / 指定模型）</summary>
+      <summary>参数（指定模型 / 模型必填项 / 先验）</summary>
       <div class="pgrid">
+        <label class="pfield wide">指定模型
+          <select id="pModel"><option value="">自动（按数据选模型）</option></select>
+        </label>
         <label class="pfield">要回答的问题
           <select id="pQuestion"><option value="">自动（资源状态）</option></select>
         </label>
@@ -375,8 +388,12 @@
         <label class="pfield">成熟年龄（dbsra）<input id="pAgemat" type="number" min="1" max="30" placeholder="如 4"></label>
         <label class="pfield">耗竭率区间<input id="pDepletion" placeholder="0.2,0.7"></label>
         <label class="pfield">M 先验<input id="pMprior" placeholder="0.25,0.4"></label>
-        <label class="pfield">指定模型<input id="pModel" placeholder="留空＝自动选型"></label>
       </div>
+      <!-- 模型专属参数由 /api/models 的 param_ui 渲染：lbspr 要 Linf/MK/L50/L95，
+           mlz 要 Linf/K/t0，fishbase 要物种名。以前这里只有一个「指定模型」输入框，
+           选完模型仍然没地方填这些必填项，于是那些模型在网页端永远跑不起来。 -->
+      <div class="pform" id="pForm"></div>
+      <div class="pnote" id="pNote"></div>
     </details>
     <div class="box">
       <textarea id="ta" rows="1" placeholder="说人话就行：数据在哪、想回答什么、想跑哪个模型…（Enter 发送）"></textarea>
@@ -437,6 +454,87 @@ async function boot(){
       sel.appendChild(o);
     });
   }catch(e){ /* 问题词表拿不到就只剩默认，不影响主流程 */ }
+
+  // 模型下拉要等 MODELS 到手才能填；不填的话「指定模型」永远是空列表，
+  // 模型专属参数也就没机会出现。
+  fillModelSelect();
+  renderModelForm(false);
+}
+
+/* ---------- 指定模型 + 模型专属参数 ---------- */
+/* 这两块是「前端能调用模型」的关键：模型 id 只是地址，必填参数才是钥匙。
+   以前只给一个自由输入的模型框，lbspr 这类缺参数就拒绝开跑的模型，
+   在网页端等于永远跑不起来——而命令行手填 --linf 就能跑。 */
+function fillModelSelect(){
+  const sel = $('#pModel');
+  const keep = sel.value;
+  const usable = MODELS.filter(m => m.can_run);
+  const user = usable.filter(m => m.takes_user_data);
+  const demo = usable.filter(m => !m.takes_user_data);
+  const opt = (m) => '<option value="' + esc(m.model_id) + '">' + esc(m.model_id)
+    + (m.name ? ' — ' + esc(m.name) : '') + '</option>';
+  sel.innerHTML = '<option value="">自动（按数据选模型）</option>'
+    + (user.length ? '<optgroup label="吃你的数据">' + user.map(opt).join('') + '</optgroup>' : '')
+    + (demo.length ? '<optgroup label="只跑包内示例">' + demo.map(opt).join('') + '</optgroup>' : '');
+  if(keep) sel.value = keep;
+}
+
+function renderModelForm(focusFirst){
+  const mid = $('#pModel').value;
+  const box = $('#pForm'), note = $('#pNote');
+  const m = MODELS.find(x => x.model_id === mid);
+  const items = (m && m.param_ui) || [];
+  box.innerHTML = items.map(it => {
+    const key = String(it.arg || '').replace(/^-+/, '').replace(/-/g, '_');
+    // 标签必须整块包进 span：.pfield 是 flex column，裸文本会成为匿名的
+    // flex item，星号 `<span>` 会被挤到下一行单独站着（实测截图就是这样）。
+    const label = '<span class="lname">' + esc(it.zh || it.arg)
+      + (it.required ? '<em class="req" title="必填">*</em>' : '') + '</span>';
+    const unit = it.unit ? '（' + esc(it.unit) + '）' : '';
+    if(it.type === 'choice'){
+      const opts = (it.choices || []).map(c =>
+        '<option value="' + esc(c) + '"' + (String(c) === String(it.example) ? ' selected' : '') + '>'
+        + esc(c) + '</option>').join('');
+      return '<label class="pfield">' + label + unit
+        + '<select data-arg="' + esc(key) + '">' + opts + '</select></label>';
+    }
+    const type = it.type === 'number' ? 'number' : 'text';
+    const step = it.type === 'number' ? ' step="any"' : '';
+    const eg = it.example !== undefined && it.example !== null ? esc(it.example) : '';
+    return '<label class="pfield">' + label + unit
+      + '<input data-arg="' + esc(key) + '" type="' + type + '"' + step
+      + ' placeholder="' + eg + '"></label>';
+  }).join('');
+
+  const notes = [];
+  if(m && items.length && (m.required_args || []).length)
+    notes.push('<b>*</b> 是必填：这些是模型的输入而不是输出，系统不会替你填默认值。');
+  if(m && m.input_form === 'directory')
+    notes.push('这个模型要的是<b>一整个目录</b>：在上方「数据文件夹」里填路径，不用选文件。');
+  if(m && m.input_form === 'query')
+    notes.push('这个模型的输入是<b>一个查询串</b>，填在上面即可，不需要数据文件。');
+  if(m && m.data_zh) notes.push('数据形态：' + esc(m.data_zh));
+  note.innerHTML = notes.join('<br>');
+
+  if(focusFirst){
+    const det = $('#paramBox'); if(det) det.open = true;
+    const first = box.querySelector('input,select');
+    if(first) first.focus();
+    if(typeof syncComposerPad === 'function') syncComposerPad();
+  }
+}
+
+/* 模型专属参数 → params。空值不发：空字符串会被后端当成「填了但为空」，
+   直接把模型里的数值解析搞崩，而错误看起来像数据坏了。 */
+function modelParams(){
+  const p = {};
+  document.querySelectorAll('#pForm [data-arg]').forEach(el => {
+    const v = String(el.value || '').trim();
+    if(!v) return;
+    const t = el.getAttribute('type');
+    p[el.dataset.arg] = (t === 'number' && !isNaN(Number(v))) ? Number(v) : v;
+  });
+  return p;
 }
 
 /* ---------- 模型库 ---------- */
@@ -763,7 +861,13 @@ function collectParams(){
   const ag = $('#pAgemat').value; if(ag) p.agemat = Number(ag);
   const dep = $('#pDepletion').value.trim(); if(dep) p.depletion = dep;
   const mp = $('#pMprior').value.trim(); if(mp) p.m_prior = mp;
-  const mid = $('#pModel').value.trim(); if(mid) p.model_id = mid;
+  const mid = $('#pModel').value.trim();
+  if(mid){
+    p.model_id = mid;
+    // 模型专属参数只在指定了模型时才发。没指定模型时这些值没有归属：
+    // 后端要么丢掉（用户以为填了），要么塞给别的模型（更糟）。
+    Object.assign(p, modelParams());
+  }
   if(dryRun) p.dry_run = true;
   return p;
 }
@@ -862,6 +966,16 @@ document.addEventListener('click', function(e){
     const id = item.dataset.id;
     const m = MODELS.find(x => x.model_id === id);
     if(m && !m.can_run){ addError(id + ' 目前没有可执行入口，先看它的数据要求或换一个模型。'); return; }
+    // 有必填项的模型不能「点一下就跑」：那样发出去的请求必然缺参数，
+    // 服务端只能回一句「还缺 Linf/K/t0」。改成先把参数面板摊开、光标落到
+    // 第一个必填框，用户填完按 Enter 就发。
+    if(m && (m.required_args || []).length){
+      $('#pModel').value = id;
+      renderModelForm(true);
+      ta.value = '跑一下 ' + id;
+      autoGrow(); ta.focus();
+      return;
+    }
     send('跑一下 ' + id);
   }
 });
@@ -874,6 +988,10 @@ document.querySelectorAll('#mFilters button').forEach(b => {
   });
 });
 $('#mSearch').addEventListener('input', renderModels);
+
+// 换模型就重画专属参数：留着上一个模型的 Linf 交给 mlz 会「跑得通但含义不同」，
+// 这种错在报告上看不出来。清空比猜安全。
+$('#pModel').addEventListener('change', function(){ renderModelForm(true); });
 
 $('#dryBtn').addEventListener('click', function(){
   dryRun = !dryRun;

@@ -103,6 +103,21 @@ def other_data_capable() -> set[str]:
     }
 
 
+def catch_series_capable() -> set[str]:
+    """吃「渔获序列（+指数）」的模型——决定要不要做 catch/index 预处理。
+
+    为什么单独拎出来：预处理会把任何「看起来不像渔获」的表重写成 `year,catch`。
+    对体长频率表做这件事，等于把 `year,length_mm,count` 压成一张只有年份和
+    「渔获」两列的表——补出来的那个 catch 数没有任何物理含义，模型还会照常
+    收敛。实测过：`跑一下 lbspr` 给了体长表，落到 run_dir 里的是
+    `year,catch / 2005,900`，而 900 是体长档的计数。
+
+    口径直接复用 csv_capable()，不另写一份：这两个集合本来就该是同一批模型，
+    分开维护迟早出现「预处理认为它吃渔获、执行层认为它不吃」的分裂。
+    """
+    return csv_capable()
+
+
 def adapter_not_wired() -> list[str]:
     """有手写适配器、能吃用户数据，但入口还没接进统一调度的模型。
 
@@ -390,6 +405,65 @@ def allowed_params(ex: dict[str, Any]) -> set[str]:
         name = str(a).strip().lstrip("-").replace("-", "_")
         if name:
             out.add(name)
+    for item in param_ui(ex):
+        name = _arg_key(item.get("arg"))
+        if name:
+            out.add(name)
+    return out
+
+
+def _arg_key(arg: Any) -> str:
+    """`--bin-width` → `bin_width`。命令行与字典 key 之间的唯一换算点。"""
+    return str(arg or "").strip().lstrip("-").replace("-", "_")
+
+
+def param_ui(ex: dict[str, Any]) -> list[dict[str, Any]]:
+    """这个模型的参数表单：一份声明，前端渲染与后端校验共用。
+
+    为什么不用 `optional_args` 兼做这件事：那只是一个名字列表，不知道单位、
+    类型、示例值，也不知道哪个是**必填**。前端拿它只能画一排没标签的输入框，
+    用户不知道该填 cm 还是 mm；后端也只能等脚本自己报错——而脚本报错时
+    已经花掉几十秒，还把失败混进「模型跑挂了」的统计里。
+    """
+    de = ex.get("data_entry") or {}
+    items = de.get("param_ui") or []
+    return [x for x in items if isinstance(x, dict) and x.get("arg")]
+
+
+def input_form(ex: dict[str, Any]) -> str:
+    """这个模型的用户输入是什么形态：directory / query / file。
+
+    决定三件事：前端该给「选文件」还是「填目录」，编排层要不要做渔获预处理，
+    以及 tools.run 该把路径放进 catch 还是 data_dir。三处口径不一致时的症状
+    很像「模型不支持」——实际是把一个目录塞进了 --input-csv。
+    """
+    de = ex.get("data_entry") or {}
+    kind = de.get("input_kind") or ex.get("input_kind")
+    if kind == "directory":
+        return "directory"
+    if de.get("query_args"):
+        return "query"
+    return "file"
+
+
+def required_params(ex: dict[str, Any]) -> list[dict[str, Any]]:
+    """必填参数（含中文名、单位、示例值），用于「先说要什么」而不是「跑了才报错」。"""
+    return [x for x in param_ui(ex) if x.get("required")]
+
+
+def missing_params(ex: dict[str, Any], params: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """用户还没给、但模型缺了就一定跑不对的参数。
+
+    只认 manifest 声明过的：脚本内部还有别的可选开关，那些不该拦住用户。
+    """
+    p = params or {}
+    out: list[dict[str, Any]] = []
+    for item in required_params(ex):
+        key = _arg_key(item.get("arg"))
+        val = p.get(key)
+        # 0 是合法值（vB 生长方程的 t0 常取 0），不能用真值判断。
+        if val is None or (isinstance(val, str) and not val.strip()):
+            out.append(item)
     return out
 
 
@@ -407,6 +481,19 @@ def run(model_id: str, *, catch: str | None = None, index: str | None = None,
     params = params or {}
     started = time.monotonic()
 
+    # 必填参数先看一眼：缺了就立刻返回「少什么」，不启动脚本。
+    # 为什么要前置：驱动脚本自己也会校验，但那是几十秒之后的事，而且失败会
+    # 混进「模型跑挂了」的统计里——用户看到的是「lbspr 没跑起来」，而不是
+    # 「你少填了 Linf」。同一件事，越早说越像提示，越晚说越像故障。
+    miss = missing_params(ex, params)
+    if miss:
+        names = "、".join(f"{x.get('zh') or _arg_key(x['arg'])}（{x['arg']}）" for x in miss)
+        return Outcome(
+            ok=False, model_id=model_id,
+            error=f"{model_id} 还缺 {len(miss)} 项必填参数：{names}",
+            need=miss,
+        )
+
     # 两条执行路径，区分依据是「有没有手写 adapter」：
     #   adapter 类吃结构化 CSV，参数多，走 assess.py 的既有组装逻辑；
     #   script 类只跑脚本，走 ScriptAdapter。
@@ -414,10 +501,11 @@ def run(model_id: str, *, catch: str | None = None, index: str | None = None,
     #
     # 但 adapter 类里有一批（lbspr / rpath / sam / wham）自己声明了
     # data_entry：它们的适配器早就写好，只是 assess.py 的 CSV 入口不认识它们的
-    # 输入形态。这类模型一旦用户真的给了数据，就必须走脚本入口——否则会掉进
-    # _run_via_cli，然后在「本入口不支持」那句话上失败，而入口明明已经接通了。
+    # 输入形态。这类模型**一律**走脚本入口——包括「这一轮没给数据」的情况，
+    # 因为走 CLI 只会得到一句「需要渔获 CSV，但没给」，而它要的明明是
+    # 体长频率表或一整个目录：拒绝话术与模型的真实输入对不上，用户照着改也改不对。
     de = ex.get("data_entry") or {}
-    if ex.get("kind") == "adapter" and not (de.get("script") and (catch or index or data_dir)):
+    if ex.get("kind") == "adapter" and not de.get("script"):
         return _run_via_cli(model_id, catch, index, params, outdir, timeout_s, reuse)
     return _run_via_script(model_id, catch, index, outdir, timeout_s, started, params, data_dir)
 
@@ -454,10 +542,16 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
                    "不静默忽略。"),
         )
     if takes_data and not given:
-        what = "、".join(ITEM_ZH.get(k, k) for k in needs) or "、".join(query_args)
+        # 用模型自己声明的说法，而不是内部 id：写「体长组成」用户不知道要拿什么，
+        # 写「体长频率 CSV（year/length/count）」他能直接去翻报表。
+        what = de.get("data_zh") or ("、".join(ITEM_ZH.get(k, k) for k in needs)
+                                     or "、".join(query_args))
+        form = input_form(ex)
+        where = ("（用 --data-dir 或网页的「数据文件夹」给目录）"
+                 if form == "directory" else "")
         return Outcome(
             ok=False, model_id=model_id,
-            error=f"{model_id} 需要用户输入（{what}），这一轮没给。",
+            error=f"{model_id} 需要用户输入：{what}{where}。这一轮没给。",
         )
 
     config: dict[str, Any] = {}

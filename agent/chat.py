@@ -56,8 +56,15 @@ def _headline_zh(out: Any) -> list[dict[str, Any]]:
         return []
     try:
         from agent.report_writer import zh_label
-        return [dict(h, name_zh=zh_label(h.get("name") or h.get("label") or ""))
-                for h in (out.headline or [])]
+
+        def _one(h: dict[str, Any]) -> dict[str, Any]:
+            # 脚本自己写了 name_zh 就用它的：那是模型作者给的口径（「最新年
+            # SPR（产卵潜力比）」），比一张全局词表准确。以前这里无条件覆盖，
+            # 于是右侧卡片显示的是 SPR_latest、F_over_M_latest 这种变量名。
+            if h.get("name_zh"):
+                return dict(h)
+            return dict(h, name_zh=zh_label(h.get("name") or h.get("label") or ""))
+        return [_one(h) for h in (out.headline or [])]
     except Exception:
         return list(out.headline or [])
 
@@ -195,6 +202,12 @@ def _models_payload() -> dict[str, Any]:
             "takes_csv": mid in csv_set,
             "data_zh": data_zh,
             "entry": _entry_hint(mid, ex, mid in csv_set),
+            # 参数表单与输入形态一并下发：前端靠它渲染「该填什么」，
+            # 以前只给模型名，用户点了指定模型之后仍然只有一个空输入框，
+            # 于是 lbspr 这类缺参数就拒绝开跑的模型在网页端等于不可用。
+            "param_ui": tools.param_ui(ex),
+            "input_form": tools.input_form(ex),
+            "required_args": [tools._arg_key(x["arg"]) for x in tools.required_params(ex)],
         })
     order = {"runs": 0}
     rows.sort(key=lambda x: (not x["takes_csv"], not x["can_run"], x["model_id"]))

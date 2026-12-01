@@ -87,6 +87,10 @@ class Outcome:
     failed_checks: list[dict[str, Any]] = field(default_factory=list)
     error: str = ""
     trace_id: str = ""
+    # 缺哪些输入才能跑（参数名、中文名、单位、示例值）。空表示不缺。
+    # 与 error 分开：error 是「跑了但失败」，need 是「根本没跑，先补这个」。
+    # 合成一句话会让用户分不清「模型坏了」和「你少填了一项」。
+    need: list[dict[str, Any]] = field(default_factory=list)
     # 这次运行的落盘目录。细节追问（「中间结果在哪」）要按它去列文件；
     # 不记下来就只能重跑一遍才知道产物在哪，等于让用户为一句追问付一次模型时间。
     run_dir: str = ""

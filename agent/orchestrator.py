@@ -108,9 +108,28 @@ class Intake:
 
         # 指定的模型名
         mentioned = self._match_model(t)
+        # 点名了模型，就先看「那个模型吃的是什么形态」再决定走哪条路。
+        # 以前这里只有一句 has_data → assess，于是体长表也被送进渔获体检，
+        # 报「找不到 catch 列」——而那个模型根本不认 catch 列。更糟的是预处理：
+        # 它会把 year,length_mm,count 改写成 year,catch，模型照常收敛，
+        # 数是假的还看不出来（实测见 tools.catch_series_capable 的注释）。
+        ex_named = tools.load_exec().get(mentioned or "") or {}
+        form_named = tools.input_form(ex_named) if mentioned else None
+        named_catch = bool(mentioned) and mentioned in tools.catch_series_capable()
 
         if has_data:
             q = self._question(t)
+            if mentioned and not named_catch:
+                # 点名的模型吃体长/原生格式：文件原样交给它，不做渔获体检。
+                # 体检口径由模型自己定（驱动脚本里有各自的列名与单位校验）。
+                needs_zh = (ex_named.get("data_entry") or {}).get("data_zh") or "模型原生格式"
+                return Ask(
+                    kind="run_one", question=q, catch_path=catch, index_path=index,
+                    model_id=mentioned, params=p,
+                    rationale=(f"你点名了 {mentioned}，它吃的是「{needs_zh}」，"
+                               "不是渔获序列，所以不走渔获体检那条路"),
+                    confidence=0.9,
+                )
             return Ask(
                 kind="assess", question=q, catch_path=catch, index_path=index,
                 model_id=mentioned, params=p,
@@ -123,6 +142,16 @@ class Intake:
         # 交给数据侦察角色，而不是追问他「渔获 CSV 在哪」。
         folder = self._find_dir(t, p.get("data_dir"))
         if folder:
+            if mentioned and form_named == "directory":
+                # 这类模型的输入本来就是「一整个目录」（SS3 输出、ICES .dat 集）。
+                # 让侦察角色进去找渔获文件是错的方向：它在找一个不存在的 catch.csv，
+                # 然后把「没找到渔获」报给用户，而用户给的就是模型要的东西。
+                return Ask(
+                    kind="run_one", question=self._question(t), data_dir=folder,
+                    model_id=mentioned, params=p,
+                    rationale=f"{mentioned} 的输入就是一整个目录，直接交给它，不先侦察渔获文件",
+                    confidence=0.9,
+                )
             return Ask(
                 kind="scan", question=self._question(t), data_dir=folder,
                 model_id=mentioned, params=p,
@@ -322,9 +351,15 @@ class Runner:
     def execute(self, choice: Choice, ask: Ask, data: DataReport) -> Outcome:
         if not choice.ok or not choice.model_id:
             return Outcome(ok=False, error="没有可执行的模型")
+        ex = tools.load_exec().get(choice.model_id) or {}
+        # 目录只交给「输入就是目录」的模型。对渔获 CSV 模型传 data_dir，驱动脚本
+        # 会改用目录里的文件、把用户给的那份 CSV 丢在一边——一份无关的评估，
+        # 而报告上写的是用户的资源名。
+        data_dir = ask.data_dir if tools.input_form(ex) == "directory" else None
         return tools.run(
             choice.model_id,
             catch=ask.catch_path, index=ask.index_path,
+            data_dir=data_dir,
             params=ask.params,
             outdir=ROOT / "agent" / "runs" / time.strftime("%Y%m%d-%H%M%S"),
         )
@@ -397,7 +432,8 @@ class Reporter:
             if not ex:
                 return f"{ask.model_id} 没有可执行入口。"
             if out and out.ok:
-                # 真跑过就报实况，但仍必须说明这批数来自示例数据
+                # 真跑过就报实况。只有「只跑示例」的结果才需要那句免责——
+                # 对吃用户数据的入口说「这是包内示例」，等于把真结论也打了折。
                 lines = [f"{ask.model_id} 跑通了（{out.seconds:.1f} 秒）。"]
                 if out.result_kind == "software_repro":
                     lines.append("注意：这是**包内示例数据**上的结果，不是你数据的评估。"
@@ -410,19 +446,57 @@ class Reporter:
                             if isinstance(h.get("value"), (int, float))
                             and not isinstance(h.get("value"), bool)]
                     if nums:
-                        lines.append("\n它产出的量（示例数据）：")
-                        lines += [f"  · {h.get('label')}: {fmt_num(h['value'])}" for h in nums[:6]]
+                        head = ("它产出的量：" if out.result_kind != "software_repro"
+                                else "它产出的量（示例数据）：")
+                        lines.append("\n" + head)
+
+                        def _line(h: dict[str, Any]) -> str:
+                            # 键名是 name / name_zh（不是 label）——写错时这里会
+                            # 静默打印 "None: 0.437"，报表却正常，最难查。
+                            label = h.get("name_zh") or h.get("name") or h.get("label") or "—"
+                            val = fmt_num(h["value"])
+                            unit = f" {h['unit']}" if h.get("unit") else ""
+                            ci = ""
+                            if isinstance(h.get("lo"), (int, float)) and isinstance(h.get("hi"), (int, float)):
+                                ci = f"（{fmt_num(h['lo'])}–{fmt_num(h['hi'])}）"
+                            return f"  · {label}: {val}{unit}{ci}"
+                        lines += [_line(h) for h in nums[:6]]
+                return "\n".join(lines)
+            if out and not out.ok and out.need:
+                # 缺参数不是「模型跑挂了」：它一次都没启动。分开说，否则用户会去
+                # 查环境、查数据，而真实原因只是参数栏没填。
+                lines = [f"{ask.model_id} 还缺 {len(out.need)} 项输入，先补齐再跑（这次没有启动模型）：", ""]
+                for it in out.need:
+                    unit = f"，单位 {it['unit']}" if it.get("unit") else ""
+                    eg = f"，例如 {it['example']}" if it.get("example") is not None else ""
+                    lines.append(f"  · {it.get('zh') or it['arg']}（{it['arg']}{unit}{eg}）")
+                de = (tools.load_exec().get(ask.model_id) or {}).get("data_entry") or {}
+                if de.get("data_zh"):
+                    lines += ["", f"数据它要的是：{de['data_zh']}。"]
+                lines += ["", "这些是模型的**输入**而不是输出——本系统不会替你填默认值，"
+                              "填了之后报告上的数就是「用假设值堆出来的」，而且看不出来。"]
                 return "\n".join(lines)
             if out and not out.ok:
                 return f"{ask.model_id} 没跑起来：\n  {out.error}\n\n失败原样返回，不包装成「环境问题」。"
             if out is None and self._is_dry_run(turn):
                 return (f"只出计划：{ask.model_id} 的入口已确认（{ex.get('kind')}），"
                         "但按你的选择没有执行。去掉「只出计划」就会真跑。")
-            if ex.get("repro_only"):
+            if ex.get("repro_only") and not (ex.get("data_entry") or {}).get("script"):
                 return (f"{ask.model_id} 只跑包内自带的示例数据（不是你的数据）。"
                         f"{ex.get('note') or ''}\n"
                         "要分析你自己的数据，请把渔获 CSV 一起给我。")
-            return f"{ask.model_id} 需要数据才能跑，请提供渔获 CSV。"
+            de = ex.get("data_entry") or {}
+            form = tools.input_form(ex)
+            what = de.get("data_zh") or "渔获 CSV"
+            if form == "directory":
+                return (f"{ask.model_id} 要的是「{what}」。\n"
+                        "在输入框下方的「数据目录」里填这个目录，再发一次"
+                        f"（或在句子里直接给出路径，例如：跑一下 {ask.model_id} D:\\你的目录）。")
+            if form == "query":
+                return (f"{ask.model_id} 的输入不是一个文件，而是「{what}」。\n"
+                        "在参数区的对应输入框里填上再发一次。")
+            return (f"{ask.model_id} 要的是「{what}」。\n"
+                    "把这份文件附上（或写上路径）再发一次。")
 
         # ---- assess 分支 ----
         if data and not data.ok:
@@ -891,8 +965,14 @@ class Orchestrator:
                 planner.mark(plan, "inspect", planner.FAILED,
                              "；".join(turn.data.blocking[:2]) or "体检未通过")
         elif ask.kind == "run_one":
-            # 点名跑示例数据：没有用户数据可体检，这不是失败，是本来不需要。
-            planner.mark(plan, "inspect", planner.SKIPPED, "点名跑包内示例，不需要用户数据")
+            # 点名跑模型：要么是跑包内示例（本来不需要数据），要么用户给了数据但
+            # 形态不是渔获序列（体长表、SS3 目录、Ecopath 规格）——后者的校验
+            # 口径写在各自的驱动脚本里（列名、单位、目录结构），不是通用体检。
+            if ask.catch_path or ask.data_dir:
+                planner.mark(plan, "inspect", planner.SKIPPED,
+                             "这份输入按模型自己的约定校验（列名/单位见驱动脚本），不做渔获体检")
+            else:
+                planner.mark(plan, "inspect", planner.SKIPPED, "点名跑包内示例，不需要用户数据")
         return plan
 
     def handle(self, text: str, files: dict[str, str] | None = None,
@@ -936,21 +1016,42 @@ class Orchestrator:
             turn.ask.rationale += f"；指定问题 {forced_q}"
         if inherited and turn.ask.kind in ("assess", "run_one"):
             turn.ask.rationale += "；沿用上一轮的数据文件"
-            turn.ask.kind = "assess"
+            # 只把「本来在跑渔获 CSV」的轮次改回 assess。点名的若是体长/原生格式
+            # 模型，改成 assess 等于把它又推回渔获体检那条路——同一份数据，
+            # 上一轮能跑、这一轮报「找不到 catch 列」，用户只会觉得系统在抽风。
+            if turn.ask.model_id not in tools.catch_series_capable():
+                turn.ask.kind = "run_one"
+            else:
+                turn.ask.kind = "assess"
         # 没给新目录时，沿用上一轮的目录，让「换成 spict 再跑」这类追问也成立
         if turn.ask.kind == "scan":
             self._last_dir = turn.ask.data_dir
+        elif turn.ask.data_dir:
+            self._last_dir = turn.ask.data_dir
+        # 「换成 wham 再跑」：这一类模型的输入是目录，用户不会再贴一遍路径。
+        if (turn.ask.kind == "run_one" and not turn.ask.data_dir
+                and self._last_dir and form_named == "directory"):
+            turn.ask.data_dir = self._last_dir
+            turn.ask.rationale += f"；沿用上一轮的目录 {self._last_dir}"
         turn.log(self.intake.name, "interpret", turn.ask.__dict__)
 
-        # 参数收口：assess.py 只认 ASSESS_FLAGS 里那些。data_dir 这类是给侦察角色
-        # 用的，留在 params 里会被当 CLI 参数透传——argparse 遇到不认识的参数会以
-        # 退出码 2 退出、stdout 为空，上层只看到「退出码 2:」，像是模型失败。
-        extra = sorted(k for k in turn.ask.params if k not in tools.ASSESS_FLAGS)
+        # 参数收口：白名单必须按**这个模型的契约**取，不能拿 assess.py 的
+        # argparse 名单去套所有模型。之前就是这么写的，后果是 lbspr 的
+        # --linf/--mk/--l50/--l95 在这一步被全部丢掉——前端参数区明明填了，
+        # 到模型那儿一个都没有，然后脚本报「缺必需参数」。命令行能跑、前端
+        # 不能跑，差的就是这一行。
+        ex_named = tools.load_exec().get(turn.ask.model_id or "") or {}
+        allowed = tools.allowed_params(ex_named) if turn.ask.model_id else set(tools.ASSESS_FLAGS)
+        # data_dir 是编排层参数：它已经在 ask.data_dir 里，留在 params 会被
+        # 当 CLI 参数透传（argparse 不认识 → 退出码 2，看着像模型挂了）。
+        extra = sorted(k for k in turn.ask.params if k not in allowed and k != "data_dir")
         if extra:
             for k in extra:
                 turn.ask.params.pop(k, None)
             turn.log(self.intake.name, "drop_params", {
-                "dropped": extra, "why": "非评估参数，不透传给 assess.py"})
+                "dropped": extra,
+                "why": (f"不属于 {turn.ask.model_id} 声明的参数" if turn.ask.model_id
+                        else "没指定模型，只认通用评估参数")})
 
         # 上一轮侦察过、这一轮用户点名了某个候选 → 直接接上，不重扫。
         picked = self._pick_from_last_scan(text)
@@ -994,8 +1095,22 @@ class Orchestrator:
 
         # 格式层面的问题先在这里解决：编码乱、表头前有说明、千分位、倒序、xlsx。
         # 放在体检之前，否则体检只会报「找不到年份列」，而真实原因在文件格式上。
-        if turn.ask.kind in ("assess", "run_one") and turn.ask.catch_path:
+        #
+        # 但预处理只对「渔获 / 指数」这两类表有意义：它做的核心动作是
+        # 「认不出列就按 role 补成 year,catch」。对体长频率表做同一件事，产出的
+        # year,catch 里装的是体长档计数——模型照常收敛，报告上看不出任何异常。
+        # 判据不能用 catch_path 有没有：点名的模型吃体长时，那个路径也在 catch_path 里。
+        wants_catch = (turn.ask.model_id in tools.catch_series_capable()
+                       if turn.ask.model_id else turn.ask.kind == "assess")
+        if wants_catch and turn.ask.catch_path:
             self._normalize_inputs(turn)
+        elif turn.ask.catch_path:
+            turn.log("数据预处理", "skip", {
+                "file": turn.ask.catch_path,
+                "why": (f"{turn.ask.model_id} 吃的是"
+                        f"「{(tools.load_exec().get(turn.ask.model_id) or {}).get('data_entry', {}).get('data_zh') or '原生格式'}」，"
+                        "不按渔获列改写"),
+            })
 
         if turn.ask.kind in ("assess", "run_one"):
             turn.data = self.steward.inspect(turn.ask)
