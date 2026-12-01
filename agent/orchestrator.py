@@ -25,10 +25,16 @@ import time
 from pathlib import Path
 from typing import Any
 
-from agent import llm, tools
+from agent import llm, scout, tools
 from agent.contracts import Ask, Choice, DataReport, Outcome, Turn
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# 用户口中的「路径」。允许中文目录名（D:\项目\蓝鳕），但不吃中文标点——
+# 否则「数据在 D:\项目\蓝鳕，你看看」会把逗号一起吃进去。
+_DIR_PAT = re.compile(
+    r'((?:[A-Za-z]:[\\/]|\.{1,2}[\\/]|~[\\/])[^\s"\'，。；、）】」”’]*)'
+)
 
 # 问题 id → 人话。选型器要的是 id，用户说的是人话，中间这层不能省。
 QUESTION_ALIASES = [
@@ -38,6 +44,24 @@ QUESTION_ALIASES = [
     (re.compile(r"趋势|在变好|在变差|下降|恢复(?!力)|rebound"), "trend"),
     (re.compile(r"重建|恢复需要|多久能"), "rebuild"),
 ]
+
+
+def _scan_digest(res: Any) -> dict[str, Any]:
+    """把侦察结果压成可写入 steps 的摘要。steps 是要给人看的，不是给机器看的。"""
+    if res is None:
+        return {}
+    return {
+        "root": getattr(res, "root", None),
+        "exists": getattr(res, "exists", None),
+        "n_scanned": getattr(res, "n_scanned", 0),
+        "candidates": [
+            {"file": c.filename, "role": c.role, "score": c.score,
+             "years": [c.year_min, c.year_max], "rows": c.n_rows}
+            for c in (getattr(res, "candidates", None) or [])[:8]
+        ],
+        "n_skipped": len(getattr(res, "skipped", None) or []),
+        "notes": getattr(res, "notes", None) or [],
+    }
 
 
 class Intake:
@@ -85,6 +109,17 @@ class Intake:
                 rationale="用户提供了数据文件，按评估处理"
                           + (f"；提到模型 {mentioned}，只在该模型可用时才采用" if mentioned else ""),
                 confidence=0.85 if mentioned else 0.9,
+            )
+
+        # 只说了一个目录（没说哪个文件）：这就是「你自己进去看」——
+        # 交给数据侦察角色，而不是追问他「渔获 CSV 在哪」。
+        folder = self._find_dir(t, p.get("data_dir"))
+        if folder:
+            return Ask(
+                kind="scan", question=self._question(t), data_dir=folder,
+                model_id=mentioned, params=p,
+                rationale=f"用户给的是目录 {folder}，先侦察里面有哪些可用数据",
+                confidence=0.8,
             )
 
         if mentioned and re.search(r"跑|运行|执行|试一下|run", low):
@@ -165,6 +200,53 @@ class Intake:
                 if label and str(label).lower() in low and len(str(label)) >= 3:
                     return mid
         return None
+
+    @staticmethod
+    def _find_dir(text: str, explicit: Any = None) -> str | None:
+        """找出用户提到、且**真实存在**的目录。
+
+        为什么要求存在：句子里出现一个像路径的串多半是举例（「比如 D:\\data 那种」）。
+        如果看到就侦察，等于每次闲聊都去扫一遍盘。只认存在的路径，宁可漏也不要误扫。
+        """
+        if explicit:
+            try:
+                p = Path(str(explicit)).expanduser()
+                if p.exists():
+                    return str(p)
+            except (ValueError, OSError):
+                pass
+        for m in _DIR_PAT.finditer(text or ""):
+            raw = m.group(1).strip().rstrip(".,;:：")
+            if not raw:
+                continue
+            try:
+                p = Path(raw).expanduser()
+            except (ValueError, OSError):
+                continue
+            if p.exists():
+                return str(p)
+        return None
+
+
+class DataScout:
+    """数据侦察：给一个目录，找出里面能用的数据。
+
+    只读。不改名、不移动、不删除——用户把文件夹交出来，不是交出修改权。
+    """
+
+    name = "数据侦察"
+
+    def explore(self, ask: Ask) -> Any:
+        res = scout.scan(ask.data_dir or "")
+        # 规则能确定的就不打扰模型（省一次往返）；拿不准的才复核，
+        # 且模型只能在已扫出的文件名里选，不许新增。
+        if res.candidates and llm.available():
+            unsure = any(c.role in ("timeseries", "unknown") for c in res.candidates)
+            if unsure:
+                mapping = scout.llm_rank(res, ask.question)
+                if mapping:
+                    scout.apply_llm_rank(res, mapping)
+        return res
 
 
 class DataSteward:
@@ -258,6 +340,9 @@ class Reporter:
                     "  · 「支持哪些模型」——看能力范围\n"
                     "  · 「这是我的渔获数据，看看资源状态」+ 附 CSV——做评估\n"
                     "  · 「vast 是干什么的」——了解某个模型")
+
+        if ask.kind == "scan":
+            return self._scan_reply(turn)
 
         if ask.kind == "catalog":
             d = tools.catalog_digest()
@@ -396,6 +481,73 @@ class Reporter:
         body += ["", self._limit_note(out, choice)]
         return "\n".join(body)
 
+    def _scan_reply(self, turn: Turn) -> str:
+        """侦察了目录但没能定下用哪个文件时，把看到的实况摆出来。
+
+        这里的原则和别处一致：**没定下来就说没定下来**，不挑一个看起来顺眼的
+        顶上去。用户指一个文件名的成本，远低于引用一份用错数据的报告。
+
+        正文带逐条清单是给命令行的；网页用卡片渲染同样的内容，取 reply_brief，
+        否则同一份清单会出现两遍。
+        """
+        ask, res = turn.ask, turn.scan
+        root = (ask.data_dir if ask else None) or "(未指定)"
+        if res is None:
+            turn.reply_brief = f"没能检查 {root}。"
+            return turn.reply_brief
+        if not getattr(res, "exists", True):
+            turn.reply_brief = (f"打不开这个目录：{root}\n"
+                                "路径不存在或没有读取权限。检查一下路径，或者直接把 CSV 拖过来。")
+            return turn.reply_brief
+
+        cands = list(getattr(res, "candidates", None) or [])
+        skipped = list(getattr(res, "skipped", None) or [])
+        head = f"看了 {root}：扫了 {getattr(res, 'n_scanned', 0)} 个文件。"
+
+        if not cands:
+            need = ("需要一份至少含「年份 + 渔获量」两列的 CSV。"
+                    "数据在 Excel 里的话，另存为 CSV 就行。")
+            turn.reply_brief = f"{head}没找到能当渔获或指数的表。\n{need}"
+            extra = ""
+            if skipped:
+                extra = "\n\n跳过的：\n" + "\n".join(
+                    f"  · {Path(s['path']).name} —— {s['why']}" for s in skipped[:6])
+            return turn.reply_brief + extra
+
+        label = {"catch": "像渔获", "index": "像指数",
+                 "timeseries": "像时间序列（列名看不出是什么）",
+                 "length_comp": "像体长组成", "age_comp": "像年龄组成",
+                 "unknown": "不确定"}
+        rows: list[str] = []
+        for c in cands[:6]:
+            yrs = f"{c.year_min}–{c.year_max}" if c.year_min else "年份未识别"
+            shown = c.rel or c.filename            # 相对路径才能区分同名文件
+            rows.append(f"  · {shown}｜{label.get(c.role, c.role)}｜{yrs}，{c.n_rows} 行")
+            rows.append(f"      {c.reason}")
+            for issue in c.issues[:2]:
+                rows.append(f"      ⚠ {issue}")
+            if c.preview:
+                rows.append(f"      表头：{', '.join(c.columns[:5])}"
+                            f"　首行：{', '.join(str(x) for x in c.preview[0][:5])}")
+
+        catches = [c for c in cands if c.role == "catch"]
+        tail: list[str] = []
+        if len(catches) > 1:
+            names = "、".join((c.rel or c.filename) for c in catches[:4])
+            tail.append(f"有 {len(catches)} 个文件都像渔获（{names}）。"
+                        "我不替你挑——挑错会得到一份用错数据的报告。"
+                        "回一句「用 <上面某个路径>」就行。")
+        elif not catches:
+            tail.append("没找到明确的渔获表。上面哪个其实是渔获，"
+                        "把文件名和「哪一列是渔获量」告诉我，我直接用。")
+
+        notes = [f"注：{n}" for n in (getattr(res, "notes", None) or [])[:3]]
+        turn.reply_brief = "\n".join(
+            [head + f"找到 {len(cands)} 个像数据的表。", ""] + tail)
+        return "\n".join([head + f"找到 {len(cands)} 个像数据的表。", ""]
+                         + rows + ([""] + tail if tail else [])
+                         + ([""] + notes if notes else []))
+
     def _explain(self, model_id: str | None) -> str:
         if not model_id:
             return "要问哪个模型？"
@@ -441,6 +593,7 @@ class Orchestrator:
 
     def __init__(self) -> None:
         self.intake = Intake()
+        self.data_scout = DataScout()
         self.steward = DataSteward()
         self.selector = Selector()
         self.runner = Runner()
@@ -448,6 +601,71 @@ class Orchestrator:
         # 会话记忆只记「上一轮用的数据文件」，用于「换成 spict 再跑」这类追问。
         # 不记结论、不记模型——那些每轮都必须由工具重新算，记忆里的数字会过期。
         self._last_files: dict[str, str] = {}
+        self._last_dir: str | None = None
+        # 上一轮的侦察结果。用户看到候选清单后回一句「用 xxx」，要能接上，
+        # 否则「我不替你挑」就成了一句无法回应的死话。
+        self._last_scan: Any | None = None
+
+    @staticmethod
+    def _pick_in(text: str, res: Any) -> Any | None:
+        """在给定的侦察结果里，按用户说到的名字找候选。长名优先，
+        避免 `catch.csv` 抢先命中 `ss3/catch.csv`。"""
+        if res is None:
+            return None
+        low = (text or "").lower().replace("\\", "/")
+        cands = list(getattr(res, "candidates", None) or [])
+        for c in sorted(cands, key=lambda x: len(x.rel or x.filename), reverse=True):
+            keys = [c.rel, c.filename, Path(c.rel or c.filename).stem]
+            for k in keys:
+                if k and k.lower().replace("\\", "/") in low:
+                    return c
+        return None
+
+    def _pick_from_last_scan(self, text: str) -> Any | None:
+        """上一轮扫出来的候选里，用户这一句点了谁。"""
+        return self._pick_in(text, self._last_scan)
+
+    def _bind_scan(self, turn: Turn) -> bool:
+        """把侦察结果落成 catch/index 路径。成功返回 True，此时 ask.kind 已改为 assess。
+
+        多个同样可信的渔获文件时**不自动挑**：挑错会得到一份「看着合理但用错数据」
+        的报告，那比不做更糟。这里宁可停下来问一句。
+        """
+        res = turn.scan
+        if res is None or not getattr(res, "exists", False):
+            return False
+        catches = [c for c in res.candidates if c.role == "catch"]
+        if not catches:
+            return False
+        # 用户在同一句里点名了某个文件（「数据在 D:\x，用 catch_ices.csv」）→ 以他为准，
+        # 不必先让他看一遍清单再回一句。点名的分量高于分数排序。
+        named = self._pick_in(turn.user_text, res)
+        if named is not None and named.role in ("catch", "timeseries"):
+            top, rival = named, None
+            turn.log(self.data_scout.name, "named", {"file": named.rel or named.filename})
+        else:
+            if named is not None and named.role == "index":
+                turn.log(self.data_scout.name, "named_rejected", {
+                    "file": named.rel or named.filename,
+                    "why": "用户点名的是指数文件，不能当渔获用",
+                })
+            top = catches[0]
+            rival = next((c for c in catches[1:] if c.score >= top.score - 0.05), None)
+            if rival is not None:
+                return False
+        ask = turn.ask
+        assert ask is not None
+        ask.catch_path = top.path
+        idxs = [c for c in res.candidates if c.role == "index"]
+        ask.index_path = idxs[0].path if idxs else None
+        ask.kind = "assess"
+        ask.rationale += f"；在目录里侦察到渔获 {Path(top.path).name}"
+        if ask.index_path:
+            ask.rationale += f"、指数 {Path(ask.index_path).name}"
+        # 存进会话记忆：下一轮「换个模型再跑」就不必再扫一次目录
+        self._last_files = {k: v for k, v in
+                            (("catch", ask.catch_path), ("index", ask.index_path)) if v}
+        return True
 
     def handle(self, text: str, files: dict[str, str] | None = None,
                params: dict[str, Any] | None = None,
@@ -455,6 +673,7 @@ class Orchestrator:
         turn = Turn(user_text=text)
 
         files = {k: v for k, v in (files or {}).items() if v}
+        p = dict(params or {})
         inherited = False
         if not files and self._last_files:
             files = dict(self._last_files)
@@ -462,11 +681,51 @@ class Orchestrator:
         elif files:
             self._last_files = dict(files)
 
-        turn.ask = self.intake.interpret(text, files, params)
+        turn.ask = self.intake.interpret(text, files, p)
         if inherited and turn.ask.kind in ("assess", "run_one"):
             turn.ask.rationale += "；沿用上一轮的数据文件"
             turn.ask.kind = "assess"
+        # 没给新目录时，沿用上一轮的目录，让「换成 spict 再跑」这类追问也成立
+        if turn.ask.kind == "scan":
+            self._last_dir = turn.ask.data_dir
         turn.log(self.intake.name, "interpret", turn.ask.__dict__)
+
+        # 参数收口：assess.py 只认 ASSESS_FLAGS 里那些。data_dir 这类是给侦察角色
+        # 用的，留在 params 里会被当 CLI 参数透传——argparse 遇到不认识的参数会以
+        # 退出码 2 退出、stdout 为空，上层只看到「退出码 2:」，像是模型失败。
+        extra = sorted(k for k in turn.ask.params if k not in tools.ASSESS_FLAGS)
+        if extra:
+            for k in extra:
+                turn.ask.params.pop(k, None)
+            turn.log(self.intake.name, "drop_params", {
+                "dropped": extra, "why": "非评估参数，不透传给 assess.py"})
+
+        # 上一轮侦察过、这一轮用户点名了某个候选 → 直接接上，不重扫。
+        picked = self._pick_from_last_scan(text)
+        if picked is not None and turn.ask.kind in ("scan", "unclear", "assess"):
+            prev = self._last_scan
+            idxs = [c for c in (getattr(prev, "candidates", None) or []) if c.role == "index"]
+            turn.ask.catch_path = picked.path
+            turn.ask.index_path = idxs[0].path if idxs else None
+            turn.ask.kind = "assess"
+            turn.ask.rationale += f"；按用户点名改用 {picked.rel or picked.filename}"
+            self._last_files = {k: v for k, v in
+                                (("catch", turn.ask.catch_path),
+                                 ("index", turn.ask.index_path)) if v}
+            turn.log(self.intake.name, "pick", {
+                "file": picked.rel or picked.filename, "path": picked.path,
+            })
+
+        # 给了目录：先侦察，再把结果落成文件路径；落成则转成 assess 继续往下走。
+        if turn.ask.kind == "scan":
+            turn.scan = self.data_scout.explore(turn.ask)
+            self._last_scan = turn.scan
+            turn.log(self.data_scout.name, "explore", _scan_digest(turn.scan))
+            if self._bind_scan(turn):
+                turn.log(self.data_scout.name, "bind", {
+                    "catch": turn.ask.catch_path, "index": turn.ask.index_path,
+                    "why": "目录里只有一个明确的渔获文件，直接采用",
+                })
 
         if turn.ask.kind in ("assess", "run_one"):
             turn.data = self.steward.inspect(turn.ask)
@@ -515,6 +774,13 @@ class Orchestrator:
                 turn.log(self.reporter.name, "write_report", {"path": turn.report_path})
             except Exception as exc:  # 报表生成失败不该把答复也弄丢
                 turn.log(self.reporter.name, "write_report_failed", str(exc))
+
+        # 留痕：每轮都写，不只是真跑了模型的那轮——「为什么没跑」同样是结论的一部分。
+        try:
+            from agent import trace
+            turn.trace_path = trace.write(turn) or None
+        except Exception as exc:
+            turn.log("留痕", "trace_failed", str(exc))
 
         return turn
 

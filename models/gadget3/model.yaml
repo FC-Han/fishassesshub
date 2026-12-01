@@ -8,12 +8,24 @@ batch: 3
 source_status: verified
 license_status: clear
 documentation_status: in_progress
-# blocked 而不是 not_tested：技术卡点（hist_* 全 0）已于 2026-12-01 定位并修复，
-# 现在卡的是「没有可估的官方模型」——要跑就必须替调用方决定整个模型结构，
-# 这是范围约束，需要外部提供一个具体的 Gadget 应用案例才能继续。
-execution_status: blocked
+execution_status: dropped
 validation_status: not_tested
 agent_ready: false
+
+drop_reason:
+  decided_on: "2026-12-01"
+  reason: >-
+    gadget3 是框架，不是模型：它本身不给出 B/Bmsy、MSY 或趋势，这些量取决于使用者拼出来的
+    结构。已实测到「能组出最小单种群、g3_to_r() 成功、hist_* 非零且随龄递减」，但没有官方
+    可估示例，也就没有可核对的结论量。与其他评估模型并列比较「谁估得准」在方法上不成立——
+    比较的对象还没被定义。结论是类别不同，不是能力不足。
+  revisit_if: >-
+    拿到某个具体的 Gadget 3 应用案例（完整 action 列表 + 参数 + 观测数据），
+    可直接复现并与其他模型对账时。
+
+# 曾记为 blocked：当时的判断是「技术卡点已修，只等一个具体应用案例」。
+# 2026-12-01 复算后认为「等一个外部案例」不构成排期，转入 dropped；
+# probe_min.R 与 failure_modes 保留，作为 hist_* 全 0 两个根因的实测证据。
 
 sources:
   repo: "https://github.com/gadget-framework/gadget3"

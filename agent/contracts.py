@@ -19,10 +19,13 @@ from typing import Any
 class Ask:
     """接待角色对用户这句话的理解。不是模拟用户，是把口语转成可执行参数。"""
 
-    kind: str                      # assess | catalog | explain | run_one | unclear
+    kind: str                      # assess | catalog | explain | run_one | scan | unclear
     question: str = ""             # 用户到底想回答哪个问题（评估类）
     catch_path: str | None = None
     index_path: str | None = None
+    # 用户只说「数据在 D:\项目\xx」时，这里装那个目录，由数据侦察角色进去找文件。
+    # 与 catch_path 分开：目录不代表已经知道哪个文件是渔获。
+    data_dir: str | None = None
     model_id: str | None = None
     params: dict[str, Any] = field(default_factory=dict)
     rationale: str = ""            # 为什么这么理解——给人复核用
@@ -92,11 +95,18 @@ class Turn:
 
     user_text: str
     ask: Ask | None = None
+    # 数据侦察结果（agent/scout.py 的 ScanResult）。用 Any 是为了让 contracts
+    # 不反向依赖 scout——契约层只定义「有这一步」，不定义它内部长什么样。
+    scan: Any | None = None
     data: DataReport | None = None
     choice: Choice | None = None
     outcome: Outcome | None = None
     report_path: str | None = None
+    trace_path: str | None = None
     reply: str = ""
+    # 短版答复：网页有卡片渲染清单时用它，避免「文本列表 + 卡片」重复两遍。
+    # 命令行没有卡片，仍用 reply 全文。空字符串表示「没有短版，用 reply」。
+    reply_brief: str = ""
     steps: list[dict[str, Any]] = field(default_factory=list)
 
     def log(self, role: str, act: str, detail: Any = None) -> None:

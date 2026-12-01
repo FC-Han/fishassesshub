@@ -191,7 +191,39 @@ Windows 上临时设：`set FISHASSESS_RSCRIPT=D:\R-4.6.1\bin\x64\Rscript.exe`�
 
 - **不用设 `R_LIBS`**：适配器起 R 子进程时会显式注入，并且确认包是从 `.rlib` 解析的——被系统库同名包顶替时报 `E_ENV_LIB_ESCAPE`，不会静默用错版本。
 - **不用改 PATH**：除了 Rtools（装 `spict` 时要编译器）。
-- **不用建数据库、不用配密钥**：全程本地文件。
+- **不用建数据库**：全程本地文件。大模型是可选的（见 6.4），不配也不影响任何数字。
+
+### 6.4 大模型（可选，默认 DeepSeek）
+
+多智能体有三种能力受它影响：**听懂不规范的口语**、**给扫描到的文件排序**、
+**在规则没命中时兜底**。不配也能用——所有数字本来就由模型自己算，LLM 从不产生数字。
+
+三种配法，任选其一：
+
+```bash
+# ① 环境变量（推荐，凭据不落盘）
+set DEEPSEEK_API_KEY=sk-xxxx          # cmd
+$env:DEEPSEEK_API_KEY="sk-xxxx"       # PowerShell
+
+# ② 写进 config/llm.json（该文件已被 .gitignore 忽略）
+#    复制 config/llm.example.json 改成自己的
+
+# ③ 凭据已经在别的项目的 .env 里，用 key_file 指过去，不复制一份
+#    config/llm.json: {"key_file": "D:/other/.env"}
+```
+
+配完自检一次（会真发一次请求，不是看配置对不对）：
+
+```bash
+python -m agent.chat --llm-check
+```
+
+期望：`连通正常（692 ms），回复：通了`。
+失败会直接说原因：`HTTP 401 key 无效`／`HTTP 402 余额不足`／`无法连接`。
+**不能因为 LLM 不通就以为整库坏了**——它会自动退回确定性规则引擎，功能完整。
+
+换别家也行：任何 OpenAI 兼容接口，改 `base_url` 与 `model` 即可（本地 Ollama 用
+`http://127.0.0.1:11434/v1` 配 `qwen2.5`）。
 
 ---
 
@@ -265,6 +297,44 @@ python web/server.py --open
 ```
 
 浏览器开 `http://127.0.0.1:8848`。整个能力矩阵、选型向导、运行台、历史报告在同一屏。网页能直接跑 5 个吃 CSV 的模型，其余给出可复制命令。
+
+### 7.6 多智能体：直接对话（推荐给「数据在自己盘里」的场景）
+
+```bash
+# 网页对话（好看的那个）
+python -m agent.chat --serve
+# 打开 http://127.0.0.1:8765 —— 可以在「数据文件夹」里填一个路径，让它自己进去找
+
+# 命令行，一问一答
+python -m agent.chat "支持哪些模型"
+
+# 命令行，交互
+python -m agent.chat
+
+# 直接指一个文件夹，不给文件名
+python -m agent.chat --data-dir "D:\项目\蓝鳕" "看看这片渔业的状态"
+```
+
+**它自己会做的事**（不需要你把文件整理成 `catch.csv`）：
+扫目录 → 按表头判断哪张是渔获、哪张是指数 → 体检（缺年、单位、空值）→
+按你手里的数据挑模型 → 跑 → 报告「诊断过没过」。全过程在 `agent/traces/` 留痕。
+
+遇到多个同样像渔获的文件时**它会停下来问**，不会替你挑：
+
+```
+有 3 个文件都像渔获（catch.csv、ss3\catch.csv、catch_ices.csv）。
+我不替你挑——挑错会得到一份用错数据的报告。回一句「用 <上面某个路径>」就行。
+```
+
+回一句 `用 catch_ices.csv` 就接着跑。也可以一句话说完：
+`--data-dir D:\蓝鳕 "用 catch_ices.csv，恢复力中等，看看资源状态"`。
+
+**查追溯**：
+
+```bash
+python -m agent.chat --trace                 # 列最近几轮：谁、用了哪个模型、结果可不可用
+python -m agent.chat --trace <上面给出的路径>  # 展开那一轮的全部步骤
+```
 
 ---
 

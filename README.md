@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![平台](https://img.shields.io/badge/平台-Windows%20x64-0078D6)
-![测试](https://img.shields.io/badge/测试-638%20passing-2ea043)
+![测试](https://img.shields.io/badge/测试-652%20passing-2ea043)
 ![模型台账](https://img.shields.io/badge/模型台账-43%20条-6f42c1)
 ![CSV 入口](https://img.shields.io/badge/CSV%20入口-5%20条-0ea5e9)
 
@@ -130,6 +130,36 @@ python assess.py --catch data/catch_ices.csv \
 
 想省时间可以加 `--dry-run`，只做体检和选型，不跑模型（几秒出结果）。
 **先看结果再调参数**。
+
+---
+
+## 也可以只说一句：数据在哪个文件夹
+
+上面那条是「你自己整理好 CSV，指给我」。但真实情况往往是
+「我数据都在 `D:\项目\蓝鳕`，你自己看」——里面混着中文文件名、注释行、
+Excel、旧版本子目录。这时用多智能体入口：
+
+```bash
+python -m agent.chat --serve          # 网页对话：http://127.0.0.1:8765
+python -m agent.chat --data-dir "D:\项目\蓝鳕" "看看这片渔业的状态"
+```
+
+它会自己扫目录、按表头判断哪张是渔获、哪张是指数，体检、选型、跑完出结论：
+
+```
+它：看了 D:\项目\蓝鳕：扫了 6 个文件。找到 6 个像数据的表。
+    · catch.csv｜像渔获｜1926–2000，75 行    年份列「year」+ 渔获列「catch」
+    · cpue汇总.csv｜像指数｜1986–2015，30 行  年份列「year」+ 指数列「index」
+    · ss3\age.csv｜像年龄组成｜1971–2001，527 行
+    有 3 个文件都像渔获。我不替你挑——挑错会得到一份用错数据的报告。
+    回一句「用 <上面某个路径>」就行。
+```
+
+**拿不准就停下来问**，是这里的核心设计，不是能力不足。所有角色都不许造数：
+数字只从模型算出来，LLM 只帮忙理解口语与给候选排序。每轮都写
+`agent/traces/*.json`，`python -m agent.chat --trace` 可查当时到底怎么走的。
+
+细节见 [`agent/README.md`](agent/README.md)。
 
 ---
 
@@ -297,9 +327,9 @@ python tools/kb.py --audit                      # 分类是否覆盖全部登记
 
 | 类别 | 条数 | 含义 |
 |---|---|---|
-| 已实测跑通 | 30 | 有产物、有校验、可复现 |
-| 实测卡住 | 2 | 软件装上、能跑起来，但取不到结论量（gadget3 的 `hist_*` 全 0；multifan_cl 差 120 字节内存块） |
-| 已决定不跑 | 9 | 判断过、算过账、不划算。理由与重启条件写在 `registry/models.yaml` 的 `drop_reason` |
+| 已实测跑通 | 30 | 有产物、有校验、可复现（另有 2 个参数估算模块单列在下面，合计 32） |
+| 实测卡住 | 0 | 2026-12-01 起清零：`multifan_cl`（差 120 字节内存块）与 `gadget3`（框架不是模型）已转入「已决定不跑」 |
+| 已决定不跑 | 11 | 判断过、算过账、不划算。理由与重启条件写在 `registry/models.yaml` 的 `drop_reason` |
 | 参数估算模块 | 2 | tropfishr/mlz，**已装但 ELEFAN 在校准前贴搜索边界**，不记为跑通 |
 | 实测被环境挡住 | 0 | JAGS 已装到 `D:/JAGS`，SS3 用官方预编译二进制，ASPIC 用现成 exe，这一类没有成员 |
 | 未排期 | 0 | — |
@@ -309,7 +339,7 @@ python tools/kb.py --audit                      # 分类是否覆盖全部登记
 > [!NOTE]
 > 后三行现在是 0，不是漏填：`not_tested` 已清零。**台面上不再有没人认领的条目**——
 > 留一个 `not_tested` 就等于留一个待办，而待办和结论在台账上长得一样，翻起来得重新判断一遍。
-> 9 条为什么被放弃、什么条件下捡回来，见 `docs/2026-11-30-model-coverage.md` §13。
+> 11 条为什么被放弃、什么条件下捡回来，见 `docs/2026-11-30-model-coverage.md` §13。
 
 「没跑通」到底缺什么（哪些我能自己装、哪些必须你下载），见 `docs/download-checklist.md`。
 
@@ -432,11 +462,12 @@ Rscript tools/install_r_deps.R --with-ss3   # 要跑 ss3 再加 r4ss（从 GitHu
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-638 条，约 1 分 15 秒。四个文件各守一类：
+652 条，约 55 秒。五类各守一边：
 
 - `tests/test_assess_cli.py` — **链路层**的六种静默走偏：年限按跨度算而非按观测算、缺失值被当 0、倒序没纠正、报告只服务一个模型、没值的地方印 0、运行目录用相对路径被拼两次
 - `tests/test_explain.py` — **解释层**的四种「说得比算得还确定」：区间跨过 1.0 却给出方向判断、B/B0 被套上 B/Bmsy 的分级、先验驱动被说成数据满足、推导值没标成推导值
 - `tests/test_wham_official.py` 等 — **模型层**的复现与上游比对
+- `tests/test_agent_scan.py` — **多智能体层**：扫描只读（前后字节与 mtime 不变）、多个同分候选不自动挑、给侦察角色的 `data_dir` 不许透传给 `assess.py`、留痕里不许出现凭据
 - `tests/test_drop_decision.py`、`tests/test_kb_display.py` — **台账层**：放弃一个模型必须留下理由与重启条件（且双向绑死，理由不许挂在别的状态上）；知识库那四张展示表必须覆盖全部分桶，档位表各列之和要等于该档总数
 
 ---
@@ -450,4 +481,4 @@ python -m unittest discover -s tests -p "test_*.py"
 | [`docs/TODO.md`](docs/TODO.md) | 哪些事还没做完、为什么、做到什么算完成 |
 | [`docs/model-matrix.md`](docs/model-matrix.md) | 43 个模型 × 能力/数据要求的对照表 |
 | [`docs/download-checklist.md`](docs/download-checklist.md) | 想复现某个模型的官方示例，还差什么要你自己下 |
-| [`docs/2026-11-30-model-coverage.md`](docs/2026-11-30-model-coverage.md) | 模型覆盖率的来龙去脉：跑通、卡住、以及为什么主动放弃 9 条 |
+| [`docs/2026-11-30-model-coverage.md`](docs/2026-11-30-model-coverage.md) | 模型覆盖率的来龙去脉：跑通、卡住、以及为什么主动放弃 11 条 |

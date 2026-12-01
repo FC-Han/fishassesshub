@@ -16,6 +16,9 @@ tests/artifacts/
 /out/
 /web/runs/
 /agent/runs/
+/agent/traces/
+/agent/reports/
+/agent/uploads/
 
 # Python
 __pycache__/
@@ -75,3 +78,4 @@ desktop.ini
 
 # 本机实际配置（含绝对路径，不该跟着仓库走；模板见 config/r_env.example.json）
 config/r_env.json
+config/llm.json

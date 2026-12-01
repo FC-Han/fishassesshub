@@ -8,15 +8,24 @@ batch: 2
 source_status: verified
 license_status: clear
 documentation_status: not_started
-execution_status: blocked
+execution_status: dropped
 validation_status: not_tested
 agent_ready: false
 
-# 为什么是 blocked 而不是 failed：
-#   failed = 跑过、没跑成；blocked = 有一个具体的、外部的前置条件没满足。
-#   这里的前置条件是「官方预编译二进制的内存块上限装不下官方示例」，
-#   以及「重编译需要 MFCL 自己的 ADMB fork」。都属于要单独排期的事，
-#   不是反复重试能过的坑。详见下方 blocking_conditions。
+drop_reason:
+  decided_on: "2026-12-01"
+  reason: >-
+    预编译 exe 把 ARRAY_MEMBLOCK_SIZE 编成编译期常量 25,000,000 字节，SKJ 完整评估需要
+    25,000,120 —— 只差 120 字节，三条运行时规避已逐个实测无效。要跑通只能在 Linux/MSYS2 下
+    用 ofp-sam-admb + OpenBLAS + QD 重编译，本机无 MSVC、WSL 被安全策略禁用。
+    成本高于增量：年龄结构整合类已有 ss3 / sporc / sam / asap 四条跑通。
+  revisit_if: >-
+    出现只能用「空间分解 + 标记重捕」的金枪鱼评估需求且已有可用的 Linux/MSYS2 编译环境；
+    或官方发布把 ARRAY_MEMBLOCK_SIZE 调大的预编译包。
+
+# 为什么曾记为 blocked：failed = 跑过、没跑成；blocked = 有一个具体的、外部的前置条件没满足。
+# 当时的判断没错（前置条件确实存在），2026-12-01 只是进一步算清了「这个条件值不值得去满足」，
+# 于是转 dropped。failure_modes 里的三条实测记录是这条结论的证据，不要删。
 
 sources:
   repo: "https://github.com/PacificCommunity/multifan-cl"

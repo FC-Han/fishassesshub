@@ -292,6 +292,16 @@ def select(have: dict[str, int | None], questions: list[str] | None = None) -> C
 # --------------------------------------------------------------------------- #
 # 执行
 # --------------------------------------------------------------------------- #
+# assess.py 真正接受的「模型参数」。params 里混进来的其它键必须在这里挡掉：
+# 不挡的话 argparse 会以退出码 2 退出、stdout 为空，上层只能看到「退出码 2:」，
+# 看起来像模型跑失败，实际是参数没被认识。实测踩过：data_dir 是给侦察角色用的，
+# 被一起透传后 aspic「失败」了一次。
+ASSESS_FLAGS = {
+    "agemat", "depletion", "m_prior", "nsims", "age_csv", "resilience",
+    "r_range", "startbio", "endbio", "npoints", "seed", "question",
+}
+
+
 def run(model_id: str, *, catch: str | None = None, index: str | None = None,
         params: dict[str, Any] | None = None, outdir: str | Path | None = None,
         timeout_s: float = 900.0, reuse: bool = False) -> Outcome:
@@ -361,6 +371,8 @@ def _run_via_cli(model_id: str, catch: str | None, index: str | None,
     if index:
         argv += ["--index", str(index)]
     for key, val in params.items():
+        if key not in ASSESS_FLAGS:
+            continue                       # 白名单外的一律不透传，理由见 ASSESS_FLAGS
         if val is None or val == "":
             continue
         flag = "--" + key.replace("_", "-")
