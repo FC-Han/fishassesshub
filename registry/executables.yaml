@@ -35,42 +35,36 @@ models:
     repro_only: false
     powerbi: false
     pool: auto
-
   - model_id: cmsy
     kind: adapter
     entry: adapters/cmsy_adapter.py
     data_input: [catch_series]
     repro_only: false
     pool: auto
-
   - model_id: dbsra
     kind: adapter
     entry: adapters/dbsra_adapter.py
     data_input: [catch_series]
     repro_only: false
     pool: auto
-
   - model_id: aspic
     kind: adapter
     entry: adapters/aspic_adapter.py
     data_input: [catch_series, abundance_index]
     repro_only: false
     pool: auto
-
   - model_id: lbspr
     kind: adapter
     entry: adapters/lbsp_adapter.py
     data_input: [length_composition]
     repro_only: false
     pool: auto
-
   - model_id: rpath
     kind: adapter
     entry: adapters/rpath_adapter.py
     data_input: [catch_series]
     repro_only: false
     pool: auto
-
   - model_id: ss3
     kind: adapter
     entry: adapters/ss3_adapter.py
@@ -78,7 +72,6 @@ models:
     repro_only: false
     input_kind: directory
     pool: auto
-
   - model_id: sam
     kind: adapter
     entry: adapters/sam_adapter.py
@@ -86,7 +79,6 @@ models:
     repro_only: false
     input_kind: directory
     pool: auto
-
   - model_id: wham
     kind: adapter
     entry: adapters/wham_adapter.py
@@ -105,7 +97,6 @@ models:
     repro_only: true
     typical_seconds: 20
     timeout_seconds: 300
-
   - model_id: tropfishr
     kind: script
     entry: models/tropfishr/reference/run_tropfishr_example.R
@@ -115,7 +106,6 @@ models:
     repro_only: true
     typical_seconds: 90
     timeout_seconds: 600
-
   - model_id: r4ss
     kind: script
     entry: models/r4ss/reference/run_r4ss_example.R
@@ -128,7 +118,6 @@ models:
     repro_only: true
     typical_seconds: 5
     timeout_seconds: 300
-
   - model_id: ss3diags
     kind: script
     entry: models/ss3diags/reference/run_ss3diags_example.R
@@ -139,7 +128,6 @@ models:
     repro_only: true
     typical_seconds: 20
     timeout_seconds: 300
-
   - model_id: ramlegacy
     kind: script
     entry: models/ramlegacy/reference/run_ramlegacy_example.R
@@ -149,7 +137,6 @@ models:
     repro_only: true
     typical_seconds: 10
     timeout_seconds: 300
-
   - model_id: rceattle
     kind: script
     entry: models/rceattle/reference/run_rceattle_example.R
@@ -159,7 +146,6 @@ models:
     repro_only: true
     typical_seconds: 10
     timeout_seconds: 300
-
   - model_id: fishbase_fishlife
     kind: script
     entry: models/fishbase_fishlife/reference/run_fishbase_example.R
@@ -170,7 +156,6 @@ models:
     typical_seconds: 280
     timeout_seconds: 900
     note: "rfishbase 5.x 用 duckdb，首次调用要下拉整份 FishBase 快照，单物种约 276 秒"
-
   - model_id: ssmse
     kind: script
     entry: models/ssmse/reference/run_ssmse_example.R
@@ -180,7 +165,6 @@ models:
     repro_only: true
     typical_seconds: 85
     timeout_seconds: 900
-
   - model_id: openmse
     kind: script
     entry: models/openmse/reference/run_openmse_example.R
@@ -190,7 +174,6 @@ models:
     repro_only: true
     typical_seconds: 15
     timeout_seconds: 600
-
   - model_id: vast
     kind: script
     entry: models/vast/reference/run_vast_example.R
@@ -200,7 +183,6 @@ models:
     repro_only: true
     typical_seconds: 290
     timeout_seconds: 1200
-
   - model_id: xsa
     kind: script
     entry: models/xsa/reference/run_xsa_example.R
@@ -210,7 +192,6 @@ models:
     repro_only: true
     typical_seconds: 5
     timeout_seconds: 300
-
   - model_id: flr
     kind: script
     entry: models/flr/reference/run_flr_example.R
@@ -231,7 +212,6 @@ models:
     repro_only: true
     typical_seconds: 60
     timeout_seconds: 600
-
   - model_id: sdmtmb
     kind: script
     entry: models/sdmtmb/reference/run_sdmtmb_example.R
@@ -241,7 +221,6 @@ models:
     repro_only: true
     typical_seconds: 120
     timeout_seconds: 900
-
   - model_id: sporc
     kind: script
     # 入口不是 run_sporc_example.R。那个是旧版 vignette 改写，在 RTMB 2.0 下
@@ -271,7 +250,6 @@ models:
     typical_seconds: 120
     timeout_seconds: 1800
     note: "输出目录 = 工作目录；每次运行前把官方包（CMSY++16.R/Train_*.csv/ffnn.bin）搬进 run_dir"
-
   - model_id: jabba
     kind: script
     entry: models/jabba/reference/run_jabba_example.R
@@ -288,7 +266,6 @@ models:
       report: key_quantities.json
       data_input: [catch_series, abundance_index]
       columns: [year, catch, index_rel, se_input]
-
   - model_id: lbb
     kind: script
     entry: models/lbb/reference/run_lbb_example.R
@@ -299,7 +276,6 @@ models:
     typical_seconds: 30
     timeout_seconds: 900
     note: "依赖 external/LBB 下的 LBB_33a.R 与官方示例表；脚本只 cat 到控制台，报告由包装器 sink 后正则抓取"
-
   - model_id: ss3sim
     kind: script
     entry: models/ss3sim/reference/run_ss3sim_example.R
@@ -324,7 +300,6 @@ models:
     typical_seconds: 3
     timeout_seconds: 600
     note: "exe 忽略命令行参数，固定读「自己所在目录」的 asap3.dat，故每次把 exe+dat 一起拷进 run_dir"
-
   - model_id: amak
     kind: python_script
     entry: models/amak/reference/run_amak_example.py
@@ -335,7 +310,6 @@ models:
     typical_seconds: 20
     timeout_seconds: 1800
     note: "跑 AFSC 2022 年 Atka 鲭鱼评估（578 参数）；ctl 第一行是 ../am2022.dat，run_dir 内必须保留 mod22/ 这层"
-
   - model_id: gmacs
     kind: python_script
     entry: models/gmacs/reference/run_gmacs_example.py
@@ -360,10 +334,3 @@ models:
     note: "跑官方 Examples/Simple（HAK4）；官方 zip 的 estimation.csl2 有上下界笔误，脚本按意图修正并记进 patches"
 
   # ===== 六、明确不可执行（留档，避免以后又被当成「待办」）=====
-  - model_id: gadget3
-    kind: none
-    entry: null
-    pool: excluded
-    data_input: []
-    repro_only: true
-    note: "框架而非模型：能跑，但 hist_* 全 0 的原因是「没有具体模型」，接它等于替调用方决定模型结构"

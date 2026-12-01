@@ -38,13 +38,23 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from core import data_probe, explain, report  # noqa: E402
+from core import csv_api, csv_registry, data_probe, explain, report  # noqa: E402
 from core.assessment_adapter import AdapterError  # noqa: E402
 
-# 本版能直接吃「渔获 CSV (+ 指数 CSV)」的模型。
-# sam / wham 不吃 CSV——它们要的是一个装着 11 个 .dat 或 ASAP3 .dat 的目录，
-# 那是另一条输入路径，不在这个入口的能力范围内，硬塞进来只会让人以为能跑。
-CSV_MODELS = {"spict", "dbsra", "cmsy", "ss3", "aspic"}
+# 能直接吃「渔获 CSV (+ 指数 CSV)」的模型，由 models/<id>/csv_model.py 自己声明。
+# 这里只是把注册表读出来，**不再手写模型名**：以前这行是个字面集合，改模型
+# 要同步改集合、改 execute() 的分支、再加 _run_* 函数，漏一处就静默不一致。
+#
+# sam / wham 不在里面——它们要的是一个装着 11 个 .dat 或 ASAP3 .dat 的目录，
+# 那是另一条输入路径，硬塞进来只会让人以为能跑。
+CSV_MODELS = csv_registry.ids()
+
+# 兼容旧名：测试与外部工具曾经直接调这些私有函数。搬进 core/csv_api.py 后
+# 保留同义别名，避免「重构一次就有一批调用方静默失效」。
+_workdir = csv_api.workdir
+_do_run = csv_api.do_run
+_split_pair = csv_api.split_pair
+_read_age_csv = csv_api.read_age_csv
 
 # 每个模型额外需要什么参数（CLI 层强制检查，提前失败好过跑一半报错）
 EXTRA_REQUIRED = {
@@ -236,19 +246,6 @@ def pick_target(buckets: dict[str, Any]) -> tuple[dict | None, str]:
 # --------------------------------------------------------------------------- #
 # 执行
 # --------------------------------------------------------------------------- #
-def _workdir(opts: argparse.Namespace) -> Path:
-    """适配器的运行目录放在 --out 下面，而不是仓库根的 runs/。
-
-    理由：报告是交付物，产物是它的证据。证据留在交付物旁边，用户拷贝/删除
-    整个目录时两者一起走；留在仓库根会出现「报告删了、runs 里还堆着几百兆
-    半成品」的情况，而且无法判断哪个 run 对应哪份报告。
-
-    必须 resolve() 成绝对路径：适配器把 run_dir 同时作为子进程的 cwd 和
-    命令行参数传下去，相对路径会在 cwd 里再拼一次，变成
-    `out/x/runs/k/out/x/runs/k/input/catch.csv`。这个错的表现是
-    「cannot open the connection」——错误信息完全指不到路径拼接。
-    """
-    return Path(opts.out).resolve()
 
 
 def _forced_target(model_id: str, have: dict[str, Any], log) -> dict[str, Any] | None:
@@ -282,352 +279,21 @@ def _forced_target(model_id: str, have: dict[str, Any], log) -> dict[str, Any] |
 
 
 def execute(model_id: str, bundle: data_probe.DataBundle, opts: argparse.Namespace) -> dict[str, Any]:
-    if model_id == "spict":
-        return _run_spict(bundle, opts)
-    if model_id == "aspic":
-        return _run_aspic(bundle, opts)
-    if model_id == "dbsra":
-        return _run_dbsra(bundle, opts)
-    if model_id == "cmsy":
-        return _run_cmsy(bundle, opts)
-    if model_id == "ss3":
-        return _run_ss3(bundle, opts)
-    return {"status": "skipped", "model_id": model_id, "reason": f"{model_id} 不在本入口的支持范围内"}
-
-
-def _split_pair(text: str | None) -> list[float] | None:
-    """解析 "0.2,0.8" 这类二元参数。返回 None 表示用户没给。
-
-    故意不做「只给一个数就自动补另一个」：CMSY 的窗口与 r 区间都是闭区间，
-    半截默认值会让另一个端由内置规则决定，而用户看不到自己实际上给了什么。
-    """
-    if not text:
-        return None
-    parts = [p.strip() for p in text.split(",") if p.strip()]
-    if len(parts) != 2:
-        raise ValueError(f"需要两个用逗号分隔的数值，收到 {text!r}")
-    return [float(parts[0]), float(parts[1])]
-
-
-def _run_cmsy(bundle: data_probe.DataBundle, opts: argparse.Namespace) -> dict[str, Any]:
-    from adapters.cmsy_adapter import CmsyAdapter, CmsyInput
-
-    # r 先验二选一。缺它不是「跑得糙」，是跑不了：只凭渔获 (r,k) 是一条等值线
-    if not opts.resilience and not opts.r_range:
-        return {
-            "status": "skipped",
-            "model_id": "cmsy",
-            "reason": "CMSY 需要 r 先验：给 --resilience（High/Medium/Low/Very low 四档）"
-                      "或 --r-range（专家区间，如 0.2,0.8）。只凭渔获序列，"
-                      "(r,k) 在 log 平面上是等值线而非一点，缺先验得到的是「没有结果」，"
-                      "不是「结果更宽」。",
-        }
-
-    catch = bundle.catch
-    missing = [y for y, v in zip(catch.year, catch.value) if v is None]
-    if missing:
-        return {
-            "status": "skipped",
-            "model_id": "cmsy",
-            "reason": f"渔获在 {missing[:5]} 等 {len(missing)} 个年份缺值。CMSY 逐年递推，"
-                      "缺一年不能被当成 0 渔获——补 0 恰好等于告诉模型「那年没捕捞」，"
-                      "而低渔获年正是它推断生物量回升的证据。",
-        }
-
-    try:
-        data = CmsyInput(
-            year=[int(y) for y, _ in catch.present()],
-            catch=[float(v) for _, v in catch.present()],
-            resilience=opts.resilience,
-            r_range=_split_pair(opts.r_range),
-            startbio=_split_pair(opts.startbio),
-            endbio=_split_pair(opts.endbio),
-            n_points=int(opts.npoints),
-            seed=int(opts.seed),
-        )
-    except ValueError as exc:
-        return {"status": "failed", "model_id": "cmsy", "error": f"参数格式：{exc}"}
-
-    adapter = CmsyAdapter(_workdir(opts))
-    return _do_run(adapter, data, opts)
-
-
-def _read_age_csv(path: str) -> tuple[tuple[tuple[int, int, float], ...], tuple[tuple[int, float], ...]]:
-    """读年龄组成长表：year, age, count[, nsamp]。
-
-    刻意要求长表而不是宽表：宽表的列是年龄，列名一改（比如 1+ 写成 1plus）
-    就会静默丢箱；长表每行都自带年龄，丢不了。
-    """
-    import csv
-
-    age_obs: list[tuple[int, int, float]] = []
-    nsamp: dict[int, float] = {}
-    with open(path, encoding="utf-8-sig", newline="") as fh:
-        reader = csv.DictReader(fh)
-        cols = {c.strip().lower(): c for c in (reader.fieldnames or [])}
-        need = ("year", "age", "count")
-        miss = [c for c in need if c not in cols]
-        if miss:
-            raise ValueError(f"年龄 CSV 缺列 {miss}，实际列：{list(cols)}")
-        nsamp_col = cols.get("nsamp")
-        for row in reader:
-            y = int(float(row[cols["year"]]))
-            a = int(float(row[cols["age"]]))
-            c = float(row[cols["count"]])
-            age_obs.append((y, a, c))
-            if nsamp_col and row[nsamp_col] not in (None, ""):
-                nsamp[y] = float(row[nsamp_col])
-    return tuple(age_obs), tuple(sorted(nsamp.items()))
-
-
-def _run_ss3(bundle: data_probe.DataBundle, opts: argparse.Namespace) -> dict[str, Any]:
-    from adapters.ss3_adapter import SS3Adapter, SS3Input
-
-    if not getattr(opts, "age_csv", None):
-        return {
-            "status": "skipped",
-            "model_id": "ss3",
-            "reason": "SS3 是年龄结构模型，需要年龄组成：用 --age-csv 提供长表"
-                      "（year, age, count[, nsamp]）。没有组成数据时它的优势不存在，"
-                      "应改用 spict（渔获+指数）或 dbsra（仅渔获）。",
-        }
-
-    catch = bundle.catch
-    missing = [y for y, v in zip(catch.year, catch.value) if v is None]
-    if missing:
-        return {
-            "status": "skipped",
-            "model_id": "ss3",
-            "reason": f"渔获在 {missing[:5]} 等 {len(missing)} 个年份缺值。SS3 要求逐年渔获，"
-                      "缺年会让 F 序列出现自由段——那段 F 由平滑先验决定，不是数据决定。",
-        }
-
-    try:
-        age_obs, age_nsamp = _read_age_csv(opts.age_csv)
-    except (OSError, ValueError) as exc:
-        return {"status": "failed", "model_id": "ss3", "error": f"年龄 CSV：{exc}"}
-
-    idx = bundle.index
-    index_year: tuple[int, ...] = ()
-    index_value: tuple[float, ...] = ()
-    if idx and idx.present():
-        pairs = [(int(y), float(v)) for y, v in idx.present() if v is not None]
-        index_year = tuple(y for y, _ in pairs)
-        index_value = tuple(v for _, v in pairs)
-
-    data = SS3Input(
-        year=tuple(int(y) for y, _ in catch.present()),
-        catch=tuple(float(v) for _, v in catch.present()),
-        index_year=index_year,
-        index_value=index_value,
-        age_obs=age_obs,
-        age_nsamp=age_nsamp,
-    )
-    adapter = SS3Adapter(_workdir(opts))
-    return _do_run(adapter, data, opts)
-
-
-def _run_spict(bundle: data_probe.DataBundle, opts: argparse.Namespace) -> dict[str, Any]:
-    from adapters.spict_adapter import SpictAdapter, SpictInput
-
-    if not bundle.index or not bundle.index.present():
-        return {
-            "status": "skipped",
-            "model_id": "spict",
-            "reason": "SPiCT 需要一条丰度指数：只有渔获时它无法分开 q 与资源趋势。"
-                      "用 --index 提供指数，或改用 dbsra（纯渔获）。",
-        }
-
-    catch = bundle.catch
-    index = bundle.index
-
-    # SPiCT 的渔获是区间观测 [t, t+dtc)，时间轴必须连续等步长（适配器 R01 会拦）。
-    # 在这里先判一次，是为了给出「断在哪年」这种能直接动手改的信息，
-    # 而不是让用户拿到一句 R01 再自己回去数年份。
-    years = [y for y, _ in catch.present()]
-    gaps = [(a, b) for a, b in zip(years, years[1:]) if b - a != 1]
-    if gaps:
-        head = "；".join(f"{a}→{b}" for a, b in gaps[:3])
-        return {
-            "status": "skipped",
-            "model_id": "spict",
-            "reason": f"渔获序列有断档（{head}）。SPiCT 的时间轴必须连续等步长，"
-                      "断档不能自动补齐——补 0 等于宣布那年没捕捞。请在数据里补齐或改用支持断档的方法。",
-        }
-
-    # 缺失值同样是阻断：适配器的 flag=-1 表示缺失，但「缺失」和「0 渔获」是两件事，
-    # 交给人决定比替人决定安全。
-    missing = [y for y, v in zip(catch.year, catch.value) if v is None]
-    if missing:
-        return {
-            "status": "skipped",
-            "model_id": "spict",
-            "reason": f"渔获在 {missing[:5]} 等 {len(missing)} 个年份缺值。"
-                      "先决定是补 0 还是按缺失处理（flag=-1），本工具不替你选。",
-        }
-
-    data = SpictInput(
-        catch_time=[float(y) for y, _ in catch.present()],
-        catch=[float(v) for _, v in catch.present()],
-        catch_flag=[0] * len(catch.present()),
-        index_time=[float(y) for y, _ in index.present()],
-        index=[float(v) for _, v in index.present()],
-        index_flag=[0] * len(index.present()),
-        dtc=1.0,
-        dti=1.0,
-    )
-    adapter = SpictAdapter(_workdir(opts))
-    return _do_run(adapter, data, opts)
-
-
-def _run_aspic(bundle: data_probe.DataBundle, opts: argparse.Namespace) -> dict[str, Any]:
-    """ASPIC 与 spict 吃同样的东西（渔获 + 一条相对丰度指数），但时间语义相反：
-
-    spict 用连续时间、渔获是区间观测；ASPIC 用整年、渔获是那一年一个数。
-    所以这里不做 dtc/dti 的构造，只要求「年份是整数、两表都对得上」。
-    """
-    from adapters.aspic_adapter import AspicAdapter, AspicInput, IndexSeries
-
-    if not bundle.index or not bundle.index.present():
-        return {
-            "status": "skipped",
-            "model_id": "aspic",
-            "reason": "ASPIC 需要一条相对丰度指数来定位尺度：只有渔获时 MSY 与 q 不可分。"
-                      "用 --index 提供指数，或改用 dbsra（纯渔获）。",
-        }
-
-    catch_map = {int(y): float(v) for y, v in bundle.catch.present()}
-    index_map = {int(y): float(v) for y, v in bundle.index.present()}
-    years = sorted(set(catch_map) & set(index_map))
-
-    if len(years) < 8:
-        return {
-            "status": "skipped",
-            "model_id": "aspic",
-            "reason": f"两表共同年份只有 {len(years)} 个。ASPIC 的参考点要靠足够长的"
-                      "生物量轨迹来约束；实测截到 8 年时 B/Bmsy 会偏 +28%（见 model.yaml#L04）。"
-                      "至少给 15 年，少于 8 年不建议跑。",
-        }
-
-    gaps = [(a, b) for a, b in zip(years, years[1:]) if b != a + 1]
-    if gaps:
-        head = "；".join(f"{a}→{b}" for a, b in gaps[:3])
-        return {
-            "status": "skipped",
-            "model_id": "aspic",
-            "reason": f"年份有缺口（{head}）。ASPIC 要求年份连续：缺口会被当成「那年渔获为 0」，"
-                      "看起来像休渔，实际是缺数据。请补齐或改用支持断档的方法。",
-        }
-
-    data = AspicInput(
-        years=years,
-        catch=[catch_map[y] for y in years],
-        indices=[IndexSeries(name="index", values=[index_map[y] for y in years])],
-    )
-    adapter = AspicAdapter(_workdir(opts))
-    return _do_run(adapter, data, opts)
-
-
-def _run_dbsra(bundle: data_probe.DataBundle, opts: argparse.Namespace) -> dict[str, Any]:
-    from adapters.dbsra_adapter import DbsraAdapter, DbsraInput
-
-    if opts.agemat is None:
-        return {
-            "status": "skipped",
-            "model_id": "dbsra",
-            "reason": "DB-SRA 必须给成熟年龄（--agemat）。它在实现里是产量函数的滞后项，"
-                      "不传不会报错、但会静默去掉滞后项，实测 OFL 偏 8%。",
-        }
-
-    catch = bundle.catch
-    missing = [y for y, v in zip(catch.year, catch.value) if v is None]
-    if missing:
-        return {
-            "status": "skipped",
-            "model_id": "dbsra",
-            "reason": f"渔获在 {missing[:5]} 等 {len(missing)} 个年份缺值。DB-SRA 按年递推，"
-                      "缺一年不能被当成 0 渔获，也不能被静默跳过。",
-        }
-
-    data = DbsraInput(
-        year=[int(y) for y, _ in catch.present()],
-        catch=[float(v) for _, v in catch.present()],
-        agemat=int(opts.agemat),
-        nsims=int(opts.nsims),
-        # 种子必须固定：dbsra 自己不设种子，不设就没有任何可复现性
-        seed=int(opts.seed),
-    )
-    if opts.depletion:
-        lo, _, hi = opts.depletion.partition(",")
-        data.depletion_prior = {"dist": "unif", "low": float(lo), "up": float(hi)}
-
-    if opts.m_prior:
-        med, _, sdlog = opts.m_prior.partition(",")
-        # DB-SRA 的 M 以 lnorm 给出，参数是**对数尺度**的 mean/sd。
-        # 用户给的是生物学习惯的中位数（0.055/yr 这种），这里换成 meanlog。
-        # 直接让用户填 meanlog=-2.90 会算错——负号容易被 argparse 当成选项。
-        data.natural_mortality = {
-            "dist": "lnorm",
-            "mean": math.log(float(med)),
-            "sd": float(sdlog),
-        }
-
-    adapter = DbsraAdapter(_workdir(opts))
-    return _do_run(adapter, data, opts)
-
-
-def _do_run(adapter, data, opts: argparse.Namespace) -> dict[str, Any]:
-    try:
-        env = adapter.preflight()
-    except AdapterError as exc:
-        # 环境没就绪（E_ENV_*）和模型跑挂是两件事：前者让人去装东西，后者让人去查模型。
-        # 原来都记 failed、退出码一律 5，脚本里分不出来该往哪个方向修。
-        status = "environment" if str(exc.code).startswith("E_ENV") else "failed"
-        return {"status": status, "model_id": adapter.model_id,
-                "error": f"[{exc.code}] {exc.message}", "detail": exc.detail}
-
-    # 输入校验的问题全部收下：有阻断就不再往下跑，但把 warn 也带进报告
-    issues = adapter.validate_input(data)
-    blocking = [i for i in issues if i.severity == "block"]
-    if blocking:
-        return {
-            "status": "failed",
-            "model_id": adapter.model_id,
-            "error": "输入未通过校验：" + "；".join(str(i) for i in blocking),
-            "environment": env,
-            "issues": [{"rule": i.rule_id, "level": i.severity, "message": i.message} for i in issues],
-        }
-
-    try:
-        artifact = adapter.run(data, timeout_s=opts.timeout, reuse=opts.reuse)
-    except AdapterError as exc:
-        return {"status": "failed", "model_id": adapter.model_id,
-                "error": f"[{exc.code}] {exc.message}", "detail": exc.detail, "environment": env}
-
-    try:
-        results = adapter.extract_results(artifact)
-        diagnostics = adapter.diagnose(artifact)
-    except AdapterError as exc:
-        return {
-            "status": "failed",
-            "model_id": adapter.model_id,
-            "error": f"拟合完成但产物读取失败：[{exc.code}] {exc.message}",
-            "artifact": artifact.to_dict(),
-            "environment": env,
-        }
-
-    return {
-        "status": "ok",
-        "model_id": adapter.model_id,
-        "artifact": artifact.to_dict(),
-        "environment": env,
-        "results": results,
-        "diagnostics": diagnostics,
-        "warnings_from_validation": [
-            {"rule": i.rule_id, "message": i.message}
-            for i in issues if i.severity != "block"
-        ],
-    }
+    """查插件表并调用。这里刻意不认识任何一个具体模型。"""
+    spec = csv_registry.get(model_id)
+    if spec is None:
+        # 两种「没有」要分开说：模型压根不在台账里，vs 在台账里但它的
+        # csv_model.py 坏掉了。后者会被 csv_registry.problems() 记下来，
+        # 报成「不支持」会让人去翻台账，而问题其实在插件代码。
+        broke = [p for p in csv_registry.problems()
+                 if Path(p["path"]).parent.name == model_id]
+        reason = (f"{model_id} 的 CSV 入口加载失败（{broke[0]['error']}）。"
+                  "这不是数据问题，是 models/{m}/csv_model.py 的问题。".format(m=model_id)
+                  if broke else
+                  f"{model_id} 不在本入口的支持范围内。"
+                  f"本入口能直接吃用户 CSV 的模型：{', '.join(sorted(CSV_MODELS))}。")
+        return {"status": "skipped", "model_id": model_id, "reason": reason}
+    return spec.handler(bundle, opts)
 
 
 # --------------------------------------------------------------------------- #

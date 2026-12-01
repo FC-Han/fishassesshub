@@ -28,13 +28,17 @@ from web import catalog, runner  # noqa: E402
 
 
 def assess_csv_models() -> set[str]:
-    tree = ast.parse((ROOT / "assess.py").read_text(encoding="utf-8"))
-    for node in tree.body:
-        if isinstance(node, ast.Assign):
-            for t in node.targets:
-                if getattr(t, "id", None) == "CSV_MODELS":
-                    return set(ast.literal_eval(node.value))
-    raise AssertionError("assess.py 里找不到 CSV_MODELS")
+    """从 assess 模块读 CSV_MODELS。
+
+    以前这里是 `ast.literal_eval`——因为那是个字面集合。2026-12-01 起它由
+    `models/*/csv_model.py` 自注册得到（`core.csv_registry`），源码里已经
+    没有字面量了，再对着语法树取值只会拿到空。读属性才是现在的事实来源。
+    """
+    import assess
+
+    models = set(assess.CSV_MODELS)
+    assert models, "assess.CSV_MODELS 为空：插件发现没跑起来，这条断言会失去意义"
+    return models
 
 
 class TestCatalogContract(unittest.TestCase):

@@ -51,11 +51,18 @@ def csv_capable() -> set[str]:
 
 
 def other_data_capable() -> set[str]:
-    """要吃「非渔获序列」形态数据的模型：体长组成、SS3 目录、生态模型配置。"""
+    """要吃「非渔获序列」形态数据的模型：体长组成、SS3 目录、生态模型配置。
+
+    只算**真跑通过**的条目。执行契约里有 data_input 不等于它现在能吃——
+    脚手架会给新模型登记 data_input，但一次都没跑过；把它算进来，
+    「吃其他形态数据：…、zz_selftest」就是一句凭空的承诺。
+    """
+    reg = load_registry()
     return {
         mid for mid, e in load_exec().items()
         if e.get("kind") == "adapter" and e.get("data_input")
         and mid not in csv_capable()
+        and (reg.get(mid) or {}).get("execution_status") == "runs_example"
     }
 
 
@@ -97,14 +104,18 @@ def catalog() -> list[dict[str, Any]]:
         status = m.get("execution_status")
         pool = e.get("pool") or ("auto" if e else "none")
         data_input = e.get("data_input") or []
+        runs = status == "runs_example"
         rows.append({
             "model_id": mid,
             "name": m.get("name_zh") or m.get("name"),
             "role": m.get("role"),
             "execution_status": status,
-            "runs": status == "runs_example",
-            "schedulable": pool == "auto" and status == "runs_example",
-            "takes_user_data": bool(data_input),
+            "runs": runs,
+            # 登记了但一次没跑过。它既不进推荐，也不该出现在「能吃你的数据」里：
+            # 声称能力的唯一依据是本项目真跑过，而不是台账里有一行字。
+            "pending": not runs,
+            "schedulable": pool == "auto" and runs,
+            "takes_user_data": bool(data_input) and runs,
             "data_input": data_input,
             "repro_only": bool(e.get("repro_only")) or not data_input,
             "agent_ready": bool(m.get("agent_ready")),
@@ -122,6 +133,7 @@ def catalog_digest() -> dict[str, Any]:
         "takes_user_data": sum(1 for r in rows if r["takes_user_data"]),
         "repro_only": sum(1 for r in rows if r["runs"] and r["repro_only"]),
         "not_running": [r["model_id"] for r in rows if not r["runs"]],
+        "pending": [r["model_id"] for r in rows if r["pending"]],
     }
 
 

@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![平台](https://img.shields.io/badge/平台-Windows%20x64-0078D6)
-![测试](https://img.shields.io/badge/测试-652%20passing-2ea043)
+![测试](https://img.shields.io/badge/测试-665%20passing-2ea043)
 ![模型台账](https://img.shields.io/badge/模型台账-43%20条-6f42c1)
 ![CSV 入口](https://img.shields.io/badge/CSV%20入口-5%20条-0ea5e9)
 
@@ -24,7 +24,7 @@ python assess.py --catch data/catch_ices.csv --resilience Low --out out/demo
 python web/server.py --open        # http://127.0.0.1:8848
 ```
 
-43 个模型条目的能力矩阵、选型向导、运行台与历史报告在同一屏。网页能直接跑其中 5 个
+32 条已跑通模型的能力矩阵、选型向导、运行台与历史报告在同一屏。网页能直接跑其中 5 个
 （`spict dbsra cmsy ss3 aspic`），其余给出可复制的命令——为什么这么划，见 [web/README.md](web/README.md)。
 
 ---
@@ -308,12 +308,12 @@ cmsy 只要恢复力档位。给的先验越具体，结论越受先验约束—
 > 把 CPUE 填进 `CE` 不会报错，模型照样收敛——实测 K 偏大 67 倍、MSY 直接顶到搜索上界。
 > 本库的适配器只生成 `CC`，但如果你手改过 `.a7inp`，这条得记着。
 
-### 完整清单：43 条登记
+### 完整清单：32 条已跑通模型
 
 按「数据档位 × 可执行性」分八类。查：
 
 ```bash
-python tools/kb.py                              # 总览：43 条怎么分、每档有几个能跑
+python tools/kb.py                              # 总览：32 条怎么分、每档有几个能跑
 python tools/kb.py show ss3                     # 单个模型全档：科学问题/数据要求/不适用/已知坑
 python tools/kb.py --tier 3                     # 按数据档位列模型
 python tools/kb.py --question rapid_diagnosis   # 反查：谁能回答这个问题
@@ -327,24 +327,34 @@ python tools/kb.py --audit                      # 分类是否覆盖全部登记
 
 | 类别 | 条数 | 含义 |
 |---|---|---|
-| 已实测跑通 | 30 | 有产物、有校验、可复现（另有 2 个参数估算模块单列在下面，合计 32） |
-| 实测卡住 | 0 | 2026-12-01 起清零：`multifan_cl`（差 120 字节内存块）与 `gadget3`（框架不是模型）已转入「已决定不跑」 |
-| 已决定不跑 | 11 | 判断过、算过账、不划算。理由与重启条件写在 `registry/models.yaml` 的 `drop_reason` |
-| 参数估算模块 | 2 | tropfishr/mlz，**已装但 ELEFAN 在校准前贴搜索边界**，不记为跑通 |
-| 实测被环境挡住 | 0 | JAGS 已装到 `D:/JAGS`，SS3 用官方预编译二进制，ASPIC 用现成 exe，这一类没有成员 |
-| 未排期 | 0 | — |
-| 未排期·需本地编译 | 0 | — |
-| 非拟合模型 | 0 | 接口、数据源、决策树这三类已并入「已决定不跑」 |
+| 已实测跑通 | 32 | 有产物、有校验、可复现。活跃台账里的全部成员（其中 `tropfishr` / `mlz` 是参数估算模块，`kb.py` 单独成档，不产出资源状态） |
+| 已归档不跑 | 11 | 判断过、算过账、不划算：`registry/archive/dropped.yaml`。理由与重启条件原样保留 |
 
 > [!NOTE]
-> 后三行现在是 0，不是漏填：`not_tested` 已清零。**台面上不再有没人认领的条目**——
-> 留一个 `not_tested` 就等于留一个待办，而待办和结论在台账上长得一样，翻起来得重新判断一遍。
-> 11 条为什么被放弃、什么条件下捡回来，见 `docs/2026-11-30-model-coverage.md` §13。
+> 只剩两行，不是表缩水了，是中间态被清干净了：`not_tested`、`blocked`、
+> 「装好但结不出」全部归零。**台面上不再有没人认领的条目**——留一个 `not_tested`
+> 就等于留一个待办，而待办和结论在台账上长得一样，翻起来得重新判断一遍。
+>
+> 2026-12-01 把 11 条永远跑不了的条目移出活跃池（`multifan_cl` 差 120 字节内存块、
+> `gadget3` 是框架不是模型、其余 9 条连代码都没有）。理由、重启条件、以及移出前的
+> 完整档案（`sources` / `failure_modes`）都在 `registry/archive/dropped.yaml`，
+> 它同时是一道闸：那 11 个 id 再出现在活跃台账里，单测会报错。
 
 「没跑通」到底缺什么（哪些我能自己装、哪些必须你下载），见 `docs/download-checklist.md`。
 
 SAM / WHAM 不在 `assess.py` 里：它们要的是目录，不是 CSV。用
 `models/sam/reference/sam_fit.R`、`models/wham/reference/wham_fit.R` 直接调用。
+
+### 想加一个模型
+
+```bash
+python tools/new_model.py mymodel --family surplus_production --engine "R + TMB" --kind repro
+```
+
+一条命令铺好模型包、台账登记与选型档案，并跑一遍自检告诉你还差什么。
+**不需要改 `assess.py`：** 能吃用户数据的模型在自己的 `models/<id>/csv_model.py`
+里自注册，主程序只查表。契约、五个账本怎么对齐、踩过的坑，见
+[`docs/extend.md`](docs/extend.md)。
 
 ---
 
@@ -462,12 +472,14 @@ Rscript tools/install_r_deps.R --with-ss3   # 要跑 ss3 再加 r4ss（从 GitHu
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-652 条，约 55 秒。五类各守一边：
+665 条，约 53 秒。六类各守一边：
 
 - `tests/test_assess_cli.py` — **链路层**的六种静默走偏：年限按跨度算而非按观测算、缺失值被当 0、倒序没纠正、报告只服务一个模型、没值的地方印 0、运行目录用相对路径被拼两次
 - `tests/test_explain.py` — **解释层**的四种「说得比算得还确定」：区间跨过 1.0 却给出方向判断、B/B0 被套上 B/Bmsy 的分级、先验驱动被说成数据满足、推导值没标成推导值
 - `tests/test_wham_official.py` 等 — **模型层**的复现与上游比对
 - `tests/test_agent_scan.py` — **多智能体层**：扫描只读（前后字节与 mtime 不变）、多个同分候选不自动挑、给侦察角色的 `data_dir` 不许透传给 `assess.py`、留痕里不许出现凭据
+- `tests/test_csv_plugins.py` — **扩展层**：插件放进去就会被发现、占位插件不进调度、
+  一个插件写崩不连累其余模型、脚手架插 YAML 要插对列表（插错回滚而不是留半截）
 - `tests/test_drop_decision.py`、`tests/test_kb_display.py` — **台账层**：放弃一个模型必须留下理由与重启条件（且双向绑死，理由不许挂在别的状态上）；知识库那四张展示表必须覆盖全部分桶，档位表各列之和要等于该档总数
 
 ---
@@ -478,7 +490,8 @@ python -m unittest discover -s tests -p "test_*.py"
 |---|---|
 | [`docs/setup.md`](docs/setup.md) | 装环境。从零到跑出第一份报告，每步都有可验证的输出 |
 | 本文件 | 它是什么、吃什么数据、支持哪些模型、参数与退出码 |
+| [`docs/extend.md`](docs/extend.md) | 想加一个模型：两条路径、三条契约、五本账怎么对齐 |
 | [`docs/TODO.md`](docs/TODO.md) | 哪些事还没做完、为什么、做到什么算完成 |
-| [`docs/model-matrix.md`](docs/model-matrix.md) | 43 个模型 × 能力/数据要求的对照表 |
+| [`docs/model-matrix.md`](docs/model-matrix.md) | 32 个模型 × 能力/数据要求的对照表 |
 | [`docs/download-checklist.md`](docs/download-checklist.md) | 想复现某个模型的官方示例，还差什么要你自己下 |
 | [`docs/2026-11-30-model-coverage.md`](docs/2026-11-30-model-coverage.md) | 模型覆盖率的来龙去脉：跑通、卡住、以及为什么主动放弃 11 条 |

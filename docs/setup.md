@@ -61,7 +61,7 @@ web/                   网页界面
 core/                  选型、报告、限制台账、R 环境解析
 adapters/              每个模型的适配器（吃 CSV 的那 5 个在这里）
 models/                每个模型一包：model.yaml + validation.yaml + 参考脚本
-registry/              台账（43 条）与调用契约
+registry/              台账（32 条）与调用契约
 library/selection/     选型档案（谁能回答什么问题）
 data/                  示例数据
 tools/                 校验与安装脚本
@@ -359,8 +359,8 @@ python -m agent.chat --trace <上面给出的路径>  # 展开那一轮的全部
 ```bash
 python tools/check_registry.py        # 台账 / schema / 词表 / 链接纪律
 python tools/license_audit.py check   # 许可台账与 registry 是否一致
-python tools/kb.py --audit            # 43 条档案与状态是否自洽
-python -m unittest discover -s tests  # 638 项，约 1 分 15 秒
+python tools/kb.py --audit            # 32 条档案与状态是否自洽
+python -m unittest discover -s tests  # 665 项，约 1 分钟
 ```
 
 四条全绿才说明仓库本身没坏。跑模型相关的用例会在缺少对应外部二进制时**跳过**，不是失败。
@@ -372,4 +372,4 @@ python -m unittest discover -s tests  # 638 项，约 1 分 15 秒
 - 报告与产物都在 `--out` 指定目录下：`assessment.html`、`assessment.json`、`runs/<key>/`。
 - `<key>` 是输入内容的哈希：同一份输入 + 同一版本落同一个目录，加 `--reuse` 复用，删目录强制重算。
 - 想看某个模型「吃什么数据、能给什么、有什么坑」：`python tools/kb.py show <model_id>`。
-- 43 条登记里哪些能跑：`python tools/kb.py --runnable`。
+- 32 条已跑通的模型里哪些能吃你的数据：`python tools/kb.py --runnable`。

@@ -70,9 +70,16 @@ VALID_ZH = {
     "failed": "未通过",
 }
 
-# assess.py 这条确定性流水线能直接吃的模型（与 assess.py 的 CSV_MODELS 保持一致）。
-# 这里是**复述**，单测里有一条断言会和 assess.py 源码比对，防止两边漂移。
-WEB_PIPELINE_MODELS = ["spict", "dbsra", "cmsy", "ss3", "aspic"]
+# assess.py 这条确定性流水线能直接吃的模型。以前这里是硬编码的复述，
+# 靠一条单测和 assess.py 的 CSV_MODELS 比对防漂移；2026-12-01 起 CSV 入口
+# 改成插件自注册（models/<id>/csv_model.py），这里直接问注册表，
+# 复述这件事本身就没有存在的必要了。
+try:
+    from core import csv_registry as _csv_registry
+
+    WEB_PIPELINE_MODELS = sorted(_csv_registry.ids())
+except Exception:  # 网页层不该因为插件目录暂时不可读就整个起不来
+    WEB_PIPELINE_MODELS = []
 
 
 def _read_yaml(path: Path) -> Any:

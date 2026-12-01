@@ -11,15 +11,15 @@
 
 | 层 | 数字 | 含义 |
 |---|---|---|
-| 执行 | 43 条 = **32 跑通 / 11 主动放弃 / 0 卡住** | 「还能不能多跑一个」这件事已经到头了 |
+| 执行 | **32 条全部跑通**（11 条已移入 `registry/archive/dropped.yaml`） | 「还能不能多跑一个」这件事已经到头了 |
 | 验证 | 224 项检查 = **174 通过 / 32 待办 / 18 未通过** | 真正的欠账在这里 |
 | 深度 | 32 条跑通的里 **31 条只到 L1、1 条到 L2**（`lbspr`） | 「跑通」不等于「估得准」 |
 
 两条补充，避免误读：
 
-- **11 条 `validation_status: not_tested` 不是欠账**——它们全部是那 11 条 `dropped`，
-  本来就没有可验证的产物（2026-12-01 起 `blocked` 已清零，原先 2 条也转入 `dropped`）。
-  32 条 `runs_example` 每条都至少有 L1。
+- **活跃台账里不存在「悬着」的条目**——32 条全部 `runs_example`，每条都至少有 L1。
+  2026-12-01 把 11 条永远跑不了的条目整块移入 `registry/archive/dropped.yaml`
+  （含 `blocked` 的两条），它们不再进选型、也不再出现在「支持哪些模型」里。
 - **18 项 `fail` 里有 4 项是已完成的科学结论，不是没做完**。`cmsy / dbsra / jabba / spict`
   的 `external_truth_recovery` 已按 `models/ss3sim/reference/RECOVERY_PROTOCOL.md`
   跑满 n=5、事前写过预判、事后对得上账（`cmsy` 的 `Bmsy/B0` 实测 +44.0%、sd 0.0%，
@@ -131,7 +131,7 @@ B3 的四个模型**本身也是年龄结构模型**。如果直接套 50% 的�
 
 | 项 | 现状 | 完成标准 |
 |---|---|---|
-| CI | 638 项测试只能手动跑 | GitHub Actions 一个 job 跑三条校验 + unittest；缺 `.rlib` 的 R 测试 skip 不 fail |
+| CI | 665 项测试只能手动跑 | GitHub Actions 一个 job 跑三条校验 + unittest；缺 `.rlib` 的 R 测试 skip 不 fail |
 | `external/manifest.yaml` | 1.97 GB 二进制，来源只散落在 notes 里 | 名字/URL/sha256/布局四项齐全，`tools/fetch_external.py` 能重建 |
 | R 依赖分档 | 9 个包有脚本，另 29 个手工装的 | `install_r_deps.R --tier {core,models,all}`，或按模型声明 `requirements` |
 | 产物清理 | `out/` 1.9 GB 无策略 | `tools/prune.py --keep-days N` |
@@ -159,14 +159,15 @@ Linux 可移植性（`C1`）排在 CI 之后：没有 CI 就没有地方长期�
   `fishbase_fishlife` 是参数库不是评估模型，它的「回收」该另设计，不该塞进这个协议。
 - **不追求「32 条全到 L2」**。有些模型（`decision_support` 类、纯 index 模型）
   本来就没有「估得准不准」这个维度，硬推只会造出假证据。
-- **不动 `dropped` 的 11 条**。重启条件写在 `drop_reason.revisit_if` 里，条件没出现就不碰。
+- **不动归档里的 11 条**。重启条件写在 `registry/archive/dropped.yaml` 的 `revisit_if` 里，
+  条件没出现就不碰。它们不会再占活跃台账的位置。
 
 ---
 
 ## 附：把数字重新算一遍
 
 ```bash
-python tools/check_registry.py                 # 43 条、执行状态分布
+python tools/check_registry.py                 # 32 条、执行状态分布
 python tools/kb.py --audit                     # 档案一致性
 
 # 检查项分布

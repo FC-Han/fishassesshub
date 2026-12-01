@@ -29,6 +29,7 @@ entries:
   - 本库只调用已安装的包、不重分发其代码，故 GPL 的再分发义务不触发；一旦把本库打成含该包的镜像或发行版，义务立即触发（须附许可证全文与对应源码）。
   - 不得把 runs/inputs/ 下的导出物提交入库（.gitignore 已覆盖 runs/）。
   - 若将来要对外分发这些数据，仍须先确认 ICCAT 对该数据集的条款。
+
 - model_id: jabba
   code:
     spdx: EUPL
@@ -45,6 +46,7 @@ entries:
   rationale: 有声明但版本未指定：EUPL 有 1.1 与 1.2，两者的兼容性条款不同（1.2 增加了与 GPL/AGPL/MPL 的兼容条款）。写 EUPL 而不写版本，等于把「能否与其它许可证共存」这个问题留着不答。
   obligations:
   - 确认 EUPL 版本后补全；未确认前不得以「与 X 兼容」为由把它并入其它许可证的作品。
+
 - model_id: cmsy
   code:
     spdx: null
@@ -64,6 +66,7 @@ entries:
   - https://raw.githubusercontent.com/SISTA16/cmsy/master/DESCRIPTION → 404（非 R 包）
   - https://raw.githubusercontent.com/SISTA16/cmsy/master/README.md → 200，全文无 license 字样
   - https://api.github.com/repos/SISTA16/cmsy → license 字段为 null（GitHub 未识别出许可证文件）
+
 - model_id: cmsypp
   code:
     spdx: null
@@ -96,6 +99,7 @@ entries:
   - external/cmsyPlusPlus/ffnn.bin sha256 = d386270fa9f31c162e86d99bc5677447dd43d4801a4ab336b13c9d51e4ffa51e
   - 根目录文件清单（GitHub contents API）：CMSY++16.R, CMSY++16HW.R, README.md, CMSYUserGuideMarch2021.pdf, 若干 csv/bin，无
     LICENSE
+
 - model_id: aspic
   code:
     spdx: null
@@ -113,6 +117,7 @@ entries:
   - registry 无 repo 字段
   - https://api.github.com/repos/NOAA-EDAB/ASAP → 404（ASAP 与 ASPIC 是两个程序，都不在 GitHub）
   - 未取得 NOAA 发布页的许可证段落
+
 - model_id: dbsra
   code:
     spdx: GPL-2.0-or-later
@@ -129,22 +134,7 @@ entries:
   obligations:
   - 本库只调用已安装的包、不重分发其代码，故 GPL 的再分发义务不触发；一旦把本库打成含该包的镜像或发行版，义务立即触发（须附许可证全文与对应源码）。
   - 不要把 data(cowcod) 落成 CSV 提交进仓库；落了就从「读用」变成「再分发」。
-- model_id: dcac
-  code:
-    spdx: null
-    evidence_kind: null
-    evidence_locator: null
-    evidence_quote: null
-    version_seen: null
-  data:
-    redistributed_in_repo: false
-    paths: []
-    basis: null
-  verdict: unknown
-  rationale: DCAC（Depletion Corrected Average Catch）没有 CRAN 包，公认实现在 Danio Consulting 的分发页与 DLMtool 内嵌版本里，两者条款不同且都未取得原文。
-  probe_log:
-  - https://cloud.r-project.org/src/contrib/PACKAGES.gz → 无名为 DCAC 的包（25819 个包全量检索）
-  - registry 无 repo 字段
+
 - model_id: lbspr
   code:
     spdx: GPL-3.0-only
@@ -160,6 +150,7 @@ entries:
   rationale: 代码许可有原文证据。本库锁的是 CRAN 0.1.6，上游 master 已是 0.1.9；版本差异记录在 model.yaml 的 version_pin 注释里。未复制包内示例数据。
   obligations:
   - 本库只调用已安装的包、不重分发其代码，故 GPL 的再分发义务不触发；一旦把本库打成含该包的镜像或发行版，义务立即触发（须附许可证全文与对应源码）。
+
 - model_id: lbb
   code:
     spdx: null
@@ -182,23 +173,7 @@ entries:
   probe_log:
   - https://api.github.com/repos/SISTA16/LBB/contents/ → 200，根目录 5 个文件，无 LICENSE
   - https://github.com/SISTA16/LBB → README 仅引 Froese et al. 2018，无授权声明
-- model_id: ss_dl_tool
-  code:
-    spdx: null
-    evidence_kind: null
-    evidence_locator: null
-    evidence_quote: null
-    version_seen: null
-  data:
-    redistributed_in_repo: false
-    paths: []
-    basis: null
-  verdict: unknown
-  rationale: SS-DL-tool 是 shiny 应用，仓库根目录无 LICENSE。作者在 CITATION.cff 里要求引用，但引用要求不等于许可授权——这两件事经常被混为一谈。
-  probe_log:
-  - https://api.github.com/repos/shcaba/SS-DL-tool → license 字段为 null
-  - 根目录清单：无 LICENSE / COPYING；有 CITATION.cff（引用信息，不是许可）
-  - https://raw.githubusercontent.com/shcaba/SS-DL-tool/master/LICENSE → 404
+
 - model_id: tropfishr
   code:
     spdx: GPL-3.0-only
@@ -214,6 +189,7 @@ entries:
   rationale: 有原文证据。亦在 CRAN 上，两处声明一致。
   obligations:
   - 本库只调用已安装的包、不重分发其代码，故 GPL 的再分发义务不触发；一旦把本库打成含该包的镜像或发行版，义务立即触发（须附许可证全文与对应源码）。
+
 - model_id: mlz
   code:
     spdx: GPL-2.0-only
@@ -229,39 +205,7 @@ entries:
   rationale: 有原文证据（CRAN DESCRIPTION 字段）。
   obligations:
   - 本库只调用已安装的包、不重分发其代码，故 GPL 的再分发义务不触发；一旦把本库打成含该包的镜像或发行版，义务立即触发（须附许可证全文与对应源码）。
-- model_id: lfda
-  code:
-    spdx: null
-    evidence_kind: null
-    evidence_locator: null
-    evidence_quote: null
-    version_seen: null
-  data:
-    redistributed_in_repo: false
-    paths: []
-    basis: null
-  verdict: unknown
-  rationale: CRAN 上的 `lfda` 是 Local Fisher Discriminant Analysis（机器学习包），与渔业的长度频率分布分析（LFDA）是同名不同物——这一点本身就要写进台账，否则很容易把
-    MIT 误挂到渔业条目上。渔业 LFDA 由 TOMREC 分发，未取得条款原文。
-  probe_log:
-  - CRAN 全量索引检索：`lfda` 存在，但 License 为 MIT + file LICENSE，其 Description 是 Local Fisher Discriminant Analysis，与渔业无关，不可引用
-  - https://api.github.com/repos/... 未找到 TOMREC 的公开仓库
-- model_id: fisat
-  code:
-    spdx: GPL-2.0-or-later
-    evidence_kind: cran_description
-    evidence_locator: https://cloud.r-project.org/web/packages/FSA/DESCRIPTION
-    evidence_quote: 'License: GPL (>= 2)'
-    version_seen: 0.10.1
-  data:
-    redistributed_in_repo: false
-    paths: []
-    basis: null
-  verdict: clear
-  rationale: 条目指向 FSA 包（FAO-ICLARM Stock Assessment Tools 的 R 重实现所在生态），FSA 本身许可清楚。注意 FIAS 图形界面本体是 Windows
-    程序，不在本库执行范围内。
-  obligations:
-  - 本库只调用已安装的包、不重分发其代码，故 GPL 的再分发义务不触发；一旦把本库打成含该包的镜像或发行版，义务立即触发（须附许可证全文与对应源码）。
+
 - model_id: ss3
   code:
     spdx: CC0-1.0
@@ -277,6 +221,7 @@ entries:
   rationale: LICENSE 全文是 CC0-1.0：放弃版权，无再分发义务。但 SS3 的示例模型与数据不在该 LICENSE 覆盖范围内，需另计。
   obligations:
   - CC0 不要求署名，但学术使用仍应引用 Methot & Wetzel；示例输入文件另核。
+
 - model_id: sam
   code:
     spdx: GPL-2.0-only
@@ -296,6 +241,7 @@ entries:
   - 不得把 runs/inputs/ 下的还原物提交入库（.gitignore 已覆盖 runs/）。
   - 若将来要对外分发 nscod 数据，仍须先确认 ICES 的条款，以更严格者为准。
   - 上游基准比对依赖本地 vendored 仓库（.vendor/SAM_repo），不入库；缺少它时 upstream_check 会显式 skipped，不得据此声称实现一致。
+
 - model_id: wham
   code:
     spdx: LicenseRef-public-domain-us-gov
@@ -312,6 +258,7 @@ entries:
   rationale: 美国联邦雇员作品在本国不受版权保护。注意该声明只覆盖美国境内，境外权利由商务部保留——这不是「全球公有领域」。
   obligations:
   - 境外再分发需另核商务部条款；不得笼统写成 public domain。
+
 - model_id: asap
   code:
     spdx: "LicenseRef-USGov-NOAA-FIT"
@@ -338,21 +285,7 @@ entries:
   - https://github.com/nmfs-ost/fit-binaries → 200，README 列出 ASAP 3.0.16
   - https://raw.githubusercontent.com/nmfs-ost/fit-binaries/main/LICENSE.md → 200，取得原文
   - https://api.github.com/repos/NOAA-EDAB/ASAP → 404（早期的错误猜测）
-- model_id: multifan_cl
-  code:
-    spdx: BSD-2-Clause
-    evidence_kind: repo_license_file
-    evidence_locator: https://raw.githubusercontent.com/PacificCommunity/multifan-cl/master/LICENSE
-    evidence_quote: MULTIFAN-CL is provided under the general terms of the Simplified B
-    version_seen: null
-  data:
-    redistributed_in_repo: false
-    paths: []
-    basis: null
-  verdict: clear
-  rationale: LICENSE 原文写明 Simplified BSD（= BSD-2-Clause）。该仓库 2025 年才转为开源，历史版本的条款不同——只对当前 main 生效。
-  obligations:
-  - 保留版权声明与免责声明；BSD-2 不要求衍生作品同许可。
+
 - model_id: sporc
   code:
     spdx: GPL-3.0-only
@@ -368,6 +301,7 @@ entries:
   rationale: 有原文证据。
   obligations:
   - 本库只调用已安装的包、不重分发其代码，故 GPL 的再分发义务不触发；一旦把本库打成含该包的镜像或发行版，义务立即触发（须附许可证全文与对应源码）。
+
 - model_id: amak
   code:
     spdx: MIT
@@ -383,6 +317,7 @@ entries:
   rationale: LICENSE 全文是 MIT。
   obligations:
   - 保留版权与许可声明。
+
 - model_id: casal
   code:
     spdx: GPL-2.0-only
@@ -398,36 +333,7 @@ entries:
   rationale: LICENSE 全文是 GPL-2。registry 的 repo 写的是 Casal2/Casal2，GitHub 会重定向到 Casal2/CASAL2（大小写），raw 抓取需用后者。
   obligations:
   - 本库只调用已安装的包、不重分发其代码，故 GPL 的再分发义务不触发；一旦把本库打成含该包的镜像或发行版，义务立即触发（须附许可证全文与对应源码）。
-- model_id: gadget2
-  code:
-    spdx: GPL-2.0-only
-    evidence_kind: repo_license_file
-    evidence_locator: https://raw.githubusercontent.com/gadget-framework/gadget2/master/LICENSE.md
-    evidence_quote: GNU GENERAL PUBLIC LICENSE / Version 2, June 1991
-    version_seen: null
-  data:
-    redistributed_in_repo: false
-    paths: []
-    basis: null
-  verdict: clear
-  rationale: LICENSE.md 全文是 GPL-2。
-  obligations:
-  - 本库只调用已安装的包、不重分发其代码，故 GPL 的再分发义务不触发；一旦把本库打成含该包的镜像或发行版，义务立即触发（须附许可证全文与对应源码）。
-- model_id: gadget3
-  code:
-    spdx: GPL-2.0-only
-    evidence_kind: repo_license_file
-    evidence_locator: https://raw.githubusercontent.com/gadget-framework/gadget3/master/LICENSE
-    evidence_quote: GNU GENERAL PUBLIC LICENSE / Version 2, June 1991
-    version_seen: null
-  data:
-    redistributed_in_repo: false
-    paths: []
-    basis: null
-  verdict: clear
-  rationale: LICENSE 全文是 GPL-2。
-  obligations:
-  - 本库只调用已安装的包、不重分发其代码，故 GPL 的再分发义务不触发；一旦把本库打成含该包的镜像或发行版，义务立即触发（须附许可证全文与对应源码）。
+
 - model_id: gmacs
   code:
     spdx: null
@@ -452,6 +358,7 @@ entries:
   - https://api.github.com/repos/GMACS-project/GMACS_Assessment_code → license 字段为 null
   - 两仓库根目录清单均无 LICENSE / COPYING 文件
   - 2026-11-30 本机编译并跑通 TannerCrab24_02（145 s），仅内部复现，未重分发
+
 - model_id: xsa
   code:
     spdx: GPL-2.0-only
@@ -467,21 +374,7 @@ entries:
   rationale: XSA 的 R 实现在 FLXSA 包，DESCRIPTION 声明 GPL-2。registry 的 xsa 条目原无 repo，本轮补上 FLXSA 作为证据来源。
   obligations:
   - 本库只调用已安装的包、不重分发其代码，故 GPL 的再分发义务不触发；一旦把本库打成含该包的镜像或发行版，义务立即触发（须附许可证全文与对应源码）。
-- model_id: fims
-  code:
-    spdx: GPL-3.0-only
-    evidence_kind: repo_license_file
-    evidence_locator: https://raw.githubusercontent.com/NOAA-FIMS/FIMS/master/LICENSE
-    evidence_quote: GNU General Public License / ========================== / _Version 3, 29 June 2007_
-    version_seen: null
-  data:
-    redistributed_in_repo: false
-    paths: []
-    basis: null
-  verdict: clear
-  rationale: LICENSE 全文是 GPL-3。NOAA 项目选 GPL-3 而非公有领域，是项目方的选择，不因为是联邦项目就自动失去版权。
-  obligations:
-  - 本库只调用已安装的包、不重分发其代码，故 GPL 的再分发义务不触发；一旦把本库打成含该包的镜像或发行版，义务立即触发（须附许可证全文与对应源码）。
+
 - model_id: flr
   code:
     spdx: GPL-2.0-only
@@ -498,6 +391,7 @@ entries:
     clear 是过度概括。
   obligations:
   - 逐个核 FLCore / FLXSA / FLSAM / FLBRP 的 DESCRIPTION 后再升级。
+
 - model_id: vast
   code:
     spdx: GPL-3.0-only
@@ -514,6 +408,7 @@ entries:
   rationale: LICENSE 全文是 GPL-3。
   obligations:
   - 本库只调用已安装的包、不重分发其代码，故 GPL 的再分发义务不触发；一旦把本库打成含该包的镜像或发行版，义务立即触发（须附许可证全文与对应源码）。
+
 - model_id: sdmtmb
   code:
     spdx: GPL-3.0-only
@@ -529,6 +424,7 @@ entries:
   rationale: 有原文证据（DESCRIPTION 字段）。
   obligations:
   - 本库只调用已安装的包、不重分发其代码，故 GPL 的再分发义务不触发；一旦把本库打成含该包的镜像或发行版，义务立即触发（须附许可证全文与对应源码）。
+
 - model_id: rceattle
   code:
     spdx: GPL-2.0-or-later
@@ -544,33 +440,7 @@ entries:
   rationale: 有原文证据（DESCRIPTION 字段）。
   obligations:
   - 本库只调用已安装的包、不重分发其代码，故 GPL 的再分发义务不触发；一旦把本库打成含该包的镜像或发行版，义务立即触发（须附许可证全文与对应源码）。
-- model_id: atlantis
-  code:
-    spdx: null
-    evidence_kind: repo_license_file
-    evidence_locator: "https://raw.githubusercontent.com/Atlantis-Ecosystem-Model/AtlantisTrunk/main/LICENSE.md"
-    evidence_quote: "ATLANTIS SOURCE CODE ACADEMIC LICENCE AGREEMENT … 'Permitted Use' means bona fide evaluation, research and teaching purposes, but not including commercial use."
-    version_seen: "3.6723"
-  data:
-    redistributed_in_repo: false
-    paths: []
-    basis: null
-  verdict: review_required
-  rationale: >
-    2026-11-29 更正：源码**是公开的**，在 AtlantisTrunk（v3.6723），含 atlantis/ 源码目录、
-    atlantis.sln（VS2005/2008/2010/2012/2013/2015 六套）、configure+Makefile 与 Dockerfile。
-    此前记成「必须发邮件才拿得到代码」是错的——那封邮件是**推荐注册**（便于官方支持），
-    LICENSE 原文写明「you are deemed to agree … by installing and/or using the Software,
-    regardless of whether you sign them」，不阻塞获取。
-    但许可证是 CSIRO 学术许可，不是 OSI 许可：Permitted Use 仅限评估/研究/教学，
-    **明确排除商业用途**，且不得与 GPL 等冲突条款的代码结合、不得再分发子许可。
-    因此判 review_required 而不是 clear——「能下载」不等于「随便用」。
-  probe_log:
-  - https://api.github.com/repos/Atlantis-Ecosystem-Model/AtlantisTrunk → 200；contents/atlantis 列出源码、六个 .sln、Makefile/Dockerfile
-  - https://api.github.com/repos/Atlantis-Ecosystem-Model/AtlantisTrunk/releases/latest → 3.6723，无二进制资产（只有 tarball/zipball）
-  - LICENSE.md 原文 → 学术许可，Permitted Use 排除 commercial use
-  - https://api.github.com/repos/NOAA-EDAB/Atlantis → 404
-  - registry 无 repo 字段
+
 - model_id: rpath
   code:
     spdx: LicenseRef-public-domain-us-gov
@@ -586,6 +456,7 @@ entries:
   rationale: 与 wham 同一套政府作品声明；DESCRIPTION 的 License 字段写 `file LICENSE`，即指向该文件。
   obligations:
   - 仅美国境内无版权；境外权利由商务部保留。
+
 - model_id: mizer
   code:
     spdx: GPL-3.0-only
@@ -601,6 +472,7 @@ entries:
   rationale: 有原文证据（CRAN DESCRIPTION 字段）。
   obligations:
   - 本库只调用已安装的包、不重分发其代码，故 GPL 的再分发义务不触发；一旦把本库打成含该包的镜像或发行版，义务立即触发（须附许可证全文与对应源码）。
+
 - model_id: openmse
   code:
     spdx: GPL-3.0-only
@@ -617,6 +489,7 @@ entries:
     里还内嵌了 DBSRA 等第三方方法的实现，条款需逐项核。
   obligations:
   - 逐个核 MSEtool / SAMtool / DLMtool 后再升级；DLMtool 内嵌方法的原始许可需单独确认（见 dbsra 条目：两条实现不可互换）。
+
 - model_id: ss3sim
   code:
     spdx: MIT
@@ -641,6 +514,7 @@ entries:
   - .rlib/ss3sim/bin/Windows64/ss3.exe sha256 = 772e9579d5b823a6c852be677e7b698385bfa4359c839032b8deb3787d049ac0（V3.30.24.2）
   - G:/assess/SS3/ss3_win.exe sha256 = cd3ceb357b309fc380c44fa99e96a8e95007d6a348eed7a9cb827755fb6eaeab（V3.30.26）
     两者不同文件；ss3sim 运行时用自己那份，改 PATH 无效。
+
 - model_id: ssmse
   code:
     spdx: MIT
@@ -656,36 +530,7 @@ entries:
   rationale: DESCRIPTION 声明 MIT 并指向仓库内 LICENSE.md。
   obligations:
   - 保留版权与许可声明。
-- model_id: fishpath
-  code:
-    spdx: null
-    evidence_kind: null
-    evidence_locator: null
-    evidence_quote: null
-    version_seen: null
-  data:
-    redistributed_in_repo: false
-    paths: []
-    basis: null
-  verdict: unknown
-  rationale: FishPath 是 NOAA 的在线决策支持工具（网页应用），不是可执行模型；其使用条款在网站服务条款里，本轮未取得。
-  probe_log:
-  - registry 无 repo 字段；docs 指向 fishpath 网页工具，未取得条款页面
-- model_id: frdc_toolbox
-  code:
-    spdx: null
-    evidence_kind: null
-    evidence_locator: null
-    evidence_quote: null
-    version_seen: null
-  data:
-    redistributed_in_repo: false
-    paths: []
-    basis: null
-  verdict: unknown
-  rationale: FRDC Stock Assessment Toolbox 是方法索引网站，条目本身就是文档级；网站内容的再利用条款未核。它引用的各实现许可另计（dbsra 条目即由它点名）。
-  probe_log:
-  - registry 无 repo 字段；website 指向 toolbox.frdc.com.au
+
 - model_id: r4ss
   code:
     spdx: GPL-3.0-only
@@ -701,6 +546,7 @@ entries:
   rationale: 有原文证据（DESCRIPTION 字段）。r4ss 是 SS3 的 R 后处理包，与 ss3 本体（CC0）许可证不同——同一模型的工具链可以分属不同许可证。
   obligations:
   - 本库只调用已安装的包、不重分发其代码，故 GPL 的再分发义务不触发；一旦把本库打成含该包的镜像或发行版，义务立即触发（须附许可证全文与对应源码）。
+
 - model_id: ss3diags
   code:
     spdx: EUPL
@@ -717,6 +563,7 @@ entries:
   rationale: 同 jabba：声明 EUPL 但未标版本，1.1 与 1.2 的兼容条款不同。
   obligations:
   - 确认版本后补全。
+
 - model_id: ramlegacy
   code:
     spdx: MIT
@@ -732,6 +579,7 @@ entries:
   rationale: 包的 LICENSE 是 MIT 模板，许可清楚。**但 RAM 数据库本体不是 MIT**——包的许可证不能推断其下载的数据的条款，这是本条目最容易误判的地方，所以台账把「包」与「数据」写在同一行的两个层面里。
   obligations:
   - 引用 RAM Legacy 数据库时按其自身要求署名；不得以包的 MIT 为由再分发数据库。
+
 - model_id: fishbase_fishlife
   code:
     spdx: null

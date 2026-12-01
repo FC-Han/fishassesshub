@@ -61,7 +61,10 @@ class TestSelectionProfilesReal(unittest.TestCase):
         errors: list[str] = []
         checked = cr.check_selection_profiles(errors, self.registry)
         self.assertEqual(errors, [])
-        self.assertEqual(checked, 43, "注册表 43 条，档案也必须是 43 条")
+        # 数目不写死：写死 43 的那一版在删掉 11 条已放弃模型后变成「代码没错、
+        # 断言过期」，还得回来改数。真正要守的是「档案与注册表一一对应」。
+        self.assertEqual(checked, len(self.registry["models"]),
+                         "档案条数必须等于注册表条数，否则有一方是凭空多出来的")
 
     def test_every_profile_answers_all_questions(self) -> None:
         qids = {q["id"] for q in self.dims["questions"]}
@@ -186,19 +189,25 @@ class TestMutationDetected(unittest.TestCase):
     def test_tested_here_requires_actual_run(self) -> None:
         """tested_here 是「本项目实跑过」的硬声明，不能靠改档案自称。
 
-        这个反例已经换了三次样板：最初用 cmsy，2026-11-28 换到 cmsypp，
-        2026-11-29 cmsypp 也真跑通了（execution_status=runs_example）——
-        再拿它当反例就又成了「拿事实当错误」，所以改用 dcac。
-        2026-11-30 dcac 被标成 dropped（主动放弃），判据仍是「不等于 runs_example」，
-        所以它照样能当反例；真正不能用的是已经跑通的条目。
-        样板每换一次，这条断言才真的验过一次「它会拦」。
+        这个反例换过三次样板：最初用 cmsy，2026-11-28 换到 cmsypp，之后 dcac。
+        2026-12-01 之后活跃池 32 条全部 runs_example（11 条 dropped 已移出
+        registry），真实台账里再也找不到「没跑过」的条目当反例。
+        所以改成在内存里把一条改回 not_tested——造的正是这条规则要拦的组合：
+        **档案自称 tested_here，注册表说它没跑过**。
+        靠改数据造反例，比等一个天然反例更可靠：它不会因为某天所有模型都跑通了而失效。
         """
+        for m in self.registry["models"]:
+            if m["model_id"] == "cmsy":
+                m["execution_status"] = "not_tested"
+                break
+        else:
+            self.fail("注册表里没有 cmsy，这条反例失去样板")
 
         def mutate(p):
             p["provenance"] = "tested_here"
-            p["evidence"] = "models/dcac/validation.yaml"
+            p["evidence"] = "models/cmsy/validation.yaml"
 
-        self._patch("surplus_production.yaml", "dcac", mutate)
+        self._patch("surplus_production.yaml", "cmsy", mutate)
         errors = self.run_check()
         self.assertTrue(
             any("tested_here" in e and "execution_status" in e for e in errors),

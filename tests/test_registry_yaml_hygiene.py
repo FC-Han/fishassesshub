@@ -84,22 +84,31 @@ class YamlDuplicateKeyTest(unittest.TestCase):
             + "\n  ".join(problems),
         )
 
-    def test_gadget3_notes_survive(self):
+    def test_long_notes_survive(self):
         """反证：这条守卫要能抓住它被造出来的那个案例。
 
-        gadget3 的 notes 必须同时含「框架」与 hist_* 的那段实测记录。
-        2026-12-01 卡点修掉后，记录从「全为 0」改成「全 0 + 根因」——
-        守卫跟着结论走，但不能因为结论变了就把实测段落删掉。
-        若哪天有人又把一段通用 notes 追加在后面，上面那条测试会报重复键；
+        来历：gadget3 的 notes 曾被后面一个重复的 `notes:` 键整段覆盖，
+        前一段实测记录静默消失——YAML 解析器只报「重复键」而不报「内容丢了」，
+        所以光有上面的重复键守卫不够，还要钉住「内容确实还在」。
+        2026-12-01 gadget3 移入 registry/archive/dropped.yaml 后，
+        这里改用 spict（notes 最长、且在台账里一直没被改写过）。
+        若有人又把一段通用 notes 追加在后面，上面那条测试会报重复键；
         若有人把实测段落删了，这条会报内容缺失。两条各管一半。
         """
         data = yaml.safe_load((ROOT / "registry" / "models.yaml").read_text(encoding="utf-8"))
-        g3 = next(m for m in data["models"] if m["model_id"] == "gadget3")
-        notes = g3["notes"]
-        for needle in ("hist_* 全 0", "g3a_report_history", "框架", "g3_to_r"):
-            self.assertIn(needle, notes, f"gadget3 的实测记录缺了 {needle!r}")
-        self.assertIsNotNone(g3.get("contains_methods"),
-                             "contains_methods 不得为 null（曾被后面的 null 覆盖过）")
+        sp = next(m for m in data["models"] if m["model_id"] == "spict")
+        notes = sp["notes"]
+        for needle in ("首批示范模型", "区间观测", "remotes::install_github", "外部真值回收"):
+            self.assertIn(needle, notes, f"spict 的实测记录缺了 {needle!r}")
+
+        # 另一条被重复键吃掉过的字段：contains_methods 曾被后面的 null 覆盖成空。
+        # 不指定哪一条模型，只要「有人声称自己含方法」就必须写清含哪些。
+        claiming = [m["model_id"] for m in data["models"] if m.get("contains_methods")]
+        self.assertTrue(claiming, "全表没有任何模型声明 contains_methods，守卫失去对象")
+        for m in data["models"]:
+            if "contains_methods" in m and m["contains_methods"] is not None:
+                self.assertTrue(str(m["contains_methods"]).strip(),
+                                f"{m['model_id']}.contains_methods 是空值，等于被覆盖过一次")
 
     def test_detector_actually_detects(self):
         """守卫本身必须可证伪：构造一份有重复键的文本，它要报出来。"""

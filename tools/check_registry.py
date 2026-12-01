@@ -228,18 +228,24 @@ def check_model_packages(errors: list[str], registry: dict) -> int:
                         )
 
             # 两份拷贝对「是否豁免 L2」必须同答，否则「这个模型能不能做 L2」取决于查哪份文件
-            reg_ex = reg.get("l2_exemption")
-            if isinstance(reg_ex, dict) != isinstance(ex, dict):
-                errors.append(
-                    f"[{tag}] l2_exemption 与注册表不一致: "
-                    f"模型包={'有' if isinstance(ex, dict) else 'null'} "
-                    f"注册表={'有' if isinstance(reg_ex, dict) else 'null'}"
-                )
-            elif isinstance(ex, dict) and isinstance(reg_ex, dict):
-                if (reg_ex.get("evidence") or "") != (ex.get("evidence") or ""):
+            #
+            # reg 为 None 表示「模型包在、注册表里没有这条」。这种情况上面已经报过
+            # 一次，这里再做「两份是否同答」没有意义——没有第二份可比。
+            # 不加这个分支的后果是 AttributeError：一条本该读作「你忘了登记」
+            # 的错误，变成整个自检崩在一段 traceback 上（2026-12-01 试脚手架时踩到）。
+            if reg is not None:
+                reg_ex = reg.get("l2_exemption")
+                if isinstance(reg_ex, dict) != isinstance(ex, dict):
                     errors.append(
-                        f"[{tag}] l2_exemption.evidence 与注册表不一致——豁免依据必须是同一处"
+                        f"[{tag}] l2_exemption 与注册表不一致: "
+                        f"模型包={'有' if isinstance(ex, dict) else 'null'} "
+                        f"注册表={'有' if isinstance(reg_ex, dict) else 'null'}"
                     )
+                elif isinstance(ex, dict) and isinstance(reg_ex, dict):
+                    if (reg_ex.get("evidence") or "") != (ex.get("evidence") or ""):
+                        errors.append(
+                            f"[{tag}] l2_exemption.evidence 与注册表不一致——豁免依据必须是同一处"
+                        )
 
             # 纪律九的跨文件部分：execution.status=tested 必须指向真实存在的脚本与产物。
             # schema 只保证 evidence 字段在场，看不见文件系统。不查存在性的话，
@@ -268,19 +274,25 @@ def check_model_packages(errors: list[str], registry: dict) -> int:
             # 「适配器到底跑通了没有」取决于打开的是哪份文件——
             # registry 说 implemented、model.yaml 说 tested，两边都「有据」，
             # 而下游读哪份就得到哪个结论。l2_exemption 已经防了这个坑，execution 同样需要。
-            reg_exec = reg.get("execution")
-            if isinstance(execu, dict) and isinstance(reg_exec, dict):
-                if execu.get("status") != reg_exec.get("status"):
+            #
+            # 同样要先判 reg 是否存在。同一处坑在这个函数里出现过两次：
+            # 一个「模型包在、注册表没登记」的孤儿包会让整份自检崩掉，
+            # 而它本该只报一句「你忘了登记」。tests/test_csv_plugins.py 里
+            # RegistryRobustnessTest 就是为这两处写的。
+            if reg is not None:
+                reg_exec = reg.get("execution")
+                if isinstance(execu, dict) and isinstance(reg_exec, dict):
+                    if execu.get("status") != reg_exec.get("status"):
+                        errors.append(
+                            f"[{tag}] execution.status 与注册表不一致: "
+                            f"模型包={execu.get('status')!r} 注册表={reg_exec.get('status')!r}"
+                        )
+                elif isinstance(execu, dict) != isinstance(reg_exec, dict):
                     errors.append(
-                        f"[{tag}] execution.status 与注册表不一致: "
-                        f"模型包={execu.get('status')!r} 注册表={reg_exec.get('status')!r}"
+                        f"[{tag}] execution 与注册表不一致: "
+                        f"模型包={'有' if isinstance(execu, dict) else 'null'} "
+                        f"注册表={'有' if isinstance(reg_exec, dict) else 'null'}"
                     )
-            elif isinstance(execu, dict) != isinstance(reg_exec, dict):
-                errors.append(
-                    f"[{tag}] execution 与注册表不一致: "
-                    f"模型包={'有' if isinstance(execu, dict) else 'null'} "
-                    f"注册表={'有' if isinstance(reg_exec, dict) else 'null'}"
-                )
 
     return checked
 

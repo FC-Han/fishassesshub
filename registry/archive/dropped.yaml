@@ -1,0 +1,146 @@
+# 已放弃模型的决策档案
+#
+# 这些条目已从 registry/models.yaml 移出：它们不进选型、不再出现在
+# 「支持哪些模型」里。留在活跃台账里，等于每次查询都让用户看见 11 个
+# 永远跑不了的名字——占位置，但不产生任何能力。
+#
+# 但「为什么不做」不能跟着一起消失。没有这份记录，下一个人（或下一轮
+# 对话里的我）会把同一批下载、编译、试错再走一遍。所以理由与重启条件
+# 原样搬到这里。它不是待办清单，是已经算过的账。
+#
+# 移出日期: 2026-12-01
+# 移出前的完整档案（sources / version_pin / notes / failure_modes）见 git 历史：
+#   git show 3dac4f6:registry/models.yaml
+#   git show 3dac4f6:models/multifan_cl/model.yaml （gadget3 同理）
+
+schema_version: "0.1.0"
+archived_on: "2026-12-01"
+moved_from: "registry/models.yaml"
+source_commit: "3dac4f6"
+count: 11
+
+# 怎么用：动手之前先查这张表。命中 = 这笔账已经算过；除非 revisit_if
+# 描述的条件真的出现，否则不用重开。
+dropped:
+  - model_id: atlantis
+    name: "Atlantis"
+    role: framework
+    family: ecosystem
+    engine: "C++"
+    decided_on: "2026-11-30"
+    reason: >-
+      构建需 NetCDF4 开发库与 C++ 工具链，且每个应用还要一整套 BGM 几何、physics/biology/forcing 参数与初始化 NetCDF；框架编译成功不产生任何可核对的结论量。许可为 CSIRO 学术许可、排除商业用途，对外分发亦受限。
+    revisit_if: >-
+      手上有参数齐全的 Atlantis 应用案例（含 BGM 与初始化文件）可直接复用。
+
+  - model_id: dcac
+    name: "Depletion Corrected Average Catch (DCAC)"
+    role: assessment_model
+    family: surplus_production
+    engine: "R 实现（版本分散）"
+    decided_on: "2026-11-30"
+    reason: >-
+      MacCall 2009 的 DCAC 先要确定用哪一份 R 实现（社区版本分散、无官方包页可供核对），而库内 surplus_production 一族已有 cmsy/cmsypp/jabba/dbsra/spict/aspic/sporc 七条跑通的方法，再来一条 catch-only 的边际信息量不足以再付一次实现核实成本。
+    revisit_if: >-
+      出现只能用一次渔获量加一个枯竭率先验、且现有七条都不适用的场景；或上游出现有官方维护的 CRAN 条目。
+
+  - model_id: fims
+    name: "FIMS (Fisheries Integrated Modeling System)"
+    role: framework
+    family: framework
+    engine: "C++ + R 绑定"
+    decided_on: "2026-11-30"
+    reason: >-
+      NOAA 研究性模块化框架，模块不全、接口未稳定。跑通框架不等于有可比结论量，接口变动还会让适配器长期失效。
+    revisit_if: >-
+      FIMS 发布稳定版接口并提供带完整数据的官方示例。
+
+  - model_id: fisat
+    name: "FiSAT II"
+    role: estimation_module
+    family: length_based
+    engine: "Windows 桌面程序"
+    decided_on: "2026-11-30"
+    reason: >-
+      FAO 的闭源 Windows 桌面程序，无 CLI、无批处理入口、无参数文件接口。自动化只能靠 GUI 脚本点击，产物无法逐字复现，与「可复现执行」这条底线冲突。
+    revisit_if: >-
+      FAO 发布命令行版本或公开算法细节、可由本库自行实现同名方法。
+
+  - model_id: fishpath
+    name: "FishPath"
+    role: decision_support
+    family: advisory
+    engine: "Web 决策支持工具"
+    decided_on: "2026-11-30"
+    reason: >-
+      角色 decision_support：官方用户指南明确它不是模拟或资源评估计算工具，而是一套决策树。没有「跑通」这个动作可做，它的价值已在选型档案层体现。
+    revisit_if: >-
+      官方发布可执行实现并附可核对的算例。
+
+  - model_id: frdc_toolbox
+    name: "Stock Assessment Toolbox (FRDC)"
+    role: decision_support
+    family: advisory
+    engine: "Web 决策支持工具"
+    decided_on: "2026-11-30"
+    reason: >-
+      角色 decision_support（Dichmont et al. 2021），功能是在多种评估工具之间做选择的决策流程，本身不产生评估结果。
+    revisit_if: >-
+      发布可执行实现并附可核对的算例。
+
+  - model_id: gadget2
+    name: "Gadget2"
+    role: assessment_model
+    family: age_structured_integrated
+    engine: "C++"
+    decided_on: "2026-11-30"
+    reason: >-
+      Gadget 的上一代（MFRI 体系）。同族 gadget3 已实测能组出模型、能出 nll，但 hist_* 全为 0、且属框架而非具体模型，本就未计为跑通；上一代没有独立价值，同时维护两代还会造成选型歧义。
+    revisit_if: >-
+      需要复现某篇基于 Gadget 2 的既有评估，且该配置无法迁移到 gadget3。
+
+  - model_id: gadget3
+    name: "Gadget3"
+    role: assessment_model
+    family: age_structured_integrated
+    engine: "R 定义 + TMB/C++ 编译"
+    decided_on: "2026-12-01"
+    reason: >-
+      gadget3 是框架，不是模型：它本身不给出 B/Bmsy、MSY 或趋势，这些量取决于使用者拼出来的 时间步长、生长、成熟、自然死亡、补充、选择性与观测。本库已实测到「能组出最小单种群、 g3_to_r() 成功、hist_* 非零且随龄递减」，但没有官方可估示例，也就没有可核对的结论量。 把它与其它评估模型并列比较「谁估得准」在方法上不成立——比较的对象还没被定义。 结论是类别不同，不是能力不足；继续投入只会造出一个「能算但没有对照物」的产物。
+    revisit_if: >-
+      拿到某个具体的 Gadget 3 应用案例（完整 action 列表 + 参数 + 观测数据）， 可以直接复现并与其他模型对账时。
+
+  - model_id: lfda
+    name: "LFDA / CEDA"
+    role: estimation_module
+    family: length_based
+    engine: "独立可执行程序"
+    decided_on: "2026-11-30"
+    reason: >-
+      英国 DFID 渔业管理科学计划的历史产物（体长频率分析），无可确认的当前发布地址与源码。先决条件「能不能下载到」尚未解决，谈不上能不能跑。
+    revisit_if: >-
+      能在官方或学术镜像确认一份可下载的发行版（含可执行文件或源码）。
+
+  - model_id: multifan_cl
+    name: "MULTIFAN-CL"
+    role: assessment_model
+    family: age_structured_integrated
+    engine: "C++ (ADMB/AUTODIF)"
+    decided_on: "2026-12-01"
+    reason: >-
+      硬阻塞是预编译 exe 把内存块编成编译期常量：ARRAY_MEMBLOCK_SIZE=25,000,000 字节， SKJ 完整评估需要 25,000,120 —— 只差 120 字节，三条运行时规避（-mbs 前置/后置、 par 文件 parest_flags）已逐个实测无效。要跑通只能在 Linux/MSYS2 下用 ofp-sam-admb + OpenBLAS + QD 三套源码重编译，而本机没有 MSVC、WSL 又被安全策略禁用。 为一个模型搭整套交叉编译链，成本高于它带来的增量：年龄结构整合类已有 ss3 / sporc / sam / asap 四条跑通，「空间分解」这一项能力缺口单独记在档案里即可。
+    revisit_if: >-
+      真出现只能用「空间分解 + 标记重捕」的金枪鱼评估需求，且手上有允许安装 ofp-sam-admb 的 Linux/MSYS2 环境；或官方发布把 ARRAY_MEMBLOCK_SIZE 调大的预编译包。
+
+  - model_id: ss_dl_tool
+    name: "SAC / Stock Assessment Continuum (原名 SS-DL)"
+    name_zh: "资源评估连续体工具"
+    role: assessment_interface
+    family: length_based
+    engine: "R + Shiny"
+    decided_on: "2026-11-30"
+    reason: >-
+      角色是 assessment_interface（驱动 SS3 的接口层），不是独立数学模型。本库 SS3 已 runs_example，跑通它等于把 SS3 的适配成本再付一遍，而它额外提供的只是 Shiny 交互层。
+    revisit_if: >-
+      需要向非程序员交付 SS3 的点击式界面时。
+
