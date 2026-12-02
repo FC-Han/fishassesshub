@@ -132,17 +132,85 @@ def parse_rep(path: Path) -> dict:
     return out
 
 
+def _arg(name: str) -> str:
+    for a in sys.argv[1:]:
+        if str(a).startswith(f"--{name}="):
+            return str(a).split("=", 1)[1].strip()
+    return ""
+
+
+def _ctl_data_name(ctl: Path) -> str:
+    """控制文件第一行 = 数据文件名（官方写法是 `../am2022.dat`）。
+
+    这一行是 AMAK 的硬契约：它按 cwd（= ctl 所在目录）解析，所以数据文件
+    必须落在它指的位置。用户自己交上来的目录里，数据往往就在 ctl 旁边，
+    得按这一行把它摆对，否则 exe 报的是「找不到文件」，看起来像数据坏了。
+    """
+    for ln in ctl.read_text(encoding="utf-8", errors="replace").splitlines():
+        s = ln.strip()
+        if s and not s.startswith("#"):
+            return s
+    return ""
+
+
+def stage_user_dir(src_dir: Path, work: Path) -> Path:
+    """把你的 AMAK 输入摆成 exe 认的布局，返回 ctl 的来源文件。
+
+    认 ctl 的办法不看文件名（官方的叫 amak1.dat，不叫 amak.dat）：看它第一行
+    是不是指向一份真实存在的数据文件。名字不可靠，内容可靠。
+    """
+    files = [p for p in src_dir.rglob("*") if p.is_file()
+             and p.suffix.lower() in (".dat", ".ctl")]
+    ctls: list[tuple[Path, str, Path]] = []
+    for p in files:
+        ref = _ctl_data_name(p)
+        if not ref:
+            continue
+        name = Path(ref).name
+        # 数据文件与 ctl 同目录，或按 ref 的相对写法在上一级
+        cand = [p.parent / ref, p.parent / name, p.parent.parent / name]
+        hit = next((c for c in cand if c.exists() and c.resolve() != p.resolve()), None)
+        if hit is not None:
+            ctls.append((p, ref, hit))
+    if not ctls:
+        fail(f"在 {src_dir} 里没找到 AMAK 的控制文件。判据是「第一行写着数据文件名」，"
+             f"看了 {len(files)} 份 .dat/.ctl 都不像。")
+    if len(ctls) > 1:
+        # 多份时只接受文件名就叫 amak.dat 的那一份
+        named = [c for c in ctls if c[0].name.lower() == "amak.dat"]
+        if len(named) != 1:
+            fail("目录里有 %d 份像控制文件：%s。请只指向其中一套（--dir=<那一套>）。"
+                 % (len(ctls), "、".join(str(c[0].relative_to(src_dir)) for c in ctls)))
+        ctls = named
+    ctl, ref, data = ctls[0]
+    dst = (work / ref).resolve()
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(data, dst)
+    shutil.copy2(ctl, work / "amak.dat")
+    return ctl
+
+
 def main() -> int:
     outdir = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else (ROOT / "out" / "amak_probe")
     work = outdir / "mod22"
     work.mkdir(parents=True, exist_ok=True)
 
-    for src, dst in ((EXE, work / "amak.exe"), (CTL, work / "amak.dat"),
-                     (DATA, outdir / "am2022.dat")):
-        if not src.exists():
-            fail(f"缺少官方文件: {src}")
-        if not dst.exists():
+    user_dir = _arg("dir")
+    if not EXE.exists():
+        fail(f"缺少 amak.exe: {EXE}")
+    if not (work / "amak.exe").exists():
+        shutil.copy2(EXE, work / "amak.exe")
+    if user_dir:
+        src_dir = Path(user_dir).resolve()
+        if not src_dir.is_dir():
+            fail(f"--dir 要给目录（AMAK 的输入是 ctl + dat 两份文件）：{src_dir}")
+        origin = f"用户数据：{stage_user_dir(src_dir, work)}"
+    else:
+        for src, dst in ((CTL, work / "amak.dat"), (DATA, outdir / "am2022.dat")):
+            if not src.exists():
+                fail(f"缺少官方文件: {src}")
             shutil.copy2(src, dst)
+        origin = "examples/atka/2022 —— am2022.dat + mod22/amak1.dat（AFSC 官方评估输入）"
 
     t0 = time.monotonic()
     proc = subprocess.run([str(work / "amak.exe"), "-nox", "-iprint", "100"],
@@ -170,7 +238,8 @@ def main() -> int:
         "model": "AMAK (Assessment Model for Alaska)",
         "version": "Model_16.0b（AFSC 2022 年 Atka 鲭鱼评估配置）",
         "engine": f"ADMB 13.2 编译的 amak.exe（{n_par or '?'} 个参数）",
-        "dataset": "examples/atka/2022 —— am2022.dat + mod22/amak1.dat（AFSC 官方评估输入）",
+        "dataset": origin,
+        "input_from_user": bool(user_dir),
         "elapsed_sec": elapsed,
         "convergence": {
             "hessian_inverted": bool(hess_ok),

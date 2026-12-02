@@ -204,13 +204,21 @@ class TestParamWhitelist(unittest.TestCase):
 
         写成 csv_plus_outdir 会让 _argv 去找 input_csv，而调用方给的是 input_dir，
         结果在「缺必需输入」上失败——看起来像用户没给数据。
+
+        例外是**声明了 input_arg** 的模型（asap/amak/gmacs/casal）：它们的脚本
+        把输入当自己的旗标（--dat / --dir / --model-dir），路径由
+        _run_via_script 拼进 extra_args。这两条通道任一存在，目录才算真的送到；
+        两条都没有，才是这条测试要抓的那个「给了目录却没人接」。
         """
         for mid, e in entries().items():
             de = e.get("data_entry") or {}
             if de.get("input_kind") != "directory":
                 continue
             with self.subTest(model=mid):
-                self.assertEqual(de.get("arg_style"), "prefix_outdir")
+                self.assertTrue(
+                    de.get("arg_style") == "prefix_outdir" or de.get("input_arg"),
+                    f"{mid} 吃目录，但既不是 prefix_outdir、也没声明 input_arg——"
+                    "目录会静默丢掉，脚本退回跑自己的示例")
 
 
     def test_zero_valued_param_is_not_dropped(self) -> None:

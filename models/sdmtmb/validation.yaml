@@ -117,5 +117,6 @@ checks:
 
 # L1 = 软件复现成立：官方示例跑通、sanity 全过、确定性可复现、网格敏感性已量化。
 # 为什么不是 L2：无空间块 CV、无模拟正演、无覆盖率。
-# 为什么 agent_ready=false：建模决定（mesh/分布/空间项）不在数据里，在调用式里。
+# 为什么 agent_ready=false：要网格（mesh）、分布族与空间项设定——同一份点数据换个 mesh 就换个结论。
+#   这些是建模决定，不在数据里，没法替用户默认；默认了就是给一个「看起来像估计」的数。
 overall_status: l1_software_repro

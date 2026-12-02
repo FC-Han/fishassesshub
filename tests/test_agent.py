@@ -183,7 +183,10 @@ class TestReport(unittest.TestCase):
     def test_orchestrator_catalog_path(self):
         turn = get_orchestrator().handle("支持哪些模型", write_report=False)
         self.assertEqual(turn.ask.kind, "catalog")
-        self.assertIn("实跑通过", turn.reply)
+        # 措辞从「实跑通过」改成「有过跑通记录」：cmsypp 本轮复跑时引擎坏了，
+        # 把曾经跑通说成现在能跑，正是这个测试要防的那类承诺。
+        self.assertIn("有过跑通记录", turn.reply)
+        self.assertIn("还没接你的数据", turn.reply)
 
 
 @unittest.skipUnless((EXAMPLES / "ices_anglerfish_catch.csv").exists(), "缺示例数据")

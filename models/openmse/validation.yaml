@@ -117,5 +117,6 @@ checks:
 # L1 = 官方通路跑通、模型组装链路可复现、两个「失败伪装成成功」的坑做了机检。
 # 为什么不是 L2：reference_mp_self_consistent 判 fail——连参照策略都不自洽，
 #   此时谈统计验证没有意义；而且 nsim=8 给不出分布。
-# 为什么 agent_ready=false：无 adapter；许可 review_required；L01 未解决前不可用于排序。
+# 为什么 agent_ready=false：MSE 框架，得先有一个运行模型（OM）才有东西可模拟，且许可 L01 未解决。
+#   L01 未解决前，它产出的策略排序不能当建议给出。
 overall_status: l1_software_repro

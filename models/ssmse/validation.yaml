@@ -139,5 +139,6 @@ checks:
 
 # L1 = 官方示例跑通、闭环反馈有机检、抽样结构显式可查、真值轨迹合理性做了下限检查。
 # 为什么不是 L2：iter=1 给不出分布，EM=OM 给不出错配下的偏差（L03/L04）。
-# 为什么 agent_ready=false：无 adapter；且单迭代结果不能被下游当管理建议用。
+# 为什么 agent_ready=false：MSE 工具，跑的是「不同管理策略下会怎样」——单次迭代的结果不能当管理建议。
+#   它要的是运行模型（OM）与策略表，不是一份渔获。
 overall_status: l1_software_repro

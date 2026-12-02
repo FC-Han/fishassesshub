@@ -121,23 +121,54 @@ def parse_bound_warnings(text: str) -> list[str]:
     return [ln.strip() for ln in text.splitlines() if "within" in ln and "bound" in ln]
 
 
+def _arg(name: str) -> str:
+    for a in sys.argv[1:]:
+        if str(a).startswith(f"--{name}="):
+            return str(a).split("=", 1)[1].strip()
+    return ""
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     exe = prepare()
 
-    src = WORK / "Casal2" / "Examples" / "Simple"
-    run_dir = OUT / "simple"
+    # 用户入口：--model-dir=<你的 CASAL2 运行目录>，目录里要有 MPD_run.dat
+    # 和它引用的 config/*.csl2。CASAL2 的输入是四份互相引用的 DSL，
+    # 从 CSV 生成它们等于替用户决定年龄结构、选择性形式、渔具划分——那是建模，
+    # 不是装配。所以这里收「你已经组好的模型」，只负责跑和读结果。
+    user_dir = _arg("model-dir")
+    if user_dir:
+        src = Path(user_dir).resolve()
+        if not src.is_dir():
+            raise SystemExit(f"--model-dir 要给目录：{src}")
+        if not (src / "config.csl2").exists() and not list(src.glob("*.csl2")):
+            raise SystemExit(
+                f"{src} 里没有 config.csl2。CASAL2 的 -E 模式读当前目录的 config.csl2"
+                "（它按关键字把 config/*.csl2 串起来），这份文件才是估计入口。"
+                "注意 MPD_run.dat 是它**写出来**的结果，不是你该交给它的输入。")
+        origin = f"用户数据：{src}"
+    else:
+        src = WORK / "Casal2" / "Examples" / "Simple"
+        origin = "Examples/Simple（Chatham Rise hake HAK4，单性单区，30 年龄组）"
+
+    run_dir = OUT / "model"
     if run_dir.exists():
         shutil.rmtree(run_dir)
     shutil.copytree(src, run_dir)
 
-    # 示例目录里带的是 2022 年的旧日志，留着会让人误以为「这次跑的就是它」。
-    for stale in run_dir.glob("*.log"):
+    # 旧日志留着会让人误以为「这次跑的就是它」。
+    for stale in list(run_dir.glob("*.log")) + list(run_dir.rglob("*.log")):
         stale.unlink()
-    for stale in run_dir.glob("*.err"):
+    for stale in list(run_dir.glob("*.err")) + list(run_dir.rglob("*.err")):
         stale.unlink()
 
-    patches = patch_bounds(run_dir / "config")
+    # 只对官方示例修那处上下界笔误；用户的配置一个字节都不动。
+    patches = patch_bounds(run_dir / "config") if not user_dir else []
+
+    # 结果文件必须先删：`-E MPD_run.dat` 只是**指定写到哪儿**，不是「跑成功了吗」。
+    # 用户目录里往往带着上一次的 MPD_run.dat，跑失败时留着它，下面那句
+    # `if not mpd.exists()` 就会放行，产出一份「上次的」结果当这次的。
+    (run_dir / "MPD_run.dat").unlink(missing_ok=True)
 
     mpd = run_dir / "MPD_run.dat"
     proc = subprocess.run(
@@ -151,7 +182,17 @@ def main() -> int:
     (run_dir / "run.err").write_text(proc.stderr or "", encoding="utf-8")
 
     if not mpd.exists():
-        print("估计未产出 MPD：", (proc.stderr or proc.stdout or "")[-800:], file=sys.stderr)
+        msg = (proc.stderr or proc.stdout or "")
+        print("估计未产出 MPD：", msg[-800:], file=sys.stderr)
+        # 官方发布包 Examples/*/config/estimation.csl2 里有一处把 profile 的
+        # 上下界写反了（upper_bound 10000 / lower_bound 100000）。用户拿着
+        # 官方示例改出来的模型会原样继承这个笔误，报错却只说「下界不合法」，
+        # 看不出是发布包的问题。这里点明并给出改法，绝不代改用户的配置。
+        if "lower_bound value" in msg and "is invalid. Must be less than upper_bound" in msg:
+            print("\n这条多半不是你写错了：官方 Casal2_Win64.zip 的 "
+                  "Examples/*/config/estimation.csl2 把 profile 的上下界写反了。\n"
+                  "改法（在该文件里）：upper_bound 100000 / lower_bound 10000，"
+                  "即让下界小于上界、区间仍覆盖 1e4~1e5。", file=sys.stderr)
         return 1
 
     text = proc.stdout or ""
@@ -163,7 +204,8 @@ def main() -> int:
     result = {
         "model_id": "casal2",
         "casal2_version": _version(text),
-        "example": "Examples/Simple（Chatham Rise hake HAK4，单性单区，30 年龄组）",
+        "example": origin,
+        "input_from_user": bool(user_dir),
         "patches": patches,
         "b0": b0,
         "ssb_initial": ssb["initial"],

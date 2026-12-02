@@ -132,6 +132,34 @@ def parse_rep(path: Path) -> dict:
     return out
 
 
+def _arg(name: str) -> str:
+    """取 `--name=value`。空串表示没给。"""
+    for a in sys.argv[1:]:
+        if str(a).startswith(f"--{name}="):
+            return str(a).split("=", 1)[1].strip()
+    return ""
+
+
+def pick_user_dat(path: Path) -> Path:
+    """用户交的是一份 .dat，或者一个装着 .dat 的目录。
+
+    为什么允许目录：ASAP 的常见用法是把 asap3.dat 和一堆 .rep/.par 放在同一个
+    运行目录里，用户多半直接指那个目录。目录里有多份 .dat 时**不挑**——
+    挑错文件不会跑挂，只会安静地给出另一份数据的评估。宁可让他说清是哪一份。
+    """
+    if path.is_file():
+        return path
+    dats = sorted(p for p in path.glob("*.dat") if p.is_file())
+    if len(dats) == 1:
+        return dats[0]
+    if not dats:
+        fail(f"目录里没有 .dat：{path}")
+    fail("目录里有 %d 份 .dat，不知道该跑哪一份：%s\n"
+         "——直接用文件（--dat=<某一份>.dat）指定。" %
+         (len(dats), "、".join(p.name for p in dats)))
+    raise AssertionError  # fail() 已退出，仅为类型收敛
+
+
 def main() -> int:
     outdir = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else (ROOT / "out" / "asap_probe")
     outdir.mkdir(parents=True, exist_ok=True)
@@ -140,13 +168,24 @@ def main() -> int:
         fail(f"找不到 ASAP3.exe: {EXE}\n"
              "（应来自 https://github.com/nmfs-ost/fit-binaries 的 ASAPV30.zip，"
              "用 tools/innoextract/innoextract.exe -e 解包到 external/asap/app）")
-    if not EXAMPLE.exists():
-        fail(f"找不到官方示例数据: {EXAMPLE}")
+
+    # 用户入口：给了 --dat= 就跑他的文件，没给才跑包内示例。
+    # 两条路后面完全一样——同一套 exe、同一份解析，差别只在数据是谁的。
+    user_dat = _arg("dat")
+    if user_dat:
+        src = Path(user_dat).resolve()
+        if not src.exists():
+            fail(f"找不到你给的数据：{src}")
+        source = pick_user_dat(src)
+        origin = f"用户数据：{source}"
+    else:
+        if not EXAMPLE.exists():
+            fail(f"找不到官方示例数据: {EXAMPLE}")
+        source, origin = EXAMPLE, "Simple.dat —— ASAP3 官方安装包自带示例（20 年、2 个丰度指数）"
 
     # 契约 1：输入必须叫 asap3.dat，且必须与 exe 同目录
     dat = outdir / "asap3.dat"
-    if not dat.exists():
-        shutil.copy2(EXAMPLE, dat)
+    shutil.copy2(source, dat)
     exe = outdir / "asap3.exe"
     if not exe.exists():
         shutil.copy2(EXE, exe)
@@ -183,7 +222,10 @@ def main() -> int:
         "model": "ASAP (Age Structured Assessment Program)",
         "version": "3.0",
         "engine": "ADMB 预编译二进制（ASAP3.exe，NOAA nmfs-ost/fit-binaries）",
-        "dataset": "Simple.dat —— ASAP3 官方安装包自带示例（20 年、2 个丰度指数）",
+        "dataset": origin,
+        # 口径标记：这份报告说的是「你的数据」还是「包内示例」。
+        # 下游报表据此决定能不能把数字当结论引用——两者的可信度差一个量级。
+        "input_from_user": bool(user_dat),
         "elapsed_sec": elapsed,
         "convergence": {
             "hessian_completed": hess_ok,

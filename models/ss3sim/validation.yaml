@@ -231,5 +231,6 @@ checks:
 # L1 = 软件复现成立：默认情景跑通、EM 收敛、重跑逐位可复现、
 #       且额外拿到了「已知真值 vs 估计」的回收误差（simulated_truth 的三条 check 都 pass）。
 # 为什么仍是 l1 而不是 l2：那三条 pass 是**一个 realization**，没有覆盖率、没有重复抽样。
-# 为什么 agent_ready=false：输入是情景表而非观测数据，且 license 虽是 MIT 但需自带 SS 二进制。
+# 为什么 agent_ready=false：输入是情景表（om/em 配置）而不是观测数据，它产出的是模拟样本。
+#   模拟样本不是对你这份资源的评估；把它摆进「能吃你的数据」，结论会被读错一个量级。
 overall_status: l1_software_repro

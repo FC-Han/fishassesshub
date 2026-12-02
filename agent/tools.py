@@ -506,7 +506,10 @@ def input_form(ex: dict[str, Any]) -> str:
     """
     de = ex.get("data_entry") or {}
     kind = de.get("input_kind") or ex.get("input_kind")
-    if kind == "directory":
+    # path = 单文件或目录都行（asap 的 .dat，或装着它的运行目录）。
+    # 归到 directory 一支，是因为「给目录」这条路必须把 data_dir 透传下去；
+    # 单文件走 catch，两条都不丢。
+    if kind in ("directory", "path"):
         return "directory"
     if de.get("query_args"):
         return "query"
@@ -692,6 +695,16 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
         # 看起来像数据问题，实际是参数没送到）。
         if index_abs and "abundance_index" in needs:
             extra.append(f"--index={index_abs}")
+        # 「原生输入」类模型（asap / gmacs / amak / casal）：用户交的不是某种
+        # 中间 CSV，而是模型自己的输入文件——.dat、.ctl、.csl2。这类不需要
+        # 装配，只需要把路径原样指过去，由驱动脚本决定怎么摆。
+        # 用清单里的 input_arg 声明参数名，是因为各脚本的旗标不一样
+        # （asap 是 --dat，casal 是 --model-dir），在这里写死一个就只对一家。
+        in_arg = str(de.get("input_arg") or "").strip()
+        if in_arg:
+            src = data_dir or catch
+            if src:
+                extra.append(f"{in_arg}={Path(src).resolve()}")
         usable_keys = allowed_params(ex)
         for key, val in (params or {}).items():
             if key not in usable_keys:

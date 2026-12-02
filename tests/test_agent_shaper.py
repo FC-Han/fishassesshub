@@ -89,8 +89,10 @@ class RouteTest(unittest.TestCase):
     def test_length_table_has_exactly_one_zero_param_entry(self) -> None:
         """体长频率表 → 只有 lbb 能立刻跑（其余要 Linf/M/K/L50/L95）。"""
         mid, cand = shaper.route(shaper.Shape(kind=shaper.LENGTH_COMP))
+        # 三张牌都能吃这张表，但 lbb 标了 default（零必填、直接给相对生物量趋势），
+        # 所以仍自动定它；tropfishr 出现在候选里是让用户能改问「生长」。
         self.assertEqual(mid, "lbb")
-        self.assertEqual(sorted(f.model_id for f in cand), ["lbb", "lbspr"])
+        self.assertEqual(sorted(f.model_id for f in cand), ["lbb", "lbspr", "tropfishr"])
         missing = {f.model_id: {m["arg"] for m in f.missing} for f in cand}
         self.assertEqual(missing["lbb"], set())
         self.assertIn("--linf", missing["lbspr"])
@@ -304,6 +306,89 @@ class CatchAtAgeTest(unittest.TestCase):
         self.assertIn("--m", missing, "M 是输入不是输出，必须问用户要")
         # 指数是**文件**不是参数：不写出来，用户补完 M 仍会卡在「没有指数」
         self.assertTrue(any("指数" in x for x in xsa.also), xsa.also)
+
+
+class NativeInputTest(unittest.TestCase):
+    """「模型自己的输入」这一档：ADMB / CASAL2 吃的是 .dat/.ctl/.csl2。
+
+    这类不需要装配层——用户的输入本来就是配置文件。缺的只是「把路径指过去」
+    这一步，所以它属于「接不上」里最容易补的一类，也最容易被误判成
+    「这个模型只会跑示例」。
+    """
+
+    def _d(self, rel: str):
+        from agent.tools import ROOT
+        return ROOT / rel
+
+    def test_casal_dir_is_recognised_and_routed(self) -> None:
+        import unittest as _u
+        d = self._d("out/_probe/casal_user/model")
+        if not d.exists():
+            _u.skipTest("没有本轮实测用的 CASAL2 目录")
+        s = shaper.detect(d)
+        self.assertEqual(s.kind, shaper.NATIVE_DIR, s.evidence)
+        mid, cand = shaper.route(s, path=d)
+        self.assertEqual(mid, "casal")
+        # 四个候选都在，但只有关键文件对得上的那个 runnable
+        self.assertEqual(sorted(f.model_id for f in cand),
+                         ["amak", "asap", "casal", "gmacs"])
+        self.assertEqual([f.model_id for f in cand if f.matched], ["casal"])
+
+    def test_marker_mismatch_is_reported_not_guessed(self) -> None:
+        """同一个目录只属于一个模型：其余候选要明确说「不是它的输入」。"""
+        d = self._d("out/_probe/casal_user/model")
+        if not d.exists():
+            import unittest as _u
+            _u.skipTest("没有本轮实测用的 CASAL2 目录")
+        _, cand = shaper.route(shaper.Shape(kind=shaper.NATIVE_DIR), path=d)
+        others = [f for f in cand if f.model_id != "casal"]
+        for f in others:
+            self.assertFalse(f.runnable)
+            self.assertIn("不是这个模型的输入", f.why_not)
+
+    def test_asap_dat_file_routes_to_asap_not_wham(self) -> None:
+        """ASAP 的 .dat 有 asap 与 wham 两个入口都能跑，但这份数据是 ASAP 的
+        格式，原样跑 ASAP 才是「你的模型说了什么」；wham 是换模型重估。"""
+        d = self._d("external/asap/app/app/Example")
+        if not d.exists():
+            import unittest as _u
+            _u.skipTest("本机没有解包后的 ASAP 官方示例")
+        s = shaper.detect(d)
+        self.assertEqual(s.kind, shaper.ASAP_DAT, s.evidence)
+        mid, cand = shaper.route(s, path=d)
+        self.assertEqual(mid, "asap")
+        self.assertEqual(sorted(f.model_id for f in cand), ["asap", "wham"])
+
+    def test_tropfishr_is_a_candidate_for_length_tables(self) -> None:
+        cand = shaper.fits(shaper.LENGTH_COMP)
+        tf = next((f for f in cand if f.model_id == "tropfishr"), None)
+        self.assertIsNotNone(tf, "体长频率表没有 tropfishr 候选")
+        self.assertTrue(tf.runnable)
+        self.assertFalse(tf.missing, "tropfishr 不该有必填参数")
+
+
+class InputArgTest(unittest.TestCase):
+    """原生输入类模型的路径必须真的送到脚本里。
+
+    这类模型的输入不叫 catch 也不叫 data_dir，而是模型自己的旗标
+    （--dat / --dir / --model-dir）。不把它拼进 extra_args，脚本会退回
+    跑包内示例，产出一份「与你无关」的报告——而流程上一切正常。
+    """
+
+    def test_input_arg_is_passed_as_flag(self) -> None:
+        from agent import tools
+        for mid, flag in (("asap", "--dat"), ("amak", "--dir"),
+                          ("gmacs", "--dir"), ("casal", "--model-dir")):
+            ex = tools.load_exec()[mid]
+            with self.subTest(model=mid):
+                self.assertEqual((ex.get("data_entry") or {}).get("input_arg"), flag)
+
+    def test_path_kind_counts_as_directory_so_data_dir_survives(self) -> None:
+        """asap 收「一个 .dat 或装着它的目录」。归到 directory 那一支
+        才能把 data_dir 透传下去；单文件仍走 catch，两条都不丢。"""
+        from agent import tools
+        self.assertEqual(tools.input_form(tools.load_exec()["asap"]), "directory")
+        self.assertEqual(tools.input_form(tools.load_exec()["tropfishr"]), "file")
 
 
 if __name__ == "__main__":

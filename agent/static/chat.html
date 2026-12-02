@@ -493,7 +493,7 @@ function fillModelSelect(){
     + (m.name ? ' — ' + esc(m.name) : '') + '</option>';
   sel.innerHTML = '<option value="">自动（按数据选模型）</option>'
     + (user.length ? '<optgroup label="吃你的数据">' + user.map(opt).join('') + '</optgroup>' : '')
-    + (demo.length ? '<optgroup label="还没接你的数据（只吃包内示例）">' + demo.map(opt).join('') + '</optgroup>' : '');
+    + (demo.length ? '<optgroup label="还没接你的数据（悬停看原因）">' + demo.map(opt).join('') + '</optgroup>' : '');
   if(keep) sel.value = keep;
 }
 

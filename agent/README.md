@@ -144,11 +144,12 @@ lbb / lbspr 就在库里等着吃这张表。用户读到的却是「你的数�
 | 判成什么 | 依据（必须是数据自己写的） | 默认交给 |
 |---|---|---|
 | 渔获序列 | 有年份 + `catch/landings/渔获` | 主路径（体检 → 选型） |
-| 体长频率表 | 有年份 + 体长列 + 计数列 | lbb（零必填） |
+| 体长频率表 | 有年份 + 体长列 + 计数列 | lbb（标了 default，零必填）；同表可选 lbspr / tropfishr |
 | 逐年逐龄渔获表 | 有年份 + 年龄列 + 值列 | xsa（要 M + 一套**分龄**调查指数） |
 | 逐年平均体长 | 有年份 + `mean_length/平均体长`，无体长分组 | mlz（要 Linf/K/t0/Lc） |
 | SS3 输出目录 | 目录里有 `Report.sso` | 两个入口都能读 → **问一句** |
-| ICES / ASAP3 `.dat` | `# cn`/`# cw` 还是 `#nages`/`styr` | sam / wham |
+| ICES / ASAP3 `.dat` | `# cn`/`# cw` 还是 `# asap version`/`#nages` | sam / asap（原生格式优先于 wham） |
+| 模型自己的输入目录 | 目录里有 `gmacs.dat` / `amak*.dat` / `asap3.dat` / `config.csl2` | 按关键文件认主：gmacs / amak / asap / casal，其余候选明确标「不是它的输入」 |
 | Ecopath 规格 | JSON 里有功能群与食物矩阵 | rpath |
 | 只有指数 | 有年份 + `cpue/index`，无渔获 | 不动模型，说清「缺渔获量」 |
 
@@ -159,6 +160,9 @@ lbb / lbspr 就在库里等着吃这张表。用户读到的却是「你的数�
    默认单位，差 10 倍」。实测过不这么做：120–405 mm 被当成 cm 读，Linf 估成 407。
 2. **只有一个零必填入口时才自动跑**。SS3 目录上 r4ss（读状态量）与 ss3diags（做诊断）
    都能跑，但回答的不是同一个问题——替用户选等于替他换问题，所以摆出两个入口让他点。
+   两个例外：**原生格式优先**（ASAP 的 `.dat` 有两家能读，原样跑 ASAP 才是「你的模型说了
+   什么」，wham 重估是换模型）；以及**标了 default 的那一个**（体长表上 lbb 与 tropfishr
+   都零必填，但要的是两个不同答案——默认给相对生物量趋势，想改问生长就点名 tropfishr）。
 3. **渔获序列这条主路径一个字不改**。回归比新功能贵：`test_agent_shaper` 里钉着
    「catch.csv 仍判 catch_series」，路由逻辑碰不到它。
 

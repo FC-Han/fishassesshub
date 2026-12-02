@@ -88,5 +88,6 @@ checks:
 
 # L1 = 容器可用 + 一个方法（XSA）出完整结论量 + 失败项如实记录。
 # 为什么不是 L2：无真值比对；且 VPA 不可靠、四个子方法未测，覆盖面撑不起 L2。
-# 为什么 agent_ready=false：S4 对象无适配器；许可未逐包核完。
+# 为什么 agent_ready=false：FLR 是容器框架，本身不产出结论——逐龄渔获这条路已由 xsa 用它跑通。
+#   xsa 的驱动脚本就是「长表 → FLStock → FLXSA」，同一套东西；再开一条只会出重复的数。
 overall_status: l1_software_repro

@@ -177,6 +177,17 @@ def _models_payload() -> dict[str, Any]:
 
     csv_set = tools.csv_capable()
     other_set = tools.other_data_capable()
+    # 有一小批模型根本不是「喂数据就出结论」的东西：框架、下载器、模拟器。
+    # 把它们和「还没接上」那一档分开写，否则用户会以为再等等就能用——
+    # 而 FLR 的结论在 xsa 那条、ramlegacy 取的是别人的评估，喂数据永远不对路。
+    NON_DATA = {
+        "flr": "框架，不出结论（结论在 xsa 那条）",
+        "ramlegacy": "数据库下载器，不是模型",
+        "ss3sim": "模拟器：产物是模拟样本",
+        "ssmse": "MSE 工具：要策略表不是渔获",
+        "openmse": "MSE 框架：要先有运行模型",
+        "cmsypp": "引擎暂不可用（见悬停说明）",
+    }
     # 有适配器但入口还没接上的，单独标出来。他们的 data_input 非空，
     # 若只看 data_input 就会被标成「能吃你的数据」，点下去却返回 skipped。
     unwired = set(tools.adapter_not_wired())
@@ -195,6 +206,8 @@ def _models_payload() -> dict[str, Any]:
             # 写成「渔获年龄矩阵」会让人去找一张根本不存在的表。
             data_zh = ((ex.get("data_entry") or {}).get("data_zh")
                        or "、".join(tools.ITEM_ZH.get(k, k) for k in r["data_input"]))
+        elif mid in NON_DATA:
+            data_zh = NON_DATA[mid]
         elif mid in unwired:
             data_zh = "适配器已就绪，入口待接"
         else:

@@ -463,8 +463,11 @@ class Reporter:
             plain = sorted(m for m in csv_set if m != "ss3")
             other = sorted(tools.other_data_capable())
             lines = [
-                f"本库登记 {d['total']} 个模型：{d['run_example']} 个实跑通过，"
-                f"其中 {d['schedulable']} 个已接入自动调度。",
+                # 措辞刻意不写「N 个实跑通过」：那是**曾经**跑通的意思。cmsypp 本轮
+                # 复跑时发现引擎坏了（上游 R2jags 回归），台账状态还没来得及改。
+                # 把「有过跑通记录」说成「现在能跑」，正是本库最忌讳的那类承诺。
+                f"本库登记 {d['total']} 个模型：{d['run_example']} 个有过跑通记录"
+                f"（其中 {d['schedulable']} 个可自动调度）。",
                 "",
                 f"· 只要「渔获 CSV（+可选指数 CSV）」就能跑：{'、'.join(plain)} —— {len(plain)} 个",
                 f"· 同通道但要额外一份年龄组成：ss3（--age-csv）" if "ss3" in csv_set else "",
@@ -481,11 +484,11 @@ class Reporter:
                 # 「只吃示例」这一档必须解释清楚：它不是「这些模型做不到你的问题」，
                 # 而是还没写「把你的文件翻译成它输入」的那一层。两者混着说，
                 # 用户会以为本库只支持一半的模型——那是我没把话说到位。
-                f"· 另外 {d['repro_only']} 个现在只吃包内示例。**不是它们做不了你的问题**，"
-                "而是还没接上「把你的文件翻译成它要的输入」那一步：",
-                *[f"    {r['model_id']}：{Reporter._clip(r.get('blocked') or '入口还没接', 34)}"
+                f"· 另外 {d['repro_only']} 个还没接你的数据。它们不是「做不了你的问题」，"
+                "但卡的地方不一样，逐条说清楚：",
+                *[f"    {r['model_id']}：{Reporter._clip(r.get('blocked') or '入口还没接', 46)}"
                   for r in rows if not r.get("takes_user_data")][:18],
-                "  —— 想确认某个能不能跑，直接说「跑一下 <模型 id>」，"
+                "  —— 想确认某个能不能跑，直接说「跑一下 <模型 id>」："
                 "它会用包内示例真跑一遍，并标明「这不是你的数据」。",
                 # 登记了但没跑过的条目必须单独说。混进上面任何一档都是承诺
                 # 本库没有的能力——而用户要的恰恰是「你说能跑，就真能跑」。
@@ -1060,7 +1063,7 @@ class Orchestrator:
         label = shaper.SHAPE_ZH.get(shape.kind, shape.kind)
         ask.rationale += f"；数据形态：{label}"
         self._infer_units(ask, shape)
-        model_id, cand = shaper.route(shape, ask.params)
+        model_id, cand = shaper.route(shape, ask.params, path=target)
 
         if model_id:
             ask.kind = "run_one"

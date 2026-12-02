@@ -39,11 +39,12 @@ python -m agent.chat --serve      # http://127.0.0.1:8765
 | 档 | 条数 | 模型 | 说明 |
 |---|---|---|---|
 | 吃渔获（+指数）CSV | 6 | `spict` `aspic` `cmsy` `dbsra` `ss3` `jabba` | 给两份 CSV 就出结论 |
-| 吃体长数据 | 3 | `lbb` `lbspr` `mlz` | `lbb` 自动整理成官方要求的两份表；`lbspr` 把长表聚成 0–Linf 的等宽网格；`mlz` 吃「逐年平均体长」。单位换算、重分箱、不可用年份的剔除都记进报告 |
-| 吃模型原生格式 | 3 | `rpath` `sam` `wham` | `rpath` 吃 Ecopath 规格 JSON；`sam` 吃一整套 ICES `.dat`；`wham` 吃 ASAP3 `.dat`。**不给它们造中间格式**——转换错时它们照样收敛，只是给出别的数据的结论 |
+| 吃体长数据 | 4 | `lbb` `lbspr` `mlz` `tropfishr` | `lbb` 自动整理成官方要求的两份表；`lbspr` 把长表聚成 0–Linf 的等宽网格；`mlz` 吃「逐年平均体长」；`tropfishr` 用 ELEFAN 给生长参数（有月份就按月份取样本）。单位换算、重分箱、不可用年份的剔除都记进报告 |
+| 吃逐龄渔获 + 分龄指数 | 1 | `xsa` | 长表装配成 `FLStock` 再交给 `FLXSA`；M 必填、指数必须分龄 |
+| 吃模型原生格式 | 7 | `rpath` `sam` `wham` `asap` `amak` `gmacs` `casal` | `rpath` 吃 Ecopath 规格 JSON；`sam` 吃一整套 ICES `.dat`；`wham` 吃 ASAP3 `.dat`；`asap` 直接跑你的 `asap3.dat`；`amak`/`gmacs` 吃你的一整套控制文件；`casal` 吃你组好的 `config.csl2`。**不给它们造中间格式**——转换错时它们照样收敛，只是给出别的数据的结论 |
 | 吃你跑完的 SS3 目录 | 2 | `r4ss` `ss3diags` | 指一个含 `Report.sso` 的目录，读出 SSB、参考点、收敛梯度，或跑残差游程/RMSE 判据。它们是后处理层，真实用法本来就是「我跑完 SS3，看它到底说了什么」 |
 | 只要一个查询串 | 1 | `fishbase_fishlife` | 给物种名，取 Linf / K / M / Lm——正好是上面那些模型缺的先验 |
-| 只跑包内示例 | 17 | 其余 | 官方只发脚本或要专门格式，尚未接用户入口 |
+| 还没接你的数据 | 11 | 其余 | 卡点各不相同（框架 / 下载器 / 模拟器 / 要建模决定），逐条写在 `validation.yaml` 里 |
 
 > **「能跑通」和「能解决实际问题」差的不是模型，是数据装配层。**
 > 模型跑通只证明「给它对的输入，它能算」；要算你的数据，中间还差三步：
@@ -53,8 +54,11 @@ python -m agent.chat --serve      # http://127.0.0.1:8765
 > 还会按 LBB 自己的判据剔除掉不可用的年份；`lbspr` 的网格上界写成
 > `max(最大观测, Linf·(1+3·CVLinf))` 并在报告里写明理由；`mlz` 把 ML 与 MLCR
 > 两种读法并列给出来，不替用户挑一个。每一处改动都落在报告里。
-> 17 条「只跑示例」的模型不是不能接，是**尚未接**；接入方式见
-> [`docs/extend.md`](docs/extend.md) 的「给模型接用户入口」。
+> 剩下 11 条不是「做不了你的问题」，卡的地方也不一样：`flr` 是框架（结论在 `xsa` 那条）、
+> `ramlegacy` 是数据库下载器、`ss3sim`/`ssmse`/`openmse` 是模拟与 MSE、`mizer`/`sporc`/
+> `sdmtmb`/`vast`/`rceattle` 要的是建模决定（性状表、`Setup_Mod_*`、mesh、分布族）；
+> `cmsypp` 则是**引擎在本机跑不起来**（上游 `R2jags` 回归），与数据无关。
+> 接入方式见 [`docs/extend.md`](docs/extend.md) 的「给模型接用户入口」。
 
 工作台把这 32 条都摆出来并标明各自的边界，点一下就真跑，不会把「示例结果」说成「你的资源」。
 
@@ -377,7 +381,7 @@ out/
 | `spict` | 渔获 + 指数 | 有相对丰度指数、想要 B/Bmsy 与参考点 | `assess.py` |
 | `dbsra` | 渔获 + 三项先验 | 只有渔获，能给耗竭率与 M 先验 | `assess.py` |
 | `cmsy` | 渔获 + 恢复力先验 | 只有渔获、连耗竭率都给不出，只能定 r 档位 | `assess.py` |
-| `cmsypp` | 渔获 + 一条 CPUE（+ 恢复力先验） | 同上，但想要**显式后验分位**而不只是一个可行区间 | 示例 only：`run_cmsypp_example.R`（30+ 先验字段要人判，还没接） |
+| `cmsypp` | 渔获 + 一条 CPUE（+ 恢复力先验） | 同上，但想要**显式后验分位**而不只是一个可行区间 | **暂不可用**：引擎在本机跑不起来（上游 `R2jags` 回归，官方示例同样失败），与数据无关 |
 | `aspic` | 渔获 + 一条相对丰度指数 | 有指数、年份连续 ≥15 年，想要 MSY 与 K | `assess.py` |
 | `ss3` | 渔获 + 年龄组成（+指数） | **有 10 年以上年龄组成**，想要轨迹与分龄结构 | `assess.py --age-csv` |
 | `xsa` | 逐年逐龄渔获（`year,age,catch`）+ 一套**分龄**调查指数 + M | 有年龄结构渔获和调查指数，想要逐年 Fbar / SSB / 补充量。指数必须是分龄的，合计指数调不了每个龄的 F | `models/xsa/reference/run_xsa_from_csv.R` |
@@ -386,16 +390,20 @@ out/
 | `lbspr` | 体长频率 + Linf/MK/L50/L95 | 数据贫乏、只有体长频率，想知道 SPR | `models/lbspr/reference/run_lbsp_from_csv.py` |
 | `sam` | ICES `.dat` 文件集 | 有分龄渔获与指数，想要 SSB/F 轨迹与区间 | `models/sam/reference/run_sam_from_dat.py` |
 | `wham` | ASAP3 `.dat` | 同上，另一实现（可与 SAM 互校） | `models/wham/reference/run_wham_from_dat.py` |
+| `asap` | 你的 `asap3.dat`（或装着它的运行目录） | 手里就有 NOAA 的 ASAP 输入，想原样跑一遍并读出 SSB/Fbar/目标函数 | `models/asap/reference/run_asap_example.py --dat=<.dat>` |
+| `amak` | 你的 AMAK 输入目录（控制文件 + 它第一行指的数据文件） | AFSC 那套 AMAK 配置；给目录即跑，认控制文件看**内容**不看文件名 | `models/amak/reference/run_amak_example.py --dir=<目录>` |
+| `gmacs` | 你的 GMACS 输入目录（`gmacs.dat` / `.ctl` / `.prj` / 体长组成） | 甲壳类评估。注意：普通模式不写 SSB 时序（挂在 `mceval_phase` 上），所以只报似然结构与是否收敛 | `models/gmacs/reference/run_gmacs_example.py --dir=<目录>` |
+| `tropfishr` | 体长频率 `year,[month],length,count` | 想知道**生长**而不只是相对趋势：给 phi'、Linf、K 与 Z。**不报 F**（拆 M/F 要实测水温，缺了偏 −38% 还不报错） | `models/tropfishr/reference/run_tropfishr_from_csv.R` |
 | `mlz` | 逐年平均体长 + Linf/K/t0/Lc/M | 只有「年份 + 平均体长 + 样品数」的报表，连体长频率都没有。Lc 是模型必需项（缺了 JAGS 直接报 `Lc length=0`），不给默认值 | `models/mlz/reference/run_mlz_from_csv.R` |
-| `sporc` | 分龄数据目录（SSB/Rec/Catch/组成） | 有分龄结构，想要 RTMB 的高速综合模型 | 示例 only：`run_sporc_test_example.R`（Setup_Mod_* 十余项要人定） |
+| `sporc` | 分龄数据目录（SSB/Rec/Catch/组成） | 有分龄结构，想要 RTMB 的高速综合模型 | 还没接：数据之外还要十多个 `Setup_Mod_*` 设定（选择性、繁殖、渔具划分），300+ 开关没有可推的默认值 |
 | `rpath` | Ecopath 规格 JSON（功能群 + 食物矩阵 + 渔获） | 生态系统的物质流：EE、营养级、谁在吃什么（**稳态，没有 B/Bmsy**） | `models/rpath/reference/run_rpath_from_spec.py` |
-| `sdmtmb` | 长表（渔获 + 经纬度 + 年份） | 有空间坐标，想做时空分布或指数标准化 | 示例 only：`run_sdmtmb_example.R`（mesh/分布族是建模决定，得先定） |
-| `mizer` | 物种参数 + 体长谱 | 多物种群落、体长谱动力学 | 示例 only：`run_mizer_example.R`（要的是 MizerParams 对象） |
-| `casal` | 四份互相引用的 DSL 配置 | 分龄综合评估的第二个实现；**目前只复现官方示例，不吃你的数据** | `models/casal/reference/run_casal2_demo.py` |
+| `sdmtmb` | 长表（渔获 + 经纬度 + 年份） | 有空间坐标，想做时空分布或指数标准化 | 还没接：要 mesh、分布族与空间项设定——同一份点数据换个 mesh 就换个结论 |
+| `mizer` | 物种参数 + 体长谱 | 多物种群落、体长谱动力学 | 还没接：要物种性状表（`w_inf`/`k_vb`/`w_mat`/`beta`/`sigma`）**外加**捕食核与种间作用——后两者是生态假设 |
+| `casal` | 你组好的 CASAL2 模型目录（`config.csl2` + `config/*.csl2`） | 分龄综合评估的第二个实现；从 CSV 生成那四份 DSL 等于替你决定年龄结构/选择性/渔具划分，所以只收「你已经组好的模型」 | `models/casal/reference/run_casal2_demo.py --model-dir=<目录>` |
 | `jabba` | 渔获 + 一条 CPUE（+se） | 有指数、想要**显式后验**而不只是点估计 | `models/jabba/reference/run_jabba_example.R` |
 | `lbb` | 体长频率 + 一份 ID 表 | 只有体长、连渔获都不全；只想判「是不是在未成年时被捕光」 | `models/lbb/reference/run_lbb_from_csv.R` |
 | `fishbase_fishlife` | 物种名（查询串） | 缺 Linf/K/M/Lm 先验；也是上面几个模型的参数来源 | `models/fishbase_fishlife/reference/run_fishbase_example.R --species=` |
-| `ss3sim` | **情景表**（不是观测数据） | 需要**已知真值**来检验方法本身，而不是评估某个资源 | `models/ss3sim/reference/run_ss3sim_example.R` |
+| `ss3sim` | **情景表**（不是观测数据） | 需要**已知真值**来检验方法本身，而不是评估某个资源 | 不是「吃数据」的模型：产物是模拟样本 |
 
 `ss3` 是唯一能为「年龄组成」数据给出结果的入口（`sam`/`wham` 要的是目录格式，不走 CSV）。
 它跑的是官方预编译二进制（`models/ss3/bin/ss3_win.exe`，7.2 MB，不需要 ADMB 编译链），

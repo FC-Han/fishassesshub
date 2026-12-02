@@ -133,6 +133,6 @@ checks:
 
 # L1 = 软件复现成立，且强度是本库最高的一条（浮点级复现）。
 # 为什么不是 L2：无正演、无覆盖率；多区域路径未验。
-# 为什么 agent_ready=false：无 adapter（Setup_Mod_* 十余个函数要人定），
-#   输入不是 CSV 而是嵌套 list，且 300+ 个建模开关没有默认值可推。
+# 为什么 agent_ready=false：数据之外还要十多个 Setup_Mod_* 设定（选择性、繁殖、渔具划分），输入是嵌套 list。
+#   300+ 个建模开关没有可推的默认值；替用户填，等于用一份「跑得通」的配置冒充他的模型。
 overall_status: l1_software_repro

@@ -207,6 +207,24 @@ models:
     repro_only: true
     typical_seconds: 90
     timeout_seconds: 600
+    # 双入口：给体长频率表就跑你的数据；不给仍跑包内 synLFQ4（真值已知的课程数据集）。
+    # 这一层的产物是**生长参数**，不是资源状态：B/Bmsy 这类量体长频率给不出来。
+    # F 刻意不报——Z 拆 M/F 需要实测水温，缺了会让 F 偏 −38% 而不报错（见 validation.yaml）。
+    data_entry:
+      script: models/tropfishr/reference/run_tropfishr_from_csv.R
+      arg_style: csv_plus_outdir
+      report: tropfishr_report.json
+      data_input: [length_composition, growth_params]
+      columns: [year, month, length, count]
+      data_zh: "体长频率 CSV（year/length/count，有 month 更好）"
+      optional_args: [--unit, --bin-width, --linf-min, --linf-max, --stock]
+      result_kind: growth_parameters
+      param_ui:
+        - {arg: --unit, zh: 体长单位, type: choice, choices: [cm, mm], example: cm}
+        - {arg: --bin-width, zh: 体长档宽度（空＝按数据自动推断）, unit: 同输入单位, type: number, example: 2}
+        - {arg: --linf-max, zh: Linf 搜索上界（空＝最大观测体长 ×1.6）, unit: 同输入单位, type: number, example: 120,
+           hint: "只在明确知道上限时填；填小了会把正确答案关在门外，且不会报错"}
+        - {arg: --stock, zh: 资源名称（写进报告）, type: text, example: USER}
   - model_id: r4ss
     kind: script
     entry: models/r4ss/reference/run_r4ss_example.R
@@ -487,6 +505,20 @@ models:
     typical_seconds: 3
     timeout_seconds: 600
     note: "exe 忽略命令行参数，固定读「自己所在目录」的 asap3.dat，故每次把 exe+dat 一起拷进 run_dir"
+    # 双入口：不给路径跑 Simple.dat；给了 --dat= 就跑你自己的 ASAP 输入。
+    # 这类模型不需要「装配」——ASAP 的输入本来就是一份 .dat，用户手里往往
+    # 就有一个（NOAA 的评估包、前任留下的运行目录）。缺的一直只是「把路径
+    # 指过去」这一步，不是能力。
+    data_entry:
+      script: models/asap/reference/run_asap_example.py
+      arg_style: outdir
+      report: asap_report.json
+      input_kind: path
+      input_arg: --dat
+      data_input: [catch_at_age, age_composition, abundance_index]
+      data_zh: "你的 ASAP3 输入 .dat（或装着它的运行目录）"
+      optional_args: [--dat]
+      result_kind: stock_assessment
   - model_id: amak
     kind: python_script
     entry: models/amak/reference/run_amak_example.py
@@ -497,6 +529,19 @@ models:
     typical_seconds: 20
     timeout_seconds: 1800
     note: "跑 AFSC 2022 年 Atka 鲭鱼评估（578 参数）；ctl 第一行是 ../am2022.dat，run_dir 内必须保留 mod22/ 这层"
+    # 双入口：--dir= 指向你的一套 AMAK 输入（控制文件 + 它第一行指的数据文件）。
+    # 认控制文件不看名字看内容——官方示例里它叫 amak1.dat，不叫 amak.dat。
+    data_entry:
+      script: models/amak/reference/run_amak_example.py
+      arg_style: outdir
+      report: amak_report.json
+      input_kind: directory
+      input_arg: --dir
+      data_input: [catch_at_age, age_composition]
+      data_zh: "你的 AMAK 输入目录（控制文件 + 数据文件；控制文件第一行写着数据文件名）"
+      optional_args: [--dir]
+      dir_markers: ["amak*.dat", "amak*.ctl"]
+      result_kind: stock_assessment
   - model_id: gmacs
     kind: python_script
     entry: models/gmacs/reference/run_gmacs_example.py
@@ -507,6 +552,20 @@ models:
     typical_seconds: 150
     timeout_seconds: 3600
     note: "跑 2024 年白令海 Tanner 蟹官方评估输入；-nohess 模式不给标准误，且 SSB 时序挂在 mceval_phase 上，普通模式拿不到"
+    # 双入口：--dir= 指向你的 GMACS 输入目录（gmacs.dat + .ctl/.prj + 渔获与体长组成）。
+    # 报告的结论量只有「似然结构 + 是否跑到阶段上限」，资源状态拿不到——原因写在
+    # 报告的 not_available 里，不拿别的模型的数补。
+    data_entry:
+      script: models/gmacs/reference/run_gmacs_example.py
+      arg_style: outdir
+      report: gmacs_report.json
+      input_kind: directory
+      input_arg: --dir
+      data_input: [catch_at_age, age_composition]
+      data_zh: "你的 GMACS 输入目录（gmacs.dat / .ctl / .prj / 渔获与体长组成）"
+      optional_args: [--dir]
+      dir_markers: [gmacs.dat, gmacs.pin]
+      result_kind: software_repro
 
   # ===== 五、Python 入口 =====
   - model_id: casal
@@ -519,5 +578,19 @@ models:
     typical_seconds: 30
     timeout_seconds: 900
     note: "跑官方 Examples/Simple（HAK4）；官方 zip 的 estimation.csl2 有上下界笔误，脚本按意图修正并记进 patches"
+    # 双入口：--model-dir= 指向你组好的 CASAL2 模型目录（config.csl2 + config/*.csl2）。
+    # 不从 CSV 生成那四份 DSL：年龄结构、选择性形式、渔具划分都是建模决定，
+    # 装配层替用户决定这些，等于用一个「跑得通」的配置冒充他的模型。
+    data_entry:
+      script: models/casal/reference/run_casal2_demo.py
+      arg_style: outdir
+      report: casal_report.json
+      input_kind: directory
+      input_arg: --model-dir
+      data_input: [catch_at_age, age_composition]
+      data_zh: "你的 CASAL2 模型目录（config.csl2 + config/*.csl2）"
+      optional_args: [--model-dir]
+      dir_markers: [config.csl2]
+      result_kind: stock_assessment
 
   # ===== 六、明确不可执行（留档，避免以后又被当成「待办」）=====

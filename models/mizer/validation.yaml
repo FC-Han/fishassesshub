@@ -123,5 +123,6 @@ checks:
 # L1 = 软件复现成立：稳态可解、投影守恒、步长收敛。
 # 但 validParams 一条 FAIL —— 所以 L1 的含义必须读成「实现能跑且自洽」，
 # 不能读成「模型可用」。这一点在 model.yaml#L01 里写死。
-# 为什么 agent_ready=false：输入是 MizerParams 对象，捕食核与种间作用是生态假设不是数据。
+# 为什么 agent_ready=false：要一张物种性状表（w_inf / k_vb / w_mat / beta / sigma），外加捕食核与种间作用。
+#   后两者是生态假设，不在渔获或体长数据里，替用户默认等于替他写了一个生态系统。
 overall_status: l1_software_repro

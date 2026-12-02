@@ -39,6 +39,7 @@ SS3_OUTPUT = "ss3_output"
 ICES_DAT = "ices_dat"
 ASAP_DAT = "asap_dat"
 ECOPATH = "ecopath_spec"
+NATIVE_DIR = "native_input_dir"
 UNKNOWN = "unknown"
 
 SHAPE_ZH = {
@@ -51,13 +52,14 @@ SHAPE_ZH = {
     ICES_DAT: "ICES .dat 文件集",
     ASAP_DAT: "ASAP3 .dat 文件",
     ECOPATH: "Ecopath 规格",
+    NATIVE_DIR: "模型自己的输入目录",
     UNKNOWN: "认不出来",
 }
 
 # 「输入就是一整个目录」的形态。用户说「数据在 D:\xx」时，命中这些就不该再去
 # 目录里找渔获文件——SS3 输出目录里通常也躺着一份 catch.csv，按渔获跑会得到
 # 一份与用户所给数据无关的评估。
-DIR_SHAPES = frozenset({SS3_OUTPUT, ICES_DAT, ASAP_DAT, ECOPATH})
+DIR_SHAPES = frozenset({SS3_OUTPUT, ICES_DAT, ASAP_DAT, ECOPATH, NATIVE_DIR})
 
 # 列名别名。只收真实数据里见过的写法，不做模糊匹配——把 `catch_rate` 认成
 # `catch` 会让一张捕捞率表被当成渔获量送进模型，产出一份量级全错的报告。
@@ -82,10 +84,17 @@ AGE_ALIASES = {"age", "ages", "age_class", "ageclass", "龄", "年龄", "年龄�
 #   体长表：lbb 零必填能立刻跑，lbspr 要四个先验 → lbb 先
 FIT_TABLE: dict[str, list[dict[str, str]]] = {
     LENGTH_COMP: [
-        {"model_id": "lbb", "gives": "用体长频率直接估 Lmax/K/Z 与相对生物量趋势",
+        {"model_id": "lbb", "default": True,
+         "gives": "用体长频率直接估 Lmax/K/Z 与相对生物量趋势",
          "asks": "这张表就是它的全部输入，不用补参数"},
         {"model_id": "lbspr", "gives": "算 SPR（产卵潜力比），判捕捞压力相对参考点",
          "asks": "要 Linf、M/K、L50、L95 四个数"},
+        # 与 LBB 吃同一张表，但回答的是另一个问题：LBB 给「相对生物量怎么变」，
+        # TropFishR 给「这鱼长多快、能长多大」。不问用户要参数，所以它一直是
+        # 可跑的那个；问的只是「你想看趋势还是想看生长」。
+        {"model_id": "tropfishr",
+         "gives": "从体长频率估生长参数 phi'、Linf、K 与总死亡 Z（不拆 F）",
+         "asks": "至少 3 个取样样本；有月份就带上，生长速度靠它"},
     ],
     MEAN_LENGTH: [
         {"model_id": "mlz", "gives": "用平均体长推 Z、F、M，判死亡与捕捞压力",
@@ -106,12 +115,36 @@ FIT_TABLE: dict[str, list[dict[str, str]]] = {
          "asks": "要完整 .dat 文件集（cn/cw/lf/sw/mo…）"},
     ],
     ASAP_DAT: [
-        {"model_id": "wham", "gives": "ASAP3 型年龄结构评估",
-         "asks": "要 ASAP3 的 .dat"},
+        {"model_id": "asap", "native": True,
+         "gives": "原样跑你的 ASAP 输入：逐年 SSB、可捕生物量、Fbar、目标函数",
+         "asks": "这份 .dat 就是它的全部输入"},
+        {"model_id": "wham", "gives": "拿同一份 .dat 换 WHAM 重估（带不确定性与参考点）",
+         "asks": "不用补参数；注意这是换模型重估，结论不会与 ASAP 逐位相同"},
     ],
     ECOPATH: [
         {"model_id": "rpath", "gives": "生态模型：功能群间能量流与渔获影响",
          "asks": "要 Ecopath 规格 JSON（功能群 B/PB/QB + 食物矩阵）"},
+    ],
+    # 「模型自己的输入」：ADMB / CASAL2 这一族不吃 CSV，吃的是 .dat/.ctl/.csl2。
+    # 这不算「缺装配」——它们的输入本来就是配置文件，用户手里常常就有。
+    # 谁匹配谁靠 markers（目录里的关键文件名），不靠猜。
+    NATIVE_DIR: [
+        {"model_id": "asap", "native": True,
+         "markers": ["asap3.dat"],
+         "gives": "原样跑你的 ASAP 输入：逐年 SSB、可捕生物量、Fbar",
+         "asks": "目录里有 asap3.dat"},
+        {"model_id": "gmacs", "native": True,
+         "markers": ["gmacs.dat", "gmacs.pin"],
+         "gives": "跑你的 GMACS 模型（似然结构与是否收敛）",
+         "asks": "目录里有 gmacs.dat / .ctl / .prj"},
+        {"model_id": "amak", "native": True,
+         "markers": ["amak*.dat", "amak*.ctl"],
+         "gives": "跑你的 AMAK 模型：总生物量时序、B100、MSY",
+         "asks": "目录里有控制文件 + 它第一行指的数据文件"},
+        {"model_id": "casal", "native": True,
+         "markers": ["config.csl2"],
+         "gives": "跑你的 CASAL2 模型：B0、SSB 轨迹、末期 SSB/SSB0",
+         "asks": "目录里有 config.csl2 与 config/*.csl2"},
     ],
 }
 
@@ -166,11 +199,21 @@ class Fit:
     # 除了参数之外的**文件**要求。xsa 就是这种：M 是参数，调查指数是第二个附件。
     # 不写出来，用户补齐 M 之后仍会卡在「没有指数」，而前面的话看起来已经齐了。
     also: list[str] = field(default_factory=list)
+    # 「这份数据本来就是它的输入格式」。原生格式交给原生模型，是唯一不用
+    # 换模型的答案；wham 读 ASAP dat 也能跑，但那是另一套似然结构，
+    # 结论不会与 ASAP 相同，得由用户点头，不能替他选。
+    native: bool = False
+    matched: bool = True       # 目录里的关键文件是否真对这个模型（见 markers）
+    # 「同一形态里默认先试它」。不设它就会在多个零必填候选之间停下来问用户，
+    # 而用户面对「LBB 还是 TropFishR」时其实没有信息可依——两张牌回答的
+    # 不是同一个问题，但他要的是「先给我一个能看的结论」。
+    default: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {"model_id": self.model_id, "gives": self.gives, "asks": self.asks,
                 "missing": self.missing, "runnable": self.runnable, "why_not": self.why_not,
-                "also": self.also}
+                "also": self.also, "native": self.native, "matched": self.matched,
+                "default": self.default}
 
 
 # --------------------------------------------------------------------------- #
@@ -310,13 +353,41 @@ def _sniff_dat(text: str) -> tuple[str, str, float]:
     """
     ices = sum(text.count(k) for k in ("# cn", "# cw", "# mo", "# nm", "# lf",
                                       "# sw", "# pf", "# pm", "# survey"))
-    asap = sum(text.count(k) for k in ("#nages", "styr", "endyr", "nages",
-                                       "#_styr", "#_endyr", "steepness"))
+    # ASAP3 的 .dat 是「# 说明 + 值」的问答式写法，没有 styr/endyr 这些变量名
+    # （那是 WHAM 转出来的格式）。最早的版本只认前者，于是官方 Simple.dat
+    # 被判成「认不出来」——用户手里最标准的 ASAP 输入反而走不进 asap。
+    asap = sum(text.count(k) for k in (
+        "#nages", "styr", "endyr", "nages", "#_styr", "#_endyr", "steepness",
+        "# asap version", "# number of ages", "# natural mortality",
+        "# number of fleets", "# first year", "# number of survey indices",
+    ))
     if ices and ices >= asap * 2:
         return ICES_DAT, f"出现 {ices} 处 ICES 块名（# cn / # cw / # lf …）", 0.85
     if asap and asap >= ices * 2:
         return ASAP_DAT, f"出现 {asap} 处 ASAP3 关键词（#nages / styr / endyr…）", 0.8
     return UNKNOWN, "既是 ICES 写法不像，也不像 ASAP3——不敢认，猜错会解析出一份错报告", 0.0
+
+
+def _native_owner(p: Path) -> str:
+    """目录里那份「说明这是哪个模型的输入」的关键文件（没有则空串）。
+
+    判据是文件名而不是内容：ADMB 的 .dat 里没有可辨认的自描述，而
+    gmacs.dat / asap3.dat / config.csl2 这些名字是模型生态里固定的约定。
+    """
+    names = {}
+    try:
+        for f in p.rglob("*"):
+            if f.is_file():
+                names.setdefault(f.name.lower(), f.name)
+    except OSError:
+        return ""
+    for key in ("gmacs.dat", "gmacs.pin", "asap3.dat", "amak.dat", "amak1.dat",
+                "config.csl2"):
+        if key in names:
+            return names[key]
+    if any(n.endswith(".ctl") for n in names):
+        return next(n for n in names if n.endswith(".ctl"))
+    return ""
 
 
 def detect_dir(path: str | Path) -> Shape:
@@ -330,6 +401,15 @@ def detect_dir(path: str | Path) -> Shape:
         sh.kind = SS3_OUTPUT
         sh.evidence = f"目录里有 {cand.relative_to(p)}"
         sh.confidence = 0.95
+        return sh
+    # 模型自己的输入目录（ADMB 的 .dat/.ctl、CASAL2 的 .csl2）先判：
+    # gmacs.dat 这类文件名是硬证据，比「内容里有没有某些关键词」可靠——
+    # GMACS 的 .dat 里也有 ICES 那种「# lf」块名，按内容投票会把它认成 ICES 文件集，
+    # 然后派给 SAM，跑出一份「用错模型」的报告而没有任何报错。
+    native = _native_owner(p)
+    if native:
+        sh.kind, sh.confidence = NATIVE_DIR, 0.9
+        sh.evidence = f"目录里有 {native}——这是模型自己的输入，不是原始数据表"
         return sh
     dats = [f for f in p.rglob("*.dat") if f.is_file()][:40]
     if dats:
@@ -375,11 +455,37 @@ def _required(ex: dict[str, Any]) -> list[dict[str, Any]]:
     return list(tools.required_params(ex))
 
 
-def fits(shape: str, provided: dict[str, Any] | None = None) -> list[Fit]:
+def _dir_has(path: str | Path | None, markers: list[str]) -> bool:
+    """目录里有没有这些关键文件（只下探两层，够用且不会扫全盘）。"""
+    if not path:
+        return True                        # 没有路径可比对，就不拦
+    p = Path(str(path))
+    if not p.is_dir():
+        return True
+    names: set[str] = set()
+    for depth, pat in ((0, "*"), (1, "*/*"), (2, "*/*/*")):
+        try:
+            names |= {f.name.lower() for f in p.glob(pat) if f.is_file()}
+        except OSError:
+            continue
+    import fnmatch
+    for m in markers:
+        m = m.lower()
+        if any(fnmatch.fnmatch(n, m) for n in names):
+            return True
+    return False
+
+
+def fits(shape: str, provided: dict[str, Any] | None = None,
+         path: str | Path | None = None) -> list[Fit]:
     """这份形态能交给谁，各自还差什么参数。
 
     provided 里已经有的参数不算「差」。这一步必须做：用户可能已经在参数区
     填了 Linf，此时还说「缺 Linf」会让他以为没生效。
+
+    path 用于「原生输入目录」：同一种形态下 asap / gmacs / amak / casal 都吃
+    目录，但只有关键文件对得上的那个才是这份数据的模型。不比对的话，
+    一个 gmacs 目录会同时给出四个候选，用户得自己挑——而他不知道自己挑错在哪。
     """
     from agent import tools
     provided = provided or {}
@@ -388,7 +494,17 @@ def fits(shape: str, provided: dict[str, Any] | None = None) -> list[Fit]:
     for row in FIT_TABLE.get(shape, []):
         mid = row["model_id"]
         ex = execs.get(mid) or {}
-        f = Fit(model_id=mid, gives=row.get("gives", ""), asks=row.get("asks", ""))
+        f = Fit(model_id=mid, gives=row.get("gives", ""), asks=row.get("asks", ""),
+                native=bool(row.get("native")), default=bool(row.get("default")))
+        markers = row.get("markers") or []
+        if markers and not _dir_has(path, markers):
+            # 目录里没有它的关键文件：这个候选不是给这份数据的。保留在列表里
+            # （说明「我们见过这个模型」），但标成跑不了，并写明缺什么。
+            f.matched = False
+            f.runnable = False
+            f.why_not = f"这个目录里没有 {' / '.join(markers)}——它不是这个模型的输入"
+            out.append(f)
+            continue
         if not ex:
             f.why_not = "台账里没有这个模型"
         elif not ex.get("kind") or ex.get("kind") == "none":
@@ -420,16 +536,29 @@ def ready(fits_: list[Fit]) -> list[Fit]:
     return [f for f in fits_ if f.runnable and not f.missing]
 
 
-def route(shape: Shape, provided: dict[str, Any] | None = None
+def route(shape: Shape, provided: dict[str, Any] | None = None,
+          path: str | Path | None = None
           ) -> tuple[str | None, list[Fit]]:
     """形态 → 首选模型。返回 (model_id | None, 全部候选)。
 
     只在**唯一一个候选能立刻跑**时才自动定下来。两个都能跑时交给上层问一句：
     r4ss 与 ss3diags 读同一份 Report.sso 但回答的问题不同（状态量 vs 诊断），
     替用户选等于替他换问题。
+
+    唯一的例外是「原生格式」：ASAP 的 .dat 有 asap 与 wham 两个入口都能跑，
+    但这份数据是 ASAP 的输入格式，原样跑 ASAP 才是「你的模型说了什么」；
+    wham 重估是换模型，得用户点头。这类按 native 优先，不再问。
     """
-    cand = fits(shape.kind, provided)
+    cand = fits(shape.kind, provided, path or shape.path)
     ok = ready(cand)
     if len(ok) == 1:
         return ok[0].model_id, cand
+    natives = [f for f in ok if f.native]
+    if len(natives) == 1:
+        return natives[0].model_id, cand
+    # 有「默认先试」的候选时用它：同形态多张牌能跑，不代表用户该被问一次。
+    # 只认唯一一个 default，两个都标 default 说明设计有问题，仍交回上层问。
+    defaults = [f for f in ok if f.default]
+    if len(defaults) == 1:
+        return defaults[0].model_id, cand
     return None, cand

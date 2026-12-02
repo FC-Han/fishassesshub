@@ -140,5 +140,9 @@ checks:
 
 # L1 = 软件复现成立：官方脚本跑通、输入侧逐点复现、重跑噪声已量化、区间语义已声明。
 # 为什么不是 L2：无带真值的正演、无覆盖率；批量路径未验。
-# 为什么 agent_ready=false：无 adapter（ID 表 30+ 个先验字段要人判）、license=review_required。
+# 为什么 agent_ready=false：引擎在本机跑不起来（上游 R2jags 回归：worker 里找不到 jags 函数），与你的数据无关。
+#   2026-12-02 复跑：`Rscript models/cmsypp/reference/run_cmsypp_example.R <out>` 以退出码 1
+#   结束，stderr 为 `2 nodes produced errors; first error: could not find function "jags"`
+#   （官方训练集 ple.27.7d，未改任何参数）。
+#   读 R2jags 源码确认是 clusterExport 只导出 data 里的对象；修引擎之前接接口＝承诺一件跑不到的事。
 overall_status: l1_software_repro

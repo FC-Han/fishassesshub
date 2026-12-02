@@ -87,5 +87,6 @@ checks:
 
 # L1 = 官方函数能下载与载入、结构完整、回退路径可靠、定位写明。
 # 为什么不是 L2：数据源没有「估计量」可做覆盖率；且本轮没有任何与本库模型的对照。
-# 为什么 agent_ready=false：能用 ≠ 能自动接进结论。它的定位判断需要人来下。
+# 为什么 agent_ready=false：它是 RAM Legacy 数据库的下载器，不是评估模型——给它 stock id 只是取别人的结论。
+#   把它算进「能吃你的数据」，用户会以为那些 B/Bmsy 是从自己的渔获算出来的。
 overall_status: l1_software_repro

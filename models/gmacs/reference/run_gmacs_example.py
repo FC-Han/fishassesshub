@@ -58,17 +58,40 @@ def _blocks(txt: str) -> dict[str, list[str]]:
     return out
 
 
+def _arg(name: str) -> str:
+    for a in sys.argv[1:]:
+        if str(a).startswith(f"--{name}="):
+            return str(a).split("=", 1)[1].strip()
+    return ""
+
+
 def main() -> int:
     outdir = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else (ROOT / "out" / "gmacs_probe")
     outdir.mkdir(parents=True, exist_ok=True)
 
     if not EXE.exists():
         fail(f"缺少 gmacs.exe: {EXE}（用 ADMB 13.2 编译，见 models/gmacs/model.yaml）")
-    if not SRC_DIR.exists():
-        fail(f"缺少官方测试输入: {SRC_DIR}")
+
+    # 用户入口：--dir=<你的 GMACS 输入目录>。GMACS 的输入是 .dat/.ctl 一族按
+    # 文件名互相引用的纯文本，只能整目录进去。没有 .ctl 的目录直接拒——那样
+    # 它会退回内置默认值跑出一份看着正常的分析。
+    user_dir = _arg("dir")
+    if user_dir:
+        src_dir = Path(user_dir).resolve()
+        if not src_dir.is_dir():
+            fail(f"--dir 要给目录（GMACS 的输入是一族文件）：{src_dir}")
+        if not list(src_dir.glob("*.dat")):
+            fail(f"目录里没有 .dat：{src_dir}。GMACS 的 gmacs.dat 是主控制文件，"
+                 "缺了它会用内置默认配置跑，结果与你的数据无关。")
+        source, origin = src_dir, f"用户数据：{src_dir}"
+    else:
+        if not SRC_DIR.exists():
+            fail(f"缺少官方测试输入: {SRC_DIR}")
+        source = SRC_DIR
+        origin = "testing/wtsGMACS/input_files/TannerCrab24_02 —— 2024 年白令海 Tanner 蟹评估输入"
 
     # 官方输入按文件名互相引用，必须整目录拷进 run_dir
-    for f in SRC_DIR.iterdir():
+    for f in source.iterdir():
         if f.is_file():
             dst = outdir / f.name
             if not dst.exists():
@@ -136,7 +159,8 @@ def main() -> int:
         "model": "GMACS (General Model for Assessing Crustacean Stocks)",
         "version": "v2.10.01 源码编译（gmacsbase.TPL + personal.TPL + 7 个 .cpp）",
         "engine": "ADMB 13.2 + Rtools45 g++14（静态链接 libadmb-contrib）",
-        "dataset": "testing/wtsGMACS/input_files/TannerCrab24_02 —— 2024 年白令海 Tanner 蟹评估输入",
+        "dataset": origin,
+        "input_from_user": bool(user_dir),
         "elapsed_sec": elapsed,
         "runtime_text": (
             f"{rt.group(1)}h{rt.group(2)}m{rt.group(3)}s" if rt else None),

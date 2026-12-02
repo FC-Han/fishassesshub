@@ -101,6 +101,6 @@ checks:
 
 # L1 = 官方示例跑通、产出结构完整、缺什么就不报什么。
 # 为什么不是 L2：无真值、无覆盖率、无多起点；steepness 甚至没被估计。
-# 为什么 agent_ready=false：无 adapter；且 L02/L03 两个坑（固定 steepness、
-#   多物种 M2 使 F 不可与单种模型并列）都足以让下游误读。
+# 为什么 agent_ready=false：配置比数据多——steepness 固定、多物种 M2 让 F 不能与单种模型并列（L02/L03）。
+#   接进来等于替用户做两个会改变结论的决定，而报告上看不出来。
 overall_status: l1_software_repro
