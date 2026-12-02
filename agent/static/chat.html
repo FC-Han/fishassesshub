@@ -423,7 +423,13 @@ const feed = $('#feed'), mainEl = $('#main'), ta = $('#ta'), sendBtn = $('#send'
 function syncComposerPad(){
   const c = document.querySelector('.composer');
   if(!c) return;
+  // 先看用户是不是本来就贴着底。只看「离底不足 80px」——
+  // 他翻到上面去看旧记录时，不该被强行拽回底部。
+  const nearBottom = mainEl.scrollHeight - mainEl.scrollTop - mainEl.clientHeight < 80;
   mainEl.style.paddingBottom = (c.offsetHeight + 30) + 'px';
+  // 补完底部留白要重新贴底：参数面板一展开，输入区变高、可滚动区变长，
+  // 停在原处的话最后一条消息会被压到面板底下——截图里就是半张卡片露出来。
+  if(nearBottom) mainEl.scrollTop = mainEl.scrollHeight;
 }
 let busy = false;
 let MODELS = [];
