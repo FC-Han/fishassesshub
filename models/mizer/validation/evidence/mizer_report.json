@@ -4,11 +4,35 @@
   "n_species": 12,
   "n_w": 100,
   "elapsed_sec": {
-    "steady": 0.38,
-    "project": 0.24
+    "steady": 0.42,
+    "project": 0.24,
+    "effort_scenario": 0.2,
+    "total": 1.33
   },
-  "valid_params": false,
-  "steady_note": "steady() d;\u000e NS_params e\u0007:e\u000f\u0011i\u001c",
+  "params_return_class": "MizerParams",
+  "valid_params": true,
+  "params_notes": [
+    "ℹ No `a` column so using a = 0.01 in w = a l^b, with w in g and l in cm.\nℹ No `b` column so using the isometric default b = 3 in w = a l^b."
+  ],
+  "steady_convergence_years": 3,
+  "steady_note": "steady() 从 NS_params 出发需 3 年达到容差；说明 NS_params 不是严格平衡态",
+  "erepro_max": 1.000106,
+  "erepro_at_ceiling": {
+    "Sprat": 1.000106,
+    "Sandeel": 0.999667,
+    "N.pout": 0.998217,
+    "Herring": 0.986666,
+    "Dab": 0.993297,
+    "Whiting": 0.994155,
+    "Sole": 0.989017,
+    "Gurnard": 0.99104,
+    "Plaice": 0.991721,
+    "Haddock": 0.984226,
+    "Cod": 0.993536,
+    "Saithe": 0.988196
+  },
+  "erepro_species_over_one": "Sprat",
+  "erepro_note": "稳态求解时 Sprat 需要 erepro > 1（包已截到 1 并告警）：这套参数在生理上不可实现，是「演示参数不能当生产参数」的直接证据。",
   "project_biomass_rel_change_max": 0.002328,
   "project_biomass_rel_change_by_species": {
     "Sprat": -0.000488,
@@ -27,5 +51,69 @@
   "dt_halving_max_rel_change": 4.056e-05,
   "total_biomass_start": 11363514489496.23,
   "total_biomass_end": 11360780748012.359,
-  "species": ["Sprat", "Sandeel", "N.pout", "Herring", "Dab", "Whiting", "Sole", "Gurnard", "Plaice", "Haddock", "Cod", "Saithe"]
+  "effort_half": {
+    "effort_base": {
+      "Industrial": 0,
+      "Pelagic": 1,
+      "Beam": 0.5,
+      "Otter": 0.5
+    },
+    "total_biomass_rel_change": 0.060657,
+    "by_species_rel_change": {
+      "Sprat": -0.032614,
+      "Sandeel": 0.031162,
+      "N.pout": 0.016523,
+      "Herring": 0.088922,
+      "Dab": 0.274224,
+      "Whiting": 0.089634,
+      "Sole": 0.174691,
+      "Gurnard": 0.279923,
+      "Plaice": 0.077443,
+      "Haddock": -0.008643,
+      "Cod": 0.27164,
+      "Saithe": 0.107572
+    },
+    "lfi_start": 0.1809,
+    "lfi_10y": 0.2133,
+    "note": "effort 全部减半、投影 10 年后的相对变化（相对稳态，不是相对观测）。NS_params 的绝对生物量标度由资源谱承载，只有相对量有意义。"
+  },
+  "species": ["Sprat", "Sandeel", "N.pout", "Herring", "Dab", "Whiting", "Sole", "Gurnard", "Plaice", "Haddock", "Cod", "Saithe"],
+  "headline": [
+    {
+      "label_zh": "群落生物量（effort 减半 10 年后）",
+      "value": 6.07,
+      "unit": "%",
+      "hint": "相对稳态基线；不是绝对量"
+    },
+    {
+      "label_zh": "逐种生物量最大变化",
+      "value": 28,
+      "unit": "%",
+      "hint": "effort 减半情景里变化最大的那个物种"
+    },
+    {
+      "label_zh": "大个体比例 LFI（稳态 → 10 年）",
+      "value": 0.213,
+      "unit": "",
+      "hint": "基线 0.181；LFI 是「大个体占群落生物量的比例」"
+    },
+    {
+      "label_zh": "稳态所需年数",
+      "value": 3,
+      "unit": "年",
+      "hint": "从 NS_params 出发到容差；说明它不是严格平衡态"
+    },
+    {
+      "label_zh": "erepro 上限",
+      "value": 1.000106,
+      "unit": "",
+      "hint": ">1 即生理上不可实现；NS_params 的 Sprat 正卡在这里"
+    },
+    {
+      "label_zh": "dt 减半后变化",
+      "value": 0.004056,
+      "unit": "%",
+      "hint": "数值离散误差量级，越小越说明结果不是步长伪影"
+    }
+  ]
 }

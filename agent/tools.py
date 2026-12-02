@@ -137,15 +137,36 @@ def adapter_not_wired() -> list[str]:
 # --------------------------------------------------------------------------- #
 # 读台账
 # --------------------------------------------------------------------------- #
+# 台账按 mtime 缓存：`/api/models` 一次要把 registry + executables 读两遍
+# （catalog 一遍、各 capability 判定各一遍），实测冷启动后仍要 2 秒以上，
+# 网页一进来就卡在左栏。缓存键带 (mtime_ns, size)——改了文件立刻失效，
+# 不会出现「改了台账但界面还是旧的」这种更难查的问题。
+_YAML_CACHE: dict[Path, tuple[tuple[int, int], Any]] = {}
+
+
+def _load_yaml_cached(path: Path) -> Any:
+    try:
+        st = path.stat()
+        key = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+    hit = _YAML_CACHE.get(path)
+    if hit is not None and hit[0] == key:
+        return hit[1]
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    _YAML_CACHE[path] = (key, data)
+    return data
+
+
 def load_registry() -> dict[str, dict[str, Any]]:
-    d = yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))
+    d = _load_yaml_cached(REGISTRY) or {}
     return {m["model_id"]: m for m in d.get("models") or []}
 
 
 def load_exec() -> dict[str, dict[str, Any]]:
     if not EXECUTABLES.exists():
         return {}
-    d = yaml.safe_load(EXECUTABLES.read_text(encoding="utf-8"))
+    d = _load_yaml_cached(EXECUTABLES) or {}
     return {m["model_id"]: m for m in d.get("models") or []}
 
 
@@ -232,6 +253,48 @@ CONCLUSION_ROLES = frozenset({
     "assessment_model", "index_model", "estimation_module",
     "assessment_interface", "interface",
 })
+
+# 工具箱里每件东西「它是干什么的」一句话。必须给：把它们从模型清单里移出去
+# 之后，前端下拉里就只剩模型，mizer 这类会变成「搜不到＝跑不了」——
+# 用户看到的不是「按角色分档」，而是「昨天还在，今天没了」。
+TOOLBOX_ZH = {
+    "flr": "容器框架，结论在 xsa 那条",
+    "mizer": "大小谱群落模型，要捕食核与种间作用",
+    "ramlegacy": "取别人算好的评估结果，不分析你的数据",
+    "ss3sim": "模拟器，产物是模拟样本",
+    "ssmse": "MSE 工具，要一个运行模型 + 策略表",
+    "openmse": "MSE 框架，同上",
+    "fishbase_fishlife": "查 Linf/K/M 先验（按物种名，不按文件）",
+}
+
+
+def toolbox_rows(rows: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """模型清单之外、但仍然**真跑得起来**的那些东西。
+
+    为什么单独出一份而不是从清单里删干净：删掉之后前端没有任何入口，
+    用户只能说「跑一下 mizer」；而它一次跑只要 4 秒、结果也是真的。
+    这一档要表达的是「能跑，但产物不是对你资源的结论」，不是「不可用」。
+    """
+    ex = load_exec()
+    out: list[dict[str, Any]] = []
+    for r in (rows if rows is not None else catalog()):
+        if r["conclusion"]:
+            continue
+        mid = r["model_id"]
+        e = ex.get(mid) or {}
+        out.append({
+            "model_id": mid,
+            "name": r["name"],
+            "role": r["role"],
+            "why": TOOLBOX_ZH.get(mid, "产物不是对你资源的结论"),
+            "runs": r["runs"],
+            # 跑得起来才有「跑一下」这个动作；跑不起来的写清卡在哪。
+            "can_run": bool(r["schedulable"]),
+            "blocked": r["blocked"],
+            "data_zh": "只跑包内示例",
+            "entry": (e.get("entry") or ""),
+        })
+    return out
 
 
 def catalog() -> list[dict[str, Any]]:

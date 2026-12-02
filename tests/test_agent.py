@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from agent import tools  # noqa: E402
+from agent import chat  # noqa: E402
 from agent.contracts import Choice, DataReport, Outcome, Turn  # noqa: E402
 from agent.orchestrator import Intake, Reporter, Selector, get as get_orchestrator  # noqa: E402
 from agent.report_writer import write_html  # noqa: E402
@@ -91,6 +92,30 @@ class TestCapabilityConsistency(unittest.TestCase):
         for r in tools.catalog():
             if r["repro_only"]:
                 self.assertFalse(r["data_input"], f"{r['model_id']} 只跑示例却声明了数据入口")
+
+    def test_toolbox_is_reachable_not_vanished(self):
+        """工具箱里的东西必须仍可寻址。
+
+        这一条是被一次真实困惑逼出来的：把 mizer 按 role=framework 移出模型清单后，
+        前端下拉里就没有它了，用户看到的是「昨天还在、今天跑不了」。
+        分档是为了不说大话，不是为了让人找不到。
+        """
+        rows = tools.catalog()
+        tool_ids = {r["model_id"] for r in rows if not r["conclusion"]}
+        self.assertTrue(tool_ids, "工具箱不该是空的")
+        box = {t["model_id"]: t for t in tools.toolbox_rows(rows)}
+        self.assertEqual(set(box), tool_ids)
+        for mid, t in box.items():
+            self.assertTrue(t["why"], f"{mid} 没写「它是干什么的」")
+        self.assertIn("mizer", box, "mizer 必须能在工具箱里找到")
+        self.assertTrue(box["mizer"]["can_run"], "mizer 跑得通，就不该显示成不可用")
+
+    def test_toolbox_not_in_model_rows(self):
+        """工具箱不能混进模型清单：混进去「32 个模型」又会被读成「32 个都能吃数据」。"""
+        payload = chat._models_payload()
+        ids = {r["model_id"] for r in payload["rows"]}
+        self.assertNotIn("mizer", ids)
+        self.assertIn("mizer", {t["model_id"] for t in payload["toolbox_rows"]})
 
 
 class TestSelection(unittest.TestCase):

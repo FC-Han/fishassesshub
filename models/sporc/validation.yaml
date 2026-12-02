@@ -131,8 +131,26 @@ checks:
       RTMB 的 sdreport 是 delta 方法 / Hessian 近似，与 MCMC 后验分位不同。
       core/limitations.py 接入前需要补 sporc 的 policy。
 
+  - check_id: user_data_entry_feasibility
+    benchmark: software_repro
+    category: input_validation
+    description: "能不能用「渔获 + 指数」开一个自动入口：数一数 Setup_Mod_* 里哪些设定是数据能定的。"
+    method: "run_sporc_example.R 里 11 个 Setup_Mod_* 的入参逐项对照：哪些来自数据，哪些是设定"
+    pass_criteria: "数据能定的设定占多数，且剩下几个的代价可以量化"
+    status: fail
+    gating: false
+    evidence: "2026-12-02 实测：11 个 Setup_Mod_*（Dim/Rec/Biologicals/Catch/FishIdx/SrvIdx/Fishsel/Srvsel/Weighting/Movement/Tagging），数据只能填 Catch/FishIdx/SrvIdx 三个"
+    notes: >-
+      **裁决：不接。** 数据侧能填的只有三个（渔获、渔业指数、调查指数），
+      其余是设定：Biologicals（WAA/MatAA）、Fishsel / Srvsel（选择性曲线）、
+      Weighting（各数据源权重）、Rec（补充量模型与 sigmaR 的结构）、Movement、
+      Tagging。其中选择性 + 数据权重这两组决定「模型信谁」，
+      而它们没有任何观测量可以标定——换个权重，SSB 轨迹会变，报告上却看不出变过。
+      与 cmsypp 的对照：cmsypp 的 r 先验可以枚举成四档（0.2–0.6 的 resilence 分级），
+      跑四遍就能把代价报成数字；这里的设定是连续/结构性的，枚举不出「几档」。
+      所以不是「配置太多懒得填」，是「填了之后没有任何东西能检查它对不对」。
+
 # L1 = 软件复现成立，且强度是本库最高的一条（浮点级复现）。
 # 为什么不是 L2：无正演、无覆盖率；多区域路径未验。
-# 为什么 agent_ready=false：数据之外还要十多个 Setup_Mod_* 设定（选择性、繁殖、渔具划分），输入是嵌套 list。
-#   300+ 个建模开关没有可推的默认值；替用户填，等于用一份「跑得通」的配置冒充他的模型。
+# 为什么 agent_ready=false：11 个 Setup_Mod_* 里数据只能定 3 个，选择性与数据权重这两组没有任何观测量能约束，代价测不出。
 overall_status: l1_software_repro

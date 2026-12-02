@@ -99,8 +99,28 @@ checks:
       没做的理由：Rceattle 的正演与估计共用同一套 TMB 模板，自证风险与 LBB 类似；
       要做的话应当用 SS3 或 ss3sim 造年龄组成再喂进来，那是跨模型族的工作。
 
+  - check_id: user_data_entry_feasibility
+    benchmark: software_repro
+    category: input_validation
+    description: "能不能用「渔获 + 指数」开一个自动入口：数一数 data_list 里有多少组件是渔获/指数能提供的。"
+    method: "Rceattle::BS2017SS 的组件清单与两列数据能做出来的组件逐一对照"
+    pass_criteria: "渔获 + 指数能覆盖大部分必需组件，且缺的那几个的代价可以量化"
+    status: fail
+    gating: false
+    evidence: "2026-12-02 实测：BS2017SS 的 data_list 有 56 个组件，渔获+指数只填 2 个（catch_data / index_data）"
+    notes: >-
+      **裁决：不接，理由是可数的，不是形容词。**
+      56 个组件里，缺的是：weight（WAA）、maturity（MatAA）、comp_data（年龄组成）、
+      maturity/sex_ratio、M1_base、fleet_control（选择性）、sigma_rec、以及多物种
+      路线才要的 diet_data / ration_data / Diet_comp_weights。
+      这些不是「整理一下就有」的：WAA 与 MatAA 要逐龄生长/成熟数据；年龄组成没有，
+      选择性曲线就完全没有约束——而选择性形状不同会给出完全不同的 SSB 轨迹。
+      这正是「缺假设且代价测不出」的定义：换个选择性，数字会变，但报告上看不出
+      它变了，因为没有任何观测量在跟它对抗。
+      cmsypp 能接、这个不能接，差别就在这儿：cmsypp 的 r 先验有四档可枚举（代价可测），
+      Rceattle 的选择性没有档可枚举（代价不可测）。
+
 # L1 = 官方示例跑通、产出结构完整、缺什么就不报什么。
 # 为什么不是 L2：无真值、无覆盖率、无多起点；steepness 甚至没被估计。
-# 为什么 agent_ready=false：配置比数据多——steepness 固定、多物种 M2 让 F 不能与单种模型并列（L02/L03）。
-#   接进来等于替用户做两个会改变结论的决定，而报告上看不出来。
+# 为什么 agent_ready=false：56 个必需组件里渔获+指数只能填 2 个，缺的 WAA/MatAA/年龄组成/选择性没有任何观测能约束（L02/L03）。
 overall_status: l1_software_repro

@@ -950,9 +950,12 @@ models:
       基于体谱的多物种生态模型。2026-11-29 实测（NS_params，12 物种 × 100 体重档）：
       steady() 0.38 s 收敛、project 10 年 0.24 s；从稳态投影 10 年生物量最大相对变化 0.23%，
       dt 由 0.1 减半到 0.05 后变化 4.1e-5（数值收敛的正常量级）。
-      **但 validParams(NS_params) 返回 FALSE**：Sprat 的 erepro 大于 1（包自己提示
-      "requires an unrealistic value greater than 1 for erepro"）。也就是说官方示例参数
-      通不过自己包的有效性检查——NS_params 是演示参数，不能直接当生产参数。
+      **2026-12-02 补测 effort 情景，并更正上一轮一处量错**：effort 全部减半、
+      投影 10 年后群落生物量 +6.07%、逐种最大 +28.0%（Gurnard）、LFI 0.181 → 0.213。
+      上一轮记的「validParams(NS_params) 返回 FALSE」是**判据写错**——mizer 3.x 的
+      validParams() 返回修好后的参数对象（缺 a/b 补默认值、w_mat≥w_inf 自动改小），
+      对它取 isTRUE() 恒为 FALSE。真正的失效判据是：稳态时 Sprat 需要 erepro=1.0001>1
+      （包截到 1 并告警），所以 NS_params 是演示参数，不能直接当生产参数。
       另一个坑：3.x 换了对象系统（MizerParams 不再是 S4），而包内 NS_sim 仍是旧 S4 对象，
       两者不兼容，别拿 NS_sim 当参照。
 

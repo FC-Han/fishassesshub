@@ -56,6 +56,19 @@ class Finding:
 _SEV_ORDER = {"block": 0, "warn": 1, "info": 2}
 
 
+def _toolbox_ids() -> set[str]:
+    """台账里那些「能跑、但不产资源结论」的 id。
+
+    读台账而不是在 critic 里硬编码名单：隐藏与档位必须来自同一处，
+    否则下次移出/放回模型清单时，这里的措辞会开始说谎。
+    """
+    try:
+        from agent import tools
+        return {r["model_id"] for r in tools.catalog() if not r["conclusion"]}
+    except Exception:      # 台账读不到不该让核查整体失败
+        return set()
+
+
 def _num(head: list[dict[str, Any]], *names: str) -> dict[str, Any] | None:
     """在 headline 里按名字找一条量。名字做小写包含匹配，容忍 B/Bmsy 与 b_bmsy。"""
     for h in head or []:
@@ -271,13 +284,26 @@ def check_result(turn: Any) -> list[Finding]:
 
     # RS03 只跑示例：这份报告讲的是包内数据，不是用户的资源
     if str(getattr(o, "result_kind", "") or "") == "software_repro":
+        # 工具箱里的东西（mizer / flr / MSE 框架）本来就只会跑示例，
+        # 用「这是软件复现」去说它，读起来像「它坏了」；它们是自检，
+        # 不是「本该评估你的资源却没评估」。两种说法都要挡住引用，
+        # 但要让用户知道该期待什么。
+        is_tool = (o.model_id or "") in _toolbox_ids()
         out.append(Finding(
             rule="RS03", severity="block",
-            title="这是软件复现结果，不是对你数据的评估",
-            detail=("本轮跑的是模型包内自带的示例数据，用来证明「本库能跑通这个模型」。"
+            title=("这是工具箱里的一次自检，不是对你数据的评估" if is_tool
+                   else "这是软件复现结果，不是对你数据的评估"),
+            detail=(f"{o.model_id} 属于工具箱：它能跑，但产物永远不是「你这份资源」的结论。"
+                    "这一轮的数是包内示例数据上的自洽性检验（能解出稳态、投影守恒），"
+                    "用来说明链路通，不能回答资源状况。"
+                    if is_tool else
+                    "本轮跑的是模型包内自带的示例数据，用来证明「本库能跑通这个模型」。"
                     "里面的每一个数都属于那份示例数据。"),
-            action="要评估自己的资源，请提供该模型要求的输入数据。",
-            evidence={"result_kind": "software_repro", "model_id": o.model_id},
+            action=("要「对你数据」的结论，请选一个能吃数据形态的模型；"
+                    "要看它怎么跑，这一轮的数可以当链路证据。"
+                    if is_tool else "要评估自己的资源，请提供该模型要求的输入数据。"),
+            evidence={"result_kind": "software_repro", "model_id": o.model_id,
+                      "in_toolbox": is_tool},
         ))
 
     # RS04 只有点估计、没有区间

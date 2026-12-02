@@ -2,10 +2,16 @@ model_id: mizer
 plan_version: "0.1.0"
 
 # 参考示例：官方 NS_params（北海 12 物种 / 100 个体重档）。
-# mizer 没有「硬编码期望值」可对，也没有本轮的观测拟合数据，所以判据是三条
-# **自洽性**检验：参数合法性、稳态可解、投影守恒 + 一条数值收敛判据。
-# 这些能抓到一类真实的错误（投影算子与稳态求解器不一致、步长过大），
-# 但不能证明模型对北海的描述是对的 —— 那需要观测拟合，本轮没做。
+# mizer 没有「硬编码期望值」可对，也没有本轮的观测拟合数据，所以判据是
+# **自洽性** + 一条物理判据（繁殖效率上限）。
+#
+# 2026-12-02 修正一条量错的判据（这条错曾经把「mizer 能跑」写成「参数合法性 FAIL」）：
+#   旧记录写 `valid_params = isTRUE(validParams(P))` → false，并据此断言
+#   「官方参数集通不过 mizer 自己的有效性检查」。这是判据写错，不是参数有问题：
+#   mizer 3.x 的 validParams() 返回的是**修好之后的 MizerParams 对象**
+#   （缺 a/b 列补默认值、w_mat ≥ w_inf 会自动改小并 warning），不是 TRUE/FALSE。
+#   isTRUE(对象) 恒为 FALSE。现在改为记录它到底返回什么、补了哪些默认值，
+#   并只保留一条有物理含义的判据：稳态求解是否需要 erepro > 1。
 reference_example:
   name: "NS_params（北海 12 物种：Sprat…Saithe，100 个体重档）"
   dataset: "mizer::NS_params（随包）"
@@ -15,7 +21,7 @@ reference_example:
       value: 0.002328
       tolerance_abs: 0.0005
       tolerance_rel: null
-      unit: "从稳态投影 10 年，逐种生物量的最大相对变化"
+      unit: "从稳态投影 10 年（effort 不动），逐种生物量的最大相对变化"
     - metric: dt_halving_max_rel_change
       value: 0.00004056
       tolerance_abs: 0.00001
@@ -25,14 +31,24 @@ reference_example:
       value: 11363514489496.2
       tolerance_abs: 1000000000
       tolerance_rel: null
-      unit: "总生物量（任意单位，量级 1e13）"
+      unit: "总生物量（任意单位，量级 1e13；标度由资源谱承载，只有相对量有意义）"
+    - metric: effort_half.total_biomass_rel_change
+      value: 0.060657
+      tolerance_abs: 0.005
+      tolerance_rel: null
+      unit: "全部 effort 减半、投影 10 年后群落生物量的相对变化"
+    - metric: erepro_max
+      value: 1.000106
+      tolerance_abs: 0.00001
+      tolerance_rel: null
+      unit: "稳态下的最大繁殖效率（>1 即生理上不可实现）"
 
 environment:
   os: "Windows x86_64 (UCRT)"
   r_version: "4.6.1"
   package_version: "3.4.0"
   commit: "tarball-sha256:22dbfb9bace190b6e98bdb47aad6bf656c6bf60e62a4f072725011f25c18d086"
-  locked_at: "2026-11-29T10:10:00+08:00"
+  locked_at: "2026-12-02T11:40:00+08:00"
   lockfile: >-
     CRAN 源码包（tarball-sha256 已锁）。纯 R 实现，无编译依赖。
 
@@ -41,14 +57,14 @@ checks:
     benchmark: software_repro
     category: diagnostics
     description: "steady() 能从 NS_params 解出平衡态。"
-    method: "steady(NS_params, progress_bar=FALSE)"
-    pass_criteria: "退出码 0，无错误；记录达到容差所需年数"
+    method: "steady(NS_params, progress_bar=FALSE)，并抓它自己打印的 message"
+    pass_criteria: "无错误；记录达到容差所需年数"
     status: pass
     gating: true
-    evidence: "models/mizer/validation/evidence/mizer_console.log（Reached the convergence tolerance after 3 years, 年变化 0.0028）"
+    evidence: "models/mizer/validation/evidence/mizer_report.json#steady_convergence_years = 3"
     notes: >-
-      实测 0.38 秒、3 年达到容差。这个「3 年」本身是信息：说明 NS_params 不是严格稳态，
-      用它做基线前必须先 steady 一次（见 model.yaml#L02）。
+      实测 0.39 秒、3 年达到容差（年变化 0.0028）。这个「3 年」本身是信息：
+      说明 NS_params 不是严格平衡态，拿它做基线前必须先 steady 一次。
 
   - check_id: projection_conserves_steady_state
     benchmark: software_repro
@@ -76,21 +92,55 @@ checks:
       实测 4.06e-5，即 0.004%。这个量级说明 dt=0.1 的离散误差远小于生态学量级，
       可以据此说「本示例的结论不是步长伪影」。
 
-  - check_id: valid_params
+  - check_id: params_validator_semantics
     benchmark: software_repro
     category: input_validation
-    description: "参数集通过 validParams()。"
-    method: "validParams(NS_params)"
-    pass_criteria: "返回 TRUE"
+    description: "validParams() 的返回值语义：它返回修好的参数对象，不是 TRUE/FALSE。"
+    method: "class(validParams(NS_params)) 与它打印的 message"
+    pass_criteria: "返回 MizerParams 对象；补默认值的行为被记录"
+    status: pass
+    gating: false
+    evidence: "models/mizer/validation/evidence/mizer_report.json#params_return_class = MizerParams"
+    notes: >-
+      **这条是本轮修的一个真错误**：2026-11-29 的版本写
+      `valid_params = isTRUE(validParams(P))`，得到 false，于是台账里留下一条
+      「官方参数集通不过自己的有效性检查」的 FAIL。实际上 validParams 是
+      **校验器兼修理工**：合法就返回对象本身，不合法它会就地改（例如
+      w_mat ≥ w_inf 时自动改成 0.25·w_inf）并给 warning。
+      对它取 isTRUE() 永远是 FALSE，所以那条 FAIL 与参数好坏无关。
+      现在记录 return class 与它补的默认值（`No a/b column → a=0.01, b=3`），
+      不再用一个不存在的布尔值冒充结论。
+
+  - check_id: erepro_realisable
+    benchmark: software_repro
+    category: input_validation
+    description: "稳态下没有物种需要 erepro > 1（繁殖效率的物理上限）。"
+    method: "抓 steady() 的 warning，并读 species_params(Ps)$erepro 的最大值"
+    pass_criteria: "所有物种 erepro ≤ 1"
     status: fail
     gating: true
-    evidence: "models/mizer/validation/evidence/mizer_report.json#valid_params = false"
+    evidence: "models/mizer/validation/evidence/mizer_report.json#erepro_max = 1.000106（Sprat）"
     notes: >-
-      **FAIL，而且这是官方参数集自身的问题**：Sprat 的 erepro > 1，
-      包提示 "requires an unrealistic value greater than 1 for erepro"。
-      这条 FAIL 不是「我没跑对」，是「官方演示参数不能当生产参数」。
-      保留 FAIL 而不是改成 pending，是因为它必须显眼——
-      把 validParams 的 FALSE 藏起来，等于默许「用演示参数出的结论」。
+      **FAIL，而且这是官方演示参数自身的问题**：稳态时 Sprat 需要 erepro = 1.0001 > 1，
+      mizer 会把它截到 1 并告警 "requires an unrealistic value greater than 1 for erepro"。
+      保留 FAIL 而不是改成 pending，是因为它必须显眼——把「演示参数」当生产参数用，
+      出的结论就是建在一个生理上不可实现的参数集上。
+      注意它与上面那条的区别：这条才是真正的失效判据；旧记录把它错记成了 validParams=FALSE。
+
+  - check_id: effort_scenarios
+    benchmark: software_repro
+    category: reproducibility
+    description: "捕捞 effort 减半情景：群落与逐种生物量、大个体比例（LFI）的响应。"
+    method: "project(Ps, effort = initial_effort(Ps) * 0.5, t_max=10)"
+    pass_criteria: "跑通并给出定量响应（无符号异常：减半 effort 后群落生物量应为正增长）"
+    status: pass
+    gating: false
+    evidence: "models/mizer/validation/evidence/mizer_report.json#effort_half"
+    notes: >-
+      实测群落 +6.07%、逐种最大 +28.0%（Gurnard）、LFI 0.181 → 0.213。
+      这是 mizer 的实际用途，也是 2026-11-29 那轮标 pending 的空白。
+      注意方向检查：减半 effort 后总生物量上升，与「捕捞压力下降」一致；
+      若符号相反，说明 effort 被接到了错误的齿轮上。
 
   - check_id: observation_fit
     benchmark: simulated_truth
@@ -106,23 +156,8 @@ checks:
       所以也没法判「模型对生态的描述是否成立」。要做这一步需要把 NS 的观测生物量
       （species_params 里的 biomass_observed）与模型输出对齐，再评估残差结构。
 
-  - check_id: effort_scenarios
-    benchmark: software_repro
-    category: reproducibility
-    description: "捕捞 effort 情景与策略比较。"
-    method: "未做"
-    pass_criteria: "不同 effort 情景下的生物量轨迹与产量"
-    status: pending
-    gating: false
-    evidence: "models/mizer/model.yaml#L03"
-    notes: >-
-      这是 mizer 的实际用途（「减半捕捞后群落怎么变」这类问题），
-      本轮只跑了 effort 缺省的投影，等于只验了「不动它会不会动」。
-      要补的话，最小版本是给 12 个物种设一组捕捞情景再比生物量轨迹。
-
-# L1 = 软件复现成立：稳态可解、投影守恒、步长收敛。
-# 但 validParams 一条 FAIL —— 所以 L1 的含义必须读成「实现能跑且自洽」，
+# L1 = 软件复现成立：稳态可解、投影守恒、步长收敛、情景响应方向正确。
+# 但 erepro 一条 FAIL —— 所以 L1 的含义必须读成「实现能跑且自洽」，
 # 不能读成「模型可用」。这一点在 model.yaml#L01 里写死。
-# 为什么 agent_ready=false：要一张物种性状表（w_inf / k_vb / w_mat / beta / sigma），外加捕食核与种间作用。
-#   后两者是生态假设，不在渔获或体长数据里，替用户默认等于替他写了一个生态系统。
+# 为什么 agent_ready=false：要一张物种性状表（w_inf / k_vb / w_mat / beta / sigma）外加捕食核与种间作用，后两者是生态假设；且即使只给性状表，稳态生物量的绝对标度由资源谱承载（实测 3 物种 3.4e11，无物理单位），只有相对量与 LFI 能读。
 overall_status: l1_software_repro

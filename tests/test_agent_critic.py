@@ -50,6 +50,29 @@ class TestResultChecks(unittest.TestCase):
         self.assertIn("RS03", [f["rule"] for f in c["findings"]])
         self.assertEqual(c["verdict"], "not_usable")
 
+    def test_toolbox_run_says_self_check_not_broken(self) -> None:
+        """工具箱里的东西（mizer / flr）跑示例是它的正常状态。
+
+        旧措辞「这是软件复现结果，不是对你数据的评估」读起来像「它本该评估却失败了」，
+        实际是「它永远不评估」。两种都要 block，但必须让用户知道该期待什么。
+        """
+        t = mk_turn(mk_outcome(model_id="mizer", result_kind="software_repro",
+                               headline=[{"name": "n_species", "value": 12}]))
+        c = critic.critique(t)
+        f = next(x for x in c["findings"] if x["rule"] == "RS03")
+        self.assertEqual(f["severity"], "block")     # 引用性必须照旧挡住
+        self.assertIn("工具箱", f["title"])
+        self.assertTrue(f["evidence"]["in_toolbox"])
+
+    def test_assessment_model_repro_keeps_old_wording(self) -> None:
+        """评估模型只跑示例，是「这一轮没喂数据」，不是「它属于工具箱」。"""
+        t = mk_turn(mk_outcome(model_id="spict", result_kind="software_repro",
+                               headline=[{"name": "B/Bmsy", "value": 1.2}]))
+        c = critic.critique(t)
+        f = next(x for x in c["findings"] if x["rule"] == "RS03")
+        self.assertNotIn("工具箱", f["title"])
+        self.assertFalse(f["evidence"]["in_toolbox"])
+
     def test_run_failure_is_block(self) -> None:
         t = mk_turn(mk_outcome(ok=False, error="退出码 1"))
         c = critic.critique(t)

@@ -44,8 +44,8 @@ python -m agent.chat --serve      # http://127.0.0.1:8765
 | 吃逐龄渔获 + 分龄指数 | 1 | `xsa` | 长表装配成 `FLStock` 再交给 `FLXSA`；M 必填、指数必须分龄 |
 | 吃模型原生格式 | 7 | `rpath` `sam` `wham` `asap` `amak` `gmacs` `casal` | `rpath` 吃 Ecopath 规格 JSON；`sam` 吃一整套 ICES `.dat`；`wham` 吃 ASAP3 `.dat`；`asap` 直接跑你的 `asap3.dat`；`amak`/`gmacs` 吃你的一整套控制文件；`casal` 吃你组好的 `config.csl2`。**不给它们造中间格式**——转换错时它们照样收敛，只是给出别的数据的结论 |
 | 吃你跑完的 SS3 目录 | 2 | `r4ss` `ss3diags` | 指一个含 `Report.sso` 的目录，读出 SSB、参考点、收敛梯度，或跑残差游程/RMSE 判据。它们是后处理层，真实用法本来就是「我跑完 SS3，看它到底说了什么」 |
-| 还没接你的数据 | 3 | `rceattle` `sporc` `vast` | 都是模型，缺的不是格式而是**建模决定**（选择性分段 / steepness / 网格与分布族），且这些决定的代价测不出来 |
-| 不属于「跑你的数据」 | 7 | `flr` `mizer` `ramlegacy` `ss3sim` `ssmse` `openmse` `fishbase_fishlife` | 容器框架 / 群落模型 / 数据源 / 模拟器 / MSE——产物不是对你这份资源的评估，已从模型清单移出。`fishbase_fishlife` 仍可直接点名：给物种名取 Linf / K / M，正好补上面那些模型的先验 |
+| 还没接你的数据 | 3 | `rceattle` `sporc` `vast` | 都是模型，缺的不是格式而是**建模决定**（`rceattle` 56 个组件要填 54 个、`sporc` 11 个 `Setup_Mod_*` 数据只能定 3 个、`vast` 的网格节点数是「能不能收敛」的开关），这些决定的代价**测不出来**——换个设定数字会变，报告上看不出变过 |
+| 不属于「跑你的数据」 | 7 | `flr` `mizer` `ramlegacy` `ss3sim` `ssmse` `openmse` `fishbase_fishlife` | 容器框架 / 群落模型 / 数据源 / 模拟器 / MSE——产物不是对你这份资源的评估。**它们仍在左栏「工具箱」一档里，点一下就能真跑**（标注「只跑示例、不产资源结论」）。`fishbase_fishlife` 仍可直接点名：给物种名取 Linf / K / M，正好补上面那些模型的先验 |
 
 > **「能跑通」和「能解决实际问题」差的不是模型，是数据装配层。**
 > 模型跑通只证明「给它对的输入，它能算」；要算你的数据，中间还差三步：
@@ -56,8 +56,9 @@ python -m agent.chat --serve      # http://127.0.0.1:8765
 > `max(最大观测, Linf·(1+3·CVLinf))` 并在报告里写明理由；`mlz` 把 ML 与 MLCR
 > 两种读法并列给出来，不替用户挑一个。每一处改动都落在报告里。
 > 剩下 11 条不是「做不了你的问题」，卡的地方也不一样：`flr` 是框架（结论在 `xsa` 那条）、
-> `ramlegacy` 是数据库下载器、`ss3sim`/`ssmse`/`openmse` 是模拟与 MSE、`mizer`/`sporc`/
-> `sdmtmb`/`vast`/`rceattle` 要的是建模决定（性状表、`Setup_Mod_*`、mesh、分布族）；
+> `ramlegacy` 是数据库下载器、`ss3sim`/`ssmse`/`openmse` 是模拟与 MSE、`mizer` 是群落模型
+> （性状表可以给，但捕食核与种间作用是替用户写生态系统）、`sporc`/`rceattle`/`vast` 卡在
+> 「设定没有观测能约束」（详见各自 `validation.yaml` 的 `user_data_entry_feasibility`）；
 > `cmsypp` 的两处上游问题已修好（`jags.parallel` 的 worker 找不到包内函数 `jags`；
 > 官方 CPUE 分支把 `init.q` 写成 `q.init`），修法与实测见 `models/cmsypp/validation.yaml`。
 > 接入方式见 [`docs/extend.md`](docs/extend.md) 的「给模型接用户入口」。
@@ -202,7 +203,7 @@ python -m agent.chat --data-dir "D:\项目\蓝鳕" "看看这片渔业的状态"
 
 | 位置 | 能做什么 |
 |---|---|
-| 左栏 · 模型库 | 25 个模型（能吃你的数据 / 还没接两组，悬停看卡在哪一步）+ 7 件不产出资源结论的工具（已移出清单）；点一下就用示例数据真跑，按 `?` 看它要什么数据 |
+| 左栏 · 模型库 | 25 个模型（能吃你的数据 / 还没接两组，悬停看卡在哪一步）+ 7 件工具箱（框架 / 数据源 / MSE，单独一档挂在下面，点一下也能跑示例，但会标「不产资源结论」）；点一下就用示例数据真跑，按 `?` 看它要什么数据 |
 | 中栏 · 对话 | 说人话、拖 CSV/Excel、填路径；回答带计划、关键量、诊断、产物、追溯 |
 | 中栏 · 参数折叠区 | 指定模型后，**按该模型的 `param_ui` 现画必填项**（lbspr 的 Linf/MK/L50/L95、mlz 的 Linf/K/t0/Lc、fishbase 的物种名）。缺哪项、什么单位、示例值都给在标签上 |
 | 右栏 · 本轮 | 计划每一步的真实状态、模型与耗时、产物文件清单 |
@@ -397,10 +398,10 @@ out/
 | `gmacs` | 你的 GMACS 输入目录（`gmacs.dat` / `.ctl` / `.prj` / 体长组成） | 甲壳类评估。注意：普通模式不写 SSB 时序（挂在 `mceval_phase` 上），所以只报似然结构与是否收敛 | `models/gmacs/reference/run_gmacs_example.py --dir=<目录>` |
 | `tropfishr` | 体长频率 `year,[month],length,count` | 想知道**生长**而不只是相对趋势：给 phi'、Linf、K 与 Z。**不报 F**（拆 M/F 要实测水温，缺了偏 −38% 还不报错） | `models/tropfishr/reference/run_tropfishr_from_csv.R` |
 | `mlz` | 逐年平均体长 + Linf/K/t0/Lc/M | 只有「年份 + 平均体长 + 样品数」的报表，连体长频率都没有。Lc 是模型必需项（缺了 JAGS 直接报 `Lc length=0`），不给默认值 | `models/mlz/reference/run_mlz_from_csv.R` |
-| `sporc` | 分龄数据目录（SSB/Rec/Catch/组成） | 有分龄结构，想要 RTMB 的高速综合模型 | 还没接：数据之外还要十多个 `Setup_Mod_*` 设定（选择性、繁殖、渔具划分），300+ 开关没有可推的默认值 |
+| `sporc` | 分龄数据目录（SSB/Rec/Catch/组成） | 有分龄结构，想要 RTMB 的高速综合模型 | 还没接：11 个 `Setup_Mod_*` 里数据只能定 3 个（渔获/渔业指数/调查指数），选择性与数据权重没有任何观测量能约束 |
 | `rpath` | Ecopath 规格 JSON（功能群 + 食物矩阵 + 渔获） | 生态系统的物质流：EE、营养级、谁在吃什么（**稳态，没有 B/Bmsy**） | `models/rpath/reference/run_rpath_from_spec.py` |
-| `sdmtmb` | 长表（渔获 + 经纬度 + 年份） | 有空间坐标，想做时空分布或指数标准化 | 还没接：要 mesh、分布族与空间项设定——同一份点数据换个 mesh 就换个结论 |
-| `mizer` | 物种参数 + 体长谱 | 多物种群落、体长谱动力学 | 还没接：要物种性状表（`w_inf`/`k_vb`/`w_mat`/`beta`/`sigma`）**外加**捕食核与种间作用——后两者是生态假设 |
+| `sdmtmb` | 长表（渔获 + 经纬度 + 年份） | 有空间坐标，想做时空分布或指数标准化 | `models/sdmtmb/reference/run_sdmtmb_from_csv.R` |
+| `mizer` | 物种参数 + 体长谱 | 多物种群落、体长谱动力学 | 还没接：要物种性状表（`w_inf`/`k_vb`/`w_mat`/`beta`/`sigma`）**外加**捕食核与种间作用；而且实测只给性状表时，稳态生物量的标度是任意的（3.4e11、无单位），只有相对量与 LFI 能读 |
 | `casal` | 你组好的 CASAL2 模型目录（`config.csl2` + `config/*.csl2`） | 分龄综合评估的第二个实现；从 CSV 生成那四份 DSL 等于替你决定年龄结构/选择性/渔具划分，所以只收「你已经组好的模型」 | `models/casal/reference/run_casal2_demo.py --model-dir=<目录>` |
 | `jabba` | 渔获 + 一条 CPUE（+se） | 有指数、想要**显式后验**而不只是点估计 | `models/jabba/reference/run_jabba_example.R` |
 | `lbb` | 体长频率 + 一份 ID 表 | 只有体长、连渔获都不全；只想判「是不是在未成年时被捕光」 | `models/lbb/reference/run_lbb_from_csv.R` |
@@ -424,8 +425,11 @@ cmsy 只要恢复力档位。给的先验越具体，结论越受先验约束—
 但它只有 1 个 iteration，所以那是一个 realization，不是覆盖率——本库没有因此把任何模型升到 L2。
 
 > [!WARNING]
-> **`mizer` 有一条硬限制**：官方示例参数集 `NS_params` 通不过 mizer 自己的 `validParams()`
-> （Sprat 的 `erepro > 1`）。包会提示 unrealistic，我们保留这个 FAIL 而不是抹掉——用演示参数出的结论必须标注。
+> **`mizer` 的演示参数不能用**：`NS_params` 在求稳态时 Sprat 需要 `erepro = 1.0001 > 1`
+> ——繁殖效率的物理上限是 1，包会把它截到 1 并告警。我们保留这个 FAIL 而不是抹掉：
+> 用演示参数出的结论必须标注。
+> （2026-12-02 更正：早前这处写的是「通不过 `validParams()`」——那是判据写错，
+> `validParams()` 返回的是修好的参数对象而不是布尔值，`isTRUE()` 恒为 FALSE。）
 
 > [!WARNING]
 > **`aspic` 前必须知道**：输入文件第二列填什么取决于类型行。填 `CE`（捕捞努力率）时

@@ -15,6 +15,10 @@ validation_status: l1_software_repro
 # 没有适配器：它的输入是 MizerParams 对象（几十个 slot：捕食核、生长、繁殖、
 # 选择性、相互作用矩阵），不是表。从 CSV 造 MizerParams 等于替调用方定
 # 捕食核形状与种间作用强度 —— 那是生态学假设，不是数据整理。
+# 2026-12-02 实测过「只给性状表 + 默认捕食核」这条路（3 物种 w_inf/k_vb/w_mat/beta/sigma）：
+# steady() 1.7 秒能解，但生物量是 3.4e11 这种标度任意的数（由资源谱承载，
+# 无物理单位），只有相对量与 LFI 这类结构指标能读。所以即便接了表，
+# 产出的也只能是「在这个参数化下会怎样」的情景，不是「你的资源现在怎样」。
 agent_ready: false
 
 sources:
@@ -41,7 +45,9 @@ notes: >
   能刻画「捕捞改变体型结构」；坏处是物种身份被弱化，难对单种给管理建议。
   2026-11-29 实测：steady() 0.38 秒收敛、project 10 年 0.24 秒；从稳态投影 10 年
   生物量最大相对变化 0.23%（逐种见证据），积分步长减半后变化 4.1e-5。
-  **但 validParams(NS_params) 返回 FALSE** —— 见 L01。
+  **2026-12-02 补测 effort 情景**（effort 减半 10 年：群落 +6.07%、逐种最大 +28.0%、
+  LFI 0.181 → 0.213），并更正上一轮的一处量错：validParams() 返回参数对象而非
+  布尔值，真正的失效判据是 Sprat 的 erepro 卡在 1.0001 > 1 —— 见 L01。
 
 data_requirements:
   required:
@@ -78,12 +84,15 @@ failure_modes:
 known_limitations:
   - limitation_id: L01
     statement: >
-      **官方 NS_params 通不过 mizer 自己的 validParams()**：Sprat 的 erepro 大于 1，
-      包会提示 "requires an unrealistic value greater than 1 for erepro"。
+      **NS_params 的繁殖效率卡在物理上限**：稳态求解时 Sprat 需要 erepro = 1.0001 > 1，
+      mizer 截到 1 并告警 "requires an unrealistic value greater than 1 for erepro"。
       这意味着 NS_params 是演示参数，不是可用参数集。
       报 mizer 结论时必须说清「用的是演示参数」，否则「北海 12 物种」听起来像一次真实评估。
+      **2026-12-02 更正**：11-29 那版把这件事记成「validParams(NS_params) 返回 FALSE」，
+      那是判据写错（validParams 返回的是参数对象，不是布尔值），见 validation.yaml
+      #params_validator_semantics。结论（演示参数不可用）没变，机理说错了。
     affects: ["credibility", "human_interpretation", "all_outputs"]
-    evidence: "models/mizer/validation/evidence/mizer_report.json#valid_params = false"
+    evidence: "models/mizer/validation/evidence/mizer_report.json#erepro_max = 1.000106（Sprat）"
 
   - limitation_id: L02
     statement: >
@@ -95,11 +104,11 @@ known_limitations:
 
   - limitation_id: L03
     statement: >
-      本入口只验了「稳态 → 无 effort 变化投影 10 年」这一条路径。
-      effort 情景、捕捞策略比较、calibrateBiomass 的标定流程全部未验 ——
-      而 mizer 的实际用途正是这些。
+      effort 情景**已验**（2026-12-02）：effort 全部减半、投影 10 年后群落 +6.07%、
+      逐种最大 +28.0%（Gurnard）、LFI 0.181 → 0.213。未验的是 calibrateBiomass
+      的标定流程与多齿轮/选择性情景——它们需要观测生物量或渔具分配表。
     affects: ["coverage_of_testing", "management_use"]
-    evidence: "run_mizer_example.R 只调用了 steady() + project()（effort 缺省）"
+    evidence: "models/mizer/validation/evidence/mizer_report.json#effort_half"
 
   - limitation_id: L04
     statement: >

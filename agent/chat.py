@@ -228,6 +228,10 @@ def _models_payload() -> dict[str, Any]:
         })
     rows.sort(key=lambda x: (not x["takes_csv"], not x["can_run"], x["model_id"]))
     return {"rows": rows, "csv": sorted(csv_set), "toolbox": sorted(toolbox),
+            # 工具箱单独一份带名字的清单：只给 id 列表的话，前端没法在「指定模型」
+            # 里把它列出来，于是 mizer 这类「能跑但不产结论」的东西就彻底消失——
+            # 用户看到的是「昨天还在、今天跑不了」，而不是「它属于工具」。
+            "toolbox_rows": tools.toolbox_rows(all_rows),
             "total": len(rows),
             "takes_csv": len(csv_set),
             # 「能吃你的数据」比「吃渔获 CSV」更宽：体长组成那一档也算。

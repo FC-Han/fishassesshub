@@ -472,15 +472,9 @@ class Reporter:
             takes = [r for r in rows if r.get("takes_user_data")]
             notyet = [r for r in rows if not r.get("takes_user_data")]
             # 工具类不逐条解释「卡在哪」，因为它们不是「还没接」——是本来就不接。
-            TOOLBOX_ZH = {
-                "flr": "容器框架，结论在 xsa 那条",
-                "mizer": "群落模型，要捕食核与种间作用",
-                "ramlegacy": "取别人的评估结果，不是分析你的数据",
-                "ss3sim": "模拟器，产物是模拟样本",
-                "ssmse": "MSE 工具，要运行模型 + 策略表",
-                "openmse": "MSE 框架，同上",
-                "fishbase_fishlife": "查 Linf/K/M 先验（按物种名，不按文件）",
-            }
+            # 名单只有一份（tools.TOOLBOX_ZH）：这里再抄一遍，改一处漏一处之后
+            # 前端悬停说的是「群落模型」、这儿说的是旧文案，两边就开始互相矛盾。
+            TOOLBOX_ZH = tools.TOOLBOX_ZH
             lines = [
                 f"本库登记 {d['total']} 件东西：{d['conclusion']} 个是模型，"
                 f"其中 {len(takes)} 个现在能吃你的数据。",
