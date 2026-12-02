@@ -676,6 +676,7 @@ def _length_guard(ex: dict[str, Any], path: str | None, params: dict[str, Any]) 
 
 
 def run(model_id: str, *, catch: str | None = None, index: str | None = None,
+        comp: str | None = None,
         data_dir: str | None = None,
         params: dict[str, Any] | None = None, outdir: str | Path | None = None,
         timeout_s: float = 900.0, reuse: bool = False) -> Outcome:
@@ -719,13 +720,15 @@ def run(model_id: str, *, catch: str | None = None, index: str | None = None,
     de = ex.get("data_entry") or {}
     if ex.get("kind") == "adapter" and not de.get("script"):
         return _run_via_cli(model_id, catch, index, params, outdir, timeout_s, reuse)
-    return _run_via_script(model_id, catch, index, outdir, timeout_s, started, params, data_dir)
+    return _run_via_script(model_id, catch, index, outdir, timeout_s, started,
+                           params, data_dir, comp)
 
 
 def _run_via_script(model_id: str, catch: str | None, index: str | None,
                     outdir: str | Path | None, timeout_s: float, started: float,
                     params: dict[str, Any] | None = None,
-                    data_dir: str | None = None) -> Outcome:
+                    data_dir: str | None = None,
+                    comp: str | None = None) -> Outcome:
     from adapters.script_adapter import ScriptAdapter
     from core.assessment_adapter import AdapterError
 
@@ -779,6 +782,11 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
         # 看起来像数据问题，实际是参数没送到）。
         if index_abs and "abundance_index" in needs:
             extra.append(f"--index={index_abs}")
+        # 组成表：模型声明了 age_composition 才给。路径转绝对，理由同 index。
+        # 不给也不算错——入口会退回「选择性固定」并在报告里标 not_usable，
+        # 那比拿一张不相干的表充数强。
+        if comp and "age_composition" in needs:
+            extra.append(f"--comp={Path(comp).resolve()}")
         # 「原生输入」类模型（asap / gmacs / amak / casal）：用户交的不是某种
         # 中间 CSV，而是模型自己的输入文件——.dat、.ctl、.csl2。这类不需要
         # 装配，只需要把路径原样指过去，由驱动脚本决定怎么摆。
@@ -818,15 +826,23 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
         art = a.run(data, config, timeout_s=timeout_s, reuse=False)
         res = a.extract_results(art)
         dg = a.diagnose(art)
+        # 脚本的自评与通用诊断取与：通用检查只能看「跑没跑完、参数超没超范围」，
+        # 而「这个数是不是顶在边界上」只有脚本知道。实测踩过：rceattle 收敛了、
+        # 参数在界内，但 36/39 年的 F 贴在下界，报告里 usable=false ——
+        # 只看通用诊断就会把它当「结论可用」端上去。
+        sv = res.get("self_verdict") or {}
+        self_fail = [{"check": w, "passed": False}
+                     for w in (sv.get("why_not") or [])]
         return Outcome(
             ok=True, model_id=model_id,
             # 吃了用户数据的脚本，结果能不能引用，取决于它自己的诊断；
             # 只跑示例的那批天生到不了这一层，由 result_kind 再拦一道。
-            usable=bool(dg.get("all_passed")),
+            usable=bool(dg.get("all_passed")) and bool(sv.get("usable", True)),
             seconds=round(time.monotonic() - started, 1),
             result_kind=res["result_kind"],
             headline=res["headline"], raw=res["report"],
-            diagnostics=dg, trace_id=art.trace_id,
+            diagnostics=dg, failed_checks=self_fail,
+            trace_id=art.trace_id,
             run_dir=str(work),
         )
     except AdapterError as exc:

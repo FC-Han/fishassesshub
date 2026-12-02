@@ -477,6 +477,18 @@ class ScriptAdapter(AssessmentAdapter):
             picked = [pv for pv in flat if pv[0].lower().startswith(prefer)]
             headline = [{"label": p, "value": v} for p, v in (picked or flat)[:14]]
 
+        # 脚本可以对自己的产出自评（usable / why_not）。像 rceattle、sporc 这种
+        # 「跑得完，但这批数据分辨不出模型」的情况，通用检查看不出来——收敛了、
+        # 参数没超范围，可 36 个 log_F 全贴在下界。只有脚本自己知道哪些数是顶在
+        # 边界上的。它的自评与通用诊断取**与**（任一说不可用就不可用），不取或：
+        # 两者守的是同一件事的不同侧面，一个说「跑得动」不代表另一个说「能引用」。
+        self_verdict: dict[str, Any] = {}
+        if isinstance(report, dict) and "usable" in report:
+            self_verdict = {
+                "usable": bool(report.get("usable")),
+                "why_not": [str(x) for x in (report.get("why_not") or [])],
+            }
+
         user_data = bool(self._user_input)
         # 默认：吃了用户数据 = 资源评估。但有模型天然不是这一档（rpath 是生态
         # 系统质量平衡，没有 B/Bmsy、没有时间维度），它自己的 data_entry 里
@@ -494,6 +506,7 @@ class ScriptAdapter(AssessmentAdapter):
             "report_file": rp.name,
             "report": report,
             "headline": headline,
+            "self_verdict": self_verdict,
             "provenance": {
                 "adapter": f"script_adapter/{self.adapter_version}",
                 # 记实际跑的那个入口，不是默认入口：双入口模型上，

@@ -50,6 +50,9 @@ models:
     documentation_status: complete
     execution_status: runs_example
     validation_status: l1_software_repro
+    # 2026-12-02 接上用户数据入口（run_rceattle_from_csv.R，双入口）。
+    # agent_ready 仍是 false：它的语义是「统计验证到 L2 才置真」，不是「有入口」。
+    # 实测这份数据下诊断不通过（36/39 年 log_F 贴下界），报告自动标 not_usable。
     agent_ready: false
     execution:
       adapter: "adapters/spict_adapter.py"
@@ -555,6 +558,8 @@ models:
     # 与测试里硬编码的 65 年 SSB/Rec 期望值吻合到 3.6e-7，pdHess 正定。
     execution_status: runs_example
     validation_status: l1_software_repro
+    # 2026-12-02 接上用户数据入口（run_sporc_from_csv.R，双入口）。
+    # agent_ready 仍 false：实测 convergence=1、结论由生物学假设而非渔获决定。
     agent_ready: false
     sources:
       repo: "https://github.com/chengmatt/SPoRC"

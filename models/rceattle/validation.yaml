@@ -122,5 +122,10 @@ checks:
 
 # L1 = 官方示例跑通、产出结构完整、缺什么就不报什么。
 # 为什么不是 L2：无真值、无覆盖率、无多起点；steepness 甚至没被估计。
-# 为什么 agent_ready=false：56 个必需组件里渔获+指数只能填 2 个，缺的 WAA/MatAA/年龄组成/选择性没有任何观测能约束（L02/L03）。
+# 为什么 agent_ready=false：能跑通，但实测诊断不通过（36/39 年 log_F 贴下界、数字触地板），
+#   所以它出的数被自动标成 not_usable。要让它可引用，需要年龄组成 + 可靠的生长参数。
+#   2026-12-02 更正：上一版写「56 个必需组件只填得了 2 个」是数错了——
+#   data_requirements(msmMode=0) 的 Required 只有 24 个，diet/ration/bioenergetics
+#   在单物种模式下是 Ignored；WAA/MatAA/age_error 等可由生长与成熟度曲线推。
+#   真正的门槛是「选择性没有观测量约束」，不是「组件太多填不完」。
 overall_status: l1_software_repro

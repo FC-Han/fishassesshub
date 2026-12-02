@@ -1,0 +1,460 @@
+#!/usr/bin/env Rscript
+# SPoRC 用户数据入口（单区域、单性别、单渔业渔具 + 单调查渔具）
+#
+# 用法：
+#   Rscript run_sporc_from_csv.R <catch.csv> <out_dir> [index.csv|none] [comp.csv|none]
+#
+# catch.csv : year, catch            （必需）
+# index.csv : year, index            （可选）
+# comp.csv  : year, age, n           （可选；给了才能估选择性）
+#
+# 生物学假设走环境变量（缺省即在 assumptions 里登记为 default）：
+#   SPORC_NAGES（12） SPORC_LINF（60） SPORC_K（0.25） SPORC_T0（0）
+#   SPORC_WA（1e-5） SPORC_WB（3） SPORC_M（0.2）
+#   SPORC_A50_MAT（0.4×nages） SPORC_A50_SEL（0.35×nages） SPORC_CATCH_UNIT（t）
+#
+# 与 rceattle 入口的事实差别（实测，同一份数据 BS2017SS Pollock 39 年）：
+#   · SPoRC 装配完 0.5 秒出结果，depletion 0.616；
+#   · 但它在装配阶段就会警告「Fleet 1 有渔获没组成，选择性只能共享或固定」——
+#     这是同一件事的另一种说法：没有组成数据，选择性这一维没有被数据约束。
+#   · SPoRC 的年龄组成是可选的（Use=0 即可），装不上不会报错，所以更要靠报告
+#     里的 usable 字段把「哪些是假设」讲清楚，而不是靠模型自己拒绝。
+#
+# 11 个 Setup_Mod_* 里，数据能定的是 3 个（渔获、渔业指数、调查指数），
+# 其余（选择性形状、繁殖、数据权重）由本脚本按下面的默认值填 —— 逐条登记在
+# assumptions 里，并做敏感性。
+
+for (.loc in c("en_US.UTF-8", "Chinese (Simplified)_China.65001", "C.UTF-8")) {
+  if (suppressWarnings(nzchar(Sys.setlocale("LC_CTYPE", .loc)))) break
+}
+rm(.loc)
+
+.libPaths(file.path(Sys.getenv("FAH_ROOT", "G:/assess"), ".rlib"))
+grDevices::pdf(file = NULL)
+suppressPackageStartupMessages({
+  library(SPoRC)
+  library(RTMB)
+  library(jsonlite)
+})
+
+args <- commandArgs(trailingOnly = TRUE)
+if (length(args) < 2) {
+  cat("用法: Rscript run_sporc_from_csv.R <catch.csv> <out_dir> [index.csv|none] [comp.csv|none]\n")
+  quit(status = 2)
+}
+## 位置参数照旧（<输入.csv> <输出目录>），额外开关走 --key=value，
+## 与编排层 csv_plus_outdir 的拼法一致（它把 extra_args 接在最后）。
+kv <- list()
+pos <- character(0)
+for (a in args) {
+  if (grepl("^--[A-Za-z0-9_-]+=", a)) {
+    k <- sub("=.*$", "", sub("^--", "", a))
+    v <- sub("^[^=]*=", "", a)
+    kv[[k]] <- v
+  } else pos <- c(pos, a)
+}
+catch_file <- pos[1]
+out_dir <- pos[2]
+index_file <- if (!is.null(kv$index) && !kv$index %in% c("none", "")) {
+  kv$index
+} else if (length(pos) >= 3 && !pos[3] %in% c("none", "NA", "")) {
+  pos[3]
+} else NULL
+comp_file <- if (!is.null(kv$comp) && !kv$comp %in% c("none", "")) {
+  kv$comp
+} else if (length(pos) >= 4 && !pos[4] %in% c("none", "NA", "")) {
+  pos[4]
+} else NULL
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+
+## 命令行开关统一落到环境变量：后面所有 env_num()/def() 不必各写一遍，
+## 而 assumptions 里的 source 会自动从 default 变成 user —— 报告就是在说这件事。
+.kv_map <- c(linf = "SPORC_LINF", k = "SPORC_K", t0 = "SPORC_T0",
+             wa = "SPORC_WA", wb = "SPORC_WB", m = "SPORC_M",
+             a50_mat = "SPORC_A50_MAT", a50_sel = "SPORC_A50_SEL",
+             nages = "SPORC_NAGES", unit = "SPORC_CATCH_UNIT")
+for (.k in names(.kv_map)) {
+  if (!is.null(kv[[.k]])) do.call(Sys.setenv, setNames(list(as.character(kv[[.k]])), .kv_map[[.k]]))
+}
+rm(.k, .kv_map)
+
+env_num <- function(name, default) {
+  v <- Sys.getenv(name, "")
+  if (nzchar(v)) as.numeric(v) else default
+}
+rd <- function(f) {
+  d <- read.csv(f, stringsAsFactors = FALSE, check.names = FALSE,
+                fileEncoding = "UTF-8-BOM")
+  names(d) <- tolower(trimws(names(d)))
+  d
+}
+pick <- function(d, cands, what, required = TRUE) {
+  for (c in cands) if (c %in% names(d)) return(d[[c]])
+  if (required) stop(sprintf("%s 里找不到列 %s（可用列：%s）", what,
+                             paste(cands, collapse = "/"), paste(names(d), collapse = ",")))
+  NULL
+}
+
+cd <- rd(catch_file)
+yr <- as.integer(pick(cd, c("year", "yr", "年份"), "渔获表"))
+cc <- as.numeric(pick(cd, c("catch", "landings", "yield", "渔获", "渔获量"), "渔获表"))
+ok <- is.finite(yr) & is.finite(cc) & cc >= 0
+yr <- yr[ok]; cc <- cc[ok]; o <- order(yr); yr <- yr[o]; cc <- cc[o]
+## 同一年多行 = 年龄别渔获，按年求和（理由同 rceattle 入口）
+agg_note <- ""
+if (anyDuplicated(yr)) {
+  n_before <- length(yr)
+  s_by <- tapply(cc, yr, sum)
+  yr <- as.integer(names(s_by)); cc <- as.numeric(s_by)
+  agg_note <- sprintf("渔获表同一年多行，已按年求和（%d 行 → %d 年）。",
+                      n_before, length(yr))
+}
+yrs <- sort(unique(yr))
+ny <- length(yrs)
+catch_vec <- cc[match(yrs, yr)]
+
+idx_vec <- NULL
+if (!is.null(index_file)) {
+  id <- rd(index_file)
+  iyr <- as.integer(pick(id, c("year", "yr", "年份"), "指数表"))
+  iob <- as.numeric(pick(id, c("index", "obs", "abundance", "cpue", "指数", "丰度"), "指数表"))
+  iok <- is.finite(iyr) & is.finite(iob) & iob > 0
+  idx_vec <- rep(NA_real_, ny)
+  m <- match(iyr[iok], yrs)
+  idx_vec[m[!is.na(m)]] <- iob[iok][!is.na(m)]
+  if (all(is.na(idx_vec))) idx_vec <- NULL
+}
+
+comp_tab <- NULL
+if (!is.null(comp_file)) {
+  cp <- rd(comp_file)
+  cyr <- as.integer(pick(cp, c("year", "yr", "年份"), "组成表"))
+  cag <- as.integer(pick(cp, c("age", "年龄"), "组成表"))
+  cnn <- as.numeric(pick(cp, c("n", "count", "number", "sample", "数量", "尾数"), "组成表"))
+  cok <- is.finite(cyr) & is.finite(cag) & is.finite(cnn) & cnn >= 0
+  comp_tab <- data.frame(year = cyr[cok], age = cag[cok], n = cnn[cok])
+  if (!nrow(comp_tab)) comp_tab <- NULL
+}
+
+nages_u <- env_num("SPORC_NAGES", NA)
+if (is.na(nages_u)) {
+  nages_u <- if (!is.null(comp_tab)) max(comp_tab$age) - min(comp_tab$age) + 1 else 12
+}
+minage <- if (!is.null(comp_tab)) min(comp_tab$age) else 1L
+nages <- as.integer(round(nages_u))
+age <- seq(minage, length.out = nages)
+
+P <- list(
+  Linf = env_num("SPORC_LINF", 60), K = env_num("SPORC_K", 0.25),
+  t0 = env_num("SPORC_T0", 0), wa = env_num("SPORC_WA", 1e-5),
+  wb = env_num("SPORC_WB", 3), M = env_num("SPORC_M", 0.2),
+  a50_mat = env_num("SPORC_A50_MAT", 0.4 * nages),
+  a50_sel = env_num("SPORC_A50_SEL", 0.35 * nages),
+  unit = Sys.getenv("SPORC_CATCH_UNIT", "t")
+)
+def <- function(k) if (nzchar(Sys.getenv(k, ""))) "user" else "default"
+
+assumptions <- list(
+  list(key = "Linf", zh = "渐近体长 L∞（cm）", value = P$Linf, source = def("SPORC_LINF")),
+  list(key = "K", zh = "生长系数 K（/年）", value = P$K, source = def("SPORC_K")),
+  list(key = "wa", zh = "体重-体长系数 a（W=a·L^b，cm→kg）", value = P$wa, source = def("SPORC_WA")),
+  list(key = "wb", zh = "体重-体长指数 b", value = P$wb, source = def("SPORC_WB")),
+  list(key = "M", zh = "自然死亡率 M（常数）", value = P$M, source = def("SPORC_M")),
+  list(key = "a50_mat", zh = "50% 成熟年龄", value = P$a50_mat, source = def("SPORC_A50_MAT")),
+  list(key = "a50_sel", zh = "50% 选择年龄（logistic）", value = P$a50_sel, source = def("SPORC_A50_SEL")),
+  list(key = "nages", zh = "年龄组数", value = nages,
+       source = if (is.na(nages_u)) "default" else "user"),
+  list(key = "catch_unit", zh = "渔获单位", value = P$unit, source = def("SPORC_CATCH_UNIT")),
+  list(key = "rec", zh = "补充量-亲体关系", value = "mean_rec（均值补充）", source = "default"),
+  list(key = "weighting", zh = "数据权重（渔获/指数/补充）", value = "50 / 0.448 / 1.5", source = "default")
+)
+
+unit_fac <- switch(tolower(P$unit),
+                   "t" = 1000, "ton" = 1000, "吨" = 1000,
+                   "kt" = 1e6, "千吨" = 1e6, "kg" = 1, "公斤" = 1,
+                   "n" = NA_real_, "ind" = NA_real_, "条" = NA_real_, 1000)
+L_at_age <- P$Linf * (1 - exp(-P$K * (age - P$t0)))
+W_at_age <- P$wa * L_at_age^P$wb
+mean_w <- mean(W_at_age)
+catch_kg <- if (is.na(unit_fac)) catch_vec * mean_w else catch_vec * unit_fac
+implied_n <- sum(catch_kg / mean_w)
+unit_note <- sprintf("渔获按「%s」解释，总渔获 %.3g kg；平均体重 %.3g kg → 隐含约 %.3g 个个体。",
+                     P$unit, sum(catch_kg), mean_w, implied_n)
+unit_suspect <- (implied_n < 1e3) || (implied_n > 1e15)
+
+## ------------------------------------------------------------------ 装配
+build_input <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf,
+                        a50_mat = P$a50_mat, comp = comp_tab) {
+  L <- Linf * (1 - exp(-P$K * (age - P$t0)))
+  W <- P$wa * L^P$wb
+  matv <- 1 / (1 + exp(-0.9 * (age - a50_mat)))
+
+  WAA <- array(W, dim = c(1, ny, nages, 1))
+  MatAA <- array(matv, dim = c(1, ny, nages, 1))
+  SAT <- array(0, dim = c(1, ny, nages, nages, 1))
+  for (a in seq_len(nages)) SAT[1, , a, a, 1] <- 1
+
+  ObsCatch <- array(NA_real_, dim = c(1, ny, 1))
+  ObsCatch[1, , 1] <- catch_kg
+  UseCatch <- array(0, dim = c(1, ny, 1)); UseCatch[1, , 1] <- 1
+
+  nsf <- if (is.null(idx_vec)) 0L else 1L
+  ObsSrvIdx <- array(NA_real_, dim = c(1, ny, max(1, nsf)))
+  ObsSrvIdx_SE <- array(0.2, dim = c(1, ny, max(1, nsf)))
+  UseSrvIdx <- array(0, dim = c(1, ny, max(1, nsf)))
+  if (nsf == 1L) {
+    ObsSrvIdx[1, , 1] <- idx_vec
+    UseSrvIdx[1, , 1] <- ifelse(is.na(idx_vec), 0, 1)
+  }
+
+  il <- Setup_Mod_Dim(years = seq_len(ny), ages = seq_len(nages),
+                      lens = seq_len(nages), n_regions = 1, n_sexes = 1,
+                      n_fish_fleets = 1, n_srv_fleets = max(1, nsf),
+                      verbose = FALSE)
+  il <- Setup_Mod_Rec(input_list = il, do_rec_bias_ramp = 0, sigmaR_switch = 1L,
+                      dont_est_recdev_last = 1, ln_sigmaR = log(c(0.4, 1.2)),
+                      rec_model = "mean_rec", sigmaR_spec = "fix",
+                      init_age_strc = 1, init_F_prop = 0.1)
+  il <- Setup_Mod_Biologicals(input_list = il, WAA = WAA, MatAA = MatAA,
+                              AgeingError = diag(nages), SizeAgeTrans = SAT,
+                              Use_M_prior = 0, fit_lengths = 0, M_spec = "fix",
+                              Fixed_natmort = array(M, dim = c(1, ny, nages, 1)))
+  il <- Setup_Mod_Movement(input_list = il, use_fixed_movement = 1,
+                           Fixed_Movement = NA, do_recruits_move = 0)
+  il <- Setup_Mod_Tagging(input_list = il, UseTagging = 0)
+  il <- Setup_Mod_Catch_and_F(
+    input_list = il, ObsCatch = ObsCatch, Catch_Type = array(1, dim = c(ny, 1)),
+    UseCatch = UseCatch, Use_F_pen = 1, sigmaC_spec = "fix", sigmaF_spec = "fix",
+    ln_sigmaC = array(log(sqrt(1 / 2)), dim = c(1, ny, 1)),
+    ln_sigmaF = array(log(sqrt(1 / 2)), dim = c(1, 1)))
+
+  ## 渔业指数：本例不建，但 fish_idx_type 必须存在
+  il <- Setup_Mod_FishIdx_and_Comps(
+    input_list = il, ObsFishIdx = array(0, dim = c(1, ny, 1)),
+    ObsFishIdx_SE = array(0.2, dim = c(1, ny, 1)),
+    UseFishIdx = array(0, dim = c(1, ny, 1)), fish_idx_type = "none",
+    ObsFishAgeComps = array(0, dim = c(1, ny, nages, 1, 1)),
+    UseFishAgeComps = array(0, dim = c(1, ny, 1)),
+    ISS_FishAgeComps = array(0, dim = c(1, ny, 1, 1)),
+    ObsFishLenComps = array(0, dim = c(1, ny, nages, 1, 1)),
+    UseFishLenComps = array(0, dim = c(1, ny, 1)),
+    ISS_FishLenComps = array(0, dim = c(1, ny, 1, 1)),
+    FishAgeComps_LikeType = "none", FishLenComps_LikeType = "none",
+    FishAgeComps_Type = "none_Year_1-terminal_Fleet_1",
+    FishLenComps_Type = "none_Year_1-terminal_Fleet_1")
+
+  ## 调查指数与（可选）组成
+  nsfc <- max(1, nsf)
+  ObsSrvAge <- array(0, dim = c(1, ny, nages, 1, nsfc))
+  ObsSrvLen <- array(0, dim = c(1, ny, nages, 1, nsfc))
+  UseSrvAge <- array(0, dim = c(1, ny, nsfc))
+  UseSrvLen <- array(0, dim = c(1, ny, nsfc))
+  SrvAgeType <- rep("none_Year_1-terminal_Fleet_1", nsfc)
+  SrvLenType <- rep("none_Year_1-terminal_Fleet_1", nsfc)
+  SrvAgeLike <- rep("none", nsfc)
+  SrvLenLike <- rep("none", nsfc)
+  il <- Setup_Mod_SrvIdx_and_Comps(
+    input_list = il, ObsSrvIdx = ObsSrvIdx, ObsSrvIdx_SE = ObsSrvIdx_SE,
+    UseSrvIdx = UseSrvIdx, srv_idx_type = rep("biom", nsfc),
+    ObsSrvAgeComps = ObsSrvAge, UseSrvAgeComps = UseSrvAge,
+    ISS_SrvAgeComps = array(0, dim = c(1, ny, 1, nsfc)),
+    ObsSrvLenComps = ObsSrvLen, UseSrvLenComps = UseSrvLen,
+    ISS_SrvLenComps = array(0, dim = c(1, ny, 1, nsfc)),
+    SrvAgeComps_LikeType = SrvAgeLike, SrvLenComps_LikeType = SrvLenLike,
+    SrvAgeComps_Type = SrvAgeType, SrvLenComps_Type = SrvLenType)
+
+  ## 渔业组成：有 comp 才填，且只有这时选择性才估（否则 data_check 会拒收）
+  has_comp <- !is.null(comp)
+  ObsFishAge <- array(0, dim = c(1, ny, nages, 1, 1))
+  UseFishAge <- array(0, dim = c(1, ny, 1))
+  ISS_FishAge <- array(0, dim = c(1, ny, 1, 1))
+  FishAgeType <- "none_Year_1-terminal_Fleet_1"
+  FishAgeLike <- "none"
+  if (has_comp) {
+    for (i in seq_len(nrow(comp))) {
+      j <- match(comp$year[i], yrs)
+      k <- match(comp$age[i], age)
+      if (!is.na(j) && !is.na(k)) ObsFishAge[1, j, k, 1, 1] <- ObsFishAge[1, j, k, 1, 1] + comp$n[i]
+    }
+    for (j in seq_len(ny)) {
+      s <- sum(ObsFishAge[1, j, , 1, 1])
+      if (s > 0) {
+        ObsFishAge[1, j, , 1, 1] <- ObsFishAge[1, j, , 1, 1] / s
+        UseFishAge[1, j, 1] <- 1
+        ISS_FishAge[1, j, 1, 1] <- 200
+      }
+    }
+    FishAgeType <- "agg_Year_1-terminal_Fleet_1"
+    FishAgeLike <- "Multinomial"
+  }
+  ## 重做一次，把渔业组成填进去（Setup_Mod_FishIdx_and_Comps 只建一次）
+  il <- Setup_Mod_FishIdx_and_Comps(
+    input_list = il, ObsFishIdx = array(0, dim = c(1, ny, 1)),
+    ObsFishIdx_SE = array(0.2, dim = c(1, ny, 1)),
+    UseFishIdx = array(0, dim = c(1, ny, 1)), fish_idx_type = "none",
+    ObsFishAgeComps = ObsFishAge, UseFishAgeComps = UseFishAge,
+    ISS_FishAgeComps = ISS_FishAge,
+    ObsFishLenComps = array(0, dim = c(1, ny, nages, 1, 1)),
+    UseFishLenComps = array(0, dim = c(1, ny, 1)),
+    ISS_FishLenComps = array(0, dim = c(1, ny, 1, 1)),
+    FishAgeComps_LikeType = FishAgeLike, FishLenComps_LikeType = "none",
+    FishAgeComps_Type = FishAgeType,
+    FishLenComps_Type = "none_Year_1-terminal_Fleet_1")
+
+  il <- Setup_Mod_Fishsel_and_Q(
+    input_list = il, cont_tv_fish_sel = "none_Fleet_1",
+    fish_sel_blocks = "none_Fleet_1", fish_sel_model = "logist1_Fleet_1",
+    fish_q_blocks = "none_Fleet_1",
+    ## 官方警告直说了：有渔获没组成时，选择性要么共享要么 fix，别 est_all。
+    ## 实测 est_all 会得到 singular convergence（目标函数在那几个方向上是平的）。
+    fish_fixed_sel_pars_spec = if (has_comp) "est_all" else "fix",
+    fish_q_spec = "fix")
+  il <- Setup_Mod_Srvsel_and_Q(
+    input_list = il, cont_tv_srv_sel = rep("none_Fleet_1", nsfc),
+    srv_sel_blocks = rep("none_Fleet_1", nsfc),
+    srv_sel_model = rep("logist1_Fleet_1", nsfc),
+    srv_q_blocks = rep("none_Fleet_1", nsfc),
+    srv_fixed_sel_pars_spec = rep(if (has_comp) "est_all" else "fix", nsfc),
+    srv_q_spec = rep("est_all", nsfc))
+  ## 组成数据的权重不能是 0：等于把它喂进去又不让它说话（实测权重 0 时
+  ## 优化器报 singular convergence，且选择年龄 ±30% 对结论 0% 影响）。
+  WtFishAge <- array(0, dim = c(1, ny, 1, 1))
+  if (has_comp) WtFishAge[1, , 1, 1] <- 1
+  il <- Setup_Mod_Weighting(
+    input_list = il, Wt_Catch = 50, Wt_FishIdx = 0.448, Wt_SrvIdx = 0.448,
+    Wt_Rec = 1.5, Wt_F = 0.1, Wt_Tagging = 0,
+    Wt_FishAgeComps = WtFishAge,
+    Wt_FishLenComps = array(0, dim = c(1, ny, 1, 1)),
+    Wt_SrvAgeComps = array(0, dim = c(1, ny, 1, nsfc)),
+    Wt_SrvLenComps = array(0, dim = c(1, ny, 1, nsfc)))
+  il
+}
+
+fit_one <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf, comp = comp_tab) {
+  t0 <- Sys.time()
+  r <- try({
+    il <- suppressWarnings(build_input(a50_sel, M, Linf, P$a50_mat, comp))
+    suppressWarnings(fit_model(il$data, il$par, il$map, random = NULL,
+                               newton_loops = 3, silent = TRUE))
+  }, silent = TRUE)
+  secs <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
+  if (inherits(r, "try-error")) {
+    return(list(ok = FALSE, error = substr(as.character(r)[1], 1, 400), seconds = secs))
+  }
+  ssb <- tryCatch(as.numeric(r$rep$SSB), error = function(e) NULL)
+  nll <- tryCatch(as.numeric(r$fn(r$par)), error = function(e) NA_real_)
+  list(ok = TRUE, seconds = secs, nll = nll,
+       ssb_end = if (is.null(ssb)) NA_real_ else tail(ssb, 1),
+       ssb_max = if (is.null(ssb)) NA_real_ else max(ssb),
+       depletion = if (is.null(ssb)) NA_real_ else tail(ssb, 1) / max(ssb),
+       convergence = tryCatch(as.integer(r$optim$convergence), error = function(e) NA_integer_),
+       message = tryCatch(r$optim$message, error = function(e) NULL),
+       fit = r)
+}
+
+main <- fit_one()
+
+sens <- list()
+if (isTRUE(main$ok) && is.finite(main$depletion)) {
+  base <- main$depletion
+  variants <- list(
+    list(key = "a50_sel", zh = "50% 选择年龄 ±30%",
+         f = function() list(fit_one(a50_sel = P$a50_sel * 0.7),
+                             fit_one(a50_sel = P$a50_sel * 1.3))),
+    list(key = "M", zh = "自然死亡率 ±50%",
+         f = function() list(fit_one(M = P$M * 0.5), fit_one(M = P$M * 1.5))),
+    list(key = "Linf", zh = "渐近体长 ±10%",
+         f = function() list(fit_one(Linf = P$Linf * 0.9), fit_one(Linf = P$Linf * 1.1)))
+  )
+  for (v in variants) {
+    rs <- tryCatch(v$f(), error = function(e) NULL)
+    if (is.null(rs)) next
+    vals <- numeric(0)
+    for (r in rs) if (isTRUE(r$ok) && is.finite(r$depletion)) vals <- c(vals, r$depletion)
+    if (length(vals)) {
+      sens[[length(sens) + 1]] <- list(key = v$key, zh = v$zh,
+                                       values = round(vals, 4),
+                                       max_rel_change = round(max(abs(vals - base) / max(abs(base), 1e-12)), 4))
+    }
+  }
+}
+
+usable <- TRUE
+why_not <- character(0)
+if (!isTRUE(main$ok)) {
+  usable <- FALSE
+  why_not <- c(why_not, paste("模型没跑完：", main$error))
+} else {
+  if (!is.na(main$convergence) && main$convergence != 0) {
+    usable <- FALSE
+    why_not <- c(why_not, sprintf("优化器未正常收敛（convergence=%s）：%s",
+                                  main$convergence, paste(main$message, collapse = " ")))
+  }
+  if (is.null(comp_tab)) {
+    usable <- FALSE
+    why_not <- c(why_not, paste(
+      "没有提供年龄组成：SPoRC 装配时会警告「Fleet 1 有渔获没组成」，",
+      "选择性只能靠共享/固定成假设曲线，渔获与资源量分不开。给一份 year,age,n 即可。"))
+  }
+  if (unit_suspect) {
+    why_not <- c(why_not, paste("渔获单位可能填错：", unit_note,
+                                "请用 SPORC_CATCH_UNIT 指定（t/kt/kg/n）。"))
+  }
+}
+
+headline <- list()
+if (isTRUE(main$ok)) {
+  headline <- list(
+    list(name_zh = "末期产卵群体量 SSB", label_zh = "末期产卵群体量 SSB",
+         value = signif(main$ssb_end, 4), unit = "kg"),
+    list(name_zh = "末期耗竭率（相对历史最高）", label_zh = "末期耗竭率（相对历史最高）",
+         value = signif(main$depletion, 3), unit = ""),
+    list(name_zh = "负对数似然 nll", label_zh = "负对数似然 nll",
+         value = signif(main$nll, 4), unit = "")
+  )
+}
+
+payload <- list(
+  generated_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
+  sporc_version = as.character(packageVersion("SPoRC")),
+  source = list(catch = basename(catch_file),
+                index = if (is.null(index_file)) NULL else basename(index_file),
+                comp = if (is.null(comp_file)) NULL else basename(comp_file)),
+  data = list(styr = min(yrs), endyr = max(yrs), n_year = ny,
+              n_index = if (is.null(idx_vec)) 0L else sum(!is.na(idx_vec)),
+              n_comp_rows = if (is.null(comp_tab)) 0L else nrow(comp_tab),
+              nages = nages, minage = minage),
+  unit_note = unit_note, unit_suspect = unit_suspect,
+  aggregate_note = agg_note,
+  assumptions = assumptions,
+  ok = isTRUE(main$ok), usable = usable, why_not = as.list(why_not),
+  seconds = round(main$seconds, 1),
+  fit = list(nll = if (isTRUE(main$ok)) main$nll else NULL,
+             convergence = if (isTRUE(main$ok)) main$convergence else NULL),
+  sensitivity = sens, headline = headline,
+  note = paste(
+    "SPoRC 的 11 个 Setup_Mod_* 里数据只能定 3 个（渔获、渔业指数、调查指数），",
+    "选择性形状、补充量关系与数据权重都由本脚本按默认值填 —— 逐条列在 assumptions，",
+    "并对选择年龄、M、L∞ 做了 ± 敏感性。usable=false 时这些数不能引用。"))
+
+write_json(payload, file.path(out_dir, "sporc_report.json"), auto_unbox = TRUE,
+           digits = 8, pretty = TRUE, na = "null")
+
+cat("\n=== SPoRC（用户数据）===\n")
+cat(sprintf("年份 %d–%d（%d 年）｜ 年龄 %d–%d ｜ 指数 %d 点 ｜ 组成 %d 行\n",
+            min(yrs), max(yrs), ny, minage, max(age),
+            if (is.null(idx_vec)) 0L else sum(!is.na(idx_vec)),
+            if (is.null(comp_tab)) 0L else nrow(comp_tab)))
+cat(unit_note, "\n")
+if (isTRUE(main$ok)) {
+  cat(sprintf("用时 %.1f s ｜ nll %.4g ｜ convergence %s\n",
+              main$seconds, main$nll, main$convergence))
+  cat(sprintf("末期 SSB %.4g kg ｜ 耗竭率 %.3f\n", main$ssb_end, main$depletion))
+  for (s in sens) cat(sprintf("敏感性 %-22s 相对变化 %.1f%%（%s）\n", s$zh,
+                              s$max_rel_change * 100, paste(s$values, collapse = " / ")))
+} else {
+  cat("拟合失败：", main$error, "\n")
+}
+cat(sprintf("可用性：%s\n", if (usable) "可以引用" else "不可引用"))
+for (w in why_not) cat("  -", w, "\n")
+cat("产物：", file.path(out_dir, "sporc_report.json"), "\n")

@@ -213,8 +213,12 @@ class TestReport(unittest.TestCase):
         self.assertIn("个是模型", turn.reply)
         self.assertIn("现在能吃你的数据", turn.reply)
         self.assertIn("不属于「跑你的数据」的工具", turn.reply)
-        # 还没接的必须逐个说清卡在哪，而不是笼统说「不支持」。
-        self.assertIn("还没接你的数据", turn.reply)
+        # 「还没接你的数据」这一档 2026-12-02 清空了（rceattle / sporc 都接上了）。
+        # 断言不能写死某句文案，否则每接一个模型就要改一次测试——改成守真正的事实：
+        # 模型清单里不再有「接不上用户数据」的条目。将来若再出现，这条会先红。
+        missing = [r["model_id"] for r in tools.catalog()
+                   if r["conclusion"] and not r["takes_user_data"]]
+        self.assertEqual(missing, [], f"这些模型又没接上用户数据：{missing}")
 
 
 @unittest.skipUnless((EXAMPLES / "ices_anglerfish_catch.csv").exists(), "缺示例数据")

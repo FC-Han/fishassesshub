@@ -287,6 +287,38 @@ models:
     repro_only: true
     typical_seconds: 10
     timeout_seconds: 300
+    # 双入口：给渔获 + 指数就跑你的数据，不给仍跑包内 BS2017SS。
+    # 上一轮判「不接」的理由是「56 个必需组件只填得了 2 个」——这个数数错了：
+    # data_requirements(msmMode=0) 里 Required 只有 24 个，diet/ration/bioenergetics
+    # 在单物种模式下是 Ignored，其余（weight/maturity/age_error/…）可由生长与
+    # 成熟度曲线推、并逐条登记成假设。真正的门槛在下面这条。
+    # 实测（BS2017SS Pollock 单物种化，39 年）：选择性若自由估计，模型与 39 个
+    # log_F、39 个 rec_dev 不可辨识 —— max_gradient 3.67、log_F(1980) 顶在上界 10
+    # （等价 F=22026）、数字-at-age 触 0.001 地板；换成 2 参数 logistic + 组成后
+    # 梯度降到 1.1e-3。所以入口保留「有无组成」两条路，并把诊断写进 usable 字段：
+    # 这条数据在仓库 fixture 上仍不可引用（36/39 年的 log_F 贴下界）。
+    data_entry:
+      script: models/rceattle/reference/run_rceattle_from_csv.R
+      arg_style: csv_plus_outdir
+      report: rceattle_report.json
+      input_kind: file
+      data_input: [catch_series, abundance_index, age_composition]
+      columns: [year, catch]
+      data_zh: "渔获序列 CSV（year/catch）＋指数表（year/index）＋年龄组成（year/age/n；没有它选择性只能固定）"
+      optional_args: [--index, --comp, --linf, --k, --m, --a50-mat, --a50-sel, --nages, --unit]
+      result_kind: assessment_model
+      advisory: "能跑，但实测这份数据下诊断不通过（36/39 年的 F 贴在下界），结论自动标不可引用"
+      param_ui:
+        - {arg: --comp, zh: 年龄组成表路径（year/age/n；不给则选择性只能固定，报告会标不可引用）, type: text, example: comp.csv,
+           hint: "实测：无组成时 36/39 年的 F 贴在下界，模型用补充量解释一切、渔获没进结论"}
+        - {arg: --linf, zh: 渐近体长 L∞, unit: cm, type: number, example: 60}
+        - {arg: --k, zh: 生长系数 K, unit: 1/年, type: number, example: 0.25}
+        - {arg: --m, zh: 自然死亡率 M, unit: 1/年, type: number, example: 0.2,
+           hint: "实测这条假设对末期耗竭率的影响最大（±50% → 41%）"}
+        - {arg: --a50-sel, zh: 50% 选择年龄, type: number, example: 4}
+        - {arg: --nages, zh: 年龄组数, type: number, example: 12}
+        - {arg: --unit, zh: 渔获单位, type: choice, choices: [t, kt, kg, n], example: t,
+           hint: "必须与体重单位一致；填错不会报错，只会把数字压到地板上"}
   - model_id: fishbase_fishlife
     kind: script
     entry: models/fishbase_fishlife/reference/run_fishbase_example.R
@@ -466,6 +498,33 @@ models:
     repro_only: true
     typical_seconds: 25
     timeout_seconds: 600
+    # 双入口：给渔获 + 指数就跑你的数据。11 个 Setup_Mod_* 里数据能定 3 个
+    # （渔获 / 渔业指数 / 调查指数），其余由脚本按默认值填并逐条登记成假设。
+    # 实测（BS2017SS Pollock 39 年，fixture 见 tests/artifacts/rceattle_*_pollock.csv）：
+    # 1.0 秒出结果，但 convergence=1（singular convergence）——目标函数在几个
+    # 方向上平坦。敏感性说明了是哪些方向：选择年龄 ±30% → 结论 0% 变化（组成没
+    # 进结论），M ±50% → 21%、L∞ ±10% → 6%。也就是说这份数据下是「生物学假设
+    # 决定结论」，不是「渔获数据决定结论」。报告里 usable=false 并列出原因。
+    data_entry:
+      script: models/sporc/reference/run_sporc_from_csv.R
+      arg_style: csv_plus_outdir
+      report: sporc_report.json
+      input_kind: file
+      data_input: [catch_series, abundance_index, age_composition]
+      columns: [year, catch]
+      data_zh: "渔获序列 CSV（year/catch）＋指数表（year/index）＋年龄组成（year/age/n；给了才能估选择性）"
+      optional_args: [--index, --comp, --linf, --k, --m, --a50-mat, --a50-sel, --nages, --unit]
+      result_kind: assessment_model
+      advisory: "能跑，但实测这份数据下 singular convergence，结论由生物学假设而非渔获决定，自动标不可引用"
+      param_ui:
+        - {arg: --comp, zh: 年龄组成表路径（year/age/n）, type: text, example: comp.csv}
+        - {arg: --linf, zh: 渐近体长 L∞, unit: cm, type: number, example: 60}
+        - {arg: --k, zh: 生长系数 K, unit: 1/年, type: number, example: 0.25}
+        - {arg: --m, zh: 自然死亡率 M, unit: 1/年, type: number, example: 0.2,
+           hint: "实测这条假设对末期耗竭率的影响最大（±50% → 21%）"}
+        - {arg: --a50-sel, zh: 50% 选择年龄, type: number, example: 4}
+        - {arg: --nages, zh: 年龄组数, type: number, example: 12}
+        - {arg: --unit, zh: 渔获单位, type: choice, choices: [t, kt, kg, n], example: t}
 
   # ===== 四、曾写死输出目录，2026-11-30 已改造为 argv[1] =====
   # 改造只动了「往哪儿写」，没动任何算法与参数：脚本里 argv[1] 缺省时仍退回

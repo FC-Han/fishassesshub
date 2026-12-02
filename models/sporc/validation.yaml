@@ -152,5 +152,8 @@ checks:
 
 # L1 = 软件复现成立，且强度是本库最高的一条（浮点级复现）。
 # 为什么不是 L2：无正演、无覆盖率；多区域路径未验。
-# 为什么 agent_ready=false：11 个 Setup_Mod_* 里数据只能定 3 个，选择性与数据权重这两组没有任何观测量能约束，代价测不出。
+# 为什么 agent_ready=false：能跑通（1.0 秒），但 convergence=1（singular convergence），
+#   且敏感性显示结论由生物学假设决定而非渔获数据：选择年龄 ±30% → 0% 变化，
+#   M ±50% → 21%、L∞ ±10% → 6%。报告 usable=false 并列出原因。
+#   要让它可引用，需要年龄/体长组成（喂进 FishAgeComps 并给非零权重）。
 overall_status: l1_software_repro

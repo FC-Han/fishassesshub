@@ -141,6 +141,10 @@ def match(sv: dict[str, dict[str, Any]], execs: dict[str, dict[str, Any]] | None
             "ready": not miss,
             "coverage": (len(have) / len(uniq)) if uniq else 0.0,
             "zh": (e.get("data_entry") or {}).get("data_zh") or "",
+            # 入口自己声明的保留意见（例如「能跑，但这份数据下诊断不通过」）。
+            # 有保留的模型在同等条件下不该抢在没有保留的前面：用户手里只有
+            # 这几张表时，先给他一个能引用的答案，除非他点名要那个有保留的。
+            "advisory": (e.get("data_entry") or {}).get("advisory") or "",
         })
     # 齐了的排前面；同样齐了按需要的项少排前（少要东西的先跑，能更快出结果）。
     rows.sort(key=lambda r: (not r["ready"], len(r["missing"]), len(r["need"]), r["model_id"]))

@@ -38,6 +38,10 @@ class Ask:
     # 这些文件；只认得一张主表的话，「带了年龄组成的用户」和「只有渔获的用户」
     # 在系统眼里没有区别，于是永远选到只吃渔获的那个。
     extra_files: list[str] = field(default_factory=list)
+    # 年龄组成表。单独一个字段而不是塞回 extra_files：脚本类模型的组成表要走
+    # `--comp=<路径>`，藏在 extra_files 里等于「收下了但没交给模型」——
+    # 上一轮用户抱怨的正是这件事（给了三张，模型只见到一张）。
+    comp_path: str | None = None
 
 
 @dataclass

@@ -95,6 +95,27 @@ def _scan_digest(res: Any) -> dict[str, Any]:
     }
 
 
+def _comp_from_extra(extra: list[str]) -> str | None:
+    """在附加表里找年龄组成表。
+
+    为什么要在接待这一步就找出来，而不是等选型时再说：**点名跑**的请求
+    不经过选型（_pick_by_tables），走的是 run_one 直通。如果组成表只在那里
+    分配，用户说「跑一下 rceattle」时那张表就会被丢在 extra_files 里没人拿——
+    模型拿到的还是「没有组成」的那一路，报告标不可引用，而表明明在手上。
+
+    放成模块级函数而不是 Intake 的方法：接待与选型是两个类，两边都要用；
+    挂在其中一个上，另一个调它就会 AttributeError（实测踩过）。
+    """
+    from agent import needs as _needs
+    for p in extra:
+        try:
+            if "age_composition" in _needs.classify(p)["items"]:
+                return p
+        except Exception:
+            continue
+    return None
+
+
 class Intake:
     """接待：只做一件事——把「人话 + 文件」变成可执行参数。"""
 
@@ -166,6 +187,7 @@ class Intake:
                 return Ask(
                     kind="run_one", question=q, catch_path=catch, index_path=index,
                     model_id=mentioned, params=p, extra_files=extra,
+                    comp_path=_comp_from_extra(extra),
                     rationale=(f"你点名了 {mentioned}，它吃的是「{needs_zh}」，"
                                "不是渔获序列，所以不走渔获体检那条路"),
                     confidence=0.9,
@@ -173,6 +195,7 @@ class Intake:
             return Ask(
                 kind="assess", question=q, catch_path=catch, index_path=index,
                 model_id=mentioned, params=p, extra_files=extra,
+                comp_path=_comp_from_extra(extra),
                 rationale="用户提供了数据文件，按评估处理"
                           + (f"；提到模型 {mentioned}，只在该模型可用时才采用" if mentioned else ""),
                 confidence=0.85 if mentioned else 0.9,
@@ -421,6 +444,7 @@ class Runner:
         return tools.run(
             choice.model_id,
             catch=ask.catch_path, index=ask.index_path,
+            comp=getattr(ask, "comp_path", None),
             data_dir=data_dir,
             params=ask.params,
             outdir=ROOT / "agent" / "runs" / time.strftime("%Y%m%d-%H%M%S"),
@@ -1110,21 +1134,28 @@ class Orchestrator:
         #      xsa 吃。按总 need 排会让 aspic 赢，等于把用户给的信息扔掉；
         #   ② 需要的项多（信息用得充分）；
         #   ③ 名字稳定，便于复现。
-        ready.sort(key=lambda r: (-len(extra_items & set(r["need"])), -len(r["need"]),
-                                  r["model_id"]))
+        # 排序四件事，顺序不能换：
+        #   ⓪ 有保留意见的排后面 —— 它跑得完，但这份数据下结论不可引用；
+        #      用户手里只有这几张表时，先给他一个能用的答案。
+        #   ① 用上了几张附加表；② 需要的项多；③ 名字稳定。
+        ready.sort(key=lambda r: (bool(r.get("advisory")),
+                                  -len(extra_items & set(r["need"])),
+                                  -len(r["need"]), r["model_id"]))
         pick = ready[0]
         ask.kind = "run_one"
         ask.model_id = pick["model_id"]
         # 文件也要按它要的数据项重新分配：xsa 要的是「渔获年龄矩阵」，把总渔获表
         # 递给它只会在脚本里报「找不到 age 列」——表其实有，只是递错了那张。
-        for item in pick["need"]:
-            if item in ("abundance_index", "abundance_index_multi"):
-                continue
-            if item in sv:
-                ask.catch_path = sv[item]["path"]
-                break
+        # 组成表要单独一个字段：脚本类模型的组成走 --comp，塞进 catch_path 会让
+        # 它把组成表当渔获喂进去（列名恰好都叫 catch 时还不报错，只是数全错）。
+        main_items = [i for i in pick["need"] if i in sv and i not in (
+            "abundance_index", "abundance_index_multi", "age_composition")]
+        if main_items:
+            ask.catch_path = sv[main_items[0]]["path"]
         if "abundance_index" in sv:
             ask.index_path = sv["abundance_index"]["path"]
+        if "age_composition" in pick["need"] and "age_composition" in sv:
+            ask.comp_path = sv["age_composition"]["path"]
         # 把「刚才因为还没定模型而暂存」的参数放回这个模型认得的那几个。
         # 不放回的话，界面上的 M=0.2 会在选型之后凭空消失，然后报「缺 M」。
         allowed = tools.allowed_params(tools.load_exec().get(pick["model_id"]) or {})
