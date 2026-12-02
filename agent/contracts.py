@@ -31,6 +31,9 @@ class Ask:
     rationale: str = ""            # 为什么这么理解——给人复核用
     confidence: float = 0.0
     missing: list[str] = field(default_factory=list)
+    # 形态路由的判定（agent/shaper.py 的 Shape.to_dict）。放在 Ask 上而不是
+    # 另开一个返回值，是因为它改写了「这份数据该给谁」——那正是 Ask 的语义。
+    shape: dict[str, Any] | None = None
 
 
 @dataclass
@@ -126,6 +129,12 @@ class Turn:
     # 它不是「再评价一遍」，是把「这一轮的结论能不能引用、为什么」写死在这一轮里，
     # 让报表、网页、追踪文件读到的是同一份判断。
     critique: dict[str, Any] | None = None
+    # 形态路由没定下模型时的岔路口（agent/shaper.py 生成）。
+    # 有值时答复要讲「这份数据是什么、谁能吃、差什么」，而不是一句「数据不合格」。
+    fork: dict[str, Any] | None = None
+    # 下一步能点的动作：[{label, text, model}]。前端渲染成按钮，点一下就是一问，
+    # 省掉用户「照着答复抄一句指令」这一步——抄错一个字就是另一条链路。
+    next_actions: list[dict[str, Any]] = field(default_factory=list)
 
     def log(self, role: str, act: str, detail: Any = None) -> None:
         self.steps.append({"role": role, "act": act, "detail": detail})

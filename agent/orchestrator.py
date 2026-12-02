@@ -27,7 +27,7 @@ from typing import Any
 
 from agent import critic
 from agent import detail as detail_mod
-from agent import llm, planner, preprocess, scout, tools
+from agent import llm, planner, preprocess, scout, shaper, tools
 from agent.contracts import Ask, Choice, DataReport, Outcome, Turn
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,6 +46,31 @@ QUESTION_ALIASES = [
     (re.compile(r"趋势|在变好|在变差|下降|恢复(?!力)|rebound"), "trend"),
     (re.compile(r"重建|恢复需要|多久能"), "rebuild"),
 ]
+
+# 「参数名 + 数字」的口语写法。顺序有意义：mk 必须排在 m 前面，
+# 否则「M/K = 1.5」会被 m 先吃掉，得到一个 M=1.5 的错误参数。
+PARAM_PATTERNS: list[tuple[str, re.Pattern]] = [
+    ("linf", re.compile(r"(?:linf|l∞|渐近体长|极限体长)\s*(?:是|为|=|＝|:|：)?\s*(\d+(?:\.\d+)?)", re.I)),
+    ("t0", re.compile(r"(?:t0|t₀|理论零龄|零龄)\s*(?:是|为|=|＝|:|：)?\s*(-?\d*\.?\d+)", re.I)),
+    ("mk", re.compile(r"(?:m\s*/\s*k|mk)\s*(?:是|为|=|＝|:|：)?\s*(\d*\.?\d+)", re.I)),
+    ("l50", re.compile(r"\bl50\s*(?:是|为|=|＝|:|：)?\s*(\d+(?:\.\d+)?)", re.I)),
+    ("l95", re.compile(r"\bl95\s*(?:是|为|=|＝|:|：)?\s*(\d+(?:\.\d+)?)", re.I)),
+    ("lm50", re.compile(r"\blm50\s*(?:是|为|=|＝|:|：)?\s*(\d+(?:\.\d+)?)", re.I)),
+    ("lc", re.compile(r"(?<![a-z])lc(?![a-z])\s*(?:是|为|=|＝|:|：)?\s*(\d+(?:\.\d+)?)", re.I)),
+    ("k", re.compile(r"(?:生长系数|生长参数)\s*k?\s*(?:是|为|=|＝|:|：)?\s*(\d*\.?\d+)", re.I)),
+    ("k", re.compile(r"(?<![a-z/])k\s*(?:是|为|=|＝|:|：)\s*(\d*\.?\d+)", re.I)),
+    # 「K 0.16」这种最省事的写法也要认。前面的负向断言挡住两个坑：
+    # M/K 里的 K（前面是 /）和 mk 里的 k（前面是字母）——否则 M/K=1.5 会被
+    # 同时读成 M/K 和 K，后者是错的。
+    ("k", re.compile(r"(?<![a-z/])k\s+(\d*\.?\d+)", re.I)),
+    ("m", re.compile(r"自然死亡(?:系数)?\s*m?\s*(?:是|为|=|＝|:|：)?\s*(\d*\.?\d+)", re.I)),
+]
+
+# 回显用的显示名。键是内部参数名，值是模型文档里的写法——
+# 用户看到 "Linf=86.9" 才知道系统读的是渐近体长，看到 "linf=86.9" 只是觉得眼熟。
+PARAM_ZH = {"linf": "Linf", "k": "K", "t0": "t0", "m": "M", "lc": "Lc",
+            "l50": "L50", "l95": "L95", "lm50": "Lm50", "mk": "M/K",
+            "unit": "单位", "lwb": "b"}
 
 
 def _scan_digest(res: Any) -> dict[str, Any]:
@@ -106,8 +131,11 @@ class Intake:
             return Ask(kind="clean", catch_path=catch, index_path=index, params=p,
                        rationale="用户要求整理数据格式，不做评估", confidence=0.85)
 
-        # 指定的模型名
-        mentioned = self._match_model(t)
+        # 指定的模型名。判之前先把路径从这句话里抠掉：目录名里出现模型 id 是
+        # 常事（D:\work\r4ss\out、D:\data\sam），那不是「点名要用它」。
+        # 实测踩过：用户说「数据在 …\.rlib\r4ss\extdata\simple_small」，
+        # 系统把 r4ss 当成点名结果，跳过了本该问的那句「读状态量还是做诊断」。
+        mentioned = self._match_model(_DIR_PAT.sub(" ", t))
         # 点名了模型，就先看「那个模型吃的是什么形态」再决定走哪条路。
         # 以前这里只有一句 has_data → assess，于是体长表也被送进渔获体检，
         # 报「找不到 catch 列」——而那个模型根本不认 catch 列。更糟的是预处理：
@@ -215,6 +243,28 @@ class Intake:
         m = re.search(r"r\s*(?:区间|范围)?[^0-9]{0,6}(\d?\.\d+)\s*[~\-到至]\s*(\d?\.\d+)", text)
         if m:
             out["r_range"] = f"{m.group(1)},{m.group(2)}"
+
+        # 生长/死亡这类「模型的输入数」。只在**名字贴着数字**时才取：
+        # 「Linf 86.9」「生长系数 K 是 0.16」「t0=0」都认；「我有 30 年的数据」
+        # 里那个 30 不算 —— 不贴着参数名的数字一律不碰。
+        #
+        # 为什么值得做：岔路口已经告诉用户「还差 Linf、K、t0」，用户的下一条
+        # 消息往往就是这三个数。要求他再说一遍「跑一下 mlz」，等于为了迁就
+        # 解析器而让多打半句话。
+        for key, pat in PARAM_PATTERNS:
+            if key in out:
+                continue
+            mm = pat.search(text)
+            if not mm:
+                continue
+            raw = mm.group(1)
+            try:
+                out[key] = float(raw)
+            except (TypeError, ValueError):
+                continue
+        mu = re.search(r"单位\s*(?:是|为|=|＝|:|：)?\s*(mm|cm|毫米|厘米)", text or "", re.I)
+        if mu:
+            out["unit"] = {"毫米": "mm", "厘米": "cm"}.get(mu.group(1), mu.group(1).lower())
         return out
 
     @staticmethod
@@ -391,6 +441,12 @@ class Reporter:
         if ask.kind == "clean":
             return self._clean_reply(turn)
 
+        # 岔路口：数据认出来了，能吃它的模型也在库里，但都差几个只有用户能给的数。
+        # 这条路以前不存在——那样的情况会掉进「数据没过体检：找不到 catch 列」，
+        # 把「我拿错了尺子」说成「你的数据不合格」。
+        if ask.kind == "fork" or turn.fork:
+            return self._fork_reply(turn)
+
         if ask.kind == "scan":
             return self._scan_reply(turn)
 
@@ -408,8 +464,16 @@ class Reporter:
                 "",
                 f"· 只要「渔获 CSV（+可选指数 CSV）」就能跑：{'、'.join(plain)} —— {len(plain)} 个",
                 f"· 同通道但要额外一份年龄组成：ss3（--age-csv）" if "ss3" in csv_set else "",
-                f"· 吃其他形态数据：{'、'.join(other)} —— {len(other)} 个"
-                "（体长组成 / SS3 模型目录 / 生态模型配置）",
+                f"· 吃其他形态数据：{'、'.join(other)} —— {len(other)} 个",
+                # 用户问「支持哪些模型」时，真正想知道的是「我手里这份东西能不能喂进去」。
+                # 所以按**数据形态**再列一遍：同一份体长表能同时喂给 lbb 和 lbspr，
+                # 但它们回答的问题不同（状态量 vs 捕捞压力），这层关系比模型清单有用。
+                "    按你的数据长什么样分：",
+                *[f"      · {shaper.SHAPE_ZH.get(k, k)} → "
+                  + "、".join(r["model_id"] for r in rows_)
+                  for k, rows_ in shaper.FIT_TABLE.items()],
+                "      · 物种名（不是文件）→ fishbase_fishlife，查 Linf/K/M 这些先验",
+                "    拿不准自己那份是哪种：直接把它发过来，我会先认形态再告诉你谁能吃。",
                 f"· 其余 {d['repro_only']} 个是「软件复现」：能证明本库跑得通，"
                 "但报告反映的是包内示例数据，不是你的资源",
                 # 「只接了 5 个」不是前端偷懒，是数据形态决定的：其余模型要么只发脚本，
@@ -435,6 +499,25 @@ class Reporter:
                 # 真跑过就报实况。只有「只跑示例」的结果才需要那句免责——
                 # 对吃用户数据的入口说「这是包内示例」，等于把真结论也打了折。
                 lines = [f"{ask.model_id} 跑通了（{out.seconds:.1f} 秒）。"]
+                resumed = next((s.get("detail") for s in turn.steps
+                                if s.get("act") == "resume_fork"), None)
+                if resumed:
+                    # 把「我读成了什么」原样摆出来：参数是从口语里抽的，
+                    # 抽错一个数不会报错，只会让结论偏——必须让用户当场能看出。
+                    lines.insert(0, f"接着上一轮的 {resumed.get('model_id')}，"
+                                    f"用你刚给的 {resumed.get('given')}。")
+                sh = ask.shape or {}
+                if sh.get("kind") not in (None, "", "catch_series", "unknown"):
+                    # 自动路由来的，必须自报家门：用户没点名模型，就得知道为什么是它。
+                    lines.insert(0, f"这份数据我认成了「{sh.get('label_zh')}」"
+                                    f"（{sh.get('evidence')}），所以按形态交给 {ask.model_id}。")
+                    u = sh.get("unit") or {}
+                    if u.get("value"):
+                        lines.insert(1, f"体长单位按列名取 {u['value']}"
+                                        f"（--unit={u['value']}），没有用模型默认值。")
+                    elif u:
+                        lines.insert(1, "列名没写体长单位，用的是模型自己的默认单位——"
+                                        "两者差 10 倍，值得核一眼。")
                 if out.result_kind == "software_repro":
                     lines.append("注意：这是**包内示例数据**上的结果，不是你数据的评估。"
                                  "它证明的是工程链路通，不是任何真实资源的状况。")
@@ -461,11 +544,21 @@ class Reporter:
                                 ci = f"（{fmt_num(h['lo'])}–{fmt_num(h['hi'])}）"
                             return f"  · {label}: {val}{unit}{ci}"
                         lines += [_line(h) for h in nums[:6]]
+                if turn.next_actions:
+                    # 自动路由时用户没点名，得知道他还能换谁——否则「为什么是 lbb」
+                    # 这个问题只能靠猜。
+                    alts = "、".join(str(a.get("model") or "") for a in turn.next_actions[:2])
+                    lines += ["", f"同一份数据也能交给 {alts}，但那些入口要先补几个数。"
+                                  "想换直接说「跑一下 <模型>」。"]
                 return "\n".join(lines)
             if out and not out.ok and out.need:
                 # 缺参数不是「模型跑挂了」：它一次都没启动。分开说，否则用户会去
                 # 查环境、查数据，而真实原因只是参数栏没填。
                 lines = [f"{ask.model_id} 还缺 {len(out.need)} 项输入，先补齐再跑（这次没有启动模型）：", ""]
+                resumed = next((s.get("detail") for s in turn.steps
+                                if s.get("act") == "resume_fork"), None)
+                if resumed:
+                    lines.insert(0, f"接着上一轮：我从这句话里取到 {resumed.get('given')}。")
                 for it in out.need:
                     unit = f"，单位 {it['unit']}" if it.get("unit") else ""
                     eg = f"，例如 {it['example']}" if it.get("example") is not None else ""
@@ -477,7 +570,15 @@ class Reporter:
                               "填了之后报告上的数就是「用假设值堆出来的」，而且看不出来。"]
                 return "\n".join(lines)
             if out and not out.ok:
-                return f"{ask.model_id} 没跑起来：\n  {out.error}\n\n失败原样返回，不包装成「环境问题」。"
+                resumed = next((s.get("detail") for s in turn.steps
+                                if s.get("act") == "resume_fork"), None)
+                head = (f"接着上一轮的 {resumed.get('model_id')}，用你刚给的 "
+                        f"{resumed.get('given')}。\n" if resumed else "")
+                gloss = self._error_gloss(str(out.error or ""))
+                msg = f"{head}{ask.model_id} 没跑起来：\n  {out.error}\n"
+                if gloss:
+                    msg += f"\n这句话的意思是：{gloss}\n"
+                return msg + "\n失败原样返回，不包装成「环境问题」。"
             if out is None and self._is_dry_run(turn):
                 return (f"只出计划：{ask.model_id} 的入口已确认（{ex.get('kind')}），"
                         "但按你的选择没有执行。去掉「只出计划」就会真跑。")
@@ -499,6 +600,18 @@ class Reporter:
                     "把这份文件附上（或写上路径）再发一次。")
 
         # ---- assess 分支 ----
+        # 「没给数据」不是「数据不合格」。这两件事混成一句，用户会去查自己的表，
+        # 而问题只是他还没把文件给过来。
+        if not ask.catch_path and not ask.data_dir and (data is None or not data.ok):
+            turn.next_actions = turn.next_actions or [
+                {"label": "看支持哪些模型", "text": "支持哪些模型"}]
+            return ("还没拿到数据。三种给法，任选一种：\n"
+                    "  · 把 CSV / Excel 直接拖进对话框（拖进来就发，不用另说一句）\n"
+                    "  · 说一句「数据在 D:\\你的文件夹」，我自己进去看有哪些表能用\n"
+                    "  · 命令行：python assess.py --catch 你的.csv\n"
+                    "\n不确定该给什么，就先问「支持哪些模型」——渔获、体长频率、"
+                    "逐年平均体长、SS3 输出目录，各有各的入口。")
+
         if data and not data.ok:
             return ("数据没过体检，先停在这里：\n"
                     + "\n".join(f"  · {b}" for b in data.blocking[:6])
@@ -642,6 +755,85 @@ class Reporter:
         turn.reply_brief = lines[0] if lines else ""
         return "\n".join(lines)
 
+    def _fork_reply(self, turn: Turn) -> str:
+        """形态认出来了，但没有一个入口能立刻跑：摆岔路口，而不是报「数据不合格」。
+
+        这里要说清三件事，缺一件用户就得自己猜：
+          1. 我把它认成了什么、凭什么（evidence 是列名或目录里的文件）；
+          2. 谁能吃它、各自回答什么问题；
+          3. 差的具体是哪几个数、单位、大概什么量级。
+
+        最后一句必须是「这些数我不替你填」。这不是免责声明：Linf、K、M 是模型
+        的**输入**，估算它们本身就是这些模型要做的事。填个编出来的值，报告上的
+        F 仍然长得像个结论，而且看不出来是编的——这是最坏的一种错。
+        """
+        fork = turn.fork or {}
+        sh = fork.get("shape") or {}
+        cand = fork.get("fits") or []
+        label = sh.get("label_zh") or sh.get("kind") or "这份数据"
+        ev = str(sh.get("evidence") or "").strip()
+
+        lines: list[str] = []
+        lines.append(f"这份数据我认成了「{label}」" + (f"——{ev}" if ev else "") + "。")
+        if sh.get("kind") not in (None, "catch_series"):
+            lines.append("它不是渔获序列，硬按渔获口径（year + catch）去读只会得到一份"
+                         "与它无关的结论——那是尺子不对，不是你的数据有问题。")
+
+        usable = [f for f in cand if f.get("runnable")]
+        hint = shaper.HINTS.get(str(sh.get("kind")))
+        if not usable:
+            lines.append("")
+            if hint:
+                lines.append(hint)
+                return "\n".join(lines)
+            lines.append("库里没有能吃这种形态的入口。这不是「做不了」，是「还没接上」——")
+            lines.append("把这份数据的来源和用途说一下，我看看能不能接到已有模型上。")
+            for f in cand:
+                if f.get("why_not"):
+                    lines.append(f"  · {f.get('model_id')}：{f.get('why_not')}")
+            return "\n".join(lines)
+
+        multi = len([f for f in usable if not f.get("missing")]) > 1
+        lines.append("")
+        if multi:
+            lines.append("下面这些入口都能直接读它，但它们回答的不是同一个问题：")
+        else:
+            lines.append(f"能吃它的{'模型' if len(usable) == 1 else '模型'}：{len(usable)} 个")
+        for f in usable:
+            lines.append("")
+            lines.append(f"  · {f.get('model_id')}｜{f.get('gives')}")
+            miss = f.get("missing") or []
+            if not miss:
+                lines.append(f"      零补参数：{f.get('asks')}")
+                continue
+            lines.append(f"      还差 {len(miss)} 项：")
+            for m in miss:
+                unit = f"，{m['unit']}" if m.get("unit") else ""
+                eg = (f"，例如 {m['example']}"
+                      if m.get("example") not in (None, "") else "")
+                lines.append(f"        · {m.get('zh') or m.get('arg')}"
+                             f"（{m.get('arg')}{unit}{eg}）")
+
+        if hint:
+            lines += ["", hint]
+
+        if multi:
+            ids = "、".join(f.get("model_id") for f in usable[:3])
+            lines.append("")
+            lines.append(f"说一句「跑一下 {ids.split('、')[0]}」就行。替你选等于替你换问题，"
+                         "这个我不做。")
+        else:
+            first = usable[0]
+            if first.get("missing"):
+                lines.append("")
+                lines.append("补齐之后说一句「跑一下 " + str(first.get("model_id")) + "」，"
+                             "或者在上方参数区填好再发（右边按钮会直接打开它的参数区）。")
+                lines.append("")
+                lines.append("这几个数我不会替你填：它们是模型的**输入**，不是它能估的量。"
+                             "填了编出来的值，报告上照样会有一个好看的 F，"
+                             "而且看不出来是编的。")
+        return "\n".join(lines)
+
     def _scan_reply(self, turn: Turn) -> str:
         """侦察了目录但没能定下用哪个文件时，把看到的实况摆出来。
 
@@ -740,6 +932,33 @@ class Reporter:
                 return cut[: idx + 1] + "…"
         return cut + "…"
 
+    # 模型自己说的话常常是英文，而且「Data are unsuitable」这种既不像报错也不像
+    # 数据问题。原样返回是对的（不包装），但多给一句人话不违背这条纪律——
+    # 用户拿「unsuitable」去搜，搜到的是 LBB 的源码注释，不是下一步该干什么。
+    _ERROR_ZH = (
+        ("data are unsuitable",
+         "这是模型自己的判断：它认为这份数据不适合它，不是程序坏了。"
+         "LBB 的口径是体长组太少、或各年分布几乎没变化——那样它分不开生长与死亡。"
+         "补更多体长组/年份，或换一个入口。"),
+        ("no package called",
+         "运行环境缺 R 包，不是数据问题。这句话里就写着缺哪个。"),
+        ("expected scalar. got length=0",
+         "某个必需输入没送进脚本。检查参数区是不是漏填了必填项。"),
+        ("cannot open file",
+         "脚本找不到它要的文件。多半是目录给错了，或目录里少了它要的那几个。"),
+        ("参数与数据对不上",
+         "这一次模型根本没启动——是启动前的核对把它拦下了。"
+         "所以没有「跑了一半的结果」，改对参数再跑就行。"),
+    )
+
+    @classmethod
+    def _error_gloss(cls, error: str) -> str:
+        low = (error or "").lower()
+        for key, zh in cls._ERROR_ZH:
+            if key in low:
+                return zh
+        return ""
+
     @staticmethod
     def _limit_note(out: Outcome, choice: Choice) -> str:
         if out.result_kind == "software_repro":
@@ -801,6 +1020,165 @@ class Orchestrator:
     def _pick_from_last_scan(self, text: str) -> Any | None:
         """上一轮扫出来的候选里，用户这一句点了谁。"""
         return self._pick_in(text, self._last_scan)
+
+    def _route_by_shape(self, turn: Turn, shape: Any = None) -> None:
+        """没点名模型时，先认这份数据是什么形态，再决定交给谁。
+
+        这一层存在的理由只有一条：**数据形态决定模型，不是反过来。**
+        此前整条链路默认「用户给的一定是渔获序列」，于是体长频率表在体检那一步
+        就被判死（找不到 catch 列），而吃这张表的 lbb/lbspr 就在库里躺着。
+        用户拿到的结论是「你的数据不合格」——错在系统，账却算在他头上。
+
+        两条不走这里的路，都是刻意的：
+          · 渔获序列：既有主路径（体检 → 选型），新逻辑一律不碰，避免回归。
+          · 认不出来：交给体检去报「表头是 X、首行是 Y」，那比这里的推断贴近事实。
+        """
+        ask = turn.ask
+        target = ask.catch_path or ask.data_dir
+        assert ask is not None and target
+        try:
+            shape = shape or shaper.detect(target)
+        except Exception as exc:            # 认形态不该把整轮弄挂
+            turn.log("形态路由", "error", {"error": str(exc)})
+            return
+        ask.shape = shape.to_dict()
+        turn.log("形态路由", "detect", shape.to_dict())
+        if shape.kind in (shaper.CATCH_SERIES, shaper.UNKNOWN):
+            return
+
+        label = shaper.SHAPE_ZH.get(shape.kind, shape.kind)
+        ask.rationale += f"；数据形态：{label}"
+        self._infer_units(ask, shape)
+        model_id, cand = shaper.route(shape, ask.params)
+
+        if model_id:
+            ask.kind = "run_one"
+            ask.model_id = model_id
+            ask.rationale += (f"；按形态路由到 {model_id}"
+                              "（同形态里唯一一个不用补参数就能跑的入口）")
+            others = [f for f in cand if f.model_id != model_id and f.runnable]
+            turn.next_actions = [
+                {"label": f"改用 {f.model_id}（{Reporter._clip(f.gives, 18)}）",
+                 "text": f"跑一下 {f.model_id}", "model": f.model_id}
+                for f in others[:2]
+            ]
+            turn.log("形态路由", "route", {
+                "shape": shape.kind, "model_id": model_id,
+                "why": "同形态候选里唯一零必填的", "others": [f.model_id for f in others],
+            })
+            return
+
+        # 没有能立刻跑的：不是「做不了」，是「差几个只有你能给的数」。
+        # 把岔路口摆出来，比回一句「数据不合格」有用得多。
+        ready_ = shaper.ready(cand)
+        turn.fork = {
+            "shape": shape.to_dict(),
+            "fits": [f.to_dict() for f in cand],
+            "reason": ("两个入口都能跑，但它们回答的不是同一个问题"
+                       if len(ready_) > 1 else "这些入口都要先补几个数才能跑"),
+        }
+        ask.kind = "fork"
+        turn.next_actions = [
+            {"label": f"用 {f.model_id}", "text": f"跑一下 {f.model_id}", "model": f.model_id}
+            for f in cand if f.runnable
+        ][:3]
+        turn.log("形态路由", "fork", {
+            "shape": shape.kind,
+            "candidates": [{"model_id": f.model_id,
+                            "missing": [m.get("arg") for m in f.missing],
+                            "runnable": f.runnable} for f in cand],
+        })
+
+    def _ensure_unit(self, ask: Ask) -> None:
+        """给「点名跑体长类模型」的那一轮补上单位。
+
+        `_infer_units` 只挂在形态路由上，覆盖的是「没点名模型」那条路。
+        但用户看完 lbb 的结果说一句「跑一下 lbspr」时，这一轮既没有形态路由，
+        也不会重新认表——单位就退回 lbspr 自己的默认值（cm）。同一份 mm 数据，
+        lbb 那一轮 Linf 是 40.6 cm，lbspr 这一轮按 cm 读成 405，两个结论对不上，
+        而报告上一切正常。
+        """
+        ex = tools.load_exec().get(ask.model_id or "") or {}
+        need = set((ex.get("data_entry") or {}).get("data_input") or [])
+        if not ({"length_composition", "mean_length"} & need):
+            return
+        if ask.params.get("unit") or not ask.catch_path:
+            return
+        shape = shaper.Shape(kind=str((ask.shape or {}).get("kind") or ""),
+                             columns=list((ask.shape or {}).get("columns") or []))
+        if not shape.columns:
+            try:
+                shape = shaper.detect_file(ask.catch_path)
+            except Exception:
+                return
+        self._infer_units(ask, shape)
+
+    def _infer_units(self, ask: Ask, shape: Any) -> None:
+        """列名自己写了单位，就别让模型用默认值。
+
+        实测踩过的：一份表头写着 `length_mm` 的体长表交给 lbb，lbb 默认按 cm 读，
+        把 120–405 mm 当成 120–405 cm 再 ×10 写成 mm，Linf 估成 407（cm）——
+        全程没有任何报错，报告长得完全正常，只有内行看得出大了 10 倍。
+
+        这里的判据是**数据自己声明的**（列名里的 mm/cm），不是猜的：
+          · 列名写了单位 → 按它传 --unit，并写明「因为你的列叫 xxx」；
+          · 列名没写 → 不动参数，但记一条提醒，让结论页把这件事说出来。
+        绝不替用户选一个「常见」的默认值——单位错 10 倍是可复现的错数。
+        """
+        if shape.kind not in (shaper.LENGTH_COMP, shaper.MEAN_LENGTH):
+            return
+        if ask.params.get("unit"):
+            return
+        cols = " ".join(shape.columns or []).lower()
+        found = "mm" if re.search(r"(?<![a-z])(mm|毫米)", cols) else (
+            "cm" if re.search(r"(?<![a-z])(cm|厘米)", cols) else "")
+        if found:
+            ask.params["unit"] = found
+            ask.rationale += f"；体长单位取自列名（{found}）"
+            (ask.shape or {})["unit"] = {"value": found, "why": "列名里写了单位"}
+            return
+        (ask.shape or {})["unit"] = {"value": None, "why": "列名没写单位"}
+
+    def _resume_fork(self, turn: Turn) -> None:
+        """岔路口之后，用户直接说了那几个数：接着上一轮的模型跑。
+
+        这一层解决的是多一轮废话的问题。上一轮已经说过「mlz 还差 Linf、K、t0」，
+        用户回「Linf 86.9，K 0.16，t0 0」——这时候还要他补一句「跑一下 mlz」，
+        只是为了让解析器好过一点，对用户没有任何好处。
+
+        边界：只认能对上「上一轮那个模型缺的参数」的键，其它数一概不碰。
+        补不全也照跑——缺什么由执行层列出来，比在这里猜要准。
+        """
+        ask = turn.ask
+        assert ask is not None
+        prev = self._last_turn
+        if prev is None or prev.ask is None:
+            return
+        cands = [f for f in ((prev.fork or {}).get("fits") or []) if f.get("runnable")]
+        best: dict[str, Any] | None = None
+        got: dict[str, Any] = {}
+        for f in cands:
+            want = {str(m.get("arg") or "").lstrip("-").replace("-", "_")
+                    for m in (f.get("missing") or [])}
+            hit = {k: v for k, v in ask.params.items() if k in want}
+            if len(hit) > len(got):
+                best, got = f, hit
+        if best is None or not got:
+            return
+        ask.model_id = str(best.get("model_id") or "")
+        ask.kind = "run_one"
+        # 数据沿用上一轮：岔路口那轮的路径，用户不会愿意再贴一遍。
+        ask.catch_path = ask.catch_path or prev.ask.catch_path
+        ask.data_dir = ask.data_dir or prev.ask.data_dir
+        given = "、".join(f"{PARAM_ZH.get(k, k)}={v}" for k, v in got.items())
+        ask.rationale += (f"；接着上一轮补齐的参数（{given}），"
+                          f"继续用 {ask.model_id}")
+        turn.log(self.intake.name, "resume_fork", {
+            "model_id": ask.model_id, "given": given,
+            "still_missing": [m.get("arg") for m in (best.get("missing") or [])
+                              if str(m.get("arg") or "").lstrip("-").replace("-", "_")
+                              not in got],
+        })
 
     def _bind_scan(self, turn: Turn) -> bool:
         """把侦察结果落成 catch/index 路径。成功返回 True，此时 ask.kind 已改为 assess。
@@ -866,7 +1244,10 @@ class Orchestrator:
         """收尾：报表 + 留痕 + 计划收口。三条都不许把异常吞掉。"""
         turn.reply = turn.reply or self.reporter.compose(turn)
 
-        if write_report and turn.ask is not None and turn.ask.kind not in ("detail", "catalog", "explain", "unclear"):
+        # fork 不写报表：那一轮没有跑任何模型，写出来的「报表」里只有一段解释，
+        # 存档反而让人以为跑过一次。
+        if write_report and turn.ask is not None and turn.ask.kind not in (
+                "detail", "catalog", "explain", "unclear", "fork"):
             try:
                 from agent.report_writer import write_html
                 turn.report_path = str(write_html(turn))
@@ -885,9 +1266,9 @@ class Orchestrator:
         # 细节追问要对着「有结果的那一轮」，而不是对着追问本身。只出计划/没跑成
         # 也算「一轮」——用户问「为什么没跑」时要能答，不能答成「还没跑过」。
         substantive = (turn.outcome is not None
-                       or (turn.ask is not None and turn.ask.kind in ("assess", "run_one", "clean")
+                       or (turn.ask is not None and turn.ask.kind in ("assess", "run_one", "clean", "fork")
                            and (turn.choice is not None or turn.data is not None
-                                or turn.preprocess is not None)))
+                                or turn.preprocess is not None or turn.fork is not None)))
         if substantive:
             self._last_turn = turn
             self._last_user_text = turn.user_text
@@ -1035,6 +1416,13 @@ class Orchestrator:
             turn.ask.rationale += f"；沿用上一轮的目录 {self._last_dir}"
         turn.log(self.intake.name, "interpret", turn.ask.__dict__)
 
+        # 上一轮是岔路口、这一轮只补了那几个数 → 接着上一轮的模型跑。
+        # 判据不是「上一轮是岔路口」，而是「这句话里解析出了那个模型缺的参数」：
+        # 用户岔路口之后完全可以聊别的，不能把他硬拽回那个模型。
+        if (not turn.ask.model_id and self._last_turn is not None
+                and getattr(self._last_turn, "fork", None)):
+            self._resume_fork(turn)
+
         # 参数收口：白名单必须按**这个模型的契约**取，不能拿 assess.py 的
         # argparse 名单去套所有模型。之前就是这么写的，后果是 lbspr 的
         # --linf/--mk/--l50/--l95 在这一步被全部丢掉——前端参数区明明填了，
@@ -1069,6 +1457,25 @@ class Orchestrator:
                 "file": picked.rel or picked.filename, "path": picked.path,
             })
 
+        # 给了目录：先看这个目录本身是不是某个模型的「原生输入」。
+        # SS3 输出目录里通常也躺着一份 catch.csv——如果直接进侦察，会拿它去做一份
+        # 跟 SS3 评估无关的资源评估，而用户给的明明是跑完的 SS3 结果。
+        # 所以目录也过一遍形态：认得出是 SS3/ICES/ASAP/Ecopath 就直接交给对应模型，
+        # 认不出才进侦察。
+        if turn.ask.kind == "scan" and turn.ask.data_dir:
+            try:
+                dir_shape = shaper.detect_dir(turn.ask.data_dir)
+            except Exception as exc:
+                dir_shape = None
+                turn.log("形态路由", "dir_error", {"error": str(exc)})
+            if dir_shape is not None and dir_shape.kind in shaper.DIR_SHAPES:
+                self._route_by_shape(turn, shape=dir_shape)
+            else:
+                turn.log("形态路由", "dir_skip", {
+                    "dir": turn.ask.data_dir,
+                    "why": (dir_shape.evidence if dir_shape is not None else "认不出目录形态"),
+                })
+
         # 给了目录：先侦察，再把结果落成文件路径；落成则转成 assess 继续往下走。
         if turn.ask.kind == "scan":
             turn.scan = self.data_scout.explore(turn.ask)
@@ -1093,8 +1500,22 @@ class Orchestrator:
             planner.mark(turn.plan, "answer", planner.DONE)
             return self._finish(turn, write_report=False)
 
+        # ---- 形态路由：先认这份数据是什么，再决定交给谁 ----
+        # 必须放在预处理和体检**之前**。理由有两个，都是实测踩出来的：
+        #   1) 预处理会把任何「不像渔获」的表重写成 year,catch。体长频率表被这么
+        #      改写后，模型照常收敛，报告上看不出任何异常——静默的错数。
+        #   2) 体检只认渔获口径，体长表会得到「找不到 catch 列」，而 lbb 就是吃
+        #      这张表的。用户看到的是「你的数据不合格」，事实是「我拿错了尺子」。
+        if turn.ask.kind == "assess" and not turn.ask.model_id and turn.ask.catch_path:
+            self._route_by_shape(turn)
+
+        # 点名跑体长类模型时也要补单位：形态路由只覆盖「没点名」那条路，
+        # 而「先跑 lbb，再换 lbspr」是常见追问——那一轮不会重走路由，
+        # 单位就退回模型默认值，Linf 直接差 10 倍。
+        if turn.ask.kind == "run_one" and turn.ask.model_id and turn.ask.catch_path:
+            self._ensure_unit(turn.ask)
+
         # 格式层面的问题先在这里解决：编码乱、表头前有说明、千分位、倒序、xlsx。
-        # 放在体检之前，否则体检只会报「找不到年份列」，而真实原因在文件格式上。
         #
         # 但预处理只对「渔获 / 指数」这两类表有意义：它做的核心动作是
         # 「认不出列就按 role 补成 year,catch」。对体长频率表做同一件事，产出的
@@ -1112,7 +1533,7 @@ class Orchestrator:
                         "不按渔获列改写"),
             })
 
-        if turn.ask.kind in ("assess", "run_one"):
+        if turn.ask.kind in ("assess", "run_one") and not turn.fork:
             turn.data = self.steward.inspect(turn.ask)
             turn.log(self.steward.name, "inspect", {
                 "ok": turn.data.ok, "items": turn.data.items,

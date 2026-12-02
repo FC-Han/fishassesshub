@@ -159,6 +159,15 @@
     border:1px solid var(--line-2);background:var(--card-2);color:var(--tx-2);transition:.16s;
     display:inline-flex;align-items:center;gap:5px}
   a.btn:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+  /* 下一步动作：把答复里「你可以说…」变成点一下就走。
+     没有这一层，用户得照着一句话手抄指令——抄错一个字符就是另一条链路。 */
+  .nextrow{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px;align-items:center}
+  .nextrow .lab{font-size:11px;color:var(--tx-3);letter-spacing:.3px}
+  button.nbtn{font-size:12px;padding:5px 11px;border-radius:8px;cursor:pointer;
+    border:1px solid var(--accent);background:var(--accent-dim);color:var(--accent);
+    font-family:inherit;transition:.16s}
+  button.nbtn:hover{background:var(--accent);color:var(--bg);transform:translateY(-1px)}
+  button.nbtn .m{font-family:var(--mono);opacity:.85}
   /* 空状态 */
   .hero{display:flex;flex-direction:column;justify-content:center;min-height:calc(100vh - 430px);
     padding:10px 6px 30px;text-align:center}
@@ -762,6 +771,21 @@ function critiqueBlock(c){
     + '<span>' + esc(c.summary || '') + '</span></div>' + rows + more + '</div>';
 }
 
+/* 下一步动作：把答复里「你可以说……」变成点一下就到位。
+   没有这一层，用户得照着一句话手抄指令——抄错一个字符就是另一条链路。
+   带 model 且该模型有必填项时，点它不发送，而是把参数面板摊开：
+   那些入口缺的是 Linf/K 这种只有用户能给的数，空发一句只会换来「还缺 3 项」。 */
+function nextBlock(list){
+  if(!Array.isArray(list) || !list.length) return '';
+  const btns = list.map(a => {
+    const label = a.label || a.text || '';
+    return '<button class="nbtn" data-next="' + esc(a.text || '') + '"'
+      + (a.model ? ' data-model="' + esc(a.model) + '"' : '') + '>'
+      + esc(label) + '</button>';
+  }).join('');
+  return '<div class="nextrow"><span class="lab">下一步</span>' + btns + '</div>';
+}
+
 function addAssistant(d){
   const el = document.createElement('div');
   el.className = 'msg';
@@ -778,6 +802,12 @@ function addAssistant(d){
   if(d.report_url) actions.push('<a class="btn" href="' + esc(d.report_url) + '" target="_blank" rel="noopener">📄 完整报表</a>');
   if(d.trace_url) actions.push('<a class="btn" href="' + esc(d.trace_url) + '" target="_blank" rel="noopener">🔍 本轮追溯</a>');
 
+  // 形态：它把这份数据认成了什么。自动路由必须自报家门，否则看起来像自作主张。
+  const sh = d.shape;
+  if(sh && sh.kind && sh.kind !== 'catch_series' && sh.kind !== 'unknown'){
+    tags.push('<span class="tag" title="' + esc(sh.evidence || '') + '">形态 · ' + esc(sh.label_zh || sh.kind) + '</span>');
+  }
+
   el.innerHTML = '<div class="who">鱼</div><div class="bubble">'
     + '<div class="reply">' + esc(d.reply_brief || d.reply || '') + '</div>'
     + planBlock(d.plan)
@@ -789,6 +819,7 @@ function addAssistant(d){
     + failsBlock(d.failed_checks)
     + stepsBlock(d.steps)
     + (tags.length ? '<div class="tags">' + tags.join('') + '</div>' : '')
+    + nextBlock(d.next)
     + (actions.length ? '<div class="actions">' + actions.join('') + '</div>' : '')
     + '</div>';
   feed.appendChild(el); scrollDown(); syncRail(d); return el;
@@ -960,6 +991,22 @@ document.addEventListener('click', function(e){
 
   const ask = e.target.closest('.qbtn');
   if(ask){ e.stopPropagation(); send(ask.dataset.ask + ' 是干什么的'); return; }
+
+  const nx = e.target.closest('.nbtn');
+  if(nx){
+    const text = nx.dataset.next || '';
+    const id = nx.dataset.model || '';
+    const m = id ? MODELS.find(x => x.model_id === id) : null;
+    if(m && (m.required_args || []).length){
+      // 缺的是用户才能给的数：先摊开面板，填完再发，不空跑一轮。
+      $('#pModel').value = id;
+      renderModelForm(true);
+      ta.value = text; autoGrow();
+      return;
+    }
+    send(text);
+    return;
+  }
 
   const item = e.target.closest('.mitem');
   if(item){

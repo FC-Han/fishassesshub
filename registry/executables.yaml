@@ -178,7 +178,10 @@ models:
       script: models/mlz/reference/run_mlz_from_csv.R
       arg_style: csv_plus_outdir
       report: mlz_report.json
-      data_input: [length_composition, growth_params, natural_mortality]
+      # 这里写 mean_length 而不是 length_composition：前者是「逐年平均体长序列」，
+      # 后者是「体长频率矩阵」。写成后者会让形态路由把一张体长频率表派给 MLZ，
+      # 而它公式里要的是每年的平均体长——两列语义完全不同，跑出来的 Z 是错的。
+      data_input: [mean_length, growth_params, natural_mortality]
       columns: [year, mean_length, sample_size, cpue]
       data_zh: "逐年平均体长 CSV（year/mean_length/sample_size/cpue）+ Linf/K/t0/M"
       # Linf/K/t0 是公式分母，估不出来；M 决定能否从 Z 得到 F。
@@ -189,7 +192,7 @@ models:
         - {arg: --k, zh: 生长系数 K, unit: 1/yr, type: number, example: 0.16, required: true}
         - {arg: --t0, zh: 理论零龄 t0, unit: yr, type: number, example: 0, required: true}
         - {arg: --m, zh: 自然死亡 M（不给就只能报 Z，报不出 F）, unit: 1/yr, type: number, example: 0.3}
-        - {arg: --lc, zh: 最小可捕体长 Lc, unit: 同体长单位, type: number, example: 30}
+        - {arg: --lc, zh: 最小可捕体长 Lc（模型必需，缺了 JAGS 直接报 Lc length=0）, unit: 同体长单位, type: number, example: 30, required: true}
         - {arg: --unit, zh: 体长单位, type: choice, choices: [cm, mm], example: cm}
         - {arg: --lwb, zh: 体长-体重指数 b（MLCR 需要，未给按 3.0 记 lwb_assumed）, type: number, example: 3.05}
         - {arg: --stock, zh: 资源名称（写进报告）, type: text, example: USER}

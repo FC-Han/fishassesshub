@@ -42,6 +42,19 @@ def build(ask: Any, *, scan: bool = False, preprocess: bool = False,
     add("understand", "理解你的意图", "接待",
         "把这句话拆成可执行参数：做什么、用哪份数据、回答哪个问题")
 
+    # 形态路由改写了「这份数据该给谁」时，它本身就是计划里的一步——用户看到
+    # 「判成体长频率表，因为 year+length+count」，才明白后面为什么没走渔获体检。
+    # 只在真的改写了路线的形态上记这一步：渔获序列走的是主路径，多一行反而噪声。
+    sh = getattr(ask, "shape", None) or {}
+    if sh and sh.get("kind") not in ("catch_series", "unknown"):
+        add("detect", "认数据形态", "形态路由",
+            f"判成「{sh.get('label_zh') or sh.get('kind')}」——{sh.get('evidence') or ''}")
+
+    if kind == "fork":
+        add("ask", "摆出岔路口：谁能吃、差什么参数", "解释",
+            "缺的是模型的输入而不是数据质量，这个决定不能替用户做")
+        return plan
+
     if kind == "detail":
         add("recall", "找回上一轮的结果", "回忆",
             "细节追问必须基于某个具体运行；没有就跑一次评估")

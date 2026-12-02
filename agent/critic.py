@@ -87,9 +87,65 @@ def _ci(h: dict[str, Any] | None) -> tuple[float, float] | None:
 # --------------------------------------------------------------------------- #
 # 输入侧
 # --------------------------------------------------------------------------- #
+def _shape_findings(turn: Any) -> list[Finding]:
+    """形态路由这一层的毛病：判弱了、单位没写、模型不是用户点的。
+
+    这些必须在 `data is None` 时也查——非渔获形态本来就不走渔获体检，
+    `check_input` 会提前返回，于是整类运行一条核查都没有。
+    而「形态认错」恰恰是这类运行最可能出的错：它不报错，只给一份错口径的报告。
+    """
+    out: list[Finding] = []
+    ask = getattr(turn, "ask", None)
+    sh = getattr(ask, "shape", None) or {}
+    kind = str(sh.get("kind") or "")
+    if not kind or kind in ("catch_series", "unknown"):
+        return out
+    label = sh.get("label_zh") or kind
+    conf = float(sh.get("confidence") or 0.0)
+
+    # IN06 证据弱的形态判定：认错了不会报错，只会用错口径
+    if conf and conf < 0.7:
+        out.append(Finding(
+            rule="IN06", severity="warn",
+            title=f"「{label}」这个判定证据不强（置信度 {conf:.2f}）",
+            detail=(f"判定依据：{sh.get('evidence') or '列名'}。"
+                    "形态认错的后果不是报错，是模型按另一个口径读你的数据——"
+                    "跑得通、有数，但那不是你要问的东西。"),
+            action="核对表头：年份 / 体长或渔获 / 计数三列是不是各就各位；不对就先把表改对。",
+            evidence={"shape": kind, "confidence": conf,
+                      "evidence": sh.get("evidence"), "columns": sh.get("columns")},
+        ))
+
+    # IN07 体长单位没写明：cm 与 mm 差 10 倍，Linf 会跟着差 10 倍
+    u = sh.get("unit")
+    if isinstance(u, dict) and not u.get("value"):
+        out.append(Finding(
+            rule="IN07", severity="warn",
+            title="表头没写体长单位，模型按自己的默认单位读",
+            detail=("列名里没有 cm / mm，系统没有替你选一个——"
+                    "它用的是模型自身的默认单位。如果数据实际是另一种，"
+                    "Linf、L50 这类长度量会整体差 10 倍，而报告上看不出来。"),
+            action="在参数区把「体长单位」填上，或把列名改成 length_cm / length_mm 再跑一次。",
+            evidence={"columns": sh.get("columns")},
+        ))
+
+    # IN08 模型不是用户点的：自动路由必须留痕，否则用户以为系统懂他
+    if any(s.get("act") == "route" for s in (getattr(turn, "steps", None) or [])):
+        model = getattr(getattr(turn, "outcome", None), "model_id", "") or ""
+        out.append(Finding(
+            rule="IN08", severity="info",
+            title=f"这一轮的模型不是你点的，是按数据形态选的：{model or '—'}",
+            detail=(f"数据被判成「{label}」，{model} 是同形态里唯一不用补参数就能跑的入口。"
+                    "选它说明「能跑」，不说明「它回答的正是你想问的问题」。"),
+            action="如果你要的是别的角度（比如捕捞压力、诊断而不是状态量），换一个同形态入口。",
+            evidence={"shape": kind, "model_id": model},
+        ))
+    return out
+
+
 def check_input(turn: Any) -> list[Finding]:
     """跑之前能看出来的问题。数据还没跑，所以这里只判「够不够、对不对得上」。"""
-    out: list[Finding] = []
+    out: list[Finding] = _shape_findings(turn)
     data = getattr(turn, "data", None)
     if data is None:
         return out

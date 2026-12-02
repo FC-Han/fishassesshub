@@ -282,6 +282,27 @@ metrics <- c(metrics, "F/K", "Z/K")
 res <- res[!vapply(res, is.null, logical(1))]
 
 bbmsy <- res[["B/Bmsy"]]
+## headline：只放「结论量」。
+## 为什么必须自己声明：兜底的扁平化会把 input.n_records / n_length_classes 这些
+## 「这次读了什么」排在最前面，用户看到的关键量表第一条是「120 条记录」。
+## 这里按「能不能拿去判断资源状态」排序，B/Bmsy 排第一。
+hl_one <- function(key, zh, unit) {
+  m <- res[[key]]
+  if (is.null(m) || is.null(m$est) || !is.finite(m$est)) return(NULL)
+  list(label = key, label_zh = zh, value = m$est,
+       lo = if (is.finite(m$lo)) m$lo else NA,
+       hi = if (is.finite(m$hi)) m$hi else NA,
+       unit = unit)
+}
+hl <- Filter(Negate(is.null), list(
+  hl_one("B/Bmsy", "当前生物量 / Bmsy（<1 表示低于能支撑 MSY 的水平）", "ratio"),
+  hl_one("B/B0",   "当前生物量 / 未捕捞生物量 B0", "ratio"),
+  hl_one("F/M",    "捕捞死亡 F / 自然死亡 M（>1 通常表示捕捞压力偏大）", "ratio"),
+  hl_one("Linf",   "渐近体长 Linf", "cm"),
+  hl_one("M/K",    "自然死亡 M / 生长系数 K", "ratio"),
+  hl_one("Z/K",    "总死亡 Z / 生长系数 K", "ratio"),
+  hl_one("Y/R'",   "相对单位补充量渔获 Y/R'", "ratio")
+))
 report <- list(
   model = "LBB",
   ok = TRUE,
@@ -307,6 +328,8 @@ report <- list(
   ## 自动剔除过的年份单独摆出来：这是本次结论的前提，藏起来等于没说
   dropped_years = drop_log,
   metrics = res,
+  ## 模型自己知道哪些是结论量，这个声明就是那条知识的落点
+  headline = hl,
   ## 单列出来：这是 LBB 唯一直接回答「资源状态」的量
   B_over_Bmsy = if (is.null(bbmsy)) NULL else bbmsy$est,
   elapsed_sec = round(elapsed, 1),

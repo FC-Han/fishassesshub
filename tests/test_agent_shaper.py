@@ -1,0 +1,259 @@
+# -*- coding: utf-8 -*-
+"""形态路由：数据长什么样，决定交给谁。
+
+这一层的存在理由是一条实测事故：一份 `year,length_mm,count` 的体长频率表，
+不带模型名交给系统，得到的是「[BLOCK/E_NO_VALUE_COL] 找不到 catch 列」——
+而 lbb/lbspr 就在库里等着吃这张表。用户读到的是「你的数据不合格」，
+事实是系统拿渔获的尺子去量体长分布。
+
+所以要钉住三件事：
+  1. 认形态只看数据自己的证据（列名、目录里的 Report.sso），不猜；
+  2. 唯一一个零必填的入口才自动跑，两个都能跑时交给用户选——替他选等于换问题；
+  3. 渔获序列这条主路径一个字都不许变，回归比新功能更贵。
+"""
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from agent import shaper
+from agent.contracts import Ask
+from agent.orchestrator import Orchestrator
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _csv(rows: list[list[object]], header: list[str], name: str = "x.csv") -> Path:
+    import csv
+    d = Path(tempfile.mkdtemp())
+    p = d / name
+    with p.open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(header)
+        w.writerows(rows)
+    return p
+
+
+class DetectTest(unittest.TestCase):
+    def test_length_frequency(self) -> None:
+        p = _csv([[2015, 120, 3], [2015, 135, 9]], ["year", "length_mm", "count"])
+        s = shaper.detect(p)
+        self.assertEqual(s.kind, shaper.LENGTH_COMP)
+        self.assertIn("length_mm", s.evidence)
+        self.assertGreater(s.confidence, 0.8)
+
+    def test_mean_length_is_not_length_frequency(self) -> None:
+        """平均体长丢了分布形状，LBB/LBSPR 吃不了它——两者必须分开认。
+
+        混为一谈的后果不是报错，是跑出来一个数：把 mean_length 当年年体长档
+        计数喂给 LBB，它会当成「每年只有一个体长档、计数是平均体长」。
+        """
+        p = _csv([[y, 42.0] for y in range(2015, 2020)], ["year", "mean_length"])
+        s = shaper.detect(p)
+        self.assertEqual(s.kind, shaper.MEAN_LENGTH)
+
+    def test_catch_series_stays_on_main_path(self) -> None:
+        p = _csv([[2015, 900], [2016, 800]], ["year", "catch"])
+        self.assertEqual(shaper.detect(p).kind, shaper.CATCH_SERIES)
+
+    def test_index_only_is_named_as_such(self) -> None:
+        p = _csv([[2015, 1.2], [2016, 1.1]], ["year", "cpue"])
+        self.assertEqual(shaper.detect(p).kind, shaper.INDEX_ONLY)
+
+    def test_unknown_says_what_it_saw(self) -> None:
+        p = _csv([[2015, "a"], [2016, "b"]], ["year", "备注"])
+        s = shaper.detect(p)
+        self.assertEqual(s.kind, shaper.UNKNOWN)
+        self.assertIn("表头", s.evidence)
+
+    def test_ss3_dir_by_report_sso(self) -> None:
+        d = Path(tempfile.mkdtemp())
+        (d / "Report.sso").write_text("x", encoding="utf-8")
+        s = shaper.detect_dir(d)
+        self.assertEqual(s.kind, shaper.SS3_OUTPUT)
+        self.assertIn("Report.sso", s.evidence)
+
+    def test_plain_data_dir_is_not_ss3(self) -> None:
+        """仓库自带的 data/ 是渔获+指数，不该被认成任何目录形态。
+
+        认错的代价很具体：用户说「数据在 data/」，系统却去读 SS3——
+        那个目录里根本没有 Report.sso。
+        """
+        s = shaper.detect_dir(ROOT / "data")
+        self.assertNotIn(s.kind, shaper.DIR_SHAPES)
+
+
+class RouteTest(unittest.TestCase):
+    def test_length_table_has_exactly_one_zero_param_entry(self) -> None:
+        """体长频率表 → 只有 lbb 能立刻跑（其余要 Linf/M/K/L50/L95）。"""
+        mid, cand = shaper.route(shaper.Shape(kind=shaper.LENGTH_COMP))
+        self.assertEqual(mid, "lbb")
+        self.assertEqual(sorted(f.model_id for f in cand), ["lbb", "lbspr"])
+        missing = {f.model_id: {m["arg"] for m in f.missing} for f in cand}
+        self.assertEqual(missing["lbb"], set())
+        self.assertIn("--linf", missing["lbspr"])
+
+    def test_mean_length_needs_params_so_no_auto_pick(self) -> None:
+        mid, cand = shaper.route(shaper.Shape(kind=shaper.MEAN_LENGTH))
+        self.assertIsNone(mid, "mlz 缺 Linf/K/t0，不能自动跑")
+        self.assertEqual(cand[0].model_id, "mlz")
+        self.assertEqual(len(cand[0].missing), 4)   # Linf / K / t0 / Lc（Lc 缺了 JAGS 会报 length=0）
+
+    def test_ss3_dir_asks_instead_of_picking(self) -> None:
+        """r4ss 与 ss3diags 读同一份 Report.sso，但一个给状态量、一个给诊断。
+        两个都能跑时自动挑一个，等于替用户把问题换了。"""
+        mid, cand = shaper.route(shaper.Shape(kind=shaper.SS3_OUTPUT))
+        self.assertIsNone(mid)
+        self.assertEqual(sorted(f.model_id for f in cand), ["r4ss", "ss3diags"])
+
+    def test_provided_params_count_as_having_them(self) -> None:
+        """用户已经填了 Linf，就不能再说「缺 Linf」——他会以为没生效。"""
+        _, cand = shaper.route(shaper.Shape(kind=shaper.LENGTH_COMP),
+                               {"linf": 23, "mk": 1.5})
+        lbspr = next(f for f in cand if f.model_id == "lbspr")
+        self.assertEqual({m["arg"] for m in lbspr.missing}, {"--l50", "--l95"})
+
+    def test_index_only_has_a_reason_not_a_model(self) -> None:
+        mid, cand = shaper.route(shaper.Shape(kind=shaper.INDEX_ONLY))
+        self.assertIsNone(mid)
+        self.assertEqual(cand, [])
+        self.assertIn(shaper.INDEX_ONLY, shaper.HINTS)
+
+
+class RegistryGuardTest(unittest.TestCase):
+    """新接一条入口，必须同时在 FIT_TABLE 里登记它吃什么形态。
+
+    不做这条守卫，下一个模型会重演同一个坑：manifest 上写着「能吃用户数据」，
+    形态路由却不知道这份数据该给它，用户照样撞「找不到 catch 列」。
+    """
+
+    def test_every_file_or_dir_entry_appears_in_fit_table(self) -> None:
+        from agent import tools
+        known = {row["model_id"] for rows in shaper.FIT_TABLE.values() for row in rows}
+        reg = tools.load_registry()
+        for mid, ex in tools.load_exec().items():
+            de = ex.get("data_entry") or {}
+            if not de.get("script"):
+                continue
+            if tools.input_form(ex) == "query":
+                continue   # 输入是一个物种名，没有「文件形态」可言
+            if "catch_series" in ((ex.get("data_input") or [])
+                                  + (de.get("data_input") or [])):
+                continue   # 吃渔获序列的走主路径（体检 → 选型），不经形态路由
+            if (reg.get(mid) or {}).get("execution_status") != "runs_example":
+                continue   # 还没真跑通过，不该出现在任何推荐里
+            with self.subTest(model=mid):
+                self.assertIn(mid, known,
+                              f"{mid} 声明了 data_entry 但没在 shaper.FIT_TABLE 里登记形态")
+
+    def test_fit_table_entries_exist_and_have_entry(self) -> None:
+        from agent import tools
+        execs = tools.load_exec()
+        for shape, rows in shaper.FIT_TABLE.items():
+            for row in rows:
+                with self.subTest(shape=shape, model=row["model_id"]):
+                    ex = execs.get(row["model_id"])
+                    self.assertIsNotNone(ex, f"FIT_TABLE 里的 {row['model_id']} 不在台账")
+                    self.assertTrue((ex.get("data_entry") or {}).get("script"),
+                                    f"{row['model_id']} 没有用户入口")
+
+    def test_mlz_declares_mean_length_not_length_composition(self) -> None:
+        """MLZ 的公式要的是「逐年平均体长」，不是体长频率矩阵。
+
+        登记成 length_composition 会让形态路由把一张体长频率表派给它，
+        而它会把每年的体长档计数当成平均体长用——不报错，数的含义是错的。
+        """
+        from agent import tools
+        de = (tools.load_exec()["mlz"]).get("data_entry") or {}
+        self.assertIn("mean_length", de.get("data_input") or [])
+        self.assertNotIn("length_composition", de.get("data_input") or [])
+
+
+class UnitInferenceTest(unittest.TestCase):
+    """列名写了单位就按列名传，没写就不动参数。
+
+    实测事故：`length_mm` 的表交给 lbb，lbb 默认按 cm 读，把 120–405 mm
+    当成 120–405 cm，Linf 估成 407（cm）——全程零报错，报告看着完全正常。
+    """
+
+    def _ask(self) -> Ask:
+        return Ask(kind="run_one", catch_path="x.csv")
+
+    def test_mm_column_sets_unit(self) -> None:
+        ask = self._ask()
+        sh = shaper.Shape(kind=shaper.LENGTH_COMP, columns=["year", "length_mm", "count"])
+        Orchestrator._infer_units(None, ask, sh)
+        self.assertEqual(ask.params.get("unit"), "mm")
+
+    def test_cm_column_sets_unit(self) -> None:
+        ask = self._ask()
+        sh = shaper.Shape(kind=shaper.LENGTH_COMP, columns=["year", "length_cm", "count"])
+        Orchestrator._infer_units(None, ask, sh)
+        self.assertEqual(ask.params.get("unit"), "cm")
+
+    def test_bare_length_column_does_not_guess(self) -> None:
+        ask = self._ask()
+        sh = shaper.Shape(kind=shaper.LENGTH_COMP, columns=["year", "length", "count"])
+        Orchestrator._infer_units(None, ask, sh)
+        self.assertNotIn("unit", ask.params, "列名没写单位时不许替用户选一个默认值")
+
+    def test_user_supplied_unit_wins(self) -> None:
+        ask = Ask(kind="run_one", catch_path="x.csv", params={"unit": "cm"})
+        sh = shaper.Shape(kind=shaper.LENGTH_COMP, columns=["year", "length_mm", "count"])
+        Orchestrator._infer_units(None, ask, sh)
+        self.assertEqual(ask.params["unit"], "cm")
+
+
+class LengthGuardTest(unittest.TestCase):
+    """Linf 与数据里的最大体长对不上时，必须在启动前拦住。
+
+    实测：体长表 120–405 mm，`--linf=42`（本意 42 cm）传进去，LBSPR 照常收敛，
+    报出 SPR=0、F/M=361.6。两个数都荒谬，模型一句抱怨都没有——这类错只能靠
+    「参数 vs 数据」的核对拦。
+    """
+
+    def setUp(self) -> None:
+        from agent import tools
+        self.tools = tools
+        self.path = str(_csv([[2015, 120, 10], [2015, 405, 4], [2016, 260, 20]],
+                             ["year", "length_mm", "count"]))
+        self.ex = tools.load_exec()["lbspr"]
+
+    def test_linf_below_observed_max_is_blocked(self) -> None:
+        msg = self.tools._length_guard(self.ex, self.path, {"linf": 42})
+        self.assertIn("Linf=42", msg)
+        self.assertIn("405", msg)
+
+    def test_sane_linf_passes(self) -> None:
+        self.assertEqual(self.tools._length_guard(self.ex, self.path, {"linf": 420}), "")
+
+    def test_linf_way_too_large_is_blocked(self) -> None:
+        self.assertIn("单位很可能填反", self.tools._length_guard(self.ex, self.path, {"linf": 40500}))
+
+    def test_non_length_model_is_not_checked(self) -> None:
+        """cmsy 吃的是渔获序列，它的参数里没有 Linf，不该被这条规则碰。"""
+        ex = self.tools.load_exec()["cmsy"]
+        self.assertEqual(self.tools._length_guard(ex, self.path, {"linf": 1}), "")
+
+    def test_no_linf_no_check(self) -> None:
+        self.assertEqual(self.tools._length_guard(self.ex, self.path, {}), "")
+
+
+class PathIsNotAModelNameTest(unittest.TestCase):
+    """目录名里出现模型 id 不是「点名要用它」。"""
+
+    def test_model_id_inside_path_is_not_a_mention(self) -> None:
+        o = Orchestrator()
+        ask = o.intake.interpret(r"数据在 G:\work\r4ss\out，看看是什么状态", {})
+        self.assertIsNone(ask.model_id, "路径里的 r4ss 被当成了用户点名")
+
+    def test_explicit_mention_still_works(self) -> None:
+        o = Orchestrator()
+        ask = o.intake.interpret(r"跑一下 r4ss G:\work\out", {})
+        self.assertEqual(ask.model_id, "r4ss")
+
+
+if __name__ == "__main__":
+    unittest.main()

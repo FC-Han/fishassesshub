@@ -111,6 +111,11 @@ def _payload(turn) -> dict[str, Any]:
         "scan": scan.to_dict() if scan is not None and hasattr(scan, "to_dict") else None,
         "preprocess": turn.preprocess,
         "detail": turn.detail,
+        # 数据形态：网页要显示「我把它认成了什么」，否则自动路由看起来像自作主张。
+        "shape": (turn.ask.shape if turn.ask else None),
+        # 下一步能点的动作。网页渲染成按钮，点一下就是一句话——
+        # 让用户照着答复手抄一句指令，抄错一个字符就是另一条链路。
+        "next": getattr(turn, "next_actions", None) or [],
         "data": tr._plain(turn.data),
         "choice": tr._plain(turn.choice),
         "llm": llm.status(),

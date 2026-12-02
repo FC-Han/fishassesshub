@@ -198,7 +198,7 @@ python -m agent.chat --data-dir "D:\项目\蓝鳕" "看看这片渔业的状态"
 |---|---|
 | 左栏 · 模型库 | 32 条全在，按「能吃你的数据 / 只跑示例」分开；点一下就用示例数据真跑，按 `?` 看它要什么数据 |
 | 中栏 · 对话 | 说人话、拖 CSV/Excel、填路径；回答带计划、关键量、诊断、产物、追溯 |
-| 中栏 · 参数折叠区 | 指定模型后，**按该模型的 `param_ui` 现画必填项**（lbspr 的 Linf/MK/L50/L95、mlz 的 Linf/K/t0、fishbase 的物种名）。缺哪项、什么单位、示例值都给在标签上 |
+| 中栏 · 参数折叠区 | 指定模型后，**按该模型的 `param_ui` 现画必填项**（lbspr 的 Linf/MK/L50/L95、mlz 的 Linf/K/t0/Lc、fishbase 的物种名）。缺哪项、什么单位、示例值都给在标签上 |
 | 右栏 · 本轮 | 计划每一步的真实状态、模型与耗时、产物文件清单 |
 
 命令行的每个开关在网页上都有对应物，反过来也一样：
@@ -227,8 +227,14 @@ python -m agent.chat --data-dir "D:\项目\蓝鳕" "看看这片渔业的状态"
 数据整理（改了哪几处、产物在哪）、选型依据、结果表、自查发现（按严重度着色、
 每条可展开看证据）、逐步追溯。报表里的数字全部来自模型输出，页面不复算任何一个。
 
-### 四个新角色，各有各的边界
+### 五个新角色，各有各的边界
 
+- **形态路由 Shape**（`agent/shaper.py`）：动手之前先认这份数据是什么——渔获序列、
+  体长频率表、逐年平均体长、SS3 输出目录、ICES/ASAP3 `.dat`、Ecopath 规格。
+  形态决定交给谁：体长表直接给 lbb，SS3 目录给 r4ss/ss3diags，认不出才退回渔获口径。
+  不这么做的话，一份 `year,length_mm,count` 的表会得到「找不到 catch 列」——
+  而吃它的模型就在库里。只认数据自己写的证据（列名里的 mm/cm、目录里的 Report.sso），
+  认不出来就明说，不硬猜。
 - **规划 Planner**：动手前铺一份计划，动手后把每步的真实状态填回去。计划里
   **不写结果数字**，也不允许事后加计划外的步骤。
 - **数据预处理 Preprocessor**：编码、说明行、千分位、倒序、xlsx、年龄长表都在这里处理。
@@ -374,7 +380,7 @@ out/
 | `lbspr` | 体长频率 + Linf/MK/L50/L95 | 数据贫乏、只有体长频率，想知道 SPR | `models/lbspr/reference/run_lbsp_from_csv.py` |
 | `sam` | ICES `.dat` 文件集 | 有分龄渔获与指数，想要 SSB/F 轨迹与区间 | `models/sam/reference/run_sam_from_dat.py` |
 | `wham` | ASAP3 `.dat` | 同上，另一实现（可与 SAM 互校） | `models/wham/reference/run_wham_from_dat.py` |
-| `mlz` | 逐年平均体长 + Linf/K/t0/M | 只有「年份 + 平均体长 + 样品数」的报表，连体长频率都没有 | `models/mlz/reference/run_mlz_from_csv.R` |
+| `mlz` | 逐年平均体长 + Linf/K/t0/Lc/M | 只有「年份 + 平均体长 + 样品数」的报表，连体长频率都没有。Lc 是模型必需项（缺了 JAGS 直接报 `Lc length=0`），不给默认值 | `models/mlz/reference/run_mlz_from_csv.R` |
 | `sporc` | 分龄数据目录（SSB/Rec/Catch/组成） | 有分龄结构，想要 RTMB 的高速综合模型 | `models/sporc/reference/run_sporc_test_example.R` |
 | `rpath` | Ecopath 规格 JSON（功能群 + 食物矩阵 + 渔获） | 生态系统的物质流：EE、营养级、谁在吃什么（**稳态，没有 B/Bmsy**） | `models/rpath/reference/run_rpath_from_spec.py` |
 | `sdmtmb` | 长表（渔获 + 经纬度 + 年份） | 有空间坐标，想做时空分布或指数标准化 | `models/sdmtmb/reference/run_sdmtmb_example.R` |

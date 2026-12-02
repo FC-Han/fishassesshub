@@ -149,6 +149,41 @@ def load_exec() -> dict[str, dict[str, Any]]:
     return {m["model_id"]: m for m in d.get("models") or []}
 
 
+def _tail_hint(lines: list[str], limit: int = 400) -> str:
+    """从脚本末尾的输出里挑出「它到底说了什么」。
+
+    为什么不直接取最后两行：驱动脚本失败时的末尾几行常常是 R 的包版本提醒，
+    实测过一次——
+
+        E_RUN: lbb 以退出码 1 结束 —— Warning message: | package 'Hmisc' was built under R version 4.6.2
+
+    用户拿着这句话去查 Hmisc，而真实原因是更上面一行的 `Data are unsuitable`
+    （体长组太少，LBB 判这份数据不适合）。把注释当病因，比不说更费时间。
+
+    取舍：先挑「像错误」的行；一条都没有才退回末行（那时它多半是唯一信息）。
+    """
+    clean = [str(x).strip() for x in lines if str(x).strip()]
+    if not clean:
+        return ""
+    errish = [ln for ln in clean if any(k in ln.lower() for k in _ERR_WORDS)]
+    picked = errish[-2:] if errish else [ln for ln in clean if not any(
+        k in ln.lower() for k in _NOISE_WORDS)][-2:]
+    return " | ".join(picked or clean[-2:])[:limit]
+
+
+# 脚本失败时会被误当成原因的噪声行（R / Python 的加载与版本提醒）
+_NOISE_WORDS = (
+    "warning message", "was built under r version", "attaching package",
+    "the following object", "masked from", "loading required package",
+    "type 'license'", "type 'citation'", "null device",
+)
+# 「像错误」的行
+_ERR_WORDS = (
+    "error", "错误", "失败", "cannot", "can not", "can't", "unable", "not found",
+    "no such file", "unsuitable", "invalid", "missing", "缺少", "无法", "不收敛",
+)
+
+
 def humanize(text: Any) -> str:
     """把内部 id 换成人话。选型器的理由文本里混着 `abundance_index(≥10年)`
     这种写法，原样摆给用户等于让他在报告里查表。只替换已知 id，不猜别的。
@@ -259,6 +294,7 @@ ITEM_ZH = {
     "abundance_index": "丰度指数",
     "abundance_index_multi": "多条指数",
     "length_composition": "体长组成",
+    "mean_length": "逐年平均体长",
     "age_composition": "年龄组成",
     "catch_at_age": "渔获年龄矩阵",
     "growth_params": "生长参数",
@@ -467,6 +503,60 @@ def missing_params(ex: dict[str, Any], params: dict[str, Any] | None) -> list[di
     return out
 
 
+def _as_float(v: Any) -> float | None:
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return f if f == f and abs(f) != float("inf") else None
+
+
+def _length_guard(ex: dict[str, Any], path: str | None, params: dict[str, Any]) -> str:
+    """Linf 与数据里的最大体长对不上时，拒绝启动。
+
+    实测踩过的一次：体长表是 120–405 mm，`--linf=42`（本意是 42 cm）传进去，
+    LBSPR 照常收敛，报出 SPR=0、F/M=361.6——两个数都荒谬，但模型一句抱怨都没有。
+    这类错的共同点：**跑得通、有数、看不出来**。所以必须在启动前拦。
+
+    判据只用一条硬事实：渐近体长是鱼能长到的上限，不该显著小于观测到的最大个体。
+    小于 0.9 倍最大体长按「单位或量级对不上」处理；大于 50 倍也拦（mm/cm 反着填）。
+    """
+    if not path:
+        return ""
+    need = set((ex.get("data_entry") or {}).get("data_input") or [])
+    need |= set(ex.get("data_input") or [])
+    if not ({"length_composition", "mean_length"} & need):
+        return ""
+    linf = _as_float(params.get("linf"))
+    if linf is None or linf <= 0:
+        return ""
+    try:
+        from core.data_probe import _read_rows
+        from agent import shaper
+        headers, rows = _read_rows(Path(path))
+        idx = next((i for i, h in enumerate(headers)
+                    if any(shaper._norm(h) == shaper._norm(a)
+                           for a in (shaper.LENGTH_ALIASES | shaper.MEAN_LEN_ALIASES))), None)
+        if idx is None:
+            return ""
+        vals = [v for v in (_as_float(r[idx]) for r in rows[:5000] if len(r) > idx)
+                if v is not None and v > 0]
+    except Exception:                      # 读不动就不拦，交给模型自己报
+        return ""
+    if not vals:
+        return ""
+    top = max(vals)
+    if linf < top * 0.9:
+        return (f"参数与数据对不上：Linf={linf:g} 小于数据里最大的体长 {top:g}。"
+                "渐近体长是鱼能长到的上限，不该比观测到的最大个体还小——"
+                "多半是单位错了（cm / mm 差 10 倍），或者把「最大体长」当成了 Linf。"
+                "这一组数算出来的 SPR 会贴近 0、F/M 会大得离谱，而模型不会报错。")
+    if linf > top * 50:
+        return (f"参数与数据对不上：Linf={linf:g} 是数据里最大体长 {top:g} 的 "
+                f"{linf / top:.0f} 倍。单位很可能填反了（cm / mm）。")
+    return ""
+
+
 def run(model_id: str, *, catch: str | None = None, index: str | None = None,
         data_dir: str | None = None,
         params: dict[str, Any] | None = None, outdir: str | Path | None = None,
@@ -493,6 +583,10 @@ def run(model_id: str, *, catch: str | None = None, index: str | None = None,
             error=f"{model_id} 还缺 {len(miss)} 项必填参数：{names}",
             need=miss,
         )
+
+    bad = _length_guard(ex, catch, params)
+    if bad:
+        return Outcome(ok=False, model_id=model_id, error=bad)
 
     # 两条执行路径，区分依据是「有没有手写 adapter」：
     #   adapter 类吃结构化 CSV，参数多，走 assess.py 的既有组装逻辑；
@@ -612,8 +706,7 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
         # 只报「以退出码 1 结束」等于让用户去翻 run_dir 才知道缺什么——
         # 而他要的信息（缺参数、目录里有多个 .dat）就在那一行里。
         tail = (exc.detail or {}).get("tail") or []
-        lines = [str(x).strip() for x in tail if str(x).strip()]
-        hint = " | ".join(lines[-2:])[:400] if lines else ""
+        hint = _tail_hint([str(x) for x in tail])
         return Outcome(ok=False, model_id=model_id,
                        seconds=round(time.monotonic() - started, 1),
                        error=f"{exc.code}: {exc.message}" + (f" —— {hint}" if hint else ""))

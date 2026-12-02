@@ -22,6 +22,17 @@ class PlanFlowTest(unittest.TestCase):
     def setUp(self) -> None:
         self.o = Orchestrator()
 
+    def test_missing_data_is_asked_for_not_called_unfit(self) -> None:
+        """「还没给数据」与「数据不合格」是两件事。
+
+        混成一句「数据没过体检：没有渔获数据文件」，用户会去翻自己的表找问题，
+        而问题只是他还没把文件发过来。
+        """
+        t = self.o.handle("帮我评估这份数据")
+        self.assertIn("还没拿到数据", t.reply)
+        self.assertNotIn("没过体检", t.reply)
+        self.assertTrue(t.next_actions, "空手问评估时要给出下一步能点的动作")
+
     def test_catalog_turn_finishes_its_plan(self) -> None:
         t = self.o.handle("支持哪些模型")
         self.assertEqual(t.ask.kind, "catalog")

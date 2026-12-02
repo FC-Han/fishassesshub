@@ -64,6 +64,10 @@ def _looks_like_meta(key: str, value: Any) -> bool:
     # meta.* 描述的是「跑的是哪份数据」，不是「跑出了什么」
     if k.startswith("meta.") or ".meta." in k:
         return True
+    # 同理：input.* 记录的是喂进去了什么（记录数、年份跨度、体长档数），
+    # 把它们当关键量展示，等于把「我读了多少行」说成结论。
+    if k.startswith("input.") or ".input." in k:
+        return True
     if isinstance(value, str):
         if len(value) > 90:
             return True
@@ -460,11 +464,18 @@ class ScriptAdapter(AssessmentAdapter):
                     "unit": h.get("unit"),
                 })
         else:
-            headline = [
-                {"label": path, "value": val}
-                for path, val in _flatten(report)
-                if not _looks_like_meta(path, val)
-            ][:14]
+            # 没声明 headline 时的兜底。两条口径都是实测踩出来的：
+            #   1) input.* / env.* / engine.* 说的是「这次跑了什么数据」，不是
+            #      「跑出了什么」。lbb 的报告里 n_records/n_length_classes 排在
+            #      最前面，扁平化后关键量第一条是「120.0 条记录」，而真正要看的
+            #      B/Bmsy 被挤到第 7 条之后——用户看到的关键量全是元信息。
+            #   2) 有 metrics/results/estimates 这类子树时只取它们，别和
+            #      input 混在一张表里排序。
+            prefer = ("metrics.", "results.", "estimates.", "values.",
+                      "quantities.", "summary.")
+            flat = [(p, v) for p, v in _flatten(report) if not _looks_like_meta(p, v)]
+            picked = [pv for pv in flat if pv[0].lower().startswith(prefer)]
+            headline = [{"label": p, "value": v} for p, v in (picked or flat)[:14]]
 
         user_data = bool(self._user_input)
         # 默认：吃了用户数据 = 资源评估。但有模型天然不是这一档（rpath 是生态
