@@ -456,18 +456,34 @@ class Reporter:
 
         if ask.kind == "catalog":
             d = tools.catalog_digest()
-            rows = tools.catalog()
+            # 只有「会产出资源结论」的角色进模型清单。框架、MSE 工具箱、数据源
+            # 不是拿来跑你的渔获的：它们的产物是容器、模拟样本、或别人算好的数。
+            # 混进清单的后果是「N 个模型」被读成「N 个都能吃我的数据」。
+            rows = [r for r in tools.catalog() if r["conclusion"]]
             csv_set = tools.csv_capable()
             # ss3 走同一条 CSV 通道，但必须再给一份年龄组成；把它和在「两条 CSV
             # 就能跑」的模型并列，会让人拿着两个文件去跑 SS3 然后卡在缺 age-csv。
-            plain = sorted(m for m in csv_set if m != "ss3")
-            other = sorted(tools.other_data_capable())
+            # 与 rows 取交集：fishbase_fishlife 也有 data_input，但它不是模型
+            # （是查先验的数据源），出现在「吃其他形态数据」里会和「已从清单移出」
+            # 自相矛盾——同一句话里说它在、又说它不在。
+            keep = {r["model_id"] for r in rows}
+            plain = sorted(m for m in csv_set if m != "ss3" and m in keep)
+            other = sorted(m for m in tools.other_data_capable() if m in keep)
+            takes = [r for r in rows if r.get("takes_user_data")]
+            notyet = [r for r in rows if not r.get("takes_user_data")]
+            # 工具类不逐条解释「卡在哪」，因为它们不是「还没接」——是本来就不接。
+            TOOLBOX_ZH = {
+                "flr": "容器框架，结论在 xsa 那条",
+                "mizer": "群落模型，要捕食核与种间作用",
+                "ramlegacy": "取别人的评估结果，不是分析你的数据",
+                "ss3sim": "模拟器，产物是模拟样本",
+                "ssmse": "MSE 工具，要运行模型 + 策略表",
+                "openmse": "MSE 框架，同上",
+                "fishbase_fishlife": "查 Linf/K/M 先验（按物种名，不按文件）",
+            }
             lines = [
-                # 措辞刻意不写「N 个实跑通过」：那是**曾经**跑通的意思。cmsypp 本轮
-                # 复跑时发现引擎坏了（上游 R2jags 回归），台账状态还没来得及改。
-                # 把「有过跑通记录」说成「现在能跑」，正是本库最忌讳的那类承诺。
-                f"本库登记 {d['total']} 个模型：{d['run_example']} 个有过跑通记录"
-                f"（其中 {d['schedulable']} 个可自动调度）。",
+                f"本库登记 {d['total']} 件东西：{d['conclusion']} 个是模型，"
+                f"其中 {len(takes)} 个现在能吃你的数据。",
                 "",
                 f"· 只要「渔获 CSV（+可选指数 CSV）」就能跑：{'、'.join(plain)} —— {len(plain)} 个",
                 f"· 同通道但要额外一份年龄组成：ss3（--age-csv）" if "ss3" in csv_set else "",
@@ -479,15 +495,16 @@ class Reporter:
                 *[f"      · {shaper.SHAPE_ZH.get(k, k)} → "
                   + "、".join(r["model_id"] for r in rows_)
                   for k, rows_ in shaper.FIT_TABLE.items()],
-                "      · 物种名（不是文件）→ fishbase_fishlife，查 Linf/K/M 这些先验",
                 "    拿不准自己那份是哪种：直接把它发过来，我会先认形态再告诉你谁能吃。",
-                # 「只吃示例」这一档必须解释清楚：它不是「这些模型做不到你的问题」，
-                # 而是还没写「把你的文件翻译成它输入」的那一层。两者混着说，
-                # 用户会以为本库只支持一半的模型——那是我没把话说到位。
-                f"· 另外 {d['repro_only']} 个还没接你的数据。它们不是「做不了你的问题」，"
-                "但卡的地方不一样，逐条说清楚：",
-                *[f"    {r['model_id']}：{Reporter._clip(r.get('blocked') or '入口还没接', 46)}"
-                  for r in rows if not r.get("takes_user_data")][:18],
+                # 剩下这几个是模型，只是缺「把你的文件装配成它需要的输入」那一层。
+                # 必须与工具类分开说：混在一起，用户会以为再等等它们也能用；
+                # 而工具类是永远不会吃渔获的。
+                (f"· 另外 {len(notyet)} 个是模型、但还没接你的数据："
+                 + "；".join(f"{r['model_id']}（{Reporter._clip(r.get('blocked') or '入口还没接', 40)}）"
+                            for r in notyet)
+                 if notyet else ""),
+                f"· 以及 {len(d['toolbox'])} 件不属于「跑你的数据」的工具，已从模型清单移出："
+                + "；".join(f"{m}（{TOOLBOX_ZH.get(m, '不产结论')}）" for m in d["toolbox"]),
                 "  —— 想确认某个能不能跑，直接说「跑一下 <模型 id>」："
                 "它会用包内示例真跑一遍，并标明「这不是你的数据」。",
                 # 登记了但没跑过的条目必须单独说。混进上面任何一档都是承诺
@@ -709,12 +726,22 @@ class Reporter:
             body.append("关键量：")
             for h in out.headline[:4]:
                 from agent.report_writer import _unit, fmt as fmt_num
-                name = zh_label(h.get("name") or h.get("label"))
+                # 顺序是 name_zh → name → label。脚本声明的 headline 用的是
+                # label_zh，adapter 把它映射成 name_zh、name 留空；这里只读
+                # name/label 时就打印成 "· : 0.6636"——数字对、名字没了。
+                name = zh_label(h.get("name_zh") or h.get("name") or h.get("label"))
                 val = fmt_num(h["value"])
                 extra = ""
                 if h.get("lo") is not None and h.get("hi") is not None:
                     extra = f"（{h['lo']:.3g}–{h['hi']:.3g}）"
-                body.append(f"  · {name}: {val} {_unit(h.get('unit'))}".rstrip())
+                # extra 必须拼进去。上一个版本算完就扔了，于是屏幕上是
+                # 「B/Bmsy: 0.66」而报告里是「0.66（0.36–0.92）」——点估计
+                # 和区间被拆开摆，正是 critic 警告的那件事（把点估计当结论引用）。
+                line = f"  · {name}: {val}"
+                unit_txt = _unit(h.get("unit"))
+                if unit_txt:
+                    line += f" {unit_txt}"
+                body.append((line + extra).rstrip())
             if len(out.headline) > 4:
                 body.append(f"  ……另外 {len(out.headline) - 4} 个量在报表里")
         body += ["", self._limit_note(out, choice)]
@@ -1489,6 +1516,23 @@ class Orchestrator:
                     "dir": turn.ask.data_dir,
                     "why": (dir_shape.evidence if dir_shape is not None else "认不出目录形态"),
                 })
+
+        # 「数据在 <某个文件>」：用户给的是一个文件，但被当成「目录」放进来了。
+        # 单文件同样有形态，而且往往不是渔获序列：带经纬度的取样记录、体长频率、
+        # 逐龄渔获。落进侦察会被问「哪一列是渔获量」——而它压根不是渔获表，
+        # 用户只能回答「都不是」，然后这一轮就废了。
+        if (turn.ask.kind == "scan" and turn.ask.data_dir
+                and Path(turn.ask.data_dir).is_file()):
+            try:
+                fshape = shaper.detect_file(turn.ask.data_dir)
+            except Exception as exc:
+                fshape = None
+                turn.log("形态路由", "file_error", {"error": str(exc)})
+            if fshape is not None and fshape.kind not in (
+                    shaper.CATCH_SERIES, shaper.INDEX_ONLY, shaper.UNKNOWN):
+                # 当成主输入：后面 _exec 靠 catch_path 找得到它。
+                turn.ask.catch_path = turn.ask.data_dir
+                self._route_by_shape(turn, shape=fshape)
 
         # 给了目录：先侦察，再把结果落成文件路径；落成则转成 assess 继续往下走。
         if turn.ask.kind == "scan":

@@ -450,7 +450,11 @@ async function boot(){
     $('#llmPill').title = on
       ? ('LLM：' + (llm.model || '') + '　来源：' + (llm.key_source || '—'))
       : '未配置 LLM，全部走确定性规则（功能完整，只是理解口语弱一些）';
-    $('#catPill').textContent = (cat.run_example || '—') + ' / ' + (cat.total || '—') + ' 模型可跑';
+    // 只报「会产出资源结论」的模型数：台账里的框架/MSE/数据源不进模型清单，
+    // 把它们算进来会让「32 个模型」被读成「32 个都能吃我的数据」。
+    $('#catPill').textContent = (cat.conclusion || cat.total || '—') + ' 个模型';
+    $('#catPill').title = (cat.conclusion || '?') + ' 个模型 + '
+      + ((cat.total || 0) - (cat.conclusion || 0)) + ' 件工具（框架/MSE/数据源，不产出资源结论）';
   }catch(e){ $('#llmText').textContent = '状态未知'; }
 
   try{

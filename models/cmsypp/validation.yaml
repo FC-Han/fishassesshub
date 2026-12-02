@@ -140,9 +140,14 @@ checks:
 
 # L1 = 软件复现成立：官方脚本跑通、输入侧逐点复现、重跑噪声已量化、区间语义已声明。
 # 为什么不是 L2：无带真值的正演、无覆盖率；批量路径未验。
-# 为什么 agent_ready=false：引擎在本机跑不起来（上游 R2jags 回归：worker 里找不到 jags 函数），与你的数据无关。
-#   2026-12-02 复跑：`Rscript models/cmsypp/reference/run_cmsypp_example.R <out>` 以退出码 1
-#   结束，stderr 为 `2 nodes produced errors; first error: could not find function "jags"`
-#   （官方训练集 ple.27.7d，未改任何参数）。
-#   读 R2jags 源码确认是 clusterExport 只导出 data 里的对象；修引擎之前接接口＝承诺一件跑不到的事。
+# agent_ready=true（2026-12-02 起）：引擎的两处故障已定位并修在包装器里，且有了吃用户渔获的入口。
+#   故障 1（上游 R2jags 回归）：jags.parallel 的 PSOCK worker 只收到 data 里的对象，
+#     包内函数 jags 到不了节点 → `could not find function "jags"`。补 export_obj_names
+#     能过这关但接着卡 rjags 的 load.module（worker 没加载命名空间）。
+#     修法：换成本进程内 R2jags::jags(n.chains=…)，模型/先验/链数/迭代数一个不改。
+#   故障 2（上游脚本 bug）：CPUE 分支把 init.q 写成 q.init，R 的惰性求值把它拖到
+#     JAGS 组装数据时才炸，报 `object 'init.q' not found`，位置离错处几十行。
+#   实测（2026-12-02）：官方训练集 ple.27.7d 55.5 s 跑完，B/Bmsy=0.689 [0.44,0.952]，
+#     F/Fmsy=0.808 [0.506,1.27]；用户渔获 data/catch.csv（75 年）61.7 s，
+#     B/Bmsy=0.690 [0.392,0.998]。
 overall_status: l1_software_repro

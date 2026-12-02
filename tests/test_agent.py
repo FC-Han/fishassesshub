@@ -183,9 +183,12 @@ class TestReport(unittest.TestCase):
     def test_orchestrator_catalog_path(self):
         turn = get_orchestrator().handle("支持哪些模型", write_report=False)
         self.assertEqual(turn.ask.kind, "catalog")
-        # 措辞从「实跑通过」改成「有过跑通记录」：cmsypp 本轮复跑时引擎坏了，
-        # 把曾经跑通说成现在能跑，正是这个测试要防的那类承诺。
-        self.assertIn("有过跑通记录", turn.reply)
+        # 口径：台账总数 ≠ 模型数。框架/MSE/数据源不产出资源结论，已从模型清单
+        # 移出；把它们算进「N 个模型」会让人读成「N 个都能吃我的数据」。
+        self.assertIn("个是模型", turn.reply)
+        self.assertIn("现在能吃你的数据", turn.reply)
+        self.assertIn("不属于「跑你的数据」的工具", turn.reply)
+        # 还没接的必须逐个说清卡在哪，而不是笼统说「不支持」。
         self.assertIn("还没接你的数据", turn.reply)
 
 

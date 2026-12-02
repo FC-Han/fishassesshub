@@ -35,6 +35,7 @@ INDEX_ONLY = "index_only"
 LENGTH_COMP = "length_composition"
 MEAN_LENGTH = "mean_length"
 CATCH_AT_AGE = "catch_at_age"
+GEO_RECORDS = "geo_records"
 SS3_OUTPUT = "ss3_output"
 ICES_DAT = "ices_dat"
 ASAP_DAT = "asap_dat"
@@ -48,6 +49,7 @@ SHAPE_ZH = {
     LENGTH_COMP: "体长频率表",
     MEAN_LENGTH: "逐年平均体长",
     CATCH_AT_AGE: "逐年逐龄渔获表",
+    GEO_RECORDS: "带经纬度的逐条取样记录",
     SS3_OUTPUT: "SS3 输出目录",
     ICES_DAT: "ICES .dat 文件集",
     ASAP_DAT: "ASAP3 .dat 文件",
@@ -67,7 +69,7 @@ YEAR_ALIASES = {"year", "yr", "years", "年份", "年", "年度", "time"}
 CATCH_ALIASES = {"catch", "catches", "landings", "yield", "removals", "obsc",
                  "渔获", "渔获量", "产量", "捕捞量", "上岸量"}
 INDEX_ALIASES = {"index", "idx", "cpue", "abundance", "abund", "biomass",
-                 "survey", "指数", "丰度", "资源量", "密度"}
+                 "survey", "density", "指数", "丰度", "资源量", "密度", "密度kg_km2"}
 LENGTH_ALIASES = {"length", "len", "lf", "lbar", "length_mm", "length_cm",
                   "size", "size_class", "length_class", "体长", "体长组",
                   "体长mm", "体长cm", "叉长", "肛长"}
@@ -77,6 +79,9 @@ MEAN_LEN_ALIASES = {"mean_length", "meanlen", "mean_len", "lbar", "l_mean",
                     "ml", "平均体长", "meanlength"}
 SAMPLE_ALIASES = {"sample_size", "n_sample", "samples", "ns", "采样数", "样本数"}
 AGE_ALIASES = {"age", "ages", "age_class", "ageclass", "龄", "年龄", "年龄组", "日龄"}
+# 空间坐标。x/y 也收：调查数据导出来常是 utm_x/utm_y 或直接 x/y。
+LON_ALIASES = {"lon", "long", "longitude", "x", "easting", "经度", "utm_x", "utm_e"}
+LAT_ALIASES = {"lat", "latitude", "y", "northing", "纬度", "utm_y", "utm_n"}
 
 # 形态 → 能吃它的模型，按「该先试谁」排序。
 # 顺序是有理由的，不是字母序：排在前面的是**直接产出状态量**的那个。
@@ -103,6 +108,13 @@ FIT_TABLE: dict[str, list[dict[str, str]]] = {
     CATCH_AT_AGE: [
         {"model_id": "xsa", "gives": "调谐 VPA：逐年 Fbar、SSB、补充量",
          "asks": "要 M，还要一套逐年调查指数（XSA 靠指数定 F 的水平）"},
+    ],
+    GEO_RECORDS: [
+        # 这张表的回答者只能是时空模型：坐标一旦给出来，「在哪」就是信息的一部分，
+        # 而渔获类模型会把坐标扔掉只用值列，等于把分层取样当成了同一资源的时间序列。
+        {"model_id": "sdmtmb", "default": True,
+         "gives": "时空模型：年度丰度指数标准化 + 分布重心（十秒级）",
+         "asks": "year/lon/lat/值四列就够；网格与时空结构我自动定，并把它们的代价测出来给看"},
     ],
     SS3_OUTPUT: [
         {"model_id": "r4ss", "gives": "读出 SSB、Bratio、F/Fmsy 这些评估量",
@@ -272,6 +284,19 @@ def detect_file(path: str | Path) -> Shape:
     cnt_cols = _hit(headers, COUNT_ALIASES)
     age_cols = _hit(headers, AGE_ALIASES)
     catch_cols = _hit(headers, CATCH_ALIASES)
+    # 经纬度优先于一切：`year,lon,lat,catch` 里 catch 也命中渔获别名，但这份表
+    # 的真正信息是「在哪取的样」。送进渔获类模型，它会只读 catch 列、把坐标扔掉，
+    # 然后把「不同海区的取样」当成「同一资源的时间序列」——结论毫无意义却不报错。
+    lon_cols = _hit(headers, LON_ALIASES)
+    lat_cols = _hit(headers, LAT_ALIASES)
+    idx_cols = _hit(headers, INDEX_ALIASES)
+    if lon_cols and lat_cols and (catch_cols or cnt_cols or idx_cols):
+        vals = catch_cols or idx_cols or cnt_cols
+        sh.kind = GEO_RECORDS
+        sh.evidence = (f"有年份 + 经度「{headers[lon_cols[0]]}」+ 纬度"
+                       f"「{headers[lat_cols[0]]}」+ 值列「{headers[vals[0]]}」")
+        sh.confidence = 0.9
+        return sh
     # 年龄在体长之前判：`year,age,count` 里 count 既像体长频数也像渔获尾数，
     # 但它有一列 age 说明这是年龄结构，不是体长分布。认成体长表会把它送进 LBB，
     # 而 LBB 对「长度列」取值 1..25 也照样能算出东西——一个安静的错答案。
@@ -511,6 +536,12 @@ def fits(shape: str, provided: dict[str, Any] | None = None,
             f.why_not = "没有可执行入口"
         elif (ex.get("pool") or "auto") != "auto":
             f.why_not = "被标记为不参与自动调度"
+        elif not tools.has_user_entry(ex):
+            # 台账里有它、也能跑示例，但没有吃用户数据的入口。这种候选摆出来
+            # 会让上层以为「选中它就能跑」，实际走到 tools.run 才失败。
+            # 这一条是补的：sdmtmb 刚加进 FIT_TABLE 时没登记 data_entry，
+            # route() 照样把它当可跑的选中了。
+            f.why_not = "还没有吃用户数据的入口（只跑包内示例）"
         else:
             f.runnable = True
         need = []

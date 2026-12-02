@@ -38,13 +38,14 @@ python -m agent.chat --serve      # http://127.0.0.1:8765
 
 | 档 | 条数 | 模型 | 说明 |
 |---|---|---|---|
-| 吃渔获（+指数）CSV | 6 | `spict` `aspic` `cmsy` `dbsra` `ss3` `jabba` | 给两份 CSV 就出结论 |
+| 吃渔获（+指数）CSV | 7 | `spict` `aspic` `cmsy` `dbsra` `ss3` `jabba` `cmsypp` | 给两份 CSV 就出结论；`cmsypp` 还要一个恢复力档（它决定 r 的先验，换档 MSY 成倍变化） |
+| 吃带经纬度的逐条记录 | 1 | `sdmtmb` | 年/经度/纬度/密度四列 → 年度指数标准化 + 分布重心。网格与时空结构自动定，**并把设定改变带来多少变化算给你看**（实测 pcod：网格 ±40/60% → 13.8%，iid/off → 17.7%） |
 | 吃体长数据 | 4 | `lbb` `lbspr` `mlz` `tropfishr` | `lbb` 自动整理成官方要求的两份表；`lbspr` 把长表聚成 0–Linf 的等宽网格；`mlz` 吃「逐年平均体长」；`tropfishr` 用 ELEFAN 给生长参数（有月份就按月份取样本）。单位换算、重分箱、不可用年份的剔除都记进报告 |
 | 吃逐龄渔获 + 分龄指数 | 1 | `xsa` | 长表装配成 `FLStock` 再交给 `FLXSA`；M 必填、指数必须分龄 |
 | 吃模型原生格式 | 7 | `rpath` `sam` `wham` `asap` `amak` `gmacs` `casal` | `rpath` 吃 Ecopath 规格 JSON；`sam` 吃一整套 ICES `.dat`；`wham` 吃 ASAP3 `.dat`；`asap` 直接跑你的 `asap3.dat`；`amak`/`gmacs` 吃你的一整套控制文件；`casal` 吃你组好的 `config.csl2`。**不给它们造中间格式**——转换错时它们照样收敛，只是给出别的数据的结论 |
 | 吃你跑完的 SS3 目录 | 2 | `r4ss` `ss3diags` | 指一个含 `Report.sso` 的目录，读出 SSB、参考点、收敛梯度，或跑残差游程/RMSE 判据。它们是后处理层，真实用法本来就是「我跑完 SS3，看它到底说了什么」 |
-| 只要一个查询串 | 1 | `fishbase_fishlife` | 给物种名，取 Linf / K / M / Lm——正好是上面那些模型缺的先验 |
-| 还没接你的数据 | 11 | 其余 | 卡点各不相同（框架 / 下载器 / 模拟器 / 要建模决定），逐条写在 `validation.yaml` 里 |
+| 还没接你的数据 | 3 | `rceattle` `sporc` `vast` | 都是模型，缺的不是格式而是**建模决定**（选择性分段 / steepness / 网格与分布族），且这些决定的代价测不出来 |
+| 不属于「跑你的数据」 | 7 | `flr` `mizer` `ramlegacy` `ss3sim` `ssmse` `openmse` `fishbase_fishlife` | 容器框架 / 群落模型 / 数据源 / 模拟器 / MSE——产物不是对你这份资源的评估，已从模型清单移出。`fishbase_fishlife` 仍可直接点名：给物种名取 Linf / K / M，正好补上面那些模型的先验 |
 
 > **「能跑通」和「能解决实际问题」差的不是模型，是数据装配层。**
 > 模型跑通只证明「给它对的输入，它能算」；要算你的数据，中间还差三步：
@@ -57,7 +58,8 @@ python -m agent.chat --serve      # http://127.0.0.1:8765
 > 剩下 11 条不是「做不了你的问题」，卡的地方也不一样：`flr` 是框架（结论在 `xsa` 那条）、
 > `ramlegacy` 是数据库下载器、`ss3sim`/`ssmse`/`openmse` 是模拟与 MSE、`mizer`/`sporc`/
 > `sdmtmb`/`vast`/`rceattle` 要的是建模决定（性状表、`Setup_Mod_*`、mesh、分布族）；
-> `cmsypp` 则是**引擎在本机跑不起来**（上游 `R2jags` 回归），与数据无关。
+> `cmsypp` 的两处上游问题已修好（`jags.parallel` 的 worker 找不到包内函数 `jags`；
+> 官方 CPUE 分支把 `init.q` 写成 `q.init`），修法与实测见 `models/cmsypp/validation.yaml`。
 > 接入方式见 [`docs/extend.md`](docs/extend.md) 的「给模型接用户入口」。
 
 工作台把这 32 条都摆出来并标明各自的边界，点一下就真跑，不会把「示例结果」说成「你的资源」。
@@ -200,7 +202,7 @@ python -m agent.chat --data-dir "D:\项目\蓝鳕" "看看这片渔业的状态"
 
 | 位置 | 能做什么 |
 |---|---|
-| 左栏 · 模型库 | 32 条全在，分成「能吃你的数据 / 还没接你的数据」两组（悬停看卡在哪一步）；点一下就用示例数据真跑，按 `?` 看它要什么数据 |
+| 左栏 · 模型库 | 25 个模型（能吃你的数据 / 还没接两组，悬停看卡在哪一步）+ 7 件不产出资源结论的工具（已移出清单）；点一下就用示例数据真跑，按 `?` 看它要什么数据 |
 | 中栏 · 对话 | 说人话、拖 CSV/Excel、填路径；回答带计划、关键量、诊断、产物、追溯 |
 | 中栏 · 参数折叠区 | 指定模型后，**按该模型的 `param_ui` 现画必填项**（lbspr 的 Linf/MK/L50/L95、mlz 的 Linf/K/t0/Lc、fishbase 的物种名）。缺哪项、什么单位、示例值都给在标签上 |
 | 右栏 · 本轮 | 计划每一步的真实状态、模型与耗时、产物文件清单 |
@@ -381,7 +383,7 @@ out/
 | `spict` | 渔获 + 指数 | 有相对丰度指数、想要 B/Bmsy 与参考点 | `assess.py` |
 | `dbsra` | 渔获 + 三项先验 | 只有渔获，能给耗竭率与 M 先验 | `assess.py` |
 | `cmsy` | 渔获 + 恢复力先验 | 只有渔获、连耗竭率都给不出，只能定 r 档位 | `assess.py` |
-| `cmsypp` | 渔获 + 一条 CPUE（+ 恢复力先验） | 同上，但想要**显式后验分位**而不只是一个可行区间 | **暂不可用**：引擎在本机跑不起来（上游 `R2jags` 回归，官方示例同样失败），与数据无关 |
+| `cmsypp` | 渔获序列（`year,catch`，可选 `cpue`）+ `--resilience` | 同上，但想要**显式后验分位**（2.5%/97.5%）而不只是一个可行区间 | `models/cmsypp/reference/run_cmsypp_from_csv.R` |
 | `aspic` | 渔获 + 一条相对丰度指数 | 有指数、年份连续 ≥15 年，想要 MSY 与 K | `assess.py` |
 | `ss3` | 渔获 + 年龄组成（+指数） | **有 10 年以上年龄组成**，想要轨迹与分龄结构 | `assess.py --age-csv` |
 | `xsa` | 逐年逐龄渔获（`year,age,catch`）+ 一套**分龄**调查指数 + M | 有年龄结构渔获和调查指数，想要逐年 Fbar / SSB / 补充量。指数必须是分龄的，合计指数调不了每个龄的 F | `models/xsa/reference/run_xsa_from_csv.R` |

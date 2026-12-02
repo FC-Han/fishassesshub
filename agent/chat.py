@@ -177,22 +177,20 @@ def _models_payload() -> dict[str, Any]:
 
     csv_set = tools.csv_capable()
     other_set = tools.other_data_capable()
-    # 有一小批模型根本不是「喂数据就出结论」的东西：框架、下载器、模拟器。
-    # 把它们和「还没接上」那一档分开写，否则用户会以为再等等就能用——
-    # 而 FLR 的结论在 xsa 那条、ramlegacy 取的是别人的评估，喂数据永远不对路。
-    NON_DATA = {
-        "flr": "框架，不出结论（结论在 xsa 那条）",
-        "ramlegacy": "数据库下载器，不是模型",
-        "ss3sim": "模拟器：产物是模拟样本",
-        "ssmse": "MSE 工具：要策略表不是渔获",
-        "openmse": "MSE 框架：要先有运行模型",
-        "cmsypp": "引擎暂不可用（见悬停说明）",
-    }
     # 有适配器但入口还没接上的，单独标出来。他们的 data_input 非空，
     # 若只看 data_input 就会被标成「能吃你的数据」，点下去却返回 skipped。
     unwired = set(tools.adapter_not_wired())
+    all_rows = tools.catalog()
+    # 只把「会产出资源结论」的留在这张清单里。框架（flr / mizer）、MSE 工具箱
+    # （openmse / ss3sim / ssmse）、数据源（ramlegacy / fishbase）不是拿来跑
+    # 你的渔获的：它们的产物是容器、模拟样本、或别人算好的数。把它们挂在
+    # 「还没接你的数据」下面，等于承诺「再等等就能用」——而它们永远不会。
+    # 台账里仍留着它们的核验记录，只是不再作为候选出现在模型库里。
+    toolbox = [r["model_id"] for r in all_rows if not r["conclusion"]]
     rows: list[dict[str, Any]] = []
-    for r in tools.catalog():
+    for r in all_rows:
+        if not r["conclusion"]:
+            continue
         mid = r["model_id"]
         ex = tools.load_exec().get(mid) or {}
         can = bool(ex) and (ex.get("pool") or "auto") == "auto" and ex.get("kind") != "none"
@@ -206,8 +204,6 @@ def _models_payload() -> dict[str, Any]:
             # 写成「渔获年龄矩阵」会让人去找一张根本不存在的表。
             data_zh = ((ex.get("data_entry") or {}).get("data_zh")
                        or "、".join(tools.ITEM_ZH.get(k, k) for k in r["data_input"]))
-        elif mid in NON_DATA:
-            data_zh = NON_DATA[mid]
         elif mid in unwired:
             data_zh = "适配器已就绪，入口待接"
         else:
@@ -230,9 +226,9 @@ def _models_payload() -> dict[str, Any]:
             "input_form": tools.input_form(ex),
             "required_args": [tools._arg_key(x["arg"]) for x in tools.required_params(ex)],
         })
-    order = {"runs": 0}
     rows.sort(key=lambda x: (not x["takes_csv"], not x["can_run"], x["model_id"]))
-    return {"rows": rows, "csv": sorted(csv_set), "total": len(rows),
+    return {"rows": rows, "csv": sorted(csv_set), "toolbox": sorted(toolbox),
+            "total": len(rows),
             "takes_csv": len(csv_set),
             # 「能吃你的数据」比「吃渔获 CSV」更宽：体长组成那一档也算。
             "takes_user_data": sum(1 for x in rows if x["takes_user_data"]),

@@ -391,5 +391,89 @@ class InputArgTest(unittest.TestCase):
         self.assertEqual(tools.input_form(tools.load_exec()["tropfishr"]), "file")
 
 
+class SpatialRecordsTest(unittest.TestCase):
+    """带经纬度的逐条取样记录。
+
+    这份表的特别之处：`year,lon,lat,catch` 里 catch 也命中渔获别名，但它的
+    信息是「在哪取的样」。送进渔获类模型会只读值列、扔掉坐标，
+    把分层取样当成同一资源的时间序列——结论毫无意义却不报错。
+    """
+
+    def test_geo_table_is_recognised_before_catch(self) -> None:
+        import tempfile, os
+        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False,
+                                         encoding="utf-8") as f:
+            f.write("year,lon,lat,catch\n2001,120.5,31.2,12\n2002,121.0,31.8,9\n")
+            path = f.name
+        try:
+            s = shaper.detect(path)
+            self.assertEqual(s.kind, shaper.GEO_RECORDS, s.evidence)
+            mid, cand = shaper.route(s)
+            self.assertEqual(mid, "sdmtmb")
+        finally:
+            os.unlink(path)
+
+    def test_plain_catch_table_is_still_catch(self) -> None:
+        """没有坐标列的渔获表不能因为「加了 geo 判据」被改判。"""
+        import tempfile, os
+        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False,
+                                         encoding="utf-8") as f:
+            f.write("year,catch\n2001,12\n2002,9\n")
+            path = f.name
+        try:
+            self.assertEqual(shaper.detect(path).kind, shaper.CATCH_SERIES)
+        finally:
+            os.unlink(path)
+
+    def test_sdmtmb_takes_the_table_and_asks_nothing(self) -> None:
+        cand = shaper.fits(shaper.GEO_RECORDS)
+        sdm = next((f for f in cand if f.model_id == "sdmtmb"), None)
+        self.assertIsNotNone(sdm)
+        self.assertTrue(sdm.runnable)
+        self.assertFalse(sdm.missing, "sdmtmb 不该有必填参数：网格与时空结构它自己定")
+
+
+class CandidateHonestyTest(unittest.TestCase):
+    """候选列表不能出现「能选中但根本跑不了」的条目。"""
+
+    def test_every_candidate_has_a_user_entry(self) -> None:
+        from agent import tools
+        ex = tools.load_exec()
+        for shape, rows in shaper.FIT_TABLE.items():
+            for row in rows:
+                mid = row["model_id"]
+                with self.subTest(shape=shape, model=mid):
+                    self.assertTrue(tools.has_user_entry(ex.get(mid) or {}),
+                                    f"{mid} 出现在 {shape} 的候选里，却没有吃用户数据的入口")
+
+    def test_required_params_are_reported(self) -> None:
+        """cmsypp 的恢复力档是必填：它决定 r 的先验，换档 MSY 成倍变化。"""
+        from agent import tools
+        ex = tools.load_exec()["cmsypp"]
+        self.assertEqual([tools._arg_key(p["arg"]) for p in tools.required_params(ex)],
+                         ["resilience"])
+        # 而且必须出声：缺它时脚本要明确拒绝，不能偷偷按 Medium 跑。
+        self.assertTrue((ex.get("data_entry") or {}).get("param_ui"))
+
+
+class ConclusionRoleTest(unittest.TestCase):
+    """不产出资源结论的角色不能混进模型清单。"""
+
+    def test_toolbox_roles_are_excluded(self) -> None:
+        from agent import tools
+        rows = {r["model_id"]: r for r in tools.catalog()}
+        for mid in ("flr", "mizer", "ramlegacy", "ss3sim", "ssmse", "openmse"):
+            with self.subTest(model=mid):
+                self.assertFalse(rows[mid]["conclusion"],
+                                 f"{mid} 不是评估模型，不该出现在模型清单的结论里")
+
+    def test_assessment_models_are_kept(self) -> None:
+        from agent import tools
+        rows = {r["model_id"]: r for r in tools.catalog()}
+        for mid in ("xsa", "sdmtmb", "cmsypp", "lbb", "r4ss"):
+            with self.subTest(model=mid):
+                self.assertTrue(rows[mid]["conclusion"])
+
+
 if __name__ == "__main__":
     unittest.main()

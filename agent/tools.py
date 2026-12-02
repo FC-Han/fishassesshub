@@ -223,6 +223,17 @@ def blocked_reason(model_id: str) -> str:
     return txt
 
 
+# 会产出「你这份资源现在怎么样」的角色。台账里还有另外四类，它们不该出现在
+# 模型清单里：framework（承载别人的容器）、mse_toolkit（要运行模型才能模拟）、
+# data_source（下载别人的评估结果）、decision_support（问卷，不数值）。
+# 混在一张表里的后果是「32 个模型」被读成「32 个都能跑我的渔获」，
+# 而 FLR 的结论其实在 xsa 那条、ramlegacy 取的是别人算好的 B/Bmsy。
+CONCLUSION_ROLES = frozenset({
+    "assessment_model", "index_model", "estimation_module",
+    "assessment_interface", "interface",
+})
+
+
 def catalog() -> list[dict[str, Any]]:
     """模型清单：能不能跑、吃什么数据、能不能自动调度。
 
@@ -242,6 +253,9 @@ def catalog() -> list[dict[str, Any]]:
             "model_id": mid,
             "name": m.get("name_zh") or m.get("name"),
             "role": m.get("role"),
+            # 不是「能不能跑」，而是「它产出的东西能不能当成对你数据的结论」。
+            # 这个区分比 user_entry 更根本：有些模型即使给了入口，结论也不是你的。
+            "conclusion": (m.get("role") in CONCLUSION_ROLES),
             "execution_status": status,
             "runs": runs,
             # 登记了但一次没跑过。它既不进推荐，也不该出现在「能吃你的数据」里：
@@ -265,12 +279,17 @@ def catalog() -> list[dict[str, Any]]:
 
 def catalog_digest() -> dict[str, Any]:
     rows = catalog()
+    concl = [r for r in rows if r["conclusion"]]
     return {
         "total": len(rows),
+        "conclusion": len(concl),
+        "toolbox": [r["model_id"] for r in rows if not r["conclusion"]],
         "run_example": sum(1 for r in rows if r["runs"]),
         "schedulable": sum(1 for r in rows if r["schedulable"]),
-        "takes_user_data": sum(1 for r in rows if r["takes_user_data"]),
-        "repro_only": sum(1 for r in rows if r["runs"] and r["repro_only"]),
+        # 只数「会产出资源结论」的那些：fishbase_fishlife 也吃一个查询串，
+        # 但它是数据源不是模型，算进来会让「22 个能吃你的数据」变成 23。
+        "takes_user_data": sum(1 for r in concl if r["takes_user_data"]),
+        "repro_only": sum(1 for r in concl if r["runs"] and r["repro_only"]),
         "not_running": [r["model_id"] for r in rows if not r["runs"]],
         "pending": [r["model_id"] for r in rows if r["pending"]],
     }

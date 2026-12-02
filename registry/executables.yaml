@@ -407,6 +407,29 @@ models:
     repro_only: true
     typical_seconds: 120
     timeout_seconds: 900
+    # 双入口：给带经纬度的逐条记录就跑你的数据；不给仍跑包内 pcod。
+    # 这个模型的特别之处是**必须替用户定三件事**（网格 cutoff、时空结构、分布族），
+    # 而三件事都会改变数字。所以入口的做法不是「选个好默认值不提」，
+    # 而是把每个默认值的代价测出来写进报告（网格 ±40/60% 与 iid/off 两版各跑一遍）。
+    # 风险可测 → 可以接；风险测不出（捕食核、选择性、steepness）→ 不接，见 sporc/mizer。
+    data_entry:
+      script: models/sdmtmb/reference/run_sdmtmb_from_csv.R
+      arg_style: csv_plus_outdir
+      report: sdmtmb_report.json
+      input_kind: file
+      data_input: [geo_records]
+      columns: [year, lon, lat, value]
+      data_zh: "逐条取样记录 CSV（year/lon/lat/density）"
+      optional_args: [--response, --cutoff, --spatiotemporal, --cell, --stock]
+      result_kind: index_model
+      param_ui:
+        - {arg: --response, zh: 响应值列名（空＝自动认 density/catch/cpue/biomass）, type: text, example: density}
+        - {arg: --cutoff, zh: 网格 cutoff（空＝按 150 节点自动反推）, unit: km, type: number, example: 20,
+           hint: "网格越细场越灵活、也越容易过拟合；不填时报告里会给出 ±40% 的敏感性"}
+        - {arg: --spatiotemporal, zh: 时空结构, type: choice, choices: [iid, off], example: iid,
+           hint: "iid 允许局部斑块年际变化（重心才有意义）；off 只由年截距承载年际变化"}
+        - {arg: --cell, zh: 重心计算的网格边长（空＝范围/30）, unit: km, type: number, example: 10}
+        - {arg: --stock, zh: 资源名称（写进报告）, type: text, example: USER}
   - model_id: sporc
     kind: script
     # 入口不是 run_sporc_example.R。那个是旧版 vignette 改写，在 RTMB 2.0 下
@@ -436,6 +459,28 @@ models:
     typical_seconds: 120
     timeout_seconds: 1800
     note: "输出目录 = 工作目录；每次运行前把官方包（CMSY++16.R/Train_*.csv/ffnn.bin）搬进 run_dir"
+    # 官方脚本是给 RStudio 用的交互脚本，数据从两份宽表里按 stock 名取；
+    # 用户手里是「年份-渔获」两列。这一层做装配：生成同构的 Catch/ID 表，
+    # 算法与先验一行不改。
+    # 引擎侧另有两处坑（都在 run_cmsypp_example.R 里修，理由写在 patches）：
+    #   · 新版 R2jags 的 jags.parallel 在 worker 里找不到 jags → 换成本进程串行
+    #   · 官方 CPUE 分支把 init.q 写成 q.init，惰性求值拖到 JAGS 组装时才炸
+    data_entry:
+      script: models/cmsypp/reference/run_cmsypp_from_csv.R
+      arg_style: csv_plus_outdir
+      report: cmsypp_report.json
+      input_kind: file
+      data_input: [catch_series]
+      columns: [year, catch]
+      data_zh: "渔获序列 CSV（year/catch，可选 cpue）"
+      optional_args: [--resilience, --cpue, --stock]
+      param_ui:
+        - {arg: --resilience, zh: 恢复力档（High/Medium/Low/Very low）, type: choice,
+           choices: [High, Medium, Low, Very low], example: Medium, required: true,
+           hint: "决定 r 的先验区间 [0.6,1.5]/[0.2,0.8]/[0.1,0.4]/[0.05,0.1]；换档 MSY 会成倍变化"}
+        - {arg: --cpue, zh: CPUE 列名（空＝自动认，认不到就只跑 CMSY）, type: text, example: cpue,
+           hint: "没有 CPUE 时只出 B/Bmsy 与相对 F，不能与年龄结构模型估的 F 并列"}
+        - {arg: --stock, zh: 资源名称（写进报告与 ID 表）, type: text, example: USER}
   - model_id: jabba
     kind: script
     entry: models/jabba/reference/run_jabba_example.R
