@@ -774,6 +774,11 @@ models:
     # FALSE 读成失败（假——它返回的是「是否发现问题」，TRUE 才是有问题）。
     execution_status: runs_example
     validation_status: l1_software_repro
+    # 2026-12-02 接上用户数据入口（models/vast/reference/run_vast_from_csv.R）：
+    # year/lon/lat/值四列即可。网格节点数是收敛开关而不是精度旋钮，所以固定
+    # 默认 100、允许 --nx 覆盖，check_fit 拒收时原样写进报告，不拿贴边的解当结论。
+    # agent_ready 仍为 false：语义是「统计验证到 L2 才可当生产用」，与「有没有
+    # 用户入口」是两件事——入口由 executables.yaml 的 data_entry 表达。
     agent_ready: false
     sources:
       repo: "https://github.com/James-Thorson-NOAA/VAST"

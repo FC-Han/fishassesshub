@@ -34,6 +34,10 @@ class Ask:
     # 形态路由的判定（agent/shaper.py 的 Shape.to_dict）。放在 Ask 上而不是
     # 另开一个返回值，是因为它改写了「这份数据该给谁」——那正是 Ask 的语义。
     shape: dict[str, Any] | None = None
+    # 主表、指数之外**用户还给了哪些表**。不同模型要不同的表，选型必须看得见
+    # 这些文件；只认得一张主表的话，「带了年龄组成的用户」和「只有渔获的用户」
+    # 在系统眼里没有区别，于是永远选到只吃渔获的那个。
+    extra_files: list[str] = field(default_factory=list)
 
 
 @dataclass

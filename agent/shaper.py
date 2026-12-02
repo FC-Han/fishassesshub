@@ -115,6 +115,13 @@ FIT_TABLE: dict[str, list[dict[str, str]]] = {
         {"model_id": "sdmtmb", "default": True,
          "gives": "时空模型：年度丰度指数标准化 + 分布重心（十秒级）",
          "asks": "year/lon/lat/值四列就够；网格与时空结构我自动定，并把它们的代价测出来给看"},
+        # 与 sdmtmb 吃同一张表，但换来的不是「更快」而是「更完整」：有效面积、
+        # 空间场诊断、带 check_fit 的收敛判据，代价是一次约 5 分钟、网格节点
+        # 是收敛开关（实测 36/60/80 被拒收，100 通过）。默认仍走 sdmtmb，
+        # 要更完整的诊断才用这个。
+        {"model_id": "vast",
+         "gives": "时空模型：年度指数 + 有效面积 + 分布重心（约 5 分钟，带 check_fit）",
+         "asks": "同样 year/lon/lat/值；有扫海面积就带上，没有只出相对指数"},
     ],
     SS3_OUTPUT: [
         {"model_id": "r4ss", "gives": "读出 SSB、Bratio、F/Fmsy 这些评估量",

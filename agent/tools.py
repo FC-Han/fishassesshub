@@ -417,6 +417,8 @@ ITEM_ZH = {
     "stock_recruit_prior": "恢复力先验",
     "tagging_data": "标记重捕",
     "diet_composition": "食性组成",
+    # 空间模型的输入：不是「多一列」，是「在哪」这层信息本身。
+    "geo_records": "带经纬度的逐条记录",
 }
 
 

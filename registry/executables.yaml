@@ -349,6 +349,27 @@ models:
     repro_only: true
     typical_seconds: 290
     timeout_seconds: 1200
+    # 双入口：给带经纬度的逐条记录就跑你的数据；不给仍跑包内 jacopever。
+    # 与 sdmtmb 吃同一种形态，但回答的侧重点不同：sdmtmb 十秒级、把网格敏感性
+    # 量化出来；VAST 一次约 4-5 分钟，换来带有效面积与更完整的空间场诊断。
+    # 为什么 n_x 不做成「精度旋钮」：同一份数据实测 36/60/80 全被 check_fit 拒收
+    # （第二空间分量方差趋零、logkappa 贴下界），只有 100 通过——它是收敛开关，
+    # 开关位置随数据变。所以默认给 100，并把 check_fit 结果原样报出来。
+    data_entry:
+      script: models/vast/reference/run_vast_from_csv.R
+      arg_style: csv_plus_outdir
+      report: vast_report.json
+      input_kind: file
+      data_input: [geo_records]
+      columns: [year, lon, lat, value]
+      data_zh: "带经纬度的逐条记录 CSV（year/lon/lat/值，可选 effort）"
+      optional_args: [--response, --effort, --nx]
+      result_kind: index_model
+      param_ui:
+        - {arg: --response, zh: 响应值列名（空＝自动认 density/catch/cpue/biomass）, type: text, example: density}
+        - {arg: --effort, zh: 扫海面积列名（空＝每条记录 a_i=1，只出相对指数）, type: text, example: effort}
+        - {arg: --nx, zh: 网格节点数（默认 100；实测 36/60/80 被 check_fit 拒收）, type: number, example: 100,
+           hint: "这是收敛开关不是精度旋钮：调小很可能得到一份被自家 check_fit 拒收的解"}
   - model_id: xsa
     kind: script
     entry: models/xsa/reference/run_xsa_example.R

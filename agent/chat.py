@@ -122,6 +122,50 @@ def _payload(turn) -> dict[str, Any]:
     }
 
 
+def _match_payload(paths: list[str]) -> dict[str, Any]:
+    """用户给的这几张表各自是什么、能跑哪些模型、还缺什么。
+
+    这是「选模型」那一步的输入。顺序很重要：先认表、再清点模型要什么，
+    而不是先假设用户有一份渔获表、再去筛哪些模型吃它——后者会把
+    「要年龄组成的 rceattle」直接筛掉，哪怕用户手里正好有年龄组成。
+    """
+    from agent import needs as _needs
+    from agent import shaper, tools
+
+    cats = {r["model_id"]: r for r in tools.catalog() if r["conclusion"]}
+    sv = _needs.survey(paths)
+    tables: list[dict[str, Any]] = []
+    for p in paths:
+        c = _needs.classify(p)
+        tables.append({
+            "name": Path(p).name,
+            "path": p,
+            "shape": c["shape"],
+            "shape_zh": shaper.SHAPE_ZH.get(c["shape"], c["shape"]),
+            "items": [{"key": i, "zh": tools.ITEM_ZH.get(i, i)} for i in c["items"]],
+            "why": c["why"],
+        })
+    raw = [r for r in _needs.match(sv) if r["model_id"] in cats]
+    rows = [{
+        "model_id": r["model_id"],
+        "name": cats[r["model_id"]].get("name") or "",
+        "ready": r["ready"],
+        "need_zh": "、".join(tools.ITEM_ZH.get(i, i) for i in r["need"]),
+        "have_zh": "、".join(tools.ITEM_ZH.get(i, i) for i in r["have"]),
+        "missing_zh": _needs.missing_zh(r),
+        "missing": r["missing"],
+        "coverage": round(r["coverage"], 2),
+    } for r in raw]
+    return {
+        "tables": tables,
+        "models": rows,
+        "ready": [x["model_id"] for x in rows if x["ready"]],
+        "summary": _needs.coverage_zh(raw),
+        # 认不出来的表要单独点出来：静默略过等于让用户以为它被用上了。
+        "unknown": [t["name"] for t in tables if not t["items"]],
+    }
+
+
 # --------------------------------------------------------------------------- #
 # 网页
 # --------------------------------------------------------------------------- #
@@ -310,30 +354,94 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._json(404, {"error": "not found"})
 
-    def _upload(self, body: dict[str, Any], stamp: str) -> dict[str, str]:
-        """把网页/拖拽传来的文本落成本轮临时文件。只取 basename，防目录穿越。"""
-        files: dict[str, str] = {}
+    def _save_one(self, f: dict[str, Any], stamp: str, idx: int) -> str | None:
+        """落一个附件。只取 basename，防目录穿越。"""
+        if not isinstance(f, dict) or not (f.get("content") or f.get("b64")):
+            return None
+        name = Path(str(f.get("name") or f"file{idx}.csv")).name
+        # 按轮次建子目录、保留原文件名：加时间戳前缀虽然能防重名，但这个名字
+        # 会一路显示到界面上（「20261202-134557-0-catch.csv」），用户认不出那是
+        # 自己刚拖进去的文件，会怀疑系统拿错了数据。
+        sub = UPLOADS / stamp
+        sub.mkdir(parents=True, exist_ok=True)
+        dest = sub / name
+        if dest.exists():
+            dest = sub / f"{dest.stem}-{idx}{dest.suffix}"
+        if f.get("b64"):
+            # Excel 是二进制，按文本传会坏。前端用 base64，这里解回字节。
+            import base64
+            try:
+                dest.write_bytes(base64.b64decode(str(f["b64"])))
+            except (ValueError, TypeError) as exc:
+                raise ValueError(f"{name} 的 base64 解不开：{exc}") from exc
+        else:
+            dest.write_text(str(f.get("content")), encoding="utf-8")
+        return str(dest)
+
+    def _upload(self, body: dict[str, Any], stamp: str) -> dict[str, Any]:
+        """把网页/拖拽传来的文件落成本轮临时文件。
+
+        两种传法并存：
+          · `files: [{name, content|b64}, ...]` —— 任意多张表，现在的默认；
+          · `catch` / `index` / `file`        —— 老的三槽位，保住已有调用方。
+
+        多张表必须都留下来。不同模型要不同的表（rceattle 要年龄组成、vast 要
+        带坐标的逐条记录），而旧的字典只有三个槽位，第 3 张会挤进同一个 `file`
+        键上互相覆盖——用户以为给了三张，模型只见到一张。
+
+        落盘后再按**内容**（不是文件名）认主表：识别成渔获序列的那份进 `catch`，
+        识别成指数的进 `index`，其余留在 `attach` 里供逐模型清点。识别不出来时
+        退成「第一张当主表」，这样体长表、年龄表至少还能进形态路由，而不是被
+        `has_data = bool(catch)` 判成「没给数据」。
+        """
+        from agent import needs as _needs
+
+        files: dict[str, Any] = {}
         UPLOADS.mkdir(parents=True, exist_ok=True)
+        paths: list[str] = []
+
+        raw = body.get("files")
+        if isinstance(raw, list) and raw:
+            for i, f in enumerate(raw[:16]):  # 上限只是防误拖整个目录
+                p = self._save_one(f, stamp, i)
+                if p:
+                    paths.append(p)
+
         for key in ("catch", "index", "file"):
             f = body.get(key)
             if isinstance(f, dict) and (f.get("content") or f.get("b64")):
-                name = Path(str(f.get("name") or f"{key}.csv")).name
-                dest = UPLOADS / f"{stamp}-{len(files)}-{name}"
-                if f.get("b64"):
-                    # Excel 是二进制，按文本传会坏。前端用 base64，这里解回字节。
-                    import base64
-                    try:
-                        dest.write_bytes(base64.b64decode(str(f["b64"])))
-                    except (ValueError, TypeError) as exc:
-                        raise ValueError(f"{name} 的 base64 解不开：{exc}") from exc
+                p = self._save_one(f, stamp, len(paths))
+                if not p:
+                    continue
+                if key == "file":
+                    paths.append(p)
                 else:
-                    dest.write_text(str(f["content"]), encoding="utf-8")
-                files["catch" if key == "file" else key] = str(dest)
+                    files[key] = p
+                    paths.append(p)
+
+        if paths:
+            files["attach"] = list(dict.fromkeys(paths))
+
+        # 按内容认主表：先找真正的渔获序列，再退到「第一张」。
+        if "catch" not in files and paths:
+            pick = None
+            for p in paths:
+                if "catch_series" in _needs.classify(p)["items"]:
+                    pick = p
+                    break
+            files["catch"] = pick or paths[0]
+        if "index" not in files and paths:
+            for p in paths:
+                if p == files.get("catch"):
+                    continue
+                if "abundance_index" in _needs.classify(p)["items"]:
+                    files["index"] = p
+                    break
         return files
 
     def do_POST(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
-        if path not in ("/api/chat", "/api/run", "/api/clean"):
+        if path not in ("/api/chat", "/api/run", "/api/clean", "/api/match"):
             self._json(404, {"error": "not found"})
             return
         try:
@@ -368,6 +476,18 @@ class Handler(BaseHTTPRequestHandler):
             params["model_id"] = mid
         if path == "/api/clean":
             text = text or "整理这份数据"
+        if path == "/api/match":
+            # 只清点，不跑模型：用户拖进几张表时立刻告诉他「这些表现在能跑谁」，
+            # 而不是等他点「发送」、等一轮对话才被告知「数据不合格」。
+            paths = list(files.get("attach") or [])
+            if not paths:
+                self._json(400, {"error": "没有收到文件"})
+                return
+            try:
+                self._json(200, _match_payload(paths))
+            except Exception as exc:
+                self._json(500, {"error": f"{type(exc).__name__}: {exc}"})
+            return
 
         try:
             o = session(body.get("session") or body.get("session_id"))

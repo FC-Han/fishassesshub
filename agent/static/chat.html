@@ -211,6 +211,25 @@
   .att{font-size:11.5px;padding:3px 8px;border-radius:7px;background:var(--accent-dim);
     color:var(--accent);font-family:var(--mono);display:inline-flex;gap:6px;align-items:center}
   .att b{cursor:pointer;font-weight:400;color:var(--tx-3)}
+  /* 附件一放进来就清点：这些表是什么、能跑谁 */
+  .matchbox{margin:0 0 8px;font-size:11px}
+  .matchbox:empty{display:none}
+  .mtitle{font-size:10.5px;color:var(--tx-3);margin-bottom:5px}
+  .mtitle em{font-style:normal;opacity:.65;margin-left:6px}
+  .mtables{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}
+  .mrow{display:flex;gap:8px;align-items:baseline}
+  .mf{font-family:var(--mono);color:var(--tx);min-width:140px;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  .ms{color:var(--tx-3);min-width:96px}
+  .mi{color:var(--tx-2)}
+  .mchips{display:flex;flex-wrap:wrap;gap:5px}
+  .mchip{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:11px;
+    padding:3px 9px;border-radius:7px;border:1px solid var(--line-2);background:var(--card);
+    color:var(--tx);cursor:pointer;transition:border-color .12s,color .12s}
+  .mchip:hover{border-color:var(--accent);color:var(--accent)}
+  .mchip i{font-style:normal;color:var(--accent);font-size:10px}
+  .mnear{margin-top:5px;display:flex;flex-direction:column;gap:2px;opacity:.85}
+  .mnote{color:var(--tx-3)}
   /* 参数抽屉 */
   .params{margin-bottom:7px}
   .params summary{border:none;padding:0;font-size:11.5px}
@@ -380,6 +399,7 @@
       <button class="mini" id="dryBtn" title="只体检+选型，不执行模型">只出计划</button>
     </div>
     <div class="attached" id="attached"></div>
+    <div class="matchbox" id="matchBox"></div>
     <details class="params" id="paramBox">
       <summary>参数（指定模型 / 模型必填项 / 先验）</summary>
       <div class="pgrid">
@@ -961,37 +981,21 @@ async function post(path, body){
   return d;
 }
 
-// 附件是「哪一份」不能靠上传顺序。FileReader 是异步的，两个文件谁先读完
-// 取决于文件大小与磁盘状态——实测出现过 index 排在 catch 前面，结果指数表
-// 被当成渔获交给预处理，列名被改写成 year,catch，模型拿到的是另一份数据。
-// 所以这里按「名字 + 表头」判断角色，判不出来才退回顺序。
-function roleOf(f){
-  const name = String(f.name || '').toLowerCase();
-  const head = String(f.content || '').slice(0, 300).toLowerCase();
-  if(/index|cpue|abundance|指数/.test(name)) return 'index';
-  if(/catch|landing|yield|渔获|产量/.test(name)) return 'catch';
-  const hasIdxCol = /(^|[,\s])(index|cpue|指数|丰度)([,\s]|$)/.test(head);
-  const hasCatCol = /(^|[,\s])(catch|landings?|渔获|产量)([,\s]|$)/.test(head);
-  if(hasIdxCol && !hasCatCol) return 'index';
-  if(hasCatCol && !hasIdxCol) return 'catch';
-  return null;
-}
-
+// 附件是「哪一份」过去由前端按名字/表头猜角色，再塞进 catch / index / file
+// 三个槽位。问题出在槽位有限：第 3 张表被挤进 file，后端按字典赋值互相覆盖，
+// 用户给了三张、模型只见到一张。现在改成原样全发，由后端按内容识别——它
+// 能看清整张表的列，判断比这里按文件名正则可靠。
 function filePayload(){
-  const out = {}, used = new Set();
-  attached.forEach(f => {
-    let role = roleOf(f);
-    if(!role || used.has(role)) {
-      role = !used.has('catch') ? 'catch' : (!used.has('index') ? 'index' : 'file');
-    }
-    if(used.has(role)) role = 'file';
-    used.add(role);
-    out[role] = f.b64 ? { name: f.name, b64: f.b64 } : { name: f.name, content: f.content };
-  });
-  return out;
+  // 全量发送，不在前端猜角色。不同模型要不同的表（渔获/指数/年龄组成/带坐标
+  // 的逐条记录），前端只有三个槽位可用时，第 3 张会互相覆盖——用户以为给了
+  // 三张，模型只见到一张。后端按内容识别主表，这里只负责把文件原样送过去。
+  const arr = attached.map(f => f.b64
+    ? { name: f.name, b64: f.b64 }
+    : { name: f.name, content: f.content });
+  return arr.length ? { files: arr } : {};
 }
 
-async function send(text, path){
+async function send(text, path, extra){
   text = (text || '').trim();
   if(busy || !text) return;
   busy = true; sendBtn.disabled = true;
@@ -1004,7 +1008,8 @@ async function send(text, path){
   ta.value = ''; autoGrow();
   const th = addThinking();
   try{
-    const body = Object.assign({ text: text, session: SESSION, params: collectParams() }, filePayload());
+    const body = Object.assign({ text: text, session: SESSION, params: collectParams() },
+                               filePayload(), extra || {});
     const dir = dirIn.value.trim(); if(dir) body.data_dir = dir;
     const d = await post(path || '/api/chat', body);
     th.stop(); th.el.remove();
@@ -1099,7 +1104,8 @@ $('#pick').addEventListener('click', () => $('#fileIn').click());
 $('#fileIn').addEventListener('change', function(e){ addFiles(Array.from(e.target.files || [])); e.target.value = ''; });
 
 function addFiles(fs){
-  // 稳定顺序 + 按名排序：即使 roleOf 判不出来，退回顺序分配时也每次一致。
+  // 按名排序：FileReader 是异步的，谁先读完取决于文件大小与磁盘状态。
+  // 表清单的顺序要稳定，否则同一批文件两次上传得到的清点结果顺序不同。
   fs.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).forEach(f => {
     const isBin = /\.xlsx$/i.test(f.name);
     if(isBin){
@@ -1126,6 +1132,61 @@ function renderAttached(){
       attached.splice(Number(b.dataset.i), 1); renderAttached();
     });
   });
+  previewMatch();
+}
+
+/* 附件一变就清点：这些表各自是什么、能跑谁、还缺哪张。
+   不等用户点发送再告诉他「数据不合格」——那时他已经等了一轮。 */
+let matchTimer = null, matchSeq = 0;
+function previewMatch(){
+  const box = $('#matchBox'); if(!box) return;
+  if(!attached.length){ box.innerHTML = ''; return; }
+  clearTimeout(matchTimer);
+  const seq = ++matchSeq;
+  matchTimer = setTimeout(async function(){
+    box.innerHTML = '<div class="mnote">正在看这几张表能跑谁…</div>';
+    try{
+      const d = await post('/api/match', filePayload());
+      if(seq !== matchSeq) return;              // 期间又加了文件，丢掉这次结果
+      if(!d || d.error){ box.innerHTML = ''; return; }
+      box.innerHTML = renderMatch(d);
+      box.querySelectorAll('[data-run]').forEach(el => {
+        el.addEventListener('click', () => runWithFiles(el.dataset.run));
+      });
+    }catch(e){ box.innerHTML = ''; }
+  }, 350);
+}
+
+function renderMatch(d){
+  const ts = (d.tables || []).map(t => {
+    const items = (t.items || []).map(i => i.zh).join('、') || '<b>认不出</b>';
+    return '<div class="mrow"><span class="mf">' + esc(t.name) + '</span>'
+      + '<span class="ms">' + esc(t.shape_zh) + '</span>'
+      + '<span class="mi">' + items + '</span></div>';
+  }).join('');
+  const ready = (d.models || []).filter(m => m.ready);
+  const near = (d.models || []).filter(m => !m.ready && m.missing.length === 1);
+  const chips = ready.length
+    ? ready.map(m => '<button class="mchip" data-run="' + esc(m.model_id) + '" title="用这几个文件跑 ' + esc(m.model_id) + '">'
+        + esc(m.model_id) + '<i>能跑</i></button>').join('')
+    : '<span class="mnote">还没有一个模型的表是齐的。</span>';
+  const nearRows = near.slice(0, 6).map(m =>
+    '<div class="mrow"><span class="mf">' + esc(m.model_id) + '</span>'
+    + '<span class="mi">只缺 ' + esc(m.missing_zh) + '</span></div>').join('');
+  const unknown = (d.unknown || []).length
+    ? '<div class="mnote">认不出：' + d.unknown.map(esc).join('、') + '（列名对不上任何已知形态）</div>' : '';
+  return '<div class="mtitle">这些表能跑谁 <em>点模型名直接跑</em></div>'
+    + '<div class="mtables">' + ts + '</div>'
+    + '<div class="mchips">' + chips + '</div>'
+    + (nearRows ? '<div class="mnear">' + nearRows + '</div>' : '')
+    + unknown;
+}
+
+function runWithFiles(mid){
+  const names = attached.map(f => f.name).join('、');
+  // 走 /api/run 并显式带上 model_id：文本点名靠关键词匹配，用户文件名里
+  // 恰好带模型名时会指错（D:\work\r4ss\... 这种踩过），这里不让它猜。
+  send('用这些表跑 ' + mid + (names ? '（' + names + '）' : ''), '/api/run', { model_id: mid });
 }
 
 ['dragover','drop'].forEach(function(k){

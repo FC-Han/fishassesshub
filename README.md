@@ -39,12 +39,12 @@ python -m agent.chat --serve      # http://127.0.0.1:8765
 | 档 | 条数 | 模型 | 说明 |
 |---|---|---|---|
 | 吃渔获（+指数）CSV | 7 | `spict` `aspic` `cmsy` `dbsra` `ss3` `jabba` `cmsypp` | 给两份 CSV 就出结论；`cmsypp` 还要一个恢复力档（它决定 r 的先验，换档 MSY 成倍变化） |
-| 吃带经纬度的逐条记录 | 1 | `sdmtmb` | 年/经度/纬度/密度四列 → 年度指数标准化 + 分布重心。网格与时空结构自动定，**并把设定改变带来多少变化算给你看**（实测 pcod：网格 ±40/60% → 13.8%，iid/off → 17.7%） |
+| 吃带经纬度的逐条记录 | 2 | `sdmtmb` `vast` | 年/经度/纬度/密度四列 → 年度指数标准化 + 分布重心。`sdmtmb` 十秒级，**并把设定改变带来多少变化算给你看**（实测 pcod：网格 ±40/60% → 13.8%，iid/off → 17.7%）；`vast` 约 5 分钟，换来有效面积、空间场诊断与它自己的 `check_fit` 判据（实测 1541 条 / 16 年：296 秒、`check_fit` 通过、无贴边参数） |
 | 吃体长数据 | 4 | `lbb` `lbspr` `mlz` `tropfishr` | `lbb` 自动整理成官方要求的两份表；`lbspr` 把长表聚成 0–Linf 的等宽网格；`mlz` 吃「逐年平均体长」；`tropfishr` 用 ELEFAN 给生长参数（有月份就按月份取样本）。单位换算、重分箱、不可用年份的剔除都记进报告 |
 | 吃逐龄渔获 + 分龄指数 | 1 | `xsa` | 长表装配成 `FLStock` 再交给 `FLXSA`；M 必填、指数必须分龄 |
 | 吃模型原生格式 | 7 | `rpath` `sam` `wham` `asap` `amak` `gmacs` `casal` | `rpath` 吃 Ecopath 规格 JSON；`sam` 吃一整套 ICES `.dat`；`wham` 吃 ASAP3 `.dat`；`asap` 直接跑你的 `asap3.dat`；`amak`/`gmacs` 吃你的一整套控制文件；`casal` 吃你组好的 `config.csl2`。**不给它们造中间格式**——转换错时它们照样收敛，只是给出别的数据的结论 |
 | 吃你跑完的 SS3 目录 | 2 | `r4ss` `ss3diags` | 指一个含 `Report.sso` 的目录，读出 SSB、参考点、收敛梯度，或跑残差游程/RMSE 判据。它们是后处理层，真实用法本来就是「我跑完 SS3，看它到底说了什么」 |
-| 还没接你的数据 | 3 | `rceattle` `sporc` `vast` | 都是模型，缺的不是格式而是**建模决定**（`rceattle` 56 个组件要填 54 个、`sporc` 11 个 `Setup_Mod_*` 数据只能定 3 个、`vast` 的网格节点数是「能不能收敛」的开关），这些决定的代价**测不出来**——换个设定数字会变，报告上看不出变过 |
+| 还没接你的数据 | 2 | `rceattle` `sporc` | 都是模型，缺的不是格式而是**建模决定**（`rceattle` 56 个组件要填 54 个、`sporc` 11 个 `Setup_Mod_*` 数据只能定 3 个），这些决定的代价**测不出来**——换个设定数字会变，报告上看不出变过 |
 | 不属于「跑你的数据」 | 7 | `flr` `mizer` `ramlegacy` `ss3sim` `ssmse` `openmse` `fishbase_fishlife` | 容器框架 / 群落模型 / 数据源 / 模拟器 / MSE——产物不是对你这份资源的评估。**它们仍在左栏「工具箱」一档里，点一下就能真跑**（标注「只跑示例、不产资源结论」）。`fishbase_fishlife` 仍可直接点名：给物种名取 Linf / K / M，正好补上面那些模型的先验 |
 
 > **「能跑通」和「能解决实际问题」差的不是模型，是数据装配层。**
@@ -55,9 +55,9 @@ python -m agent.chat --serve      # http://127.0.0.1:8765
 > 还会按 LBB 自己的判据剔除掉不可用的年份；`lbspr` 的网格上界写成
 > `max(最大观测, Linf·(1+3·CVLinf))` 并在报告里写明理由；`mlz` 把 ML 与 MLCR
 > 两种读法并列给出来，不替用户挑一个。每一处改动都落在报告里。
-> 剩下 11 条不是「做不了你的问题」，卡的地方也不一样：`flr` 是框架（结论在 `xsa` 那条）、
+> 剩下 9 条不是「做不了你的问题」，卡的地方也不一样：`flr` 是框架（结论在 `xsa` 那条）、
 > `ramlegacy` 是数据库下载器、`ss3sim`/`ssmse`/`openmse` 是模拟与 MSE、`mizer` 是群落模型
-> （性状表可以给，但捕食核与种间作用是替用户写生态系统）、`sporc`/`rceattle`/`vast` 卡在
+> （性状表可以给，但捕食核与种间作用是替用户写生态系统）、`sporc`/`rceattle` 卡在
 > 「设定没有观测能约束」（详见各自 `validation.yaml` 的 `user_data_entry_feasibility`）；
 > `cmsypp` 的两处上游问题已修好（`jags.parallel` 的 worker 找不到包内函数 `jags`；
 > 官方 CPUE 分支把 `init.q` 写成 `q.init`），修法与实测见 `models/cmsypp/validation.yaml`。

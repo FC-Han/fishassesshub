@@ -127,7 +127,15 @@ class Intake:
         # 反过来（先看关键词）会出现「帮你评估这个数据：支持哪些模型」被当成目录查询。
         catch = files.get("catch") or files.get("csv")
         index = files.get("index")
-        has_data = bool(catch)
+        # 「有数据」不能只认渔获主表：体长表、年龄组成表也是数据，只是它们
+        # 走的不是渔获体检那条路。以前这里写 bool(catch)，用户单给一张体长表
+        # 会被判成「没给数据」，然后倒回去问他「渔获 CSV 在哪」。
+        attach = files.get("attach") or []
+        has_data = bool(catch or index or attach)
+        # 除主表与指数之外的表。多表模型（xsa/sam 要年龄组成，rceattle 要年龄
+        # 矩阵）只能靠它才选得到：只看主表的话，带了三张表的用户和只带一张的
+        # 在系统眼里一模一样，选型永远落到「只要渔获」的那个模型上。
+        extra = [p for p in attach if p not in (catch, index)]
 
         # 例外：明确说「整理/清洗/标准化」时，用户要的不是评估，是把数据弄干净。
         # 这条必须先于 has_data 判断——否则「帮我整理一下这份表」会直接跑起模型来。
@@ -157,14 +165,14 @@ class Intake:
                 needs_zh = (ex_named.get("data_entry") or {}).get("data_zh") or "模型原生格式"
                 return Ask(
                     kind="run_one", question=q, catch_path=catch, index_path=index,
-                    model_id=mentioned, params=p,
+                    model_id=mentioned, params=p, extra_files=extra,
                     rationale=(f"你点名了 {mentioned}，它吃的是「{needs_zh}」，"
                                "不是渔获序列，所以不走渔获体检那条路"),
                     confidence=0.9,
                 )
             return Ask(
                 kind="assess", question=q, catch_path=catch, index_path=index,
-                model_id=mentioned, params=p,
+                model_id=mentioned, params=p, extra_files=extra,
                 rationale="用户提供了数据文件，按评估处理"
                           + (f"；提到模型 {mentioned}，只在该模型可用时才采用" if mentioned else ""),
                 confidence=0.85 if mentioned else 0.9,
@@ -569,8 +577,11 @@ class Reporter:
                     # 自动路由时用户没点名，得知道他还能换谁——否则「为什么是 lbb」
                     # 这个问题只能靠猜。
                     alts = "、".join(str(a.get("model") or "") for a in turn.next_actions[:2])
-                    lines += ["", f"同一份数据也能交给 {alts}，但那些入口要先补几个数。"
-                                  "想换直接说「跑一下 <模型>」。"]
+                    # 不写「要先补几个数」：有的入口零必填（vast 的 n_x 有默认），
+                    # 有的要补，一刀切会让用户以为换过去一定要填东西。缺什么
+                    # 在真正跑之前会逐项列出来。
+                    lines += ["", f"同一份数据也能交给 {alts}。想换直接说「跑一下 <模型>」，"
+                                  "真缺输入会在开跑前列出来。"]
                 return "\n".join(lines)
             if out and not out.ok and out.need:
                 # 缺参数不是「模型跑挂了」：它一次都没启动。分开说，否则用户会去
@@ -1056,6 +1067,80 @@ class Orchestrator:
         """上一轮扫出来的候选里，用户这一句点了谁。"""
         return self._pick_in(text, self._last_scan)
 
+    def _pick_by_tables(self, ask: Ask, turn: Turn) -> bool:
+        """按「用户给的这几张表」选模型，选到就改写 ask 并返回 True。
+
+        为什么需要这一层：形态路由一次只认一张表，主表是渔获时它就把事情交给
+        「渔获体检 → 选型」，而那条路只看得见渔获和指数。用户多带一张年龄组成
+        表也一样落到「只要渔获」的模型上——他给的信息被系统扔掉了，报告却看着正常。
+
+        只在附加表带来**主路径看不懂的东西**时才介入。catch + index 这种老组合
+        继续走原路：那条路上有年份缺口、零值、指数覆盖的体检，绕过去会丢掉检查。
+        """
+        from agent import needs as _needs
+
+        paths = [p for p in ([ask.catch_path, ask.index_path] + list(ask.extra_files)) if p]
+        if len(paths) < 2:
+            return False
+        extra_items: set[str] = set()
+        for p in ask.extra_files:
+            extra_items |= set(_needs.classify(p)["items"])
+        # 指数已经有专门槽位、主路径也认；只有别的数据项才算「新增信息」。
+        if not (extra_items - {"abundance_index", "abundance_index_multi"}):
+            return False
+
+        sv = _needs.survey(paths)
+        rows = _needs.match(sv)
+        turn.log("多表清点", "survey", {
+            "tables": {k: Path(v["path"]).name for k, v in sv.items()},
+            "extra_items": sorted(extra_items),
+        })
+
+        ready = [r for r in rows if r["ready"] and (set(r["need"]) & extra_items)]
+        if not ready:
+            # 没齐也要说清差什么：沉默地退回渔获路径，等于让用户以为附加表被用了。
+            near = [r for r in rows if not r["ready"] and len(r["missing"]) == 1][:2]
+            if near:
+                ask.rationale += "；你多给了表，但没有模型能正好用齐：" + "；".join(
+                    f"{r['model_id']} 还缺{_needs.missing_zh(r)}" for r in near)
+            return False
+
+        # 排序看三件事，顺序不能换：
+        #   ① 用上了几张**附加表** —— 用户多给的那张年龄组成表，aspic 根本不吃，
+        #      xsa 吃。按总 need 排会让 aspic 赢，等于把用户给的信息扔掉；
+        #   ② 需要的项多（信息用得充分）；
+        #   ③ 名字稳定，便于复现。
+        ready.sort(key=lambda r: (-len(extra_items & set(r["need"])), -len(r["need"]),
+                                  r["model_id"]))
+        pick = ready[0]
+        ask.kind = "run_one"
+        ask.model_id = pick["model_id"]
+        # 文件也要按它要的数据项重新分配：xsa 要的是「渔获年龄矩阵」，把总渔获表
+        # 递给它只会在脚本里报「找不到 age 列」——表其实有，只是递错了那张。
+        for item in pick["need"]:
+            if item in ("abundance_index", "abundance_index_multi"):
+                continue
+            if item in sv:
+                ask.catch_path = sv[item]["path"]
+                break
+        if "abundance_index" in sv:
+            ask.index_path = sv["abundance_index"]["path"]
+        # 把「刚才因为还没定模型而暂存」的参数放回这个模型认得的那几个。
+        # 不放回的话，界面上的 M=0.2 会在选型之后凭空消失，然后报「缺 M」。
+        allowed = tools.allowed_params(tools.load_exec().get(pick["model_id"]) or {})
+        for k, v in (getattr(turn, "dropped_params", None) or {}).items():
+            if k in allowed and v not in (None, ""):
+                ask.params[k] = v
+        used = "、".join(tools.ITEM_ZH.get(i, i) for i in pick["need"])
+        ask.rationale += f"；你给的 {len(paths)} 张表正好齐「{used}」，交给 {pick['model_id']}"
+        turn.next_actions = [
+            {"label": f"改用 {r['model_id']}（同样齐）", "text": f"跑一下 {r['model_id']}",
+             "model": r["model_id"]}
+            for r in ready[1:3]
+        ]
+        turn.log("多表清点", "route", {"model_id": pick["model_id"], "need": pick["need"]})
+        return True
+
     def _route_by_shape(self, turn: Turn, shape: Any = None) -> None:
         """没点名模型时，先认这份数据是什么形态，再决定交给谁。
 
@@ -1078,6 +1163,13 @@ class Orchestrator:
             return
         ask.shape = shape.to_dict()
         turn.log("形态路由", "detect", shape.to_dict())
+
+        # 多张表：先按「谁要的表齐了」选，而不是只看主表是什么形态。
+        # 只在附加表提供了主路径看不懂的东西时才介入（年龄组成、体长组成、
+        # 带坐标的逐条记录）；catch+index 这种老组合继续走原路，避免回归。
+        if ask.extra_files and self._pick_by_tables(ask, turn):
+            return
+
         if shape.kind in (shaper.CATCH_SERIES, shaper.UNKNOWN):
             return
 
@@ -1469,8 +1561,12 @@ class Orchestrator:
         # 当 CLI 参数透传（argparse 不认识 → 退出码 2，看着像模型挂了）。
         extra = sorted(k for k in turn.ask.params if k not in allowed and k != "data_dir")
         if extra:
-            for k in extra:
-                turn.ask.params.pop(k, None)
+            dropped = {k: turn.ask.params.pop(k, None) for k in extra}
+            # 还没定模型时先别扔干净：紧接着的多表/形态路由可能正好要这个参数。
+            # 实测踩过：用户填了 M=0.2，选型落到 xsa，可 M 在这一步已被当成
+            # 「不属于任何模型」删掉，于是报「缺 M」——参数明明填了。
+            if not turn.ask.model_id:
+                turn.dropped_params = dropped
             turn.log(self.intake.name, "drop_params", {
                 "dropped": extra,
                 "why": (f"不属于 {turn.ask.model_id} 声明的参数" if turn.ask.model_id
