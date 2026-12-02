@@ -34,6 +34,7 @@ CATCH_SERIES = "catch_series"
 INDEX_ONLY = "index_only"
 LENGTH_COMP = "length_composition"
 MEAN_LENGTH = "mean_length"
+CATCH_AT_AGE = "catch_at_age"
 SS3_OUTPUT = "ss3_output"
 ICES_DAT = "ices_dat"
 ASAP_DAT = "asap_dat"
@@ -45,6 +46,7 @@ SHAPE_ZH = {
     INDEX_ONLY: "只有指数",
     LENGTH_COMP: "体长频率表",
     MEAN_LENGTH: "逐年平均体长",
+    CATCH_AT_AGE: "逐年逐龄渔获表",
     SS3_OUTPUT: "SS3 输出目录",
     ICES_DAT: "ICES .dat 文件集",
     ASAP_DAT: "ASAP3 .dat 文件",
@@ -72,6 +74,7 @@ COUNT_ALIASES = {"count", "counts", "n", "number", "freq", "frequency",
 MEAN_LEN_ALIASES = {"mean_length", "meanlen", "mean_len", "lbar", "l_mean",
                     "ml", "平均体长", "meanlength"}
 SAMPLE_ALIASES = {"sample_size", "n_sample", "samples", "ns", "采样数", "样本数"}
+AGE_ALIASES = {"age", "ages", "age_class", "ageclass", "龄", "年龄", "年龄组", "日龄"}
 
 # 形态 → 能吃它的模型，按「该先试谁」排序。
 # 顺序是有理由的，不是字母序：排在前面的是**直接产出状态量**的那个。
@@ -87,6 +90,10 @@ FIT_TABLE: dict[str, list[dict[str, str]]] = {
     MEAN_LENGTH: [
         {"model_id": "mlz", "gives": "用平均体长推 Z、F、M，判死亡与捕捞压力",
          "asks": "要 Linf、K、t0"},
+    ],
+    CATCH_AT_AGE: [
+        {"model_id": "xsa", "gives": "调谐 VPA：逐年 Fbar、SSB、补充量",
+         "asks": "要 M，还要一套逐年调查指数（XSA 靠指数定 F 的水平）"},
     ],
     SS3_OUTPUT: [
         {"model_id": "r4ss", "gives": "读出 SSB、Bratio、F/Fmsy 这些评估量",
@@ -115,6 +122,9 @@ HINTS = {
     INDEX_ONLY: ("只有指数、没有渔获量。库里能定量（B/Bmsy、MSY、F）的入口都要渔获序列"
                  "当分母：指数只说明「相对变多还是变少」，说不出「捕了多少」。"
                  "把同一年份范围的渔获量补上就能跑；只有指数的话，能做的只有趋势描述。"),
+    CATCH_AT_AGE: ("这是年龄结构，不是渔获总量。它能做的事比 year,catch 多"
+                   "（可以估逐年 F 与补充量），但 XSA 必须有调查指数当调谐；"
+                   "没有指数就只能用 cmsy/dbsra 这类不需要指数的模型。"),
     MEAN_LENGTH: ("注意这是**逐年平均体长**，不是体长频率分布。两者不能互换："
                   "平均体长丢掉了分布形状，LBB/LBSPR 那类按体长档计数的模型吃不了它。"),
 }
@@ -153,10 +163,14 @@ class Fit:
     missing: list[dict[str, Any]] = field(default_factory=list)
     runnable: bool = False     # manifest 里真有入口，且没被标成不可调度
     why_not: str = ""
+    # 除了参数之外的**文件**要求。xsa 就是这种：M 是参数，调查指数是第二个附件。
+    # 不写出来，用户补齐 M 之后仍会卡在「没有指数」，而前面的话看起来已经齐了。
+    also: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {"model_id": self.model_id, "gives": self.gives, "asks": self.asks,
-                "missing": self.missing, "runnable": self.runnable, "why_not": self.why_not}
+                "missing": self.missing, "runnable": self.runnable, "why_not": self.why_not,
+                "also": self.also}
 
 
 # --------------------------------------------------------------------------- #
@@ -213,7 +227,17 @@ def detect_file(path: str | Path) -> Shape:
     len_cols = _hit(headers, LENGTH_ALIASES)
     mean_cols = _hit(headers, MEAN_LEN_ALIASES)
     cnt_cols = _hit(headers, COUNT_ALIASES)
-    if mean_cols and not (len_cols and cnt_cols):
+    age_cols = _hit(headers, AGE_ALIASES)
+    catch_cols = _hit(headers, CATCH_ALIASES)
+    # 年龄在体长之前判：`year,age,count` 里 count 既像体长频数也像渔获尾数，
+    # 但它有一列 age 说明这是年龄结构，不是体长分布。认成体长表会把它送进 LBB，
+    # 而 LBB 对「长度列」取值 1..25 也照样能算出东西——一个安静的错答案。
+    if age_cols and (catch_cols or cnt_cols):
+        sh.kind = CATCH_AT_AGE
+        sh.evidence = (f"有年份 + 年龄列「{headers[age_cols[0]]}」+ "
+                       f"值列「{headers[(catch_cols or cnt_cols)[0]]}」")
+        sh.confidence = 0.9 if catch_cols else 0.8
+    elif mean_cols and not (len_cols and cnt_cols):
         sh.kind = MEAN_LENGTH
         sh.evidence = f"有年份 + 平均体长列「{headers[mean_cols[0]]}」，没有体长分组 + 计数"
         sh.confidence = 0.85 if _hit(headers, SAMPLE_ALIASES) else 0.75
@@ -380,6 +404,13 @@ def fits(shape: str, provided: dict[str, Any] | None = None) -> list[Fit]:
                 continue
             need.append(p)
         f.missing = need
+        # 目录形态的模型（sam/wham）把渔获、年龄组成、指数全装在一个 .dat 里，
+        # 再说「另需指数」是重复要求；只有「一张表 + 一个附件」的形态才需要点名。
+        if shape not in DIR_SHAPES:
+            de = ex.get("data_entry") or {}
+            for item in (de.get("data_input") or []):
+                if item == "abundance_index" and shape != CATCH_SERIES:
+                    f.also.append("一套调查指数表（year,index）——作为第二个附件给它")
         out.append(f)
     return out
 

@@ -335,7 +335,7 @@
     <div class="filters" id="mFilters">
       <button data-f="all" class="on">全部</button>
       <button data-f="csv">能吃我的数据</button>
-      <button data-f="sample">只跑示例</button>
+      <button data-f="sample">还没接我的数据</button>
     </div>
     <div class="mlist" id="mList"></div>
   </aside>
@@ -457,7 +457,7 @@ async function boot(){
     const r = await fetch('/api/models'); const d = await r.json();
     MODELS = d.rows || [];
     renderModels();
-    $('#mCount').textContent = d.takes_user_data + ' 个吃你的数据 / ' + d.total + ' 个已跑通';
+    $('#mCount').textContent = d.takes_user_data + ' 个能吃你的数据 / ' + d.total + ' 个已跑通';
   }catch(e){ $('#mCount').textContent = '模型库读取失败'; }
 
   try{
@@ -486,11 +486,14 @@ function fillModelSelect(){
   const usable = MODELS.filter(m => m.can_run);
   const user = usable.filter(m => m.takes_user_data);
   const demo = usable.filter(m => !m.takes_user_data);
-  const opt = (m) => '<option value="' + esc(m.model_id) + '">' + esc(m.model_id)
+  // 只吃示例的那一档，标题里带上「卡在哪」：用户点开它之前就该知道
+  // 为什么它跑不了自己的表，而不是点完了才发现只出包内数据。
+  const opt = (m) => '<option value="' + esc(m.model_id) + '"'
+    + (m.blocked ? ' title="' + esc(m.blocked) + '"' : '') + '>' + esc(m.model_id)
     + (m.name ? ' — ' + esc(m.name) : '') + '</option>';
   sel.innerHTML = '<option value="">自动（按数据选模型）</option>'
     + (user.length ? '<optgroup label="吃你的数据">' + user.map(opt).join('') + '</optgroup>' : '')
-    + (demo.length ? '<optgroup label="只跑包内示例">' + demo.map(opt).join('') + '</optgroup>' : '');
+    + (demo.length ? '<optgroup label="还没接你的数据（只吃包内示例）">' + demo.map(opt).join('') + '</optgroup>' : '');
   if(keep) sel.value = keep;
 }
 
@@ -569,7 +572,8 @@ function renderModels(){
     const mode = m.takes_user_data
       ? ('吃用户数据 · ' + esc(m.data_zh))
       : (m.can_run ? esc(m.data_zh) : '入口未登记');
-    return '<div class="mitem ' + cls + '" data-id="' + esc(m.model_id) + '" title="点一下＝用示例数据跑它">'
+    const tip = m.takes_user_data ? '点一下＝用示例数据跑它' : (m.blocked || '点一下＝用示例数据跑它');
+    return '<div class="mitem ' + cls + '" data-id="' + esc(m.model_id) + '" title="' + esc(tip) + '">'
       + '<div class="id">' + esc(m.model_id) + '</div>'
       + '<div class="nm"><em>' + esc(m.name || '') + '</em>'
       + '<button class="qbtn" data-ask="' + esc(m.model_id) + '">?</button></div>'

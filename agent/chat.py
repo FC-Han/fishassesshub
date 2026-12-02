@@ -198,7 +198,9 @@ def _models_payload() -> dict[str, Any]:
         elif mid in unwired:
             data_zh = "适配器已就绪，入口待接"
         else:
-            data_zh = "只跑包内示例"
+            # 卡片这一行只放结论，卡住的**原因**单独给（blocked 字段）当悬停说明：
+            # 把一整句核验结论塞进一行小字，等于让它在界面上消失。
+            data_zh = "只吃包内示例"
         rows.append({
             **r,
             "can_run": bool(can and r["runs"]),
@@ -210,6 +212,7 @@ def _models_payload() -> dict[str, Any]:
             # 参数表单与输入形态一并下发：前端靠它渲染「该填什么」，
             # 以前只给模型名，用户点了指定模型之后仍然只有一个空输入框，
             # 于是 lbspr 这类缺参数就拒绝开跑的模型在网页端等于不可用。
+            "blocked": r.get("blocked") or "",
             "param_ui": tools.param_ui(ex),
             "input_form": tools.input_form(ex),
             "required_args": [tools._arg_key(x["arg"]) for x in tools.required_params(ex)],

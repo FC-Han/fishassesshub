@@ -255,5 +255,56 @@ class PathIsNotAModelNameTest(unittest.TestCase):
         self.assertEqual(ask.model_id, "r4ss")
 
 
+class CatchAtAgeTest(unittest.TestCase):
+    """年龄结构表：认成「逐年逐龄渔获」，不是体长表，也不是渔获总量。
+
+    为什么值得单独钉：`year,age,count` 里 count 既像体长频数也像渔获尾数。
+    认成体长表会把它送进 LBB——LBB 拿 1..25 当体长(cm)照样算得出东西，
+    报告上是一个数，实际毫无意义。这类错比崩溃更贵。
+    """
+
+    def setUp(self) -> None:
+        self.ex, self.tools, self.shaper = None, None, None
+        from agent import shaper, tools
+        self.shaper, self.tools = shaper, tools
+        self.dir = tempfile.TemporaryDirectory()
+        self.base = Path(self.dir.name)
+
+    def tearDown(self) -> None:
+        self.dir.cleanup()
+
+    def _write(self, name: str, text: str) -> str:
+        p = self.base / name
+        p.write_text(text, encoding="utf-8")
+        return str(p)
+
+    def test_age_table_is_catch_at_age_not_length(self) -> None:
+        p = self._write("cata.csv", "year,age,count\n2015,1,120\n2015,2,80\n2016,1,90\n")
+        sh = self.shaper.detect(p)
+        self.assertEqual(sh.kind, self.shaper.CATCH_AT_AGE, sh.evidence)
+
+    def test_catch_at_age_with_catch_column_is_high_confidence(self) -> None:
+        p = self._write("cata2.csv", "year,age,catch\n2015,1,120\n2015,2,80\n")
+        sh = self.shaper.detect(p)
+        self.assertEqual(sh.kind, self.shaper.CATCH_AT_AGE)
+        self.assertGreaterEqual(sh.confidence, 0.85)
+
+    def test_length_table_still_wins_when_no_age_column(self) -> None:
+        """有体长、没年龄：不能被年龄那条规则抢走。"""
+        p = self._write("lf.csv", "year,length_mm,count\n2015,120,3\n2015,135,7\n")
+        self.assertEqual(self.shaper.detect(p).kind, self.shaper.LENGTH_COMP)
+
+    def test_xsa_is_the_candidate_and_it_asks_for_m_and_an_index(self) -> None:
+        cand = self.shaper.fits(self.shaper.CATCH_AT_AGE)
+        self.assertTrue(cand, "逐龄渔获表没有候选模型")
+        xsa = next((f for f in cand if f.model_id == "xsa"), None)
+        self.assertIsNotNone(xsa)
+        self.assertTrue(xsa.runnable)
+        missing = [str(m.get("arg")) for m in xsa.missing]
+        self.assertIn("--m", missing, "M 是输入不是输出，必须问用户要")
+        # 指数是**文件**不是参数：不写出来，用户补完 M 仍会卡在「没有指数」
+        self.assertTrue(any("指数" in x for x in xsa.also), xsa.also)
+
+
 if __name__ == "__main__":
     unittest.main()

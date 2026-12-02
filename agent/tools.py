@@ -194,6 +194,35 @@ def humanize(text: Any) -> str:
     return s
 
 
+_BLOCKED_CACHE: dict[str, str] = {}
+
+
+def blocked_reason(model_id: str) -> str:
+    """这个模型「现在还吃不了你的数据」的**具体**原因。
+
+    模型包里每份 validation.yaml 都写着一行 `# 为什么 agent_ready=false：…`，
+    那是核验时下的结论，比这里另写一份更可信——所以直接读它，不重写。
+    读不到就返回空串，让调用方退回一句中性的说明，而不是编一个理由。
+    """
+    if model_id in _BLOCKED_CACHE:
+        return _BLOCKED_CACHE[model_id]
+    txt = ""
+    p = ROOT / "models" / model_id / "validation.yaml"
+    try:
+        for line in p.read_text(encoding="utf-8").splitlines():
+            if "agent_ready=false" in line and "：" in line:
+                txt = line.split("：", 1)[1].strip()
+                break
+    except OSError:
+        txt = ""
+    # 「repro_only，只能证明本库跑得通 X」是内部说法，对用户是循环定义：
+    # 它把症状（只跑过示例）当成了原因。缺的其实是装配层，就直接这么说。
+    if txt.startswith("repro_only") or "只能证明" in txt:
+        txt = "缺「把你的文件装配成它需要的输入」那一步（算法本身跑得通）"
+    _BLOCKED_CACHE[model_id] = txt
+    return txt
+
+
 def catalog() -> list[dict[str, Any]]:
     """模型清单：能不能跑、吃什么数据、能不能自动调度。
 
@@ -227,6 +256,8 @@ def catalog() -> list[dict[str, Any]]:
             "repro_only": not user_entry,
             "user_entry": bool(user_entry),
             "agent_ready": bool(m.get("agent_ready")),
+            # 吃不了用户数据，卡在哪一步——一句话，来自核验档案本身
+            "blocked": ("" if (user_entry and runs) else blocked_reason(mid)),
             "pool": pool,
         })
     return sorted(rows, key=lambda r: (not r["runs"], r["model_id"]))

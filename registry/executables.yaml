@@ -85,6 +85,7 @@ models:
         - {arg: --unit, zh: 体长单位, type: choice, choices: [cm, mm], example: cm}
         - {arg: --bin-width, zh: 体长组宽度, unit: 同输入单位, type: number, example: 5}
         - {arg: --cv-linf, zh: Linf 变异系数, type: number, example: 0.1}
+        - {arg: --plusgroup, zh: 归并到第几龄为 plus group, type: number, example: 10, hint: "龄组较多（>10）时 FLXSA 会内部越界，实测归并后能跑"}
         - {arg: --stock, zh: 资源名称（写进报告）, type: text, example: USER}
   - model_id: rpath
     kind: adapter
@@ -195,6 +196,7 @@ models:
         - {arg: --lc, zh: 最小可捕体长 Lc（模型必需，缺了 JAGS 直接报 Lc length=0）, unit: 同体长单位, type: number, example: 30, required: true}
         - {arg: --unit, zh: 体长单位, type: choice, choices: [cm, mm], example: cm}
         - {arg: --lwb, zh: 体长-体重指数 b（MLCR 需要，未给按 3.0 记 lwb_assumed）, type: number, example: 3.05}
+        - {arg: --plusgroup, zh: 归并到第几龄为 plus group, type: number, example: 10, hint: "龄组较多（>10）时 FLXSA 会内部越界，实测归并后能跑"}
         - {arg: --stock, zh: 资源名称（写进报告）, type: text, example: USER}
   - model_id: tropfishr
     kind: script
@@ -338,6 +340,26 @@ models:
     repro_only: true
     typical_seconds: 5
     timeout_seconds: 300
+    # 官方示例跑的是 FLCore 内置 ple4（一个 S4 对象）。S4 对象不是用户能交出来的
+    # 东西，用户手里是「年 × 龄 × 渔获」的 Excel/CSV。另开 data_entry 做装配，
+    # 算法一行不改，全交给 FLXSA。
+    data_entry:
+      script: models/xsa/reference/run_xsa_from_csv.R
+      arg_style: csv_plus_outdir
+      report: xsa_report.json
+      input_kind: file
+      data_input: [catch_at_age, abundance_index]
+      columns: [year, age, catch]
+      data_zh: "逐年逐龄渔获表（year/age/catch）+ 一套调查指数（year/index）"
+      optional_args: [--m, --fbar, --catch-total, --plusgroup, --stock]
+      # M 是必填：它直接决定 VPA 回溯与 F 的水平，替用户默认 0.2 等于替他假设
+      # 了一个种群的寿命，而报告上看不出来。
+      param_ui:
+        - {arg: --m, zh: 自然死亡系数 M, unit: 1/yr, type: number, example: 0.2, required: true}
+        - {arg: --fbar, zh: Fbar 平均的年龄区间, type: text, example: "2,6", hint: "不填则取第 2 个龄到第 6 个龄，并在报告里写明"}
+        - {arg: --catch-total, zh: 年总渔获表（年龄组成是比例时必填）, type: text, hint: "文件路径：year,catch。表里若每年加起来正好是 1，不给这份就会被拦下"}
+        - {arg: --plusgroup, zh: 归并到第几龄为 plus group, type: number, example: 10, hint: "龄组较多（>10）时 FLXSA 会内部越界，实测归并后能跑"}
+        - {arg: --stock, zh: 资源名称（写进报告）, type: text, example: USER}
   - model_id: flr
     kind: script
     entry: models/flr/reference/run_flr_example.R

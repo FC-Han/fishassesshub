@@ -64,6 +64,10 @@ PARAM_PATTERNS: list[tuple[str, re.Pattern]] = [
     # 同时读成 M/K 和 K，后者是错的。
     ("k", re.compile(r"(?<![a-z/])k\s+(\d*\.?\d+)", re.I)),
     ("m", re.compile(r"自然死亡(?:系数)?\s*m?\s*(?:是|为|=|＝|:|：)?\s*(\d*\.?\d+)", re.I)),
+    # 「M=0.2」「M 0.2」也是常见写法。两侧都要挡住字母和斜杠：
+    # M/K 里的 M（后面是 /）、lm50 里的 m（前面是字母）都不是 M。
+    ("m", re.compile(r"(?<![a-z/])m\s*[=＝:：]\s*(\d*\.?\d+)", re.I)),
+    ("m", re.compile(r"(?<![a-z/])m\s+(\d*\.?\d+)", re.I)),
 ]
 
 # 回显用的显示名。键是内部参数名，值是模型文档里的写法——
@@ -474,10 +478,13 @@ class Reporter:
                   for k, rows_ in shaper.FIT_TABLE.items()],
                 "      · 物种名（不是文件）→ fishbase_fishlife，查 Linf/K/M 这些先验",
                 "    拿不准自己那份是哪种：直接把它发过来，我会先认形态再告诉你谁能吃。",
-                f"· 其余 {d['repro_only']} 个是「软件复现」：能证明本库跑得通，"
-                "但报告反映的是包内示例数据，不是你的资源",
-                # 「只接了 5 个」不是前端偷懒，是数据形态决定的：其余模型要么只发脚本，
-                # 要么要目录格式。这句话必须写出来，否则用户会以为网页端是残废版。
+                # 「只吃示例」这一档必须解释清楚：它不是「这些模型做不到你的问题」，
+                # 而是还没写「把你的文件翻译成它输入」的那一层。两者混着说，
+                # 用户会以为本库只支持一半的模型——那是我没把话说到位。
+                f"· 另外 {d['repro_only']} 个现在只吃包内示例。**不是它们做不了你的问题**，"
+                "而是还没接上「把你的文件翻译成它要的输入」那一步：",
+                *[f"    {r['model_id']}：{Reporter._clip(r.get('blocked') or '入口还没接', 34)}"
+                  for r in rows if not r.get("takes_user_data")][:18],
                 "  —— 想确认某个能不能跑，直接说「跑一下 <模型 id>」，"
                 "它会用包内示例真跑一遍，并标明「这不是你的数据」。",
                 # 登记了但没跑过的条目必须单独说。混进上面任何一档都是承诺
@@ -806,13 +813,17 @@ class Reporter:
             if not miss:
                 lines.append(f"      零补参数：{f.get('asks')}")
                 continue
-            lines.append(f"      还差 {len(miss)} 项：")
+            also_n = len(f.get("also") or [])
+            lines.append(f"      还差 {len(miss)} 项参数"
+                         + (f"，另加 {also_n} 份文件" if also_n else "") + "：")
             for m in miss:
                 unit = f"，{m['unit']}" if m.get("unit") else ""
                 eg = (f"，例如 {m['example']}"
                       if m.get("example") not in (None, "") else "")
                 lines.append(f"        · {m.get('zh') or m.get('arg')}"
                              f"（{m.get('arg')}{unit}{eg}）")
+            for extra in (f.get("also") or []):
+                lines.append(f"        · {extra}")
 
         if hint:
             lines += ["", hint]
