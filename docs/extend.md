@@ -209,6 +209,25 @@ def run(bundle: data_probe.DataBundle, opts: argparse.Namespace) -> dict[str, An
   而模型照样「跑出结果」——这种错只能靠报告里的记录被人看出来。
 - **参数别用空格传。** `--index path` 会被多数驱动脚本的 `grep("^--index=")` 漏掉，
   脚本拿不到值就报「缺指数」，看起来像数据问题。统一 `--index=path`。
+- **输入不一定叫 catch / data_dir。** ADMB 与 CASAL2 这一族（asap / amak / gmacs /
+  casal）吃的是模型自己的输入文件，脚本里的旗标也各叫各的（`--dat` / `--dir` /
+  `--model-dir`）。这时在 `data_entry` 里写 `input_arg`，由 `_run_via_script`
+  把用户路径拼成 `--dat=<绝对路径>` 送进去：
+
+  ```yaml
+  data_entry:
+    script: models/asap/reference/run_asap_example.py
+    arg_style: outdir
+    input_kind: path            # file / directory / path（单文件或目录都行）
+    input_arg: --dat            # 用户路径走这个旗标
+    result_kind: stock_assessment
+  ```
+
+  两条通道（`prefix_outdir` 的位置参数 / `input_arg` 的旗标）至少要有一条，
+  否则目录会被静默丢掉，脚本退回跑自己的示例——`tests/test_script_data_entry.py`
+  钉着这条。另外别忘在 `shaper.FIT_TABLE` 里登记形态；目录类的用
+  `markers: [gmacs.dat]` 说明「哪些关键文件算这个模型的输入」，匹配不上就不给。
+
 
 自检：`python -m unittest tests.test_script_data_entry`。
 它会检查每个 `data_entry.script` 是否存在、`arg_style` 是否合法、`data_input` 是否为空，
