@@ -12,7 +12,11 @@ external/
 
 # 运行产物：每次评估的输入/输出/日志，只进 artifacts 供排查，不入库
 runs/
-tests/artifacts/
+# 端到端测试用的最小输入样本（从官方示例导出，91 KB）必须随仓库走，
+# 否则 clone 之后测试全在空集上跑。目录本身不能被整体忽略——
+# 父目录一旦被忽略，子文件的 ! 例外规则在 Git 里就不生效了。
+tests/artifacts/*
+!tests/artifacts/*.csv
 /out/
 /web/runs/
 /agent/runs/
