@@ -22,7 +22,7 @@ from agent import tools
 from agent.agents import kb
 from agent.agents.base import State, available
 from agent.agents.roles import (Critic, DataAnalyst, Executor, ParamAdvisor,
-                                Planner, Reporter, Selector)
+                                Planner, Reporter, ReportWriter, Selector)
 from agent.contracts import Ask, Choice, Outcome, Turn
 
 MAX_STEPS = 12
@@ -42,13 +42,15 @@ class AgentRuntime:
         self.executor = Executor(timeout=timeout)
         self.critic = Critic(timeout=timeout)
         self.reporter = Reporter(timeout=timeout)
+        self.writer = ReportWriter(timeout=timeout)
         self.timeout = timeout
         self._last: State | None = None
 
     # ------------------------------------------------------------------ #
     def run(self, text: str, *, files: dict[str, str] | None = None,
             params: dict[str, Any] | None = None,
-            memory: list[dict[str, Any]] | None = None) -> State:
+            memory: list[dict[str, Any]] | None = None,
+            prior: State | None = None) -> State:
         p = dict(params or {})
         forced = str(p.pop("model_id", "") or p.pop("model", "") or "").strip()
         # 网页的「数据目录」放在 params 里传进来，但它是文件入口而不是模型参数。
@@ -66,6 +68,11 @@ class AgentRuntime:
             st.selection = {"model_id": forced, "why": "用户指定了这个模型",
                             "evidence": [], "alternatives": [],
                             "candidates": [forced], "forced": True}
+        if prior is not None:
+            # 用户这一轮没有给新数据、也没有给新参数，问的是「刚才那个结果」。
+            # 不接上上一轮的事实，「为什么这个数低」「把结果出一份报告」都会
+            # 答成「你还没跑过」——上一轮的结论在内存里，没道理丢掉。
+            _recall(st, prior)
         self._last = st
 
         if not available():
@@ -90,7 +97,20 @@ class AgentRuntime:
                     st.done = True
                     st.note("规划", "ask_user", st.ask)
                     break
+                # 答复与报表都齐了还派汇报，只会把同一件事说第二遍——而且用户
+                # 看到的最后一句会和报告里的「答复」对不上。done 与 reporter
+                # 走同一个判断：报告智能体出报告前已经替用户写好答复了。
+                if st.answer and st.report_path:
+                    st.note("规划", "skip_reporter", "答复与报表都已完成，不再重复汇报")
+                    st.done = True
+                    break
                 self._report(st, plan.get("instruction") or "")
+                break
+
+            # 答复与报表都齐了还派汇报，只会把同一件事说第二遍。
+            if nxt == "reporter" and st.answer and st.report_path:
+                st.note("规划", "skip_reporter", "答复与报表都已完成，不再重复汇报")
+                st.done = True
                 break
 
             counts[nxt] = counts.get(nxt, 0) + 1
@@ -110,6 +130,8 @@ class AgentRuntime:
                 self._execute(st, instr)
             elif nxt == "critic":
                 self._critique(st, instr)
+            elif nxt == "report":
+                self._write_report(st, instr)
             else:
                 st.note("规划", "unknown_next", f"无法识别的角色：{nxt}")
                 self._report(st, "说明这一步没做成")
@@ -297,13 +319,63 @@ class AgentRuntime:
         st.note("审核", "verdict", st.critique["agent_why"],
                 {"verdict": st.critique["agent_verdict"]})
 
+    def _write_report(self, st: State, instr: str) -> None:
+        """报告智能体：先定这份报告的口径，再由程序把事实渲染成 HTML。
+
+        分工必须这么切：模型决定「标题、摘要、开头提醒什么」，程序决定
+        「数字、表格、诊断项写什么」。让模型直接写报告正文，它就会顺手把
+        结论润色得比证据更漂亮——那正是这套系统最不该出现的东西。
+        """
+        if st.report_path:
+            st.note("报告", "skip", f"这一轮已经有报表：{st.report_path}")
+            return
+        # 报告里的「答复」一栏不能空着。规划智能体派报告时常常还没让汇报开口，
+        # 这里先补一句人话再落盘——否则用户点开报告，第一屏就缺了结论。
+        if not st.answer:
+            st.note("汇报", "compose", "出报告前先把这一轮讲清楚")
+            self._compose(st, "用两三句话讲清结果与能不能引用")
+        dec = self.writer.think(st, instr)
+        meta: dict[str, Any] = {}
+        if dec.get("_error"):
+            st.note("报告", "error", dec["_error"])
+            st.risks.append("报告智能体没有给出结构，按事实直接生成报表")
+        else:
+            meta = {
+                "title": str(dec.get("title") or "").strip(),
+                "summary": str(dec.get("summary") or "").strip(),
+                "emphasis": [str(x) for x in (dec.get("emphasis") or [])],
+                "audience": str(dec.get("audience") or "").strip(),
+            }
+            meta = _clean_meta(st, meta)
+            st.report = meta
+            st.note("报告", "outline", str(dec.get("reason") or ""),
+                    {"title": meta.get("title"), "emphasis": meta.get("emphasis")})
+        path = _render_report(st, meta)
+        if path:
+            st.report_path = str(path)
+            st.note("报告", "write", f"报表已生成：{path}")
+        else:
+            st.risks.append("报表没能写成（渲染失败）")
+
     def _report(self, st: State, instr: str) -> None:
         st.note("汇报", "compose", instr or "把这一轮讲清楚")
+        self._compose(st, instr)
+        st.done = True
+        # 这一轮真的跑过模型才自动落报表。追问轮沿用上一轮结果时不再写一份
+        # ——同一个结论生成七八个 HTML，用户反而找不到哪份是最终版。
+        ran = any(h.get("agent") == "执行" and h.get("action") == "run" for h in st.history)
+        if ran and st.outcome and not st.report_path:
+            path = _render_report(st, _plain_meta(st))
+            if path:
+                st.report_path = str(path)
+                st.note("报告", "write", f"报表已生成：{path}")
+
+    def _compose(self, st: State, instr: str) -> None:
+        """只负责把这一轮讲成人话，不负责收尾。报告要先拿到它再落盘。"""
         dec = self.reporter.think(st, instr)
         if dec.get("_error"):
             st.answer = _safe_reply(st)
             st.note("汇报", "fallback", dec["_error"])
-            st.done = True
             return
         text = str(dec.get("reply") or "").strip()
         bad = _numbers_not_in(text, st.numeric_whitelist())
@@ -319,7 +391,6 @@ class AgentRuntime:
             else:
                 text = _safe_reply(st)
         st.answer = text or _safe_reply(st)
-        st.done = True
 
 
 # --------------------------------------------------------------------------- #
@@ -412,7 +483,163 @@ def _safe_reply(st: State) -> str:
             f"{crit.get('summary') or ''}")
 
 
+# --------------------------------------------------------------------------- #
+# 报表：把 State 翻译成 report_writer 认的那一轮，并落盘
+# --------------------------------------------------------------------------- #
+# 什么样的追问值得接上上一轮的结果。能力咨询（「支持哪些模型」）不该接：
+# 那会把一个清清楚楚的目录问题，答成对上个数据集的评价。
+_FOLLOWUP_RE = re.compile(
+    r"报告|存档|导出|保存|发给|打印|下载|为什么|凭什么|靠谱|可信|这个数|这些数|"
+    r"结果|结论|解释|评价|怎么看|复现|再看")
+
+
+def _recall(st: State, prior: State) -> None:
+    """把上一轮的执行事实接进这一轮。"""
+    if not (prior and prior.outcome):
+        return
+    if not _FOLLOWUP_RE.search(st.user_text or ""):
+        return
+    psel = (prior.selection or {}).get("model_id")
+    mine = (st.selection or {}).get("model_id")
+    if mine and psel and mine != psel:
+        return
+    st.files = st.files or dict(prior.files)
+    st.selection = st.selection or prior.selection
+    st.data = prior.data
+    st.outcome = prior.outcome
+    st.critique = prior.critique
+    st.param_plan = prior.param_plan
+    st.note("系统", "recall",
+            f"沿用上一轮 {psel or '—'} 的执行结果（这一轮没有新数据、新参数）")
+
+
+def _as_turn(st: State, reply: str = ""):
+    """State → Turn。报表渲染器只认 Turn，转换放在这里，渲染器不感知智能体。"""
+    from agent.contracts import Ask, Choice, Outcome, Turn
+
+    mid = str((st.selection or {}).get("model_id") or "")
+    out = st.outcome or {}
+    outcome = None
+    if out:
+        outcome = Outcome(
+            ok=bool(out.get("ok")), usable=bool(out.get("usable", True)),
+            model_id=str(out.get("model_id") or mid),
+            seconds=float(out.get("seconds") or 0),
+            result_kind=str(out.get("result_kind") or ""),
+            headline=list(out.get("headline") or []),
+            raw=out.get("raw") if isinstance(out.get("raw"), dict) else {},
+            diagnostics=out.get("diagnostics") or {},
+            failed_checks=list(out.get("failed_checks") or []),
+            error=str(out.get("error") or ""),
+            trace_id=str(out.get("trace_id") or ""),
+            need=list(out.get("need") or []),
+            run_dir=str(out.get("run_dir") or ""),
+        )
+
+    choice = None
+    if st.selection:
+        alt = st.selection.get("alternatives") or []
+        rejected = [{"model_id": str(a.get("model_id") or a.get("id") or ""),
+                     "reason": str(a.get("reason") or a.get("why") or "")}
+                    for a in alt if isinstance(a, dict)]
+        choice = Choice(model_id=mid or None, ok=bool(mid),
+                        why=str(st.selection.get("why") or ""), rejected=rejected)
+
+    ask = Ask(kind="assess", model_id=mid or None,
+              catch_path=st.files.get("catch") or st.files.get("csv"),
+              index_path=st.files.get("index"),
+              question=st.question)
+    return Turn(
+        user_text=st.user_text, ask=ask, data=_data_report(st), choice=choice,
+        outcome=outcome, critique=st.critique,
+        reply=reply or st.answer or st.ask or st.failure,
+        steps=[{"role": h.get("agent"), "act": h.get("action"),
+                "detail": h.get("facts")} for h in st.history],
+    )
+
+
+def _slug(s: str) -> str:
+    return re.sub(r"[^0-9a-zA-Z]+", "-", s).strip("-")[:40] or "run"
+
+
+def _render_report(st: State, meta: dict[str, Any] | None = None):
+    """落一份 HTML 报表。失败不当致命错误——答复已经给用户了，报表是附赠。"""
+    from pathlib import Path
+
+    from agent.report_writer import _write_html
+
+    try:
+        root = Path(__file__).resolve().parents[2]
+        outdir = root / "agent" / "reports"
+        outdir.mkdir(parents=True, exist_ok=True)
+        from datetime import datetime
+        mid = str((st.selection or {}).get("model_id") or "no-model")
+        name = f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-{_slug(mid)}.html"
+        return _write_html(_as_turn(st), outdir / name, collab=st.history,
+                           meta=meta or {}, param_plan=st.param_plan)
+    except Exception as exc:
+        st.note("报告", "error", f"报表渲染失败：{exc}")
+        return None
+
+
+def _clean_meta(st: State, meta: dict[str, Any]) -> dict[str, Any]:
+    """报告智能体写的文字也要过数字与口径两道关。
+
+    它会顺手把「诊断未通过」写成「已完成分析」——这不是数字问题，是口径问题，
+    而口径错了比数字错得更隐蔽：读者不会去核对一句话。
+    """
+    allow = st.numeric_whitelist()
+    meta = dict(meta)
+    if not meta.get("title"):
+        meta["title"] = _plain_meta(st)["title"]
+    if not meta.get("summary") or _numbers_not_in(meta["summary"], allow):
+        meta["summary"] = _plain_meta(st)["summary"]
+    keep: list[str] = []
+    for line in meta.get("emphasis") or []:
+        s = str(line).strip()
+        if not s or _numbers_not_in(s, allow):
+            continue
+        keep.append(s)
+    crit = st.critique or {}
+    if str(crit.get("verdict") or "") == "not_usable" and not any(
+            "引用" in x or "不能" in x for x in keep):
+        # 审核已经判定不可引用，摘要里却没有一句对应的话：补一条事实。
+        keep.insert(0, "诊断未通过，本报告不展示关键量，这些数不能引用。")
+    meta["emphasis"] = keep[:6]
+    return meta
+
+
+def _plain_meta(st: State) -> dict[str, Any]:
+    """不调模型时的报告口径：只用工具已经产出的事实。"""
+    from agent import shaper
+
+    mid = str((st.selection or {}).get("model_id") or "")
+    shape = str((st.data or {}).get("shape") or "")
+    shape_zh = shaper.SHAPE_ZH.get(shape, "")
+    bits = [b for b in (shape_zh, mid) if b]
+    title = (" · ".join(bits) + " 评估报告") if bits else "这一轮的协作记录"
+    crit = st.critique or {}
+    out = st.outcome or {}
+    em: list[str] = []
+    if out and not out.get("ok"):
+        em.append("模型没有跑起来，本报告只有失败原因，没有任何结论。")
+    elif out and not out.get("usable"):
+        em.append("诊断未通过，本报告不展示关键量，这些数不能引用。")
+    for x in (crit.get("caveats") or [])[:3]:
+        s = str(x).strip()
+        if s and not _numbers_not_in(s, st.numeric_whitelist()):
+            em.append(s)
+    for r in st.risks[:3]:
+        s = str(r).strip()
+        if s:
+            em.append(s)
+    return {"title": title, "summary": str(crit.get("summary") or ""),
+            "emphasis": em, "audience": "复核这份结论的人"}
+
+
 def run(text: str, *, files: dict[str, str] | None = None,
         params: dict[str, Any] | None = None,
-        memory: list[dict[str, Any]] | None = None) -> State:
-    return AgentRuntime().run(text, files=files, params=params, memory=memory)
+        memory: list[dict[str, Any]] | None = None,
+        prior: State | None = None) -> State:
+    return AgentRuntime().run(text, files=files, params=params,
+                              memory=memory, prior=prior)

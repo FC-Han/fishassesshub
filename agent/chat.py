@@ -155,6 +155,10 @@ def _payload_state(st) -> dict[str, Any]:
     return {
         "reply": st.answer or st.ask or st.failure,
         "kind": "agent",
+        # 完整报表：与旧流水线同一个入口，前端「完整报表」按钮读这个字段。
+        # 智能体模式以前没有这一项，于是网页上永远没有可点的报告。
+        "report_url": ("/reports/" + Path(st.report_path).name) if st.report_path else None,
+        "report_title": (st.report or {}).get("title") or None,
         "model_id": sel.get("model_id") or out.get("model_id"),
         "usable": out.get("usable"),
         "headline": head,
@@ -253,6 +257,9 @@ class ChatSession:
         self.files: dict[str, str] = {}
         self.params: dict[str, Any] = {}
         self._legacy = None
+        # 上一轮的完整状态。追问「为什么这个数低」「把结果出一份报告」要靠它：
+        # memory 里只留摘要，够规划智能体判断，不够报表渲染。
+        self.last_state: Any = None
 
     def _legacy_handle(self, text: str, files: dict[str, str] | None,
                        params: dict[str, Any] | None):
@@ -271,6 +278,7 @@ class ChatSession:
 
         f = {k: v for k, v in (files or {}).items() if v}
         p = dict(params or {})
+        gave_new = bool(f) or bool(p)
         # 没给新文件时沿用上一轮：用户说「用 M 为 0.5」不该再传一次 CSV。
         if not f and self.files:
             f = dict(self.files)
@@ -279,7 +287,9 @@ class ChatSession:
         self.params.update(p)
 
         st = AgentRuntime().run(text, files=f, params=self.params,
-                                memory=self.memory[-3:])
+                                memory=self.memory[-3:],
+                                prior=(None if gave_new else self.last_state))
+        self.last_state = st
         if st.answer or st.ask:
             self.memory.append({
                 "user": text,
@@ -658,7 +668,9 @@ def cli(text: str | None, catch: str | None, index: str | None,
             print()
         print(payload.get("reply") or "")
         if payload.get("report_url"):
-            print(f"\n报表：{payload['report_url']}")
+            # 命令行没有「点一下」这回事，给绝对路径才能直接打开。
+            # 网页那边仍然是 /reports/... 的链接。
+            print(f"\n报表：{ROOT / 'agent' / 'reports' / Path(payload['report_url']).name}")
         if payload.get("trace_url"):
             print(f"追溯：{payload['trace_url']}")
 

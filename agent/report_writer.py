@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -147,8 +148,12 @@ def fmt(v: Any) -> str:
         if v == 0:
             return "0"
         a = abs(v)
-        if a >= 1e6 or a < 1e-3:
-            return f"{v:.4g}"
+        if a >= 1e6:
+            # 1.325e+06 这种科学计数法在中文报告里没法读，也没法和「MSY」对上。
+            # 百万级的量本来就只能看数量级，用千分位整数就够了。
+            return f"{v:,.0f}"
+        if a < 1e-3:
+            return f"{v:.3g}"
         if a >= 1e3:
             return f"{v:,.0f}"
         if a >= 100:
@@ -186,6 +191,24 @@ def _unit(u: Any) -> str:
         "index": "指数值", "year": "年",
     }
     return table.get(s, s)
+
+
+def _tidy(text: str) -> str:
+    """把正文里的长小数收到 4 位。
+
+    模型复述关键量时会把 1.24990827 原样抄进来，正文里看着像有八位精度，
+    而卡片上写的是 1.2499——同一页两个数不一样，读者会以为哪边错了。
+    这里只改显示精度，不改指哪一位：模型本来也不该给数据撑不起的位数。
+    """
+    def one(m: re.Match) -> str:
+        try:
+            v = float(m.group(0))
+        except ValueError:
+            return m.group(0)
+        s = f"{v:.4f}".rstrip("0").rstrip(".")
+        return s if s not in ("", "-") else m.group(0)
+
+    return re.sub(r"-?\d+\.\d{5,}", one, text or "")
 
 
 def _headline_table(rows: list[dict[str, Any]]) -> str:
@@ -348,11 +371,16 @@ def _hero_card(turn: Turn) -> str:
             if isinstance(val, bool) or not isinstance(val, (int, float)):
                 continue
             name = zh_label(h.get("name_zh") or h.get("name") or h.get("label"))
+            unit = _unit(h.get("unit"))
+            # 单位放标签里，别贴着数字：「1.2499 无量纲比值」会被挤成两行，
+            # 数字反而看不清。无量纲的干脆不写——比值本来就没有单位。
+            if unit and unit != "无量纲比值":
+                name = f"{name}（{unit}）"
             ci = ""
             if h.get("lo") is not None and h.get("hi") is not None:
                 ci = f'<div class="ci">{fmt(h["lo"])} – {fmt(h["hi"])}</div>'
             cells.append(
-                f'<div class="metric"><div class="v">{fmt(val)}{esc(_unit(h.get("unit")))}</div>'
+                f'<div class="metric"><div class="v">{fmt(val)}</div>'
                 f'<div class="l">{esc(name)}</div>{ci}</div>')
 
     big = f'<div class="big">{"".join(cells)}</div>' if cells else ""
@@ -431,7 +459,69 @@ def _critique_card(turn: Turn) -> str:
             f'{"".join(blocks)}</div>')
 
 
-def write_html(turn: Turn, path: str | Path | None = None) -> Path:
+def _param_card(plan: dict[str, Any] | None) -> str:
+    """参数从哪来的。这一块缺了，读者没法判断「这个数是不是被某个手填值决定的」。"""
+    plan = plan or {}
+    use = plan.get("use") or {}
+    infer = plan.get("infer") or {}
+    rej = plan.get("reject") or []
+    ask = plan.get("ask") or []
+    if not (use or infer or rej or ask):
+        return ""
+    rows: list[str] = []
+    if use:
+        rows.append("<dt>用户给定</dt><dd>"
+                    + "、".join(f"<b>{esc(k)}</b>={esc(fmt(v))}" for k, v in use.items())
+                    + "</dd>")
+    if isinstance(infer, dict) and infer:
+        items = []
+        for k, v in infer.items():
+            why = ""
+            if isinstance(v, dict):
+                why = str(v.get("why") or v.get("source") or "")
+                v = v.get("value")
+            items.append(f"<b>{esc(k)}</b>={esc(fmt(v))}"
+                         + (f"（{esc(why)}）" if why else ""))
+        rows.append("<dt>从数据推断</dt><dd>" + "、".join(items) + "</dd>")
+    if rej:
+        items = "".join(
+            f"<li><b>{esc(str(r.get('arg') or '').lstrip('-'))}</b>="
+            f"{esc(fmt(r.get('value')))} 未采用：{esc(r.get('why'))}"
+            + (f"　建议 {esc(r.get('suggestion'))}" if r.get("suggestion") else "")
+            + "</li>" for r in rej[:6])
+        rows.append(f"<dt>未采用的输入</dt><dd><ul>{items}</ul></dd>")
+    if ask:
+        items = "".join(f"<li>{esc(a.get('zh') or a.get('arg'))}"
+                        + (f"：{esc(a.get('why'))}" if a.get("why") else "") + "</li>"
+                        for a in ask[:6])
+        rows.append(f"<dt>仍缺</dt><dd><ul>{items}</ul></dd>")
+    return f'<div class="card"><h2>参数来源</h2><dl>{"".join(rows)}</dl></div>'
+
+
+def _collab_card(history: list[dict[str, Any]] | None) -> str:
+    """谁做了什么、为什么。这是多智能体模式与固定流程最直观的区别。"""
+    hs = history or []
+    if not hs:
+        return ""
+    rows = "".join(
+        f'<li class="done"><span class="dot"></span><div>'
+        f'<div class="t">{esc(h.get("agent"))} <span class="who">· {esc(h.get("action"))}</span></div>'
+        + (f'<div class="n">{esc(str(h.get("reason") or "")[:220])}</div>'
+           if h.get("reason") else "")
+        + "</div></li>"
+        for h in hs
+    )
+    who = len({str(h.get("agent")) for h in hs})
+    return (f'<div class="card"><h2>智能体协作 · {who} 个角色 · {len(hs)} 步</h2>'
+            f'<ul class="plan">{rows}</ul>'
+            f'<p class="ci">每一步都由对应角色自己判断，规划智能体决定下一步是谁；'
+            f'不是固定顺序。</p></div>')
+
+
+def _write_html(turn: Turn, path: str | Path | None = None, *,
+                collab: list[dict[str, Any]] | None = None,
+                meta: dict[str, Any] | None = None,
+                param_plan: dict[str, Any] | None = None) -> Path:
     now = datetime.now()
     if path is None:
         outdir = ROOT / "agent" / "reports"
@@ -440,33 +530,51 @@ def write_html(turn: Turn, path: str | Path | None = None) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
 
+    meta = meta or {}
+    title = str(meta.get("title") or "模型评估对话记录").strip()
+    summary = str(meta.get("summary") or "").strip()
+    em = [str(x) for x in (meta.get("emphasis") or []) if str(x).strip()][:6]
+    summary_html = ""
+    if summary or em:
+        lis = "".join(f"<li>{esc(_tidy(x))}</li>" for x in em)
+        summary_html = (
+            '<div class="card"><h2>摘要</h2>'
+            + (f'<div class="answer">{esc(_tidy(summary))}</div>' if summary else "")
+            + (f'<div class="notice warn" style="margin-top:12px"><b>请先看这几条</b>'
+               f'<ul>{lis}</ul></div>' if lis else "")
+            + "</div>")
+
     doc = f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>模型评估对话记录 · {esc(now.strftime('%Y-%m-%d %H:%M'))}</title>
+<title>{esc(title)} · {esc(now.strftime('%Y-%m-%d %H:%M'))}</title>
 <style>{CSS}</style></head>
 <body><div class="wrap">
 <header>
-  <h1>模型评估对话记录</h1>
-  <div class="sub">{esc(now.strftime('%Y-%m-%d %H:%M:%S'))}　·　FishAssessHub</div>
+  <h1>{esc(title)}</h1>
+  <div class="sub">{esc(now.strftime('%Y-%m-%d %H:%M:%S'))}　·　FishAssessHub
+    {('　·　' + esc(meta.get("audience"))) if meta.get("audience") else ''}</div>
 </header>
 
 {_hero_card(turn)}
+{summary_html}
 
 <div class="card"><h2>你问的</h2>
   <div class="answer">{esc(turn.user_text)}</div>
 </div>
 
 <div class="card"><h2>答复</h2>
-  <div class="answer">{esc(turn.reply)}</div>
+  <div class="answer">{esc(_tidy(turn.reply))}</div>
 </div>
 
 {_data_card(turn)}
 {_plan_card(turn)}
 {_preprocess_card(turn)}
 {_choice_card(turn)}
+{_param_card(param_plan)}
 {_result_card(turn)}
 {_critique_card(turn)}
+{_collab_card(collab)}
 {_trace_card(turn)}
 
 <footer>
@@ -478,3 +586,7 @@ def write_html(turn: Turn, path: str | Path | None = None) -> Path:
 
     path.write_text(doc, encoding="utf-8")
     return path
+
+
+def write_html(turn: Turn, path: str | Path | None = None) -> Path:
+    return _write_html(turn, path)

@@ -30,6 +30,7 @@ class Planner(Agent):
   param     参数智能体：决定哪些参数能从数据推断、哪些必须问用户、用户说的值合不合理
   executor  执行智能体：真正调用模型，失败时判断是重试、换模型还是问用户
   critic    审核智能体：判断结果能不能引用，回答用户对结果的质疑
+  report    报告智能体：把这一轮整理成一份可存档的完整报告（网页/HTML）
   reporter  汇报智能体：把这一轮做了什么、结果是什么讲给用户
   ask_user  信息不足，向用户提一个具体问题
   done      这一轮可以收尾了
@@ -42,11 +43,15 @@ class Planner(Agent):
 5. 参数齐了但还没跑 → executor。
 6. 跑完了、审核过了 → reporter（或 done）。
 7. 执行失败且执行智能体已判断无法继续 → ask_user 或 reporter。
-8. 不要重复调用已经完成且没有新信息输入的同一角色。
+8. 用户明确要报告、要存档、要导出一份东西（「出一份报告」「存下来」
+   「发给我导师范」）→ report；报告写完通常就可以 done——report 里已经
+   补齐了给用户的答复，不必再派一次 reporter。
+9. 不要重复调用已经完成且没有新信息输入的同一角色。
    特别注意：数据智能体一旦给出 shape 且 quality 不是 blocked，就算完成，
    下一步必须是 selector；不要因为「单位没确认」「预处理没执行」再派一次 data。
+   report 也一样：report_path 已有值就不要再派一次。
 """
-    schema = """{"thought":"一句话判断","next":"data|selector|param|executor|critic|reporter|ask_user|done",
+    schema = """{"thought":"一句话判断","next":"data|selector|param|executor|critic|report|reporter|ask_user|done",
 "instruction":"给下一个角色的具体任务","ask":"只有 next=ask_user 时填，向用户问的那一句话","reason":"为什么是这一步"}"""
 
     def prompt(self, state: State, instruction: str = "") -> str:
@@ -65,6 +70,8 @@ class Planner(Agent):
             f"选型现状：{self.facts_only(state.selection, 1200) if state.selection else '还没选'}\n"
             f"参数现状：{self.facts_only(state.param_plan, 1200) if state.param_plan else '还没定'}\n"
             f"执行现状：{self.facts_only(state.outcome, 1200) if state.outcome else '还没跑'}\n"
+            f"报表现状：{state.report_path or '还没生成'}\n"
+            f"当前答复：{(state.answer or '')[:200] or '还没写'}\n"
             f"上一轮记忆：{self.facts_only(state.memory[-2:], 800) if state.memory else '无'}\n"
             f"额外指令：{instruction or '无'}"
         )
@@ -305,16 +312,65 @@ class Reporter(Agent):
   · 开头先回答用户最关心的事：跑了没有、结果能不能用、为什么；
   · 说明选了哪个模型、为什么（一句话，引用选型智能体给的依据）；
   · 数字只能引用上下文里工具给出的值，一个都不许自己补；
+  · 不写文件路径（报表入口由界面提供），最多说一句「完整报表已经生成」；
   · 不可引用时不要摆关键量，说清楚哪项诊断没过；
+  · 这一轮没有真的跑模型时（沿用上一轮结果），不要写成「刚跑完」「重跑了」，
+    说「按上一轮的结果」；
+  · 不要解释调度过程（为什么停在这一步、为什么没再跑一遍），用户问的是结果；
   · 不超过 180 字，不堆术语，不列内部字段名。"""
     schema = """{"reply":"给用户的答复，180 字以内"}"""
 
     def prompt(self, state: State, instruction: str = "") -> str:
+        ran = any(h.get("agent") == "执行" and h.get("action") == "run"
+                  for h in state.history)
         return (f"用户这句话：{state.user_text}\n"
+                f"这一轮有没有真的跑模型：{'跑了' if ran else '没有（沿用上一轮结果）'}\n"
                 f"知识库概览（事实）：{self.facts_only(state.catalog, 2500)}\n"
                 f"执行结果：{self.facts_only(state.outcome, 3000)}\n"
                 f"选型：{self.facts_only(state.selection, 1500)}\n"
                 f"审核：{self.facts_only(state.critique, 1500)}\n"
                 f"参数决定：{self.facts_only(state.param_plan, 1200)}\n"
                 f"这一轮步骤：{[h['agent'] + ':' + h['action'] for h in state.history]}\n"
+                f"额外指令：{instruction or '无'}")
+
+
+# --------------------------------------------------------------------------- #
+# 报告
+# --------------------------------------------------------------------------- #
+class ReportWriter(Agent):
+    name = "报告"
+    role = "把这一轮整理成一份可存档、可转交的完整报告"
+    system = """你是报告智能体。你要交给用户一份能存档、能转给同事或导师复核的报告。
+报告里的数字、表格、诊断项都由程序从模型输出写进去，你**一个字都不许自己填数**。
+
+你的产出是这份报告的骨架与口径：
+  · 标题：说清这是什么数据、什么模型、回答什么问题，不要「评估报告」四个字了事；
+  · 摘要：3 句话以内，第一句必须是「结果能不能用」，第二句是结论本身，
+    第三句是关键限制。读者只看摘要也要知道该不该采信；
+  · 强调：开头要提醒的事，每条一句短句。诊断没过、区间跨参考点、年份太旧、
+    缺关键数据、模型只吃渔获这类事，必须写在这里，不许藏到文末；
+  · 章节：这一轮实际走过了哪些环节，哪些值得展开（数据整理、选型依据、
+    参数来源、诊断细节、模型限制）。没走过的环节不要写。
+
+严格按事实写：
+  · 没跑模型 → 摘要必须直说这一轮没有执行模型，不许写成「评估完成」；
+  · 跑通但诊断不过 → 摘要必须写「结论不可引用」，不能只说「已完成分析」；
+  · 审核说「有保留可用」→ 不能写成「结果可靠」。
+  · 不知道物种、海区、船队时，标题里只写数据与模型，**不要猜**，也不要写「（?）」
+    这种占位——宁可标题朴素，也不要在标题里放一个自己都不确定的判断。
+宁可写得克制，也不要让读者高估这份结论。"""
+    schema = """{"title":"报告标题","summary":"3 句话以内的摘要",
+"emphasis":["开头要提醒的事，每条一句短句"],"audience":"复核这份结论的人",
+"sections":["data","selection","param","result","critique","collab"],
+"reason":"这样组织的依据"}"""
+
+    def prompt(self, state: State, instruction: str = "") -> str:
+        return (f"用户这句话：{state.user_text}\n"
+                f"这一轮的答复：{state.answer or state.ask or '（还没写）'}\n"
+                f"数据：{self.facts_only(state.data, 2000)}\n"
+                f"选型：{self.facts_only(state.selection, 1500)}\n"
+                f"参数：{self.facts_only(state.param_plan, 1200)}\n"
+                f"执行：{self.facts_only(state.outcome, 3000)}\n"
+                f"审核：{self.facts_only(state.critique, 2000)}\n"
+                f"协作记录：{[h['agent'] + ':' + h['action'] for h in state.history]}\n"
                 f"额外指令：{instruction or '无'}")

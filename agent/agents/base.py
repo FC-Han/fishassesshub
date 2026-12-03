@@ -52,6 +52,10 @@ class State:
     outcome: dict[str, Any] | None = None
     # 审核智能体的产出
     critique: dict[str, Any] | None = None
+    # 报告智能体的产出：报告定位、摘要、要在开头强调的事项
+    report: dict[str, Any] | None = None
+    # 已生成的 HTML 报表路径。空表示这一轮还没落盘。
+    report_path: str = ""
 
     # 智能体协作记录：[{agent, action, reason, facts}]
     history: list[dict[str, Any]] = field(default_factory=list)

@@ -957,7 +957,8 @@ function addAssistant(d){
   if(d.llm && d.llm.available) tags.push('<span class="tag">LLM ' + esc(d.llm.model || '') + '</span>');
 
   const actions = [];
-  if(d.report_url) actions.push('<a class="btn" href="' + esc(d.report_url) + '" target="_blank" rel="noopener">📄 完整报表</a>');
+  if(d.report_url) actions.push('<a class="btn" href="' + esc(d.report_url) + '" target="_blank" rel="noopener"'
+    + (d.report_title ? ' title="' + esc(d.report_title) + '"' : '') + '>📄 完整报表</a>');
   if(d.trace_url) actions.push('<a class="btn" href="' + esc(d.trace_url) + '" target="_blank" rel="noopener">🔍 本轮追溯</a>');
 
   // 形态：它把这份数据认成了什么。自动路由必须自报家门，否则看起来像自作主张。

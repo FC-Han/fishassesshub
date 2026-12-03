@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![平台](https://img.shields.io/badge/平台-Windows%20x64-0078D6)
-![测试](https://img.shields.io/badge/测试-893%20passing-2ea043)
+![测试](https://img.shields.io/badge/测试-901%20passing-2ea043)
 ![模型台账](https://img.shields.io/badge/模型台账-32%20条-6f42c1)
 ![CSV 入口](https://img.shields.io/badge/CSV%20入口-5%20条-0ea5e9)
 
@@ -262,6 +262,11 @@ python -m agent.chat --data-dir "D:\项目\蓝鳕" "看看这片渔业的状态"
 判定标签 + 关键量（带区间）+ 一句话，往下依次是数据体检、执行计划（每步真实状态）、
 数据整理（改了哪几处、产物在哪）、选型依据、结果表、自查发现（按严重度着色、
 每条可展开看证据）、逐步追溯。报表里的数字全部来自模型输出，页面不复算任何一个。
+
+**报表由报告智能体定口径**：它只写标题、三句以内摘要、开头要先提醒的那几条，
+数字与诊断项由程序照原样填进页面。让模型写正文，它会把「诊断未通过」润色成
+「分析完成」——口径错了比数字错更隐蔽，读者不会去核对一整句话。说「整理成一份
+完整报告」会走这个角色；跑过模型的轮次也会自动落一份，不用专门开口要。
 
 ### 五个新角色，各有各的边界
 

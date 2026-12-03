@@ -95,6 +95,146 @@ class RuntimeBoundaryTest(unittest.TestCase):
                          and ChatSession()._legacy is not None)
 
 
+class ReportTest(unittest.TestCase):
+    """报告：模型只定口径，数字由程序填。"""
+
+    def _state(self) -> State:
+        st = State(user_text="把这次的结果整理成一份完整报告")
+        st.data = {"shape": "catch_series", "quality": "ok"}
+        st.selection = {"model_id": "cmsy", "why": "纯渔获首选",
+                        "alternatives": [{"model_id": "dbsra",
+                                          "reason": "需要额外先验"}]}
+        st.param_plan = {"use": {"resilience": "Low"}, "infer": {},
+                         "reject": [{"arg": "m", "value": 0.5,
+                                     "why": "cmsy 不收 M 点值"}], "ask": []}
+        st.outcome = {"ok": True, "usable": True, "model_id": "cmsy",
+                      "seconds": 12.3, "headline": [
+                          {"name": "B/Bmsy", "value": 1.24990827,
+                           "lo": 0.8235, "hi": 1.5752}],
+                      "raw": {}, "failed_checks": []}
+        st.critique = {"verdict": "usable_with_caveats",
+                       "summary": "结果在参考点附近，区间较宽。",
+                       "caveats": ["区间是先验分位区间"]}
+        st.answer = "跑了，结果能用但有保留。"
+        st.note("执行", "run", "cmsy ok=True")
+        return st
+
+    def test_report_html_carries_facts_and_collab(self):
+        import tempfile
+        from agent.report_writer import _write_html
+        from agent.agents.runtime import _as_turn, _plain_meta
+
+        st = self._state()
+        meta = _plain_meta(st)
+        with tempfile.TemporaryDirectory() as d:
+            p = _write_html(_as_turn(st), Path(d) / "r.html",
+                            collab=st.history, meta=meta,
+                            param_plan=st.param_plan)
+            h = p.read_text(encoding="utf-8")
+        self.assertIn("结论概览", h)
+        self.assertIn("参数来源", h)          # 参数从哪来必须写进报告
+        self.assertIn("智能体协作", h)
+        self.assertIn("cmsy", h)
+        # 不可用的参数要留痕，不能悄悄消失
+        self.assertIn("未采用", h)
+
+    def test_meta_drops_invented_numbers(self):
+        from agent.agents.runtime import _clean_meta
+
+        st = self._state()
+        meta = {"title": "报告", "summary": "B/Bmsy 约 1.25",
+                "emphasis": ["区间跨参考点", "总生物量 99999 吨"]}
+        got = _clean_meta(st, meta)
+        self.assertEqual(got["emphasis"], ["区间跨参考点"])
+
+    def test_not_usable_meta_must_say_so(self):
+        """口径错了比数字错更隐蔽：审核说不能引用，摘要就不能写成「已完成分析」。"""
+        from agent.agents.runtime import _clean_meta
+
+        st = self._state()
+        st.critique = {"verdict": "not_usable", "summary": "诊断三项未过"}
+        got = _clean_meta(st, {"title": "报告", "summary": "分析已完成",
+                               "emphasis": []})
+        self.assertTrue(any("不能引用" in x for x in got["emphasis"]))
+
+    def test_payload_exposes_report_link(self):
+        from agent.chat import _payload_state
+
+        st = self._state()
+        st.report_path = str(ROOT / "agent" / "reports" / "x.html")
+        st.report = {"title": "CMSY 评估报告"}
+        d = _payload_state(st)
+        self.assertEqual(d["report_url"], "/reports/x.html")
+        self.assertEqual(d["report_title"], "CMSY 评估报告")
+
+
+    def test_report_then_done_does_not_recompose(self):
+        """报告里已经有答复了，规划再派汇报只会把同一件事说第二遍。"""
+        import tempfile
+        from unittest.mock import patch
+
+        calls = {"plan": 0, "compose": 0}
+
+        def fake_json(msgs, timeout=25.0):
+            system = msgs[0]["content"]
+            if "规划智能体" in system:
+                calls["plan"] += 1
+                return ({"next": "report", "reason": "用户要报告"}
+                        if calls["plan"] == 1 else {"next": "done", "reason": "已收尾"})
+            if "报告智能体" in system:
+                return {"title": "测试报告", "summary": "结论可用。",
+                        "emphasis": [], "audience": ""}
+            if "汇报智能体" in system:
+                calls["compose"] += 1
+                return {"reply": "结果能用，完整报表已生成。"}
+            return {"reason": ""}
+
+        with tempfile.TemporaryDirectory() as d, \
+                patch("agent.llm.json_chat", fake_json), \
+                patch("agent.agents.runtime._render_report",
+                      lambda st, meta=None: Path(d) / "r.html"):
+            st = AgentRuntime().run("把结果整理成一份完整报告")
+        self.assertEqual(calls["compose"], 1)
+        self.assertTrue(st.report_path)
+        self.assertEqual((st.report or {}).get("title"), "测试报告")
+
+
+class RecallTest(unittest.TestCase):
+    """追问要接上上一轮事实，但不能把目录问题答成对上个数据集的评价。"""
+
+    def _prior(self) -> State:
+        p = State(user_text="看看状态")
+        p.outcome = {"ok": True, "usable": True, "model_id": "cmsy"}
+        p.selection = {"model_id": "cmsy", "why": "纯渔获"}
+        p.data = {"shape": "catch_series"}
+        p.critique = {"verdict": "usable"}
+        p.param_plan = {"use": {"resilience": "Low"}}
+        return p
+
+    def test_followup_reuses_previous_result(self):
+        from agent.agents.runtime import _recall
+
+        st = State(user_text="为什么这个数这么低")
+        _recall(st, self._prior())
+        self.assertEqual((st.outcome or {}).get("model_id"), "cmsy")
+        self.assertTrue(any(h["action"] == "recall" for h in st.history))
+
+    def test_catalog_question_does_not_reuse(self):
+        from agent.agents.runtime import _recall
+
+        st = State(user_text="支持哪些模型")
+        _recall(st, self._prior())
+        self.assertIsNone(st.outcome)
+
+    def test_forced_other_model_does_not_reuse(self):
+        from agent.agents.runtime import _recall
+
+        st = State(user_text="把结果出份报告")
+        st.selection = {"model_id": "spict", "forced": True}
+        _recall(st, self._prior())
+        self.assertIsNone(st.outcome)
+
+
 @unittest.skipUnless(LIVE, "设 AGENT_E2E=1 才跑真实 LLM 与模型")
 class LiveAgentTest(unittest.TestCase):
     def test_full_chain_cmsy(self):
