@@ -158,7 +158,13 @@ class Selector(Agent):
 
 输出里的 evidence 只能引用候选卡里出现过的事实（规则编号、验证等级、
 限制原文、数据要求），不许自己补。找不到合适模型时 model_id 留空，
-在 ask 里说明缺什么，不要硬选一个。"""
+在 ask 里说明缺什么，不要硬选一个。
+
+一个重要区分：缺「数据」与缺「一句话就能给的先验」不是一回事。
+如果模型只差一个恢复力档位、耗竭率区间、M 先验或成熟年龄——这些只有用户
+能拍板、但一句话就能补——仍然把模型选出来，把缺口写进 missing，让参数
+智能体去问；不要因为缺这类先验就把 model_id 留空。留空等于把「问一句就好」
+说成「没有模型能做」，用户会以为这份数据白给了。"""
     schema = """{"model_id":"候选里的 model_id，或空字符串","why":"为什么是它，两句话内",
 "evidence":["引用候选卡里的规则/限制/验证等级"],"alternatives":[{"model_id":"...","why":"..."}],
 "missing":["还缺的输入"],"ask":"没有合适模型时问用户的话","reason":"排除其他候选的关键理由"}"""
@@ -222,12 +228,26 @@ class ParamAdvisor(Agent):
                              ("arg", "zh", "required", "default", "choices", "unit")
                              if it.get(k) is not None})
         miss = tools.missing_params(ex, state.params) or []
+        # 选型器与参数层必须同一口径。param_ui 的 required 只说「模型声明的必填项」，
+        # 而 cmsy 的 r 先验是二选一（resilience / r_range），选型器把它算成
+        # 「缺必需数据：恢复力先验」。不在这里对齐，就会出现：参数说齐了 → 执行 →
+        # CLI 以「cmsy 不在候选」拒绝 → 执行智能体换模型 → 用户看到莫名换了 openmse。
+        gaps: list[dict[str, Any]] = []
+        shapes = (state.data or {}).get("shape") or []
+        have = {s: None for s in (shapes if isinstance(shapes, list) else [shapes])}
+        if mid and have:
+            try:
+                ch = tools.select(have, [state.question or "status_vs_reference"])
+                gaps = [n for f in ch.fillable if f["model_id"] == mid for n in f["needs"]]
+            except Exception:
+                gaps = []
         return {
             "model": mid,
             "exec_ready": not miss,
             "declared": declared,
             "allowed": sorted(tools.allowed_params(ex)) if mid else [],
             "missing": miss[:8],
+            "prior_gaps": gaps[:4],
             "user_given": dict(state.params),
             "data_columns": (state.data or {}).get("columns") or [],
         }

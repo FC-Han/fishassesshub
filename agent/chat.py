@@ -290,6 +290,10 @@ class ChatSession:
                                 memory=self.memory[-3:],
                                 prior=(None if gave_new else self.last_state))
         self.last_state = st
+        # 本轮真正采用的参数要记住。用户上一轮答了「恢复力低」，下一轮说
+        # 「用 M 为 0.5」时不该再把恢复力问一遍——那是同一份数据、同一个模型，
+        # 先验已经定过了。只记模型接受的参数，data_dir 这类入口不进来。
+        self.params.update({k: v for k, v in (st.params or {}).items() if k != "dir"})
         if st.answer or st.ask:
             self.memory.append({
                 "user": text,

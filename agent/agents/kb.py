@@ -158,6 +158,17 @@ def _hay(c: dict[str, Any]) -> str:
     ]))
 
 
+# 工具箱不是评估模型：openmse 能跑，但它要的是 OM 配置，不是一份渔获表。
+# 用户没问 MSE / 投影时把它们放进候选，选型智能体就会挑一个「跑得起来但答非所问」的。
+TOOL_ROLES = {"mse_toolkit", "framework", "tooling", "advisory", "data"}
+TOOL_WORDS = ("mse", "管理策略", "投影", "工具箱", "工具", "框架", "工作流")
+
+
+def _wants_tool(query: str) -> bool:
+    t = str(query or "").lower()
+    return any(w in t for w in TOOL_WORDS)
+
+
 def search(query: str, *, shape: list[str] | None = None,
            top: int = 10) -> list[dict[str, Any]]:
     """按用户要求 + 数据形态检索候选。返回带 score 与命中理由的卡片。
@@ -165,29 +176,43 @@ def search(query: str, *, shape: list[str] | None = None,
     打分刻意简单、可解释：命中什么就加什么分，选型智能体能看到「为什么它进候选」，
     用户追问时也能复核。不用向量检索——这里的语料只有几十张卡，
     关键词命中已经够准，而且不依赖外部服务。
+
+    两条硬过滤放在检索层，不指望提示词兜住：
+      · 工具箱/框架（role 属于 TOOL_ROLES）不参与评估选型，除非用户明说要它；
+      · 数据形态对不上的卡片不进候选——形态是硬条件，让 LLM 自己排除迟早出错。
+    过滤后为空时退回不按形态过滤，避免因为形态识别偏差把候选全掐死。
     """
     qs = _terms(query)
     shapes = set(shape or []) | set(shape_of(query))
-    scored: list[tuple[float, dict[str, Any], list[str]]] = []
-    for c in cards().values():
-        if not c["data_input"] and not c["required"]:
-            continue        # 不吃数据、只做后处理的工具不进选型池
-        hay = _hay(c)
-        hits = sorted({t for t in qs if t in hay})
-        score = float(len(hits))
-        why = [f"命中「{h}」" for h in hits[:4]]
-        if shapes & set(c["data_input"]):
-            score += 6
-            why.append("数据形态匹配：" + "、".join(sorted(shapes & set(c["data_input"]))))
-        if c["runnable"]:
-            score += 1.5
-        if c["validation"].startswith("l2"):
-            score += 1.0
-        if c["advisory"]:
-            score -= 0.5        # 有保留意见的排后面，但不剔除
-        if score > 0:
-            scored.append((score, c, why))
-    scored.sort(key=lambda x: (x[0], x[1]["runnable"], x[1]["validated"]), reverse=True)
+
+    def ranked(strict: bool) -> list[tuple[float, dict[str, Any], list[str]]]:
+        out: list[tuple[float, dict[str, Any], list[str]]] = []
+        for c in cards().values():
+            if not c["data_input"] and not c["required"]:
+                continue        # 不吃数据、只做后处理的工具不进选型池
+            if c["role"] in TOOL_ROLES and not _wants_tool(query):
+                continue
+            if strict and shapes and c["data_input"] and not (shapes & set(c["data_input"])):
+                continue        # 形态对不上
+            hay = _hay(c)
+            hits = sorted({t for t in qs if t in hay})
+            score = float(len(hits))
+            why = [f"命中「{h}」" for h in hits[:4]]
+            if shapes & set(c["data_input"]):
+                score += 6
+                why.append("数据形态匹配：" + "、".join(sorted(shapes & set(c["data_input"]))))
+            if c["runnable"]:
+                score += 1.5
+            if c["validation"].startswith("l2"):
+                score += 1.0
+            if c["advisory"]:
+                score -= 0.5        # 有保留意见的排后面，但不剔除
+            if score > 0:
+                out.append((score, c, why))
+        out.sort(key=lambda x: (x[0], x[1]["runnable"], x[1]["validated"]), reverse=True)
+        return out
+
+    scored = ranked(True) or ranked(False)
     out = []
     for score, c, why in scored[:top]:
         d = dict(c)

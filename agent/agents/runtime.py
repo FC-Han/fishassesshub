@@ -69,10 +69,21 @@ class AgentRuntime:
                             "evidence": [], "alternatives": [],
                             "candidates": [forced], "forced": True}
         if prior is not None:
-            # 用户这一轮没有给新数据、也没有给新参数，问的是「刚才那个结果」。
-            # 不接上上一轮的事实，「为什么这个数低」「把结果出一份报告」都会
-            # 答成「你还没跑过」——上一轮的结论在内存里，没道理丢掉。
-            _recall(st, prior)
+            if prior.ask and not prior.outcome:
+                # 用户这句是在回答上一轮的提问（「恢复力低」），不是新任务。
+                # 沿用提问前的数据与选型，但不沿用空结果——否则会答成
+                # 「按上一轮结果看…还没有结果」这种自相矛盾的话。
+                st.params.update(prior.params or {})
+                st.selection = dict(prior.selection or {})
+                st.data = dict(prior.data or {})
+                st.params.update(_answered_prior(prior.ask, text))
+                st.note("规划", "resume_ask", f"接上一轮提问：{str(prior.ask)[:60]}",
+                        {"params": st.params})
+            else:
+                # 用户这一轮没有给新数据、也没有给新参数，问的是「刚才那个结果」。
+                # 不接上上一轮的事实，「为什么这个数低」「把结果出一份报告」都会
+                # 答成「你还没跑过」——上一轮的结论在内存里，没道理丢掉。
+                _recall(st, prior)
         self._last = st
 
         if not available():
@@ -244,6 +255,16 @@ class AgentRuntime:
                 {"use": kept, "ask": st.param_plan["ask"],
                  "exec_ready": obs.get("exec_ready")})
         asks = st.param_plan["ask"]
+        # 选型器认「缺先验」，param_ui 却不认——两边打架时先按选型器的口径问清楚。
+        # 不问这一句的后果很具体：执行才被 CLI 拒，然后换模型、换到别人头上。
+        gaps = [g for g in (obs.get("prior_gaps") or [])
+                if str(g.get("param") or "") not in st.params]
+        if gaps and not st.done:
+            how = "；".join(str(g.get("how") or g.get("param")) for g in gaps[:3])
+            st.ask = f"{obs.get('model')} 还差一项只有你能定的先验：{how}"
+            st.note("参数", "ask_prior", st.ask)
+            st.done = True
+            return
         # 工具说「不缺参数」时，模型不能凭想象再要一份先验。实测踩过：
         # cmsy 的 param_ui 是空的、missing 也是空的，参数智能体却坚持要
         # startbio 区间，把一条本可以跑通的链路卡在提问上。
@@ -353,7 +374,7 @@ class AgentRuntime:
         path = _render_report(st, meta)
         if path:
             st.report_path = str(path)
-            st.note("报告", "write", f"报表已生成：{path}")
+            st.note("报告", "write", f"报表已生成：{path.name}")
         else:
             st.risks.append("报表没能写成（渲染失败）")
 
@@ -368,7 +389,7 @@ class AgentRuntime:
             path = _render_report(st, _plain_meta(st))
             if path:
                 st.report_path = str(path)
-                st.note("报告", "write", f"报表已生成：{path}")
+                st.note("报告", "write", f"报表已生成：{path.name}")
 
     def _compose(self, st: State, instr: str) -> None:
         """只负责把这一轮讲成人话，不负责收尾。报告要先拿到它再落盘。"""
@@ -390,7 +411,10 @@ class AgentRuntime:
                 text = text2
             else:
                 text = _safe_reply(st)
-        st.answer = text or _safe_reply(st)
+        # 卡片上写 1.2499，答复里写 1.24990827，同一屏两个数看着像打架。
+        # 只改显示精度，不改值：模型本来也不该给数据撑不起的位数。
+        from agent.report_writer import _tidy
+        st.answer = _tidy(text or _safe_reply(st))
 
 
 # --------------------------------------------------------------------------- #
@@ -491,6 +515,30 @@ def _safe_reply(st: State) -> str:
 _FOLLOWUP_RE = re.compile(
     r"报告|存档|导出|保存|发给|打印|下载|为什么|凭什么|靠谱|可信|这个数|这些数|"
     r"结果|结论|解释|评价|怎么看|复现|再看")
+
+# 档位词从「最具体」往「最泛」排：「很低」必须先于「低」命中，
+# 否则所有 Very low 都会被读成 Low，先验区间整体上移。
+_LEVEL_WORDS = [
+    (re.compile(r"很低|极低|非常低|very\s*low", re.I), "Very low"),
+    (re.compile(r"低|low", re.I), "Low"),
+    (re.compile(r"中等|适中|中|medium", re.I), "Medium"),
+    (re.compile(r"高|high", re.I), "High"),
+]
+
+
+def _answered_prior(ask: str, text: str) -> dict[str, Any]:
+    """用户只回一个「低」时，把它接回上一轮问的那个先验。
+
+    系统问「恢复力档位：高 / 中 / 低 / 很低」，用户回「低」是最自然的答法。
+    不做这层，参数智能体收到的只是一个孤零零的「低」，只能再问一遍。
+    """
+    if "恢复力" not in str(ask or ""):
+        return {}
+    t = str(text or "").strip()
+    for pat, level in _LEVEL_WORDS:
+        if pat.search(t):
+            return {"resilience": level}
+    return {}
 
 
 def _recall(st: State, prior: State) -> None:

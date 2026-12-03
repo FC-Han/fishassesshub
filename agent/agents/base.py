@@ -118,6 +118,9 @@ class Agent:
     system = ""
     # 每次思考允许的模型往返次数；失败就用一次更低的温度再试
     retries = 1
+    # 角色输出的是结构化判断，不是寒暄。900 token 对选型这类要逐条写依据的角色
+    # 明显不够，短了就会被截断成半个 JSON；默认给足，个别角色可再调。
+    max_tokens = 1800
 
     def __init__(self, *, temperature: float = 0.0, timeout: float = 45.0) -> None:
         self.temperature = temperature
@@ -157,7 +160,7 @@ class Agent:
         ]
         last: dict[str, Any] | None = None
         for i in range(self.retries + 1):
-            got = llm.json_chat(msgs, timeout=self.timeout)
+            got = llm.json_chat(msgs, timeout=self.timeout, max_tokens=self.max_tokens)
             if isinstance(got, dict) and not got.get("_error"):
                 last = got
                 break

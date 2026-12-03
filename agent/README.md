@@ -57,7 +57,7 @@ python -m agent.chat "跑一下 mizer"                     # 用包内示例跑�
 python -m agent.chat "诊断是什么"                       # 跑完之后追问细节
 ```
 
-## 为什么分成角色，而不是一个大模型演六个
+## 为什么分成角色，而不是一个大模型演八个
 
 单个大模型「演」也能跑通演示，但出错时你分不清是哪一步想歪了。
 每个角色都自己调模型做判断，工具只提供事实与执行；模型**不允许产生任何数字**：
@@ -454,7 +454,7 @@ agent/
   scout.py         目录侦察（只读，扫文件、判角色、给置信度）
   trace.py         留痕（每轮 JSON，可查询、不含凭据）
   llm.py           模型凭据与 JSON 调用；不可用时智能体显式失败
-  orchestrator.py  旧编排层（--rules）：六个角色 + 会话记忆
+  orchestrator.py  旧编排层（--rules）：确定性流程 + 会话记忆
   report_writer.py HTML 报表（报告智能体定口径，程序填数字）
   chat.py          CLI + HTTP + 追溯查询
   static/chat.html 网页端（三栏工作台：模型库 / 对话 / 计划与产物）

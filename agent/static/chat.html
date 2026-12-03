@@ -386,7 +386,8 @@
       <div class="hero" id="hero">
         <h1>把数据交给它，<span>剩下的它自己看</span></h1>
         <p>不用先整理成标准格式。给一个文件夹、拖一个 Excel、或者说一句「跑一下 spict」——
-           它会先给出计划，再按计划体检、整理、选型、执行，每一步都能追问。</p>
+           八个智能体分工：规划决定下一步派谁，数据认表、选型查知识库、参数说依据、
+           执行真跑、审核判能不能用。每一步都能追问。</p>
         <div class="chips">
           <div class="chip" data-q="支持哪些模型">支持哪些模型</div>
           <div class="chip" data-q="数据在 G:\assess\data，看看这片渔业的状态">给个文件夹让它自己找</div>
@@ -449,14 +450,14 @@
       <div class="pform" id="pForm"></div>
       <div class="pnote" id="pNote"></div>
       <div class="pnote">留空的参数不用管：能从你的表里认出来的（单位、列名），系统会自己认；
-        认不出来的才会问你。也可以直接在对话里说「把 M 设成 0.5」——能用的我就用，
+        认不出来的才会问你。也可以直接在对话里说「把 resilience 设成 High」——能用的我就用，
         不能用的我会告诉你为什么，不会悄悄改掉。</div>
     </details>
     <div class="box">
       <textarea id="ta" rows="1" placeholder="说人话就行：数据在哪、想回答什么、想跑哪个模型…（Enter 发送）"></textarea>
       <button class="send" id="send" title="发送">↑</button>
     </div>
-    <div class="hint">数字全部由模型算出，LLM 只帮忙理解与排序 · 每轮可查追溯 · 跑完可追问诊断/参数/中间结果</div>
+    <div class="hint">八个智能体分工：规划派活、选型查知识库、参数说依据 · 数字全部由程序算出 · 每轮可查追溯</div>
   </div>
 </div>
 

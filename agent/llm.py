@@ -146,9 +146,7 @@ def chat(messages: list[dict[str, str]], *, temperature: float = 0.0,
         return None
 
 
-def json_chat(messages: list[dict[str, str]], *, timeout: float = 25.0) -> dict[str, Any] | None:
-    """要求返回 JSON 对象。模型多包一层 ```json 也能剥掉。"""
-    raw = chat(messages, timeout=timeout)
+def _parse_json(raw: str | None) -> dict[str, Any] | None:
     if not raw:
         return None
     s = raw.strip()
@@ -165,6 +163,25 @@ def json_chat(messages: list[dict[str, str]], *, timeout: float = 25.0) -> dict[
         return obj if isinstance(obj, dict) else None
     except json.JSONDecodeError:
         return None
+
+
+def json_chat(messages: list[dict[str, str]], *, timeout: float = 25.0,
+              max_tokens: int = 900) -> dict[str, Any] | None:
+    """要求返回 JSON 对象。模型多包一层 ```json 也能剥掉。
+
+    被截断的长回答要自动扩容重试一次：选型智能体要把候选卡的理由一条条写出来，
+    900 token 经常不够，JSON 少了右括号——这时它不是「不会回答」，是字数被掐了。
+    当成失败直接丢掉，用户看到的就是「选型连续报错」，然后整条链路空转。
+    """
+    raw = chat(messages, timeout=timeout, max_tokens=max_tokens)
+    got = _parse_json(raw)
+    if got is not None:
+        return got
+    # 花括号不平衡 = 被截断，不是格式错。扩一倍再要一次（上限 4000）。
+    if raw and raw.count("{") > raw.count("}") and max_tokens < 4000:
+        return _parse_json(chat(messages, timeout=timeout,
+                                max_tokens=min(max_tokens * 2, 4000)))
+    return None
 
 
 def selfcheck(timeout: float = 30.0) -> dict[str, Any]:

@@ -75,7 +75,7 @@ class RuntimeBoundaryTest(unittest.TestCase):
         """点名就是点名：规划/选型都不许把它换成别的。"""
         from unittest.mock import patch
 
-        def fake_json(msgs, timeout=25.0):
+        def fake_json(msgs, timeout=25.0, max_tokens=1800):
             system = msgs[0]["content"]
             if "规划智能体" in system:
                 return {"next": "done", "reason": "只验证指定模型不被覆盖"}
@@ -191,7 +191,7 @@ class ReportTest(unittest.TestCase):
 
         calls = {"plan": 0, "compose": 0}
 
-        def fake_json(msgs, timeout=25.0):
+        def fake_json(msgs, timeout=25.0, max_tokens=1800):
             system = msgs[0]["content"]
             if "规划智能体" in system:
                 calls["plan"] += 1
@@ -217,7 +217,6 @@ class ReportTest(unittest.TestCase):
 
 class RecallTest(unittest.TestCase):
     """追问要接上上一轮事实，但不能把目录问题答成对上个数据集的评价。"""
-
     def _prior(self) -> State:
         p = State(user_text="看看状态")
         p.outcome = {"ok": True, "usable": True, "model_id": "cmsy"}
@@ -249,6 +248,50 @@ class RecallTest(unittest.TestCase):
         st.selection = {"model_id": "spict", "forced": True}
         _recall(st, self._prior())
         self.assertIsNone(st.outcome)
+
+
+class TalkBackTest(unittest.TestCase):
+    """追问与缺口：一句话回答、缺先验、长回答被截断，这三处都会让链路空转。"""
+
+    def test_truncated_reply_retries_with_bigger_budget(self):
+        from unittest.mock import patch
+
+        from agent import llm
+
+        budgets: list[int] = []
+
+        def fake_chat(msgs, *, temperature=0.0, timeout=25.0, max_tokens=900):
+            budgets.append(max_tokens)
+            if max_tokens < 1800:
+                return '{"model_id":"cmsy","why":"话说到一半'   # 花括号不平衡
+            return '{"model_id":"cmsy","why":"完整"}'
+
+        with patch("agent.llm.chat", fake_chat):
+            got = llm.json_chat([{"role": "user", "content": "选个模型"}], max_tokens=900)
+        self.assertEqual((got or {}).get("model_id"), "cmsy")
+        # 先按 900 要，发现截断后按 1800 再要一次
+        self.assertEqual(budgets, [900, 1800])
+
+    def test_cmsy_missing_prior_is_reported_before_run(self):
+        """param_ui 说不缺、选型器说缺——不一致时该在提问阶段拦住，而不是跑失败再换模型。"""
+        from agent.agents.roles import ParamAdvisor
+
+        st = State(user_text="看看状态")
+        st.data = {"shape": ["catch_series"], "quality": "ok"}
+        st.selection = {"model_id": "cmsy", "why": "纯渔获"}
+        obs = ParamAdvisor().observe(st)
+        self.assertTrue(any(g.get("param") == "resilience"
+                            for g in obs.get("prior_gaps") or []))
+
+    def test_short_answer_maps_to_resilience(self):
+        from agent.agents.runtime import _answered_prior
+
+        ask = "cmsy 还差一项只有你能定的先验：恢复力档位：高 / 中 / 低 / 很低"
+        self.assertEqual(_answered_prior(ask, "低"), {"resilience": "Low"})
+        self.assertEqual(_answered_prior(ask, "很低"), {"resilience": "Very low"})
+        self.assertEqual(_answered_prior(ask, "中等"), {"resilience": "Medium"})
+        # 问的不是恢复力，就不要硬套
+        self.assertEqual(_answered_prior("这个模型需要体长数据", "低"), {})
 
 
 @unittest.skipUnless(LIVE, "设 AGENT_E2E=1 才跑真实 LLM 与模型")
