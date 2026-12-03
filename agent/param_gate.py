@@ -152,20 +152,27 @@ def invalid_values(params: dict[str, Any] | None, ex: dict[str, Any] | None) -> 
     return bad
 
 
+# 只用在给用户的那句话里。内部日志、卡片仍用原始 key，免得对不上台账。
+_ZH = {"m": "M", "k": "K", "mk": "M/K", "linf": "Linf", "t0": "t0",
+       "l50": "L50", "l95": "L95", "lm50": "Lm50", "lc": "Lc",
+       "resilience": "恢复力", "agemat": "成熟年龄", "depletion": "耗竭率"}
+
+
 def reply_lines(decisions: list[dict[str, Any]] | None) -> str:
-    """把判定压成几行给用户看。没有判定就返回空串，不加废话。"""
-    ds = decisions or []
-    if not ds:
-        return ""
+    """把「没照办」的原因说成人话。采用的参数不在这里重复——
+    答复开头已经有一句「已经按你说的 M=0.5 重跑了」，再摆一张
+    「参数判定：已按你说的 m=0.5 跑」既啰嗦又像机器报表。
+    """
     lines: list[str] = []
-    for d in ds:
-        if d.get("status") == "accepted":
-            lines.append(f"  · 已按你说的 {d['key']}={d['value']} 跑")
-        elif d.get("status") == "rejected":
-            line = f"  · 你说的 {d['key']}={d['value']} 没有照办：{d['why']}"
-            if d.get("suggestion"):
-                line += f"。{d['suggestion']}"
-            lines.append(line)
+    for d in decisions or []:
+        if d.get("status") != "rejected":
+            continue
+        key = str(d.get("key") or "")
+        zh = _ZH.get(key, key)
+        line = f"你说的 {zh}={d.get('value')} 没用上：{d.get('why')}"
+        if d.get("suggestion"):
+            line += f"。{d['suggestion']}"
+        lines.append("  · " + line)
     if not lines:
         return ""
-    return "参数判定：\n" + "\n".join(lines)
+    return "有件事得说清楚——\n" + "\n".join(lines)

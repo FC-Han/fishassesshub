@@ -779,20 +779,20 @@ function preBlock(pre){
   return '<div class="pre"><div class="ttl">数据预处理（原文件未改动）</div>' + rows + '</div>';
 }
 
-/* 参数判定：用户口述的参数是收下还是拒了、为什么。
-   拒掉的必须看得见——藏在答复文字里，用户会以为系统听懂了。 */
+/* 这次用的参数：收下的说「用了」，没用的说清原因。
+   不用「参数判定」这种实验室词——用户要的是「你听懂了没」，不是一张审核表。 */
 function paramBlock(ds){
   if(!ds || !ds.length) return '';
   const rows = ds.map(function(d){
     const ok = d.status === 'accepted';
     return '<tr><td class="mono">' + esc(d.key) + '</td>'
       + '<td class="mono">' + esc(String(d.value)) + '</td>'
-      + '<td>' + (ok ? '已采用' : esc(d.why || '未采用')) + '</td>'
+      + '<td>' + (ok ? '用了' : esc(d.why || '没用上')) + '</td>'
       + '<td>' + esc(d.suggestion || '') + '</td></tr>';
   }).join('');
-  return '<details><summary>参数判定（' + ds.length + ' 项：'
-    + ds.filter(function(x){return x.status === 'accepted';}).length + ' 已采用）</summary>'
-    + '<table class="dtable"><tr><th>参数</th><th>值</th><th>判定</th><th>怎么办</th></tr>'
+  const used = ds.filter(function(x){return x.status === 'accepted';}).length;
+  return '<details><summary>这次的参数（' + used + ' 项用了）</summary>'
+    + '<table class="dtable"><tr><th>参数</th><th>值</th><th>结果</th><th>说明</th></tr>'
     + rows + '</table></details>';
 }
 

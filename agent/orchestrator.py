@@ -175,7 +175,8 @@ class Intake:
         t = (text or "").strip()
         low = t.lower()
 
-        p.update(self._extract_params(t))
+        spoken = self._extract_params(t)
+        p.update(spoken)
 
         # 有文件 = 要做评估，这是最强的信号，优先于关键词。
         # 反过来（先看关键词）会出现「帮你评估这个数据：支持哪些模型」被当成目录查询。
@@ -263,10 +264,12 @@ class Intake:
             return Ask(kind="explain", model_id=mentioned,
                        rationale=f"用户问的是 {mentioned} 本身", confidence=0.75)
 
-        # 只口述了参数、没有数据也没点名模型：「把 M 设成 0.5」。
-        # 以前落到 unclear，答复是「没太听明白」——用户明明给了有效输入。
-        # 这里单列一种意图：参数先记住，等数据、或接着上一轮重跑。
-        if p and _SETTING_RE.search(t):
+        # 只口述了参数、没有数据也没点名模型：「用 M 为 0.5」「M=0.5」「把 M 设成 0.5」。
+        # 判据是**这句话里真抽到了参数**，不是有没有「设成」这个动词——用户说
+        # 「用 M 为 0.5」「M 0.5」时一样是在设参数。以前只认动词，这两句落到
+        # unclear，答复是「没太听明白」，还硬拼一句「已按你说的 m=0.5 跑」，
+        # 而实际上根本没跑——既不像人话，也是假话。
+        if spoken:
             return Ask(kind="param_set", params=p,
                        rationale="用户口述了参数，先记住，等数据或上一轮的结果",
                        confidence=0.8)
@@ -538,18 +541,19 @@ class Reporter:
         assert ask is not None
 
         if ask.kind == "unclear":
-            base = ("没太听明白。你可以这样说：\n"
+            # 有参数就没必要说「没太听明白」——用户明明给了一条有效信息。
+            # 先收下，再顺手告诉他下一步能干嘛，一句话说完。
+            if ask.params:
+                return ("记下了：" + self._param_remembered(ask.params, prefix=False)
+                        + "。把数据发我，或者说要跑哪个模型，我就按这个跑。")
+            return ("没太听明白。你可以这样说：\n"
                     "  · 「支持哪些模型」——看能力范围\n"
                     "  · 「这是我的渔获数据，看看资源状态」+ 附 CSV——做评估\n"
                     "  · 「vast 是干什么的」——了解某个模型")
-            if ask.params:
-                base += self._param_remembered(ask.params)
-            return base
 
         if ask.kind == "param_set":
-            return ("记住了：" + self._param_remembered(ask.params, prefix=False) + "。\n"
-                    "把数据给我，或者说「跑一下某个模型」，我就按这个参数跑。"
-                    "没有数据我不会替你编一份——参数只有落在真实数据上才有意义。")
+            return ("好，记下了：" + self._param_remembered(ask.params, prefix=False)
+                    + "。把数据发我，我就按这个跑。")
 
         if ask.kind == "detail":
             d = turn.detail or {}
@@ -637,7 +641,14 @@ class Reporter:
                     return self._unusable_reply(turn, out, ask.model_id)
                 # 真跑过就报实况。只有「只跑示例」的结果才需要那句免责——
                 # 对吃用户数据的入口说「这是包内示例」，等于把真结论也打了折。
-                lines = [f"{ask.model_id} 跑通了（{out.seconds:.1f} 秒）。"]
+                # 用户刚改过参数就重跑：第一句先确认他说的那件事办了，
+                # 再摆结果。以前第一句是「spict 跑通了」，后面还跟一张
+                # 「参数判定：已按你说的 m=0.5 跑」——说了两遍，像机器报表。
+                spoken_zh = self._param_remembered(getattr(turn, "spoken_params", None),
+                                                   prefix=False)
+                lines = [(f"已经按你说的 {spoken_zh} 重跑了（{out.seconds:.1f} 秒）。"
+                          if spoken_zh else
+                          f"{ask.model_id} 跑通了（{out.seconds:.1f} 秒）。")]
                 resumed = next((s.get("detail") for s in turn.steps
                                 if s.get("act") == "resume_fork"), None)
                 if resumed:
@@ -810,7 +821,11 @@ class Reporter:
         if not out.usable:
             return self._unusable_reply(turn, out, choice.model_id, choice)
 
-        body = [f"用 {choice.model_id} 跑完了（{out.seconds:.1f} 秒）。", ""]
+        spoken_zh = self._param_remembered(getattr(turn, "spoken_params", None),
+                                           prefix=False)
+        body = [(f"已经按你说的 {spoken_zh} 重跑了（{out.seconds:.1f} 秒）。"
+                 if spoken_zh else
+                 f"用 {choice.model_id} 跑完了（{out.seconds:.1f} 秒）。"), ""]
         if out.headline:
             from agent.report_writer import zh_label
             body.append("关键量：")
@@ -1132,7 +1147,11 @@ class Reporter:
         这条判定放在独立方法里，是为了让**每一条产出路径都过它**：诊断合不合格
         是 Outcome 的属性，不该因为从哪条分支进来就变。
         """
-        head = [f"{model_id} 跑完了（{out.seconds:.1f} 秒），"
+        spoken_zh = self._param_remembered(getattr(turn, "spoken_params", None),
+                                           prefix=False)
+        first = (f"已经按你说的 {spoken_zh} 重跑了" if spoken_zh
+                 else f"{model_id} 跑完了")
+        head = [f"{first}（{out.seconds:.1f} 秒），"
                 "但**诊断没通过，这些数不能用**。", ""]
         if out.failed_checks:
             head.append("没通过的检查：")
@@ -1746,7 +1765,10 @@ class Orchestrator:
 
         # 细节追问：没给新数据、没给新目录，才走这条。先判这个再判意图，
         # 否则「诊断是什么」会被「关键词里有评估」规则接走，变成又跑一遍模型。
-        is_setting = bool(_SETTING_RE.search(text or ""))
+        # 「用 M 为 0.5」「M=0.5」也是设参数，不只有「设成」两个字才算。
+        spoken = self.intake._extract_params(text or "")
+        turn.spoken_params = spoken
+        is_setting = bool(spoken) or bool(_SETTING_RE.search(text or ""))
         if not raw_files and not p.get("data_dir"):
             topic = detail_mod.classify(text)
             # 「把 M 设成 0.5」会命中 detail 的 params 主题（里面含「设置」），
@@ -2043,7 +2065,7 @@ class Orchestrator:
                 dropped=getattr(turn, "dropped_params", None) or {})
             # 只回显**这一轮用户口述**的参数。跨轮继承的那几个每轮都打字，
             # 三句话之后满屏都是「已按你说的 M=0.2 跑」，反而看不清答复。
-            spoken = self.intake._extract_params(turn.user_text or "")
+            spoken = turn.spoken_params
             # param_set 轮压根没跑，Reporter 已经说了「记住了」。再写一句
             # 「已按你说的跑」就是撒谎——用户会以为那组数已经重算过。
             if turn.ask.kind != "param_set":

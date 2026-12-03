@@ -45,9 +45,13 @@ class SpokenParamsTest(unittest.TestCase):
         self.assertEqual(intake._extract_params("m50 是 0.3"), {})
 
     def test_spoken_param_alone_is_a_task_not_unclear(self):
-        ask = Intake().interpret("把 M 设成 0.5")
-        self.assertEqual(ask.kind, "param_set")
-        self.assertAlmostEqual(ask.params.get("m"), 0.5)
+        # 「用 M 为 0.5」「M=0.5」和「把 M 设成 0.5」是同一句话的三种说法。
+        # 以前只认「设成」，前两种落到 unclear，回一句「没太听明白」。
+        for text in ("把 M 设成 0.5", "用 M 为 0.5", "M=0.5", "M 0.5"):
+            with self.subTest(text=text):
+                ask = Intake().interpret(text)
+                self.assertEqual(ask.kind, "param_set")
+                self.assertAlmostEqual(ask.params.get("m"), 0.5)
 
     def test_param_set_is_remembered_without_a_result(self):
         o = Orchestrator()
@@ -55,7 +59,22 @@ class SpokenParamsTest(unittest.TestCase):
         self.assertEqual(t.ask.kind, "param_set")
         self.assertIsNone(o._last_turn)           # 没跑过就不该凭空造一个结果
         self.assertAlmostEqual(o._last_params.get("m"), 0.5)
-        self.assertIn("记住了", t.reply)
+        self.assertIn("记下了", t.reply)
+        self.assertNotIn("没太听明白", t.reply)
+        self.assertNotIn("参数判定", t.reply)
+
+    def test_rerun_reply_confirms_in_plain_language(self):
+        """说人话：先确认「按你说的重跑了」，别摆「参数判定」审核表。"""
+        from agent.orchestrator import Reporter
+        out = Outcome(ok=True, usable=True, model_id="cmsypp", seconds=1.2)
+        turn = Turn(user_text="用M为0.5",
+                    ask=Ask(kind="assess", model_id="cmsypp", catch_path="dummy.csv"),
+                    choice=Choice(model_id="cmsypp", ok=True),
+                    outcome=out, spoken_params={"m": 0.5})
+        reply = Reporter().compose(turn)
+        self.assertIn("已经按你说的 M=0.5 重跑了", reply)
+        self.assertNotIn("参数判定", reply)
+        self.assertNotIn("已按你说的 m=0.5 跑", reply)
 
     def test_param_followup_reruns_on_last_data(self):
         o = Orchestrator()
@@ -75,7 +94,8 @@ class ParamGateTest(unittest.TestCase):
         self.assertEqual(ds[0]["status"], "rejected")
         self.assertIn("m_prior", ds[0]["why"] + ds[0]["suggestion"])
         note = param_gate.reply_lines(ds)
-        self.assertIn("没有照办", note)
+        self.assertIn("没用上", note)
+        self.assertNotIn("参数判定", note)   # 不摆机器标签，直接说为什么
 
     def test_no_nonsense_self_suggestion(self):
         ds = param_gate.judge("mlz", {"m": 0.5}, dropped={"m": 0.5})

@@ -151,6 +151,9 @@ class Turn:
     # 用户说了参数却没被采纳时必须给理由，不能静默丢——那是「看着像听了，
     # 其实没听」的最隐蔽一类欺骗。
     param_decisions: list[dict[str, Any]] = field(default_factory=list)
+    # 这一轮用户亲口说的参数（不含跨轮继承的）。答复要据此说人话：
+    # 「已经按你说的 M=0.5 重跑了」——而不是摆一张「参数判定」表。
+    spoken_params: dict[str, Any] = field(default_factory=dict)
 
     def log(self, role: str, act: str, detail: Any = None) -> None:
         self.steps.append({"role": role, "act": act, "detail": detail})
