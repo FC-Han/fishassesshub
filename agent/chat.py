@@ -128,6 +128,64 @@ def _payload(turn) -> dict[str, Any]:
     }
 
 
+def _payload_state(st) -> dict[str, Any]:
+    """智能体模式一轮的对外形状。字段与旧 _payload 对齐，前端不用分叉。"""
+    out = st.outcome or {}
+    sel = st.selection or {}
+    crit = st.critique or {}
+    head = out.get("headline") or []
+    try:
+        from agent.report_writer import zh_label
+        head = [dict(h) if h.get("name_zh") else
+                dict(h, name_zh=zh_label(h.get("name") or h.get("label") or ""))
+                for h in head]
+    except Exception:
+        pass
+    decisions = []
+    for r in (st.param_plan or {}).get("reject") or []:
+        decisions.append({"key": str(r.get("arg") or "").lstrip("-"),
+                          "value": r.get("value"), "status": "rejected",
+                          "why": str(r.get("why") or ""),
+                          "suggestion": str(r.get("suggestion") or "")})
+    for k, v in (st.param_plan or {}).get("use", {}).items():
+        decisions.append({"key": k, "value": v, "status": "accepted",
+                          "why": "", "suggestion": ""})
+    steps = [{"role": h["agent"], "act": h["action"],
+              "detail": h.get("facts")} for h in st.history]
+    return {
+        "reply": st.answer or st.ask or st.failure,
+        "kind": "agent",
+        "model_id": sel.get("model_id") or out.get("model_id"),
+        "usable": out.get("usable"),
+        "headline": head,
+        "critique": crit or None,
+        "param_decisions": decisions,
+        "seconds": out.get("seconds"),
+        "executed": bool(out.get("ok")),
+        "failed_checks": (out.get("failed_checks") or [])[:8],
+        "error": out.get("error"),
+        "steps": steps,
+        "plan": [{"id": h["agent"], "label": h["agent"], "status": "done",
+                  "note": h.get("reason") or ""} for h in st.history],
+        "dry_run": False,
+        "question": st.question,
+        "scan": None,
+        "preprocess": None,
+        "detail": None,
+        "shape": st.data if st.data else None,
+        "next": [],
+        "data": st.data,
+        "choice": ({"model_id": sel.get("model_id"), "why": sel.get("why"),
+                    "alternatives": sel.get("alternatives") or []}
+                   if sel else None),
+        # 多智能体协作记录：谁在什么时候做了什么、依据是什么。
+        # 这是与旧流水线最直观的区别，前端单独折叠展示。
+        "agents": [{"agent": h["agent"], "action": h["action"],
+                    "reason": h.get("reason") or ""} for h in st.history],
+        "llm": llm.status(),
+    }
+
+
 def _match_payload(paths: list[str]) -> dict[str, Any]:
     """用户给的这几张表各自是什么、能跑哪些模型、还缺什么。
 
@@ -182,14 +240,67 @@ _SESSIONS: dict[str, Any] = {}
 _SESSION_CAP = 20
 
 
-def session(sid: str | None):
-    from agent.orchestrator import Orchestrator
+class ChatSession:
+    """一个浏览器标签 / 一个命令行会话。
 
+    智能体模式是默认路径：规划智能体调度，各角色自己调模型决策。
+    `legacy=True` 时才走旧的确定性流水线——它保留给离线环境与既有回归测试，
+    不再是产品的主路径。两条路都在这一个会话对象里，记忆不会串。
+    """
+
+    def __init__(self) -> None:
+        self.memory: list[dict[str, Any]] = []
+        self.files: dict[str, str] = {}
+        self.params: dict[str, Any] = {}
+        self._legacy = None
+
+    def _legacy_handle(self, text: str, files: dict[str, str] | None,
+                       params: dict[str, Any] | None):
+        from agent.orchestrator import Orchestrator
+        if self._legacy is None:
+            self._legacy = Orchestrator()
+        return self._legacy.handle(text, files=files, params=params)
+
+    def handle(self, text: str, *, files: dict[str, str] | None = None,
+               params: dict[str, Any] | None = None,
+               legacy: bool = False) -> dict[str, Any]:
+        if legacy:
+            return _payload(self._legacy_handle(text, files, params))
+
+        from agent.agents import AgentRuntime
+
+        f = {k: v for k, v in (files or {}).items() if v}
+        p = dict(params or {})
+        # 没给新文件时沿用上一轮：用户说「用 M 为 0.5」不该再传一次 CSV。
+        if not f and self.files:
+            f = dict(self.files)
+        if f:
+            self.files = dict(f)
+        self.params.update(p)
+
+        st = AgentRuntime().run(text, files=f, params=self.params,
+                                memory=self.memory[-3:])
+        if st.answer or st.ask:
+            self.memory.append({
+                "user": text,
+                "answer": (st.answer or st.ask)[:600],
+                "model": (st.selection or {}).get("model_id"),
+                "usable": (st.outcome or {}).get("usable"),
+                "headline": (st.outcome or {}).get("headline") or [],
+                "failed_checks": (st.outcome or {}).get("failed_checks") or [],
+                "diagnostics": (st.outcome or {}).get("diagnostics") or {},
+                "selection": st.selection,
+            })
+            self.memory = self.memory[-3:]
+        return _payload_state(st)
+
+
+def session(sid: str | None) -> ChatSession:
     key = (sid or "default")[:64]
     if key not in _SESSIONS:
         if len(_SESSIONS) >= _SESSION_CAP:
             _SESSIONS.pop(next(iter(_SESSIONS)))
-        _SESSIONS[key] = Orchestrator()
+        _SESSIONS[key] = ChatSession()
     return _SESSIONS[key]
 
 
@@ -497,14 +608,20 @@ class Handler(BaseHTTPRequestHandler):
 
         try:
             o = session(body.get("session") or body.get("session_id"))
-            turn = o.handle(text, files=files, params=params)
-            self._json(200, _payload(turn))
+            payload = o.handle(text, files=files, params=params,
+                               legacy=bool(body.get("legacy")) or _DEFAULT_LEGACY)
+            self._json(200, payload)
         except Exception as exc:  # 未预期异常必须原样暴露，不吞
             self._json(500, {"error": f"{type(exc).__name__}: {exc}", "reply":
                              "内部异常，已中止。这类错误通常意味着编排层有 bug，不是数据问题。"})
 
 
-def serve(port: int, host: str) -> int:
+_DEFAULT_LEGACY = False
+
+
+def serve(port: int, host: str, *, rules: bool = False) -> int:
+    global _DEFAULT_LEGACY
+    _DEFAULT_LEGACY = rules
     srv = ThreadingHTTPServer((host, port), Handler)
     print(f"对话服务已启动： http://127.0.0.1:{port}/", flush=True)
     print("LLM:", "已接入 " + str(llm.status()["model"]) if llm.available() else "未接入（走规则引擎，功能完整）", flush=True)
@@ -519,26 +636,31 @@ def serve(port: int, host: str) -> int:
 # 命令行
 # --------------------------------------------------------------------------- #
 def cli(text: str | None, catch: str | None, index: str | None,
-        data_dir: str | None = None, params: dict[str, Any] | None = None) -> int:
-    o = get_orchestrator()
+        data_dir: str | None = None, params: dict[str, Any] | None = None,
+        *, legacy: bool = False) -> int:
+    sess = ChatSession()
     files = {"catch": catch, "index": index} if catch else {}
     p = dict(params or {})
     if data_dir:
         p["data_dir"] = data_dir
 
     def run_one(line: str) -> None:
-        turn = o.handle(line, files=files, params=p)
+        payload = sess.handle(line, files=files, params=p, legacy=legacy)
+        agents = payload.get("agents") or []
         print()
-        # 计划先打：用户看到「打算做什么」再看到结果，才知道结果是哪一步来的。
-        if turn.plan:
-            print("计划：" + planner.summary(turn.plan))
-            print(planner.to_text(turn.plan))
+        if agents:
+            # 把协作链打出来：用户能看见「谁做了什么、依据是什么」，
+            # 而不是只拿到一句结论。这是智能体模式与流水线最直观的区别。
+            print("协作：" + " → ".join(f"{a['agent']}·{a['action']}" for a in agents))
+            for a in agents:
+                if a.get("reason"):
+                    print(f"  · {a['agent']}：{a['reason'][:100]}")
             print()
-        print(turn.reply)
-        if turn.report_path:
-            print(f"\n报表：{turn.report_path}")
-        if turn.trace_path:
-            print(f"追溯：{turn.trace_path}")
+        print(payload.get("reply") or "")
+        if payload.get("report_url"):
+            print(f"\n报表：{payload['report_url']}")
+        if payload.get("trace_url"):
+            print(f"追溯：{payload['trace_url']}")
 
     if text:
         run_one(text)
@@ -607,6 +729,8 @@ def main() -> int:
                     help="只出计划与选型，不执行模型")
     ap.add_argument("--clean", action="store_true",
                     help="只整理数据（格式标准化），不做评估")
+    ap.add_argument("--rules", action="store_true",
+                    help="走旧的确定性流水线（默认走多智能体协作）")
     ap.add_argument("--serve", action="store_true", help="启动网页对话服务")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--host", default="127.0.0.1")
@@ -629,7 +753,7 @@ def main() -> int:
         return 1
 
     if args.serve:
-        return serve(args.port, args.host)
+        return serve(args.port, args.host, rules=args.rules)
 
     params: dict[str, Any] = {}
     for key in ("model", "question", "resilience", "agemat", "depletion", "m_prior"):
@@ -642,7 +766,8 @@ def main() -> int:
     text = args.text
     if args.clean:
         text = text or "整理这份数据"
-    return cli(text, args.catch, args.index, args.data_dir, params)
+    return cli(text, args.catch, args.index, args.data_dir, params,
+               legacy=args.rules)
 
 
 if __name__ == "__main__":

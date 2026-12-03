@@ -4,13 +4,21 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![平台](https://img.shields.io/badge/平台-Windows%20x64-0078D6)
-![测试](https://img.shields.io/badge/测试-745%20passing-2ea043)
+![测试](https://img.shields.io/badge/测试-893%20passing-2ea043)
 ![模型台账](https://img.shields.io/badge/模型台账-32%20条-6f42c1)
 ![CSV 入口](https://img.shields.io/badge/CSV%20入口-5%20条-0ea5e9)
 
 > [!NOTE]
 > 给一份渔获 CSV，自动判断数据够不够、该用哪个模型，跑完出一份**带限制说明**的报告。
-> 它是一条**确定性流水线**，不是智能体——同样的输入永远走同样的分支。
+>
+> 工作台默认是**多智能体协作**：规划智能体先拆任务、再决定下一步派谁；数据、选型、
+> 参数、执行、审核、汇报各自做判断。选型不是关键词匹配，而是读仓库里的模型知识库
+> （每个模型吃什么数据、有哪些阻断规则、验证到几级、实测栽在哪）。
+> 智能体只做判断与解释，**所有数字仍由工具与模型脚本产出**；没配模型凭据时它会
+> 直说「不能智能决策」，不会静默退回一套固定流程假装还在思考。
+>
+> 确定性的单命令通道仍保留：`python assess.py ...` 与 `--rules` 模式不依赖任何模型凭据，
+> 同样的输入永远走同样的分支。
 
 ```bash
 python assess.py --catch data/catch_ices.csv --resilience Low --out out/demo
@@ -24,9 +32,9 @@ python assess.py --catch data/catch_ices.csv --resilience Low --out out/demo
 python web/server.py --open        # http://127.0.0.1:8848
 ```
 
-32 条已跑通模型的能力矩阵、选型向导、运行台与历史报告在同一屏。这个页面（确定性流水线）
-能直接跑其中 5 个（`spict dbsra cmsy ss3 aspic`），其余给出可复制的命令——为什么这么划，
-见 [web/README.md](web/README.md)。
+32 条已跑通模型的能力矩阵、选型向导、运行台与历史报告在同一屏。这个页面是确定性的
+能力矩阵，能直接跑其中 5 个（`spict dbsra cmsy ss3 aspic`），其余给出可复制的命令——
+为什么这么划，见 [web/README.md](web/README.md)。
 
 想要「32 个模型都能点、能对话、能追问」的，走工作台：
 
@@ -175,7 +183,7 @@ python assess.py --catch data/catch_ices.csv \
 
 上面那条是「你自己整理好 CSV，指给我」。但真实情况往往是
 「我数据都在 `D:\项目\蓝鳕`，你自己看」——里面混着中文文件名、注释行、
-Excel、旧版本子目录。这时用多角色流水线入口：
+Excel、旧版本子目录。这时用多智能体工作台入口：
 
 ```bash
 python -m agent.chat --serve          # 网页对话：http://127.0.0.1:8765
@@ -627,7 +635,7 @@ python -m unittest discover -s tests -p "test_*.py"
 - `tests/test_assess_cli.py` — **链路层**的六种静默走偏：年限按跨度算而非按观测算、缺失值被当 0、倒序没纠正、报告只服务一个模型、没值的地方印 0、运行目录用相对路径被拼两次
 - `tests/test_explain.py` — **解释层**的四种「说得比算得还确定」：区间跨过 1.0 却给出方向判断、B/B0 被套上 B/Bmsy 的分级、先验驱动被说成数据满足、推导值没标成推导值
 - `tests/test_wham_official.py` 等 — **模型层**的复现与上游比对
-- `tests/test_agent_scan.py` — **多角色流水线层**：扫描只读（前后字节与 mtime 不变）、多个同分候选不自动挑、给侦察角色的 `data_dir` 不许透传给 `assess.py`、留痕里不许出现凭据
+- `tests/test_agent_scan.py` — **旧编排层（--rules 模式）**：扫描只读（前后字节与 mtime 不变）、多个同分候选不自动挑、给侦察角色的 `data_dir` 不许透传给 `assess.py`、留痕里不许出现凭据
 - `tests/test_agent_planner.py` — **计划层**：执行步不因「只出计划」被删、mark 不许新增步骤、
   没走到的步骤必须写明为什么
 - `tests/test_agent_preprocess.py` — **预处理层**：GBK/千分位/倒序/xlsx 都要修对，

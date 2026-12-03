@@ -114,7 +114,11 @@ class BrowserFlowTest(unittest.TestCase):
         cls.port = _free_port()
         cls.base = f"http://127.0.0.1:{cls.port}/"
         cls.proc = subprocess.Popen(
-            [sys.executable, "-m", "agent.chat", "--serve", "--port", str(cls.port)],
+            # 浏览器回归测的是界面，不是决策路径。智能体模式会调 LLM 并真跑模型，
+            # 放在这里会让 UI 测试依赖网络与几十秒的模型时间；智能体链路由
+            # tests/test_agents.py 单独覆盖。
+            [sys.executable, "-m", "agent.chat", "--serve", "--rules",
+             "--port", str(cls.port)],
             cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if not _wait_ready(cls.base):
             cls.proc.terminate()

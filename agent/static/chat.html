@@ -920,6 +920,22 @@ function nextBlock(list){
   return '<div class="nextrow"><span class="lab">下一步</span>' + btns + '</div>';
 }
 
+/* 智能体协作：这一轮谁做了什么、依据是什么。
+   它不是流水线的步骤条——规划智能体可能反复调用同一个角色，
+   也可能跳过某些角色，所以按实际发生顺序展示。 */
+function agentsBlock(list){
+  if(!list || !list.length) return '';
+  const rows = list.map(function(a){
+    return '<li style="margin:2px 0"><b>' + esc(a.agent) + '</b>'
+      + (a.action ? ' · ' + esc(a.action) : '')
+      + (a.reason ? '<br><span style="color:var(--tx-2)">' + esc(a.reason) + '</span>' : '')
+      + '</li>';
+  }).join('');
+  return '<details><summary>智能体协作（' + list.length + ' 步）</summary>'
+    + '<ul style="margin:6px 0 0 16px;padding:0;font-size:12px;line-height:1.55">'
+    + rows + '</ul></details>';
+}
+
 function addAssistant(d){
   const el = document.createElement('div');
   el.className = 'msg';
@@ -952,6 +968,7 @@ function addAssistant(d){
 
   el.innerHTML = '<div class="who">鱼</div><div class="bubble">'
     + '<div class="reply">' + esc(d.reply_brief || d.reply || '') + '</div>'
+    + agentsBlock(d.agents)
     + planBlock(d.plan)
     + preBlock(d.preprocess)
     + metricsBlock(d.headline, d.usable === false)
