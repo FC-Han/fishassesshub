@@ -167,6 +167,22 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(d["report_url"], "/reports/x.html")
         self.assertEqual(d["report_title"], "CMSY 评估报告")
 
+    def test_render_report_actually_writes_file(self):
+        """真落盘这条路不能被桩掉：目录、文件名、正文都得对。"""
+        from agent.agents.runtime import _render_report
+
+        p = _render_report(self._state())
+        try:
+            self.assertIsNotNone(p)
+            self.assertTrue(p.exists())
+            self.assertEqual(p.parent.name, "reports")
+            self.assertTrue(p.name.endswith("-cmsy.html"))
+            h = p.read_text(encoding="utf-8")
+            self.assertIn("结论概览", h)
+            self.assertIn("B/Bmsy", h)
+        finally:
+            if p is not None and p.exists():
+                p.unlink()
 
     def test_report_then_done_does_not_recompose(self):
         """报告里已经有答复了，规划再派汇报只会把同一件事说第二遍。"""
