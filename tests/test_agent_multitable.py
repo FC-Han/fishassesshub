@@ -70,6 +70,30 @@ class MultiTablePickTest(unittest.TestCase):
         # 只有一张主表时不该由多表逻辑接管（len(paths) < 2）
         self.assertNotEqual(ask.kind, "run_one")
 
+    def test_pointed_model_is_not_replaced_by_selection(self) -> None:
+        """点名了 rceattle 就还是 rceattle：选型不该替用户改主意。
+
+        多表清点原来是「谁齐了就选谁」，对点名的请求也照做——用户说「跑一下
+        rceattle」，系统把他换成了 xsa 并说「它更合适」。那不是他问的事。
+        """
+        from agent.orchestrator import get
+
+        ask = Ask(kind="run_one", model_id="rceattle", catch_path=self.catch,
+                  index_path=self.index, extra_files=[self.age])
+        get()._pick_by_tables(ask, Turn(user_text="测试"))
+        self.assertEqual(ask.model_id, "rceattle")
+        self.assertEqual(ask.kind, "run_one")
+
+    def test_pointed_run_still_gets_the_right_main_table(self) -> None:
+        """点名的模型一样要按它要的数据项归位：xsa 的主表是逐龄矩阵。"""
+        from agent.orchestrator import get
+
+        ask = Ask(kind="run_one", model_id="xsa", catch_path=self.catch,
+                  index_path=self.index, extra_files=[self.age])
+        get()._pick_by_tables(ask, Turn(user_text="测试"))
+        self.assertEqual(ask.catch_path, self.age,
+                         "点名跑时总渔获被当成主表，脚本会报「表里找不到年龄列」")
+
     def test_only_available_model_has_a_caveat_and_says_so(self) -> None:
         """能齐的模型都带保留意见时，必须说出来，并指出补哪张表能换来可引用的结论。
 

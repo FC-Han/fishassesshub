@@ -42,6 +42,28 @@ class TestResultChecks(unittest.TestCase):
         self.assertTrue(any(f["rule"] == "RS02" and f["severity"] == "block"
                             for f in c["findings"]))
 
+    def test_no_headline_quality_checks_when_numbers_are_hidden(self) -> None:
+        """诊断未过时不再评价「这些数好不好」——这些数根本没展示。
+
+        RS04 说的是「4 个关键量都没有区间」，可用户一个关键量都看不到。
+        实测截图里，三条这样的警告把「诊断未过」这个真原因挤出了屏幕。
+        """
+        t = mk_turn(mk_outcome(usable=False,
+                               failed_checks=[{"check": "converged", "passed": False}],
+                               headline=[{"name": "B/Bmsy", "value": 1.99},
+                                         {"name": "F/Fmsy", "value": 0.4}]))
+        rules = [f["rule"] for f in critic.critique(t)["findings"]]
+        self.assertIn("RS02", rules, "诊断未过本身必须报")
+        for r in ("RS04", "RS05", "RS06"):
+            self.assertNotIn(r, rules, f"数字没展示时不该出现 {r}")
+
+    def test_headline_checks_still_run_when_usable(self) -> None:
+        """可引用的结果照旧要查区间——这条守卫不能顺手把正常检查也关掉。"""
+        t = mk_turn(mk_outcome(usable=True,
+                               headline=[{"name": "B/Bmsy", "value": 1.99}]))
+        rules = [f["rule"] for f in critic.critique(t)["findings"]]
+        self.assertIn("RS04", rules)
+
     def test_software_repro_cannot_answer_resource_status(self) -> None:
         """只跑示例的结果，永远不能说成「你的资源处于什么状态」。"""
         t = mk_turn(mk_outcome(result_kind="software_repro",

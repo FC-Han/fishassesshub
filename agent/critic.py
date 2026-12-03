@@ -306,6 +306,25 @@ def check_result(turn: Any) -> list[Finding]:
                       "in_toolbox": is_tool},
         ))
 
+    # RS07 跑得异常久：不一定是错，但值得记一笔
+    sec = float(getattr(o, "seconds", 0) or 0)
+    if sec >= 600:
+        out.append(Finding(
+            rule="RS07", severity="info",
+            title=f"本次运行耗时 {sec / 60:.1f} 分钟",
+            detail="模型本身迭代多，或数据规模大。这个时间会随迭代次数线性增长。",
+            action="要快速看方向可以先只出计划；正式结果建议留足时间一次跑完。",
+            evidence={"seconds": sec},
+        ))
+
+    # 诊断没过就到此为止：后面三条（RS04 没区间、RS05 区间跨数量级、
+    # RS06 状态与压力不自洽）全都在评价「这些数可信到什么程度」，而这些数
+    # 在对话、网页卡片、存档报表三处都已经收起来了——对用户看不见的数字
+    # 谈区间宽窄，他只会回头找一个并不存在的「关键量」。实测截图里，
+    # 三条这样的警告把真正的失败原因挤到了屏幕外。
+    if not o.usable:
+        return out
+
     # RS04 只有点估计、没有区间
     key = [h for h in head if isinstance(h.get("value"), (int, float)) and not isinstance(h.get("value"), bool)]
     if key and not any(_ci(h) for h in key):
@@ -362,17 +381,6 @@ def check_result(turn: Any) -> list[Finding]:
                 action="别急着减产；先看补充量与环境序列，必要时换一个能含环境因子的模型。",
                 evidence={"B_over_Bmsy": b, "F_over_Fmsy": f},
             ))
-
-    # RS07 跑得异常久：不一定是错，但值得记一笔
-    sec = float(getattr(o, "seconds", 0) or 0)
-    if sec >= 600:
-        out.append(Finding(
-            rule="RS07", severity="info",
-            title=f"本次运行耗时 {sec / 60:.1f} 分钟",
-            detail="模型本身迭代多，或数据规模大。这个时间会随迭代次数线性增长。",
-            action="要快速看方向可以先只出计划；正式结果建议留足时间一次跑完。",
-            evidence={"seconds": sec},
-        ))
     return out
 
 
@@ -386,7 +394,11 @@ def critique(turn: Any, *, prev: Any = None) -> dict[str, Any]:
     # RS08 与上一轮的结论方向相反：这本身就是重要信息，不能两边都当结论
     cur = getattr(turn, "outcome", None)
     pv = getattr(prev, "outcome", None) if prev is not None else None
-    if cur is not None and pv is not None and cur.ok and pv.ok and cur.model_id != pv.model_id:
+    if (cur is not None and pv is not None and cur.ok and pv.ok
+            and cur.model_id != pv.model_id
+            # 两轮都得是「可引用」的结果才能比方向：拿一个已经标明不许引用的
+            # 数去和上一轮比，等于把它偷偷当成结论用了。
+            and cur.usable and pv.usable):
         b1 = _val(_num(list(pv.headline or []), "b/bmsy", "b_bmsy", "bbmsy"))
         b2 = _val(_num(list(cur.headline or []), "b/bmsy", "b_bmsy", "bbmsy"))
         if b1 is not None and b2 is not None and (b1 - 1) * (b2 - 1) < 0:

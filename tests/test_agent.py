@@ -157,6 +157,17 @@ class TestOutcomeSemantics(unittest.TestCase):
         self.assertTrue(o.ok)
         self.assertFalse(o.usable)
 
+    def test_not_started_run_is_not_usable(self):
+        """缺参数时模型一次都没启动，没有数可言，「可用」不能是默认的真。
+
+        usable 默认 True，缺参数的返回又没显式关掉，网页上就渲染成
+        「诊断通过 · 0s」，跟同一条消息里的「还缺 1 项输入」自相矛盾。
+        """
+        o = tools.run("lbspr", catch="x.csv", params={})
+        self.assertFalse(o.ok)
+        self.assertFalse(o.usable)
+        self.assertTrue(o.need, "缺参数的返回要带上缺什么")
+
     def test_reporter_hides_numbers_when_diagnostics_fail(self):
         turn = Turn(user_text="看看状态")
         turn.ask = Intake().interpret("看看状态", {"catch": "c.csv"})

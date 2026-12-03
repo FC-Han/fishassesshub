@@ -116,6 +116,32 @@ def _comp_from_extra(extra: list[str]) -> str | None:
     return None
 
 
+def _assign_tables(ask: Ask, model_id: str, sv: dict[str, Any]) -> None:
+    """按这个模型要的数据项，把用户给的几张表重新分配一遍。
+
+    必须两条路都走：自动选型和点名。点名时用户把年龄矩阵放在附件里，主表位置
+    却还是那份总渔获——脚本去总渔获里找 age 列，报「表里找不到年龄列」，而表
+    就在他手上。同一份数据，自动选型能跑、点名跑不了，用户只会觉得系统在抽风。
+
+    组成表单独一个字段：塞进 catch_path 会让模型把组成表当渔获喂进去
+    （列名恰好都叫 catch 时还不报错，只是数全错）。
+    """
+    from agent import tools as _tools
+
+    e = _tools.load_exec().get(model_id) or {}
+    need = _tools.input_items(e)
+    main = [i for i in need if i in sv and i not in (
+        "abundance_index", "abundance_index_multi", "age_composition")]
+    if main:
+        ask.catch_path = sv[main[0]]["path"]
+    for k in ("abundance_index", "abundance_index_multi"):
+        if k in sv:
+            ask.index_path = sv[k]["path"]
+            break
+    if "age_composition" in need and "age_composition" in sv:
+        ask.comp_path = sv["age_composition"]["path"]
+
+
 class Intake:
     """接待：只做一件事——把「人话 + 文件」变成可执行参数。"""
 
@@ -441,6 +467,11 @@ class Runner:
         # 会改用目录里的文件、把用户给的那份 CSV 丢在一边——一份无关的评估，
         # 而报告上写的是用户的资源名。
         data_dir = ask.data_dir if tools.input_form(ex) == "directory" else None
+        # 执行前最后一道「把对的表递给它」。自动选型那条路已经分配过一次，
+        # 点名跑没有——用户说「跑一下 xsa」并把年龄矩阵放在附件里，主表位置
+        # 还是那份总渔获，脚本就去总渔获里找 age 列，报「表里找不到年龄列」，
+        # 而表就在他手上。分配是幂等的，两条路都做一遍最省事。
+        self._align_tables(ask, choice.model_id)
         return tools.run(
             choice.model_id,
             catch=ask.catch_path, index=ask.index_path,
@@ -449,6 +480,20 @@ class Runner:
             params=ask.params,
             outdir=ROOT / "agent" / "runs" / time.strftime("%Y%m%d-%H%M%S"),
         )
+
+    @staticmethod
+    def _align_tables(ask: Ask, model_id: str) -> None:
+        """按模型要的数据项，把手里几张表重新认一遍位置。"""
+        from agent import needs as _needs
+
+        paths = [p for p in ([ask.catch_path, ask.index_path] + list(ask.extra_files or [])) if p]
+        if len(paths) < 2:
+            return          # 只有一张表时没有「递错哪张」的余地，也省一次磁盘读
+        try:
+            sv = _needs.survey(paths)
+        except Exception:
+            return          # 认不出来就保持原样，别在这里把整轮弄挂
+        _assign_tables(ask, model_id, sv)
 
 
 class Reporter:
@@ -1212,6 +1257,13 @@ class Orchestrator:
             "extra_items": sorted(extra_items),
         })
 
+        # 用户已经点名了模型：选型不该改他的选择，但表还是要按这个模型归位。
+        # 以前这里会照常排序选出一个模型覆盖掉点名的那个——用户说「跑一下
+        # rceattle」，系统把他换成了 xsa，理由是「它更合适」，这不是他问的事。
+        if ask.model_id:
+            _assign_tables(ask, ask.model_id, sv)
+            return False
+
         ready = [r for r in rows if r["ready"] and (set(r["need"]) & extra_items)]
         if not ready:
             # 没齐也要说清差什么：沉默地退回渔获路径，等于让用户以为附加表被用了。
@@ -1245,18 +1297,7 @@ class Orchestrator:
                 turn.advisory += f"（这几张表只有{'、'.join(r['model_id'] for r in ready)}能齐；{give}）"
         ask.kind = "run_one"
         ask.model_id = pick["model_id"]
-        # 文件也要按它要的数据项重新分配：xsa 要的是「渔获年龄矩阵」，把总渔获表
-        # 递给它只会在脚本里报「找不到 age 列」——表其实有，只是递错了那张。
-        # 组成表要单独一个字段：脚本类模型的组成走 --comp，塞进 catch_path 会让
-        # 它把组成表当渔获喂进去（列名恰好都叫 catch 时还不报错，只是数全错）。
-        main_items = [i for i in pick["need"] if i in sv and i not in (
-            "abundance_index", "abundance_index_multi", "age_composition")]
-        if main_items:
-            ask.catch_path = sv[main_items[0]]["path"]
-        if "abundance_index" in sv:
-            ask.index_path = sv["abundance_index"]["path"]
-        if "age_composition" in pick["need"] and "age_composition" in sv:
-            ask.comp_path = sv["age_composition"]["path"]
+        _assign_tables(ask, pick["model_id"], sv)
         # 把「刚才因为还没定模型而暂存」的参数放回这个模型认得的那几个。
         # 不放回的话，界面上的 M=0.2 会在选型之后凭空消失，然后报「缺 M」。
         allowed = tools.allowed_params(tools.load_exec().get(pick["model_id"]) or {})

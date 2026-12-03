@@ -697,15 +697,17 @@ def run(model_id: str, *, catch: str | None = None, index: str | None = None,
     miss = missing_params(ex, params)
     if miss:
         names = "、".join(f"{x.get('zh') or _arg_key(x['arg'])}（{x['arg']}）" for x in miss)
+        # usable 显式关掉：模型一次都没启动，没有数可言，「能用」默认 True 会在
+        # 网页上渲染成「诊断通过 · 0s」，和同一条消息里的「还缺 1 项输入」打架。
         return Outcome(
-            ok=False, model_id=model_id,
+            ok=False, usable=False, model_id=model_id,
             error=f"{model_id} 还缺 {len(miss)} 项必填参数：{names}",
             need=miss,
         )
 
     bad = _length_guard(ex, catch, params)
     if bad:
-        return Outcome(ok=False, model_id=model_id, error=bad)
+        return Outcome(ok=False, usable=False, model_id=model_id, error=bad)
 
     # 两条执行路径，区分依据是「有没有手写 adapter」：
     #   adapter 类吃结构化 CSV，参数多，走 assess.py 的既有组装逻辑；

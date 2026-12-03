@@ -190,7 +190,9 @@ function renderOverview() {
     </div>
 
     <div class="kpis">
-      ${kpi("条目总数", c.models, "", `其中 ${c.tested} 个跑通过官方示例`)}
+      ${kpi("条目总数", c.models, "",
+            c.tested === c.models ? "全部跑通官方示例"
+                                  : `其中 ${c.tested} 个跑通过官方示例`)}
       ${kpi("网页可直接跑", c.web_runnable, "", "走体检 → 选型 → 跑 → 报告")}
       ${kpi("已过 L1 软件复现", c.l1, "", "能复现上游产物，不等于统计上可信")}
       ${kpi("L2 统计验证", c.l2, "", "模拟-重估通过的门槛，目前只有 1 个")}
