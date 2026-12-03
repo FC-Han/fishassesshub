@@ -89,50 +89,83 @@ def _read_xlsx(path: Path) -> list[list[str]]:
     为什么自带一个：项目依赖只有 pyyaml + jsonschema，为读一张表装 openpyxl
     不划算；而 xlsx 本质是个 zip + 两个 XML，读法固定、可测。
     """
+    ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+
+    def col_of(letters: str) -> int:
+        idx = 0
+        for ch in letters:
+            idx = idx * 26 + (ord(ch) - 64)
+        return idx - 1
+
     with zipfile.ZipFile(path) as z:
         names = set(z.namelist())
         shared: list[str] = []
         if "xl/sharedStrings.xml" in names:
-            root = ET.fromstring(z.read("xl/sharedStrings.xml"))
-            ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-            for si in root.findall("m:si", ns):
-                shared.append("".join(t.text or "" for t in si.iter(
-                    "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}t")))
+            head = ET.fromstring(z.read("xl/sharedStrings.xml"))
+            for si in head.findall("m:si", {"m": ns[1:-1]}):
+                shared.append("".join(t.text or "" for t in si.iter(ns + "t")))
         sheets = sorted(n for n in names if n.startswith("xl/worksheets/sheet") and n.endswith(".xml"))
         if not sheets:
             raise ValueError("xlsx 里没有工作表")
         root = ET.fromstring(z.read(sheets[0]))
 
+    # 合并单元格在 xlsx 里只存左上角那一格的值，其余格是空的。表头一合并
+    # （很常见：A1:C1 写「年份」，下面三列分别是 year/catch/index），
+    # 读出来就缺列，角色识别认不出 year，整张表被判 unknown。
+    # 把左上角的值填回合并区域里的空格，只填空的，不动有内容的格。
+    merges: list[tuple[int, int, int, int]] = []
+    for mc in root.iter(ns + "mergeCell"):
+        m = re.match(r"([A-Z]+)(\d+):([A-Z]+)(\d+)", mc.get("ref") or "")
+        if m:
+            merges.append((int(m.group(2)) - 1, col_of(m.group(1)),
+                           int(m.group(4)) - 1, col_of(m.group(3))))
+
     rows: list[list[str]] = []
-    for row in root.iter("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}row"):
+    row_at: dict[int, int] = {}      # xlsx 行号 → rows 下标
+    for row in root.iter(ns + "row"):
         cells: dict[int, str] = {}
         for c in row:
-            ref = c.get("r") or ""
-            m = re.match(r"([A-Z]+)", ref)
+            m = re.match(r"([A-Z]+)", c.get("r") or "")
             if not m:
                 continue
-            idx = 0
-            for ch in m.group(1):
-                idx = idx * 26 + (ord(ch) - 64)
-            idx -= 1
+            idx = col_of(m.group(1))
             t = c.get("t")
             val = ""
             if t == "s":
-                v = c.find("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}v")
+                v = c.find(ns + "v")
                 if v is not None and v.text and v.text.isdigit():
                     i = int(v.text)
                     val = shared[i] if i < len(shared) else ""
             elif t == "inlineStr":
-                val = "".join(x.text or "" for x in c.iter(
-                    "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}t"))
+                val = "".join(x.text or "" for x in c.iter(ns + "t"))
             else:
-                v = c.find("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}v")
+                v = c.find(ns + "v")
                 if v is not None and v.text is not None:
                     val = v.text
             cells[idx] = val
         if cells:
+            row_at[int(row.get("r") or (len(rows) + 1)) - 1] = len(rows)
             width = max(cells) + 1
             rows.append([str(cells.get(i, "")).strip() for i in range(width)])
+
+    for r1, c1, r2, c2 in merges:
+        i1 = row_at.get(r1)
+        if i1 is None or c1 >= len(rows[i1]):
+            continue
+        src = rows[i1][c1]
+        if not src:
+            continue
+        for r in range(r1, r2 + 1):
+            i = row_at.get(r)
+            if i is None:
+                continue
+            # 合并区可能超出这一行实际写出来的格子（A1:C1 只写了 A1、B1，
+            # C1 连空 cell 都没有）。按合并区宽度补齐，否则补不进去。
+            if c2 >= len(rows[i]):
+                rows[i].extend([""] * (c2 + 1 - len(rows[i])))
+            for c in range(c1, c2 + 1):
+                if not rows[i][c]:
+                    rows[i][c] = src
     return rows
 
 
@@ -168,7 +201,7 @@ def _looks_like_header(cells: list[str]) -> bool:
 
 
 def _find_header(rows: list[list[str]]) -> int | None:
-    for i, r in enumerate(rows[:25]):
+    for i, r in enumerate(rows[:50]):
         if _looks_like_header(r):
             return i
     return None
@@ -275,7 +308,7 @@ def normalize(src: str | Path, outdir: str | Path, *, role_hint: str | None = No
     if h is None:
         sample = " / ".join(rows[0][:4])
         res.blocking.append(
-            f"前 25 行里找不到年份列（表头示例：{sample}）。"
+            f"前 50 行里找不到年份列（表头示例：{sample}）。"
             "需要一列 4 位年份，列名可以是 year / 年份 / 年度 / 统计年")
         return res
     if h > 0:

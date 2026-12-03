@@ -87,14 +87,30 @@ class PreprocessFlowTest(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
 
     def _messy_csv(self) -> Path:
+        # 竖线分隔 + 表头前有注释 + GBK 编码：data_probe 只认 , \t ; 三种分隔符，
+        # 所以这张表必须经由 preprocess 整理后才能体检。
+        # 注意别再用「GBK 中文表头」当脏数据：编码兜底补上以后那种表能直接体检，
+        # 拿它测「必须预处理」会把正确行为当成回归。
         raw = ("# 说明\n"
                "# 单位：吨\n"
-               "年份,渔获量（吨）\n"
-               "2015,\"1,234\"\n2014,1100\n2013,980\n2012,1020\n2011,900\n"
-               "2010,870\n2009,910\n2008,880\n2007,930\n2006,860\n2005,900\n")
+               "年份|渔获量（吨）\n"
+               "2015|1234\n2014|1100\n2013|980\n2012|1020\n2011|900\n"
+               "2010|870\n2009|910\n2008|880\n2007|930\n2006|860\n2005|900\n")
         p = self.tmp / "渔获 2015.csv"
         p.write_bytes(raw.encode("gbk"))
         return p
+
+    def test_gbk_chinese_header_needs_no_preprocess(self) -> None:
+        """GBK + 中文列名是常见写法，不该再被当成「找不到年份列」。"""
+        raw = ("# 单位：吨\n年份,渔获量（吨）\n"
+               "2015,1234\n2014,1100\n2013,980\n2012,1020\n2011,900\n"
+               "2010,870\n2009,910\n2008,880\n2007,930\n2006,860\n2005,900\n")
+        p = self.tmp / "gbk.csv"
+        p.write_bytes(raw.encode("gbk"))
+        t = self.o.handle("看看状态", files={"catch": str(p)},
+                          params={"resilience": "Low", "dry_run": True})
+        self.assertTrue(t.data.ok, t.data.blocking)
+        self.assertIsNone(t.preprocess)   # 能直接读，就不重写一遍
 
     def test_clean_intent_only_normalizes(self) -> None:
         t = self.o.handle("帮我整理一下这份表", files={"catch": str(self._messy_csv())})

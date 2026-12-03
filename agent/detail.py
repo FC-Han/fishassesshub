@@ -24,6 +24,14 @@ TOPICS: list[tuple[str, re.Pattern[str], str]] = [
     ("params", re.compile(r"参数|估计值|先验|设置|用了什么|配置"), "参数"),
     ("series", re.compile(r"中间结果|时间序列|轨迹|逐年|序列|逐年值|过程"), "中间结果"),
     ("files", re.compile(r"产物|输出文件|生成了|文件在哪|目录里|存哪|artifact"), "产物清单"),
+    # 「为什么 B/Bmsy 这么低」问的是**这个数的来历**，不是选型理由。
+    # 以前它不命中任何主题，落回 unclear 答「没太听明白」——用户刚看完结果，
+    # 最自然的一句追问反而被当成不会说话。必须排在 why 前面，否则
+    # 「为什么是」这种宽泛写法会把它接走。
+    ("why_value", re.compile(
+        r"为什么.{0,16}(?:这么|这么低|这么高|偏低|偏高|B\s*/|F\s*/|Bmsy|结果|这个数|数值)"
+        r"|这个数.{0,10}(?:怎么|哪来|依据|怎么算|凭什么)"
+        r"|怎么算出来的|数字怎么来的|依据是什么|数是怎么来的"), "数字的来历"),
     ("why", re.compile(r"为什么选|为什么是|凭什么|选型理由|别的模型|换一个|落选"), "选型理由"),
     ("limits", re.compile(r"限制|局限|注意什么|能引用|靠谱吗|可信"), "限制说明"),
     ("reading", re.compile(r"怎么读|怎么解释|什么意思|区间|这两个数|结论"), "结论怎么读"),
@@ -259,6 +267,53 @@ def answer(topic: str | None, turn: Any) -> dict[str, Any]:
                 "text": f"运行目录：{out.run_dir}\n{names}{more}（完整清单在下方）",
                 "rows": rows}
 
+    if topic == "why_value":
+        if out is None or not out.ok:
+            return {"topic": topic, "title": title,
+                    "text": "这一轮没有跑出数字，谈不上解释它的来历。", "rows": []}
+        if not out.usable:
+            return {"topic": topic, "title": title,
+                    "text": ("这一轮的诊断没过，这些数不能引用，所以我不会替它编一套"
+                             "「为什么是这个值」的说法——那会把一个不可用的数讲得像结论。"
+                             "问「诊断」可以看是哪几项没过。"),
+                    "rows": []}
+        lines: list[str] = []
+        raw = out.raw if isinstance(out.raw, dict) else {}
+        notes: list[dict[str, str]] = []
+        # 分模型的读法早就在 core/explain.py 里写好了，只是以前只有 assess.py
+        # 命令行用得到，对话里答不上来。这里直接取同一份解释，不让 LLM 另编一套。
+        if "quantities" in raw:
+            try:
+                from core.explain import result_note
+                notes = result_note(out.model_id, raw) or []
+            except Exception:
+                notes = []
+        for n in notes[:6]:
+            kind = n.get("kind") or "读法"
+            lines.append(f"  · [{kind}] {n.get('text') or ''}")
+        if not lines:
+            # 脚本类模型的结果里没有 quantities 那一套结构，只能用这一轮
+            # 真正落盘的 headline + 模型自己的 limitations 说话，不越界推断。
+            for h in out.headline[:5]:
+                name = h.get("name_zh") or h.get("name") or h.get("label") or "指标"
+                lines.append(f"  · {name} = {_fmt(h.get('value'))}")
+            got = _limit_lines((raw or {}).get("limitations"))
+            if got:
+                lines.append("\n模型给的读法：")
+                lines += ["  · " + x for x in got[:3]]
+            lines.append("\n这个模型没有输出更细的分解量，所以到此为止——"
+                         "再往下说就是我猜的，不是它算的。")
+        crit = getattr(turn, "critique", None) or {}
+        findings = [f for f in (crit.get("findings") or [])
+                    if f.get("severity") in ("warn", "info")]
+        if findings:
+            lines.append("\n自查补一句：")
+            lines += ["  · " + str(f.get("detail") or f.get("title"))[:160]
+                      for f in findings[:2]]
+        return {"topic": topic, "title": title,
+                "text": f"{out.model_id} 这个数怎么来的、怎么读：\n" + "\n".join(lines),
+                "rows": []}
+
     if topic == "why":
         ch = getattr(turn, "choice", None)
         if ch is None:
@@ -303,6 +358,21 @@ def answer(topic: str | None, turn: Any) -> dict[str, Any]:
         if got:
             lines.append("\n限制（模型自己给的，随数一起看）：")
             lines += ["  · " + x for x in got[:3]]
+        # 「靠谱吗」问的就是自查结论。首轮答复里有一段 critic 摘要，追问却
+        # 只读 headline/limitations——同一个问题，首轮答得细、追问答得粗。
+        # 这里把同一份 findings 接上，两处口径一致。
+        crit = getattr(turn, "critique", None) or {}
+        findings = [f for f in (crit.get("findings") or [])
+                    if f.get("severity") in ("block", "warn")]
+        if findings:
+            lines.append("\n自查发现的注意点：")
+            for f in findings[:3]:
+                seg = f"  · {f.get('title') or ''}"
+                if f.get("detail"):
+                    seg += f"：{str(f['detail'])[:120]}"
+                if f.get("action"):
+                    seg += f"（建议：{str(f['action'])[:80]}）"
+                lines.append(seg)
         return {"topic": topic, "title": title,
                 "text": "关键量与读法：\n" + "\n".join(lines), "rows": []}
 

@@ -191,6 +191,22 @@ class DataBundle:
 # --------------------------------------------------------------------------- #
 # 读文件
 # --------------------------------------------------------------------------- #
+def _decode(raw: bytes) -> str:
+    """按常见编码依次试，跟 agent/preprocess.py 的口径一致。
+
+    中文渔业数据里 GBK 比 UTF-8 常见得多。原来这里固定 utf-8-sig +
+    errors="replace"，表头整个变成替换符；形态路由（shaper 也走这个函数）
+    当场认不出这张表，后面的 preprocess 就算会修编码也来不及——
+    用户看到的是「找不到年份列」，而文件本身完全正常。
+    """
+    for enc in ("utf-8-sig", "gb18030", "utf-16", "latin-1"):
+        try:
+            return raw.decode(enc)
+        except (UnicodeDecodeError, UnicodeError):
+            continue
+    return raw.decode("utf-8", errors="replace")
+
+
 def _read_rows(path: Path) -> tuple[list[str], list[list[str]]]:
     """读 CSV，自动跳过表头之前的注释行/空行。
 
@@ -198,10 +214,12 @@ def _read_rows(path: Path) -> tuple[list[str], list[list[str]]]:
     把注释当表头、把真表头当数据，然后所有列都解析失败。这里找第一行
     含 year 类字段的行当真表头。
     """
-    raw = path.read_text(encoding="utf-8-sig", errors="replace")
+    raw = _decode(path.read_bytes())
     lines = raw.splitlines()
     header_at = 0
-    for i, line in enumerate(lines[:20]):
+    # 有些报表前面挂着标题、单位、数据来源等 5～10 行说明，20 行不够。
+    # 扫到 50 行仍在常量级成本内，却能救回最常见的「表头不在第一行」。
+    for i, line in enumerate(lines[:50]):
         cells = [c for c in re.split(r"[,\t;]", line) if c.strip()]
         if _match_column(cells, YEAR_ALIASES) is not None:
             header_at = i

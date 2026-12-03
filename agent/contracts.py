@@ -147,6 +147,10 @@ class Turn:
     # 它必须在**开跑之前**就能被答复读到：等跑完再解释「为什么不能用」，
     # 用户已经花了七秒，而且会以为这是这批数据的偶然。
     advisory: str = ""
+    # 用户口述参数的判定（agent/param_gate.py）：收下的、拒掉的、为什么。
+    # 用户说了参数却没被采纳时必须给理由，不能静默丢——那是「看着像听了，
+    # 其实没听」的最隐蔽一类欺骗。
+    param_decisions: list[dict[str, Any]] = field(default_factory=list)
 
     def log(self, role: str, act: str, detail: Any = None) -> None:
         self.steps.append({"role": role, "act": act, "detail": detail})

@@ -49,25 +49,32 @@ QUESTION_ALIASES = [
 
 # 「参数名 + 数字」的口语写法。顺序有意义：mk 必须排在 m 前面，
 # 否则「M/K = 1.5」会被 m 先吃掉，得到一个 M=1.5 的错误参数。
+#
+# 分隔符不只是等号：「把 M 设成 0.5」「K 调到 0.16」「Linf 定为 86.9」
+# 都是用户真会说的话。以前只认「是/为/=」，这些话整句被当成闲聊——
+# 用户以为自己已经给了参数，系统却告诉他还缺，这比不认更让人困惑。
+# 分隔符必须存在（等号、动词或至少一个空格），否则 m50 会被读成 M=50。
+_PARAM_SET = "设成|设置为|设为|改成|改为|调到|调整到|调成|固定为|定为|定在|等于"
+# 这句是在**下指令**而不是在问「用了什么参数」。detail 的 params 主题
+# 也含「设置」二字，不先拦下来，用户说「把 M 设成 0.5」会得到一句
+# 「这一轮没有执行模型，没有参数」——明明想改，却被当成提问。
+_SETTING_RE = re.compile(r"设成|设置为|设为|改成|改为|调到|调整到|调成|固定为|定在")
+_PARAM_SEP = r"(?:\s*(?:是|为|=|＝|:|：|" + _PARAM_SET + r")\s*|\s+)"
 PARAM_PATTERNS: list[tuple[str, re.Pattern]] = [
-    ("linf", re.compile(r"(?:linf|l∞|渐近体长|极限体长)\s*(?:是|为|=|＝|:|：)?\s*(\d+(?:\.\d+)?)", re.I)),
-    ("t0", re.compile(r"(?:t0|t₀|理论零龄|零龄)\s*(?:是|为|=|＝|:|：)?\s*(-?\d*\.?\d+)", re.I)),
-    ("mk", re.compile(r"(?:m\s*/\s*k|mk)\s*(?:是|为|=|＝|:|：)?\s*(\d*\.?\d+)", re.I)),
-    ("l50", re.compile(r"\bl50\s*(?:是|为|=|＝|:|：)?\s*(\d+(?:\.\d+)?)", re.I)),
-    ("l95", re.compile(r"\bl95\s*(?:是|为|=|＝|:|：)?\s*(\d+(?:\.\d+)?)", re.I)),
-    ("lm50", re.compile(r"\blm50\s*(?:是|为|=|＝|:|：)?\s*(\d+(?:\.\d+)?)", re.I)),
-    ("lc", re.compile(r"(?<![a-z])lc(?![a-z])\s*(?:是|为|=|＝|:|：)?\s*(\d+(?:\.\d+)?)", re.I)),
-    ("k", re.compile(r"(?:生长系数|生长参数)\s*k?\s*(?:是|为|=|＝|:|：)?\s*(\d*\.?\d+)", re.I)),
-    ("k", re.compile(r"(?<![a-z/])k\s*(?:是|为|=|＝|:|：)\s*(\d*\.?\d+)", re.I)),
-    # 「K 0.16」这种最省事的写法也要认。前面的负向断言挡住两个坑：
-    # M/K 里的 K（前面是 /）和 mk 里的 k（前面是字母）——否则 M/K=1.5 会被
-    # 同时读成 M/K 和 K，后者是错的。
-    ("k", re.compile(r"(?<![a-z/])k\s+(\d*\.?\d+)", re.I)),
-    ("m", re.compile(r"自然死亡(?:系数)?\s*m?\s*(?:是|为|=|＝|:|：)?\s*(\d*\.?\d+)", re.I)),
-    # 「M=0.2」「M 0.2」也是常见写法。两侧都要挡住字母和斜杠：
+    ("linf", re.compile(r"(?:linf|l∞|渐近体长|极限体长)\s*" + _PARAM_SEP + r"(\d+(?:\.\d+)?)", re.I)),
+    ("t0", re.compile(r"(?:t0|t₀|理论零龄|零龄)\s*" + _PARAM_SEP + r"(-?\d*\.?\d+)", re.I)),
+    ("mk", re.compile(r"(?:m\s*/\s*k|mk)\s*" + _PARAM_SEP + r"(\d*\.?\d+)", re.I)),
+    ("l50", re.compile(r"\bl50\s*" + _PARAM_SEP + r"(\d+(?:\.\d+)?)", re.I)),
+    ("l95", re.compile(r"\bl95\s*" + _PARAM_SEP + r"(\d+(?:\.\d+)?)", re.I)),
+    ("lm50", re.compile(r"\blm50\s*" + _PARAM_SEP + r"(\d+(?:\.\d+)?)", re.I)),
+    ("lc", re.compile(r"(?<![a-z])lc(?![a-z])" + _PARAM_SEP + r"(\d+(?:\.\d+)?)", re.I)),
+    ("k", re.compile(r"(?:生长系数|生长参数)\s*k?" + _PARAM_SEP + r"(\d*\.?\d+)", re.I)),
+    # 两侧都要挡住字母和斜杠：M/K 里的 K（前面是 /）、mk 里的 k（前面是字母）
+    # 都不是 K；否则「M/K=1.5」会被同时读成 M/K 和 K，后者是错的。
+    ("k", re.compile(r"(?<![a-z/])k" + _PARAM_SEP + r"(\d*\.?\d+)", re.I)),
+    ("m", re.compile(r"自然死亡(?:系数)?\s*m?" + _PARAM_SEP + r"(\d*\.?\d+)", re.I)),
     # M/K 里的 M（后面是 /）、lm50 里的 m（前面是字母）都不是 M。
-    ("m", re.compile(r"(?<![a-z/])m\s*[=＝:：]\s*(\d*\.?\d+)", re.I)),
-    ("m", re.compile(r"(?<![a-z/])m\s+(\d*\.?\d+)", re.I)),
+    ("m", re.compile(r"(?<![a-z/])m" + _PARAM_SEP + r"(\d*\.?\d+)", re.I)),
 ]
 
 # 回显用的显示名。键是内部参数名，值是模型文档里的写法——
@@ -256,6 +263,14 @@ class Intake:
             return Ask(kind="explain", model_id=mentioned,
                        rationale=f"用户问的是 {mentioned} 本身", confidence=0.75)
 
+        # 只口述了参数、没有数据也没点名模型：「把 M 设成 0.5」。
+        # 以前落到 unclear，答复是「没太听明白」——用户明明给了有效输入。
+        # 这里单列一种意图：参数先记住，等数据、或接着上一轮重跑。
+        if p and _SETTING_RE.search(t):
+            return Ask(kind="param_set", params=p,
+                       rationale="用户口述了参数，先记住，等数据或上一轮的结果",
+                       confidence=0.8)
+
         if re.search(r"支持|有哪些|多少个|能做什么|能做|目录|清单|list", t):
             return Ask(kind="catalog", rationale="用户在问能力范围", confidence=0.8)
 
@@ -278,7 +293,10 @@ class Intake:
                            question=got.get("question") or "status_vs_reference",
                            rationale="规则未命中，由模型解析", confidence=0.5)
 
-        return Ask(kind="unclear", rationale="没听出要做什么", confidence=0.0,
+        # 参数要带上：用户单独说「把 M 设成 0.5」时这句话本身不构成任务，
+        # 但他确实给了数。以前这里 new 一个空 Ask，参数当场蒸发——下一轮
+        # 他给了数据，系统又问一遍 M，而用户明明说过。
+        return Ask(kind="unclear", params=p, rationale="没听出要做什么", confidence=0.0,
                    missing=["一句话说明想做什么（评估 / 查支持范围 / 了解某个模型）"])
 
     def _extract_params(self, text: str) -> dict[str, Any]:
@@ -292,6 +310,16 @@ class Intake:
             if pat.search(text):
                 out["resilience"] = level
                 break
+
+        # 直接说档位名：「恢复力设成 Low」。上面的程度词规则只处理
+        # 「恢复力很低」这类自然语言，挡不住用户照着界面上的档位念。
+        m = re.search(r"恢复力\s*(?:设成|设置为|设为|是|为|=|＝)\s*(very\s*low|low|medium|high)\b",
+                      text, re.I)
+        if m:
+            out["resilience"] = {
+                "very low": "Very low", "low": "Low",
+                "medium": "Medium", "high": "High",
+            }[m.group(1).strip().lower()]
 
         m = re.search(r"成熟(?:年龄|年)[^0-9]{0,6}(\d{1,2})", text)
         if m:
@@ -510,10 +538,18 @@ class Reporter:
         assert ask is not None
 
         if ask.kind == "unclear":
-            return ("没太听明白。你可以这样说：\n"
+            base = ("没太听明白。你可以这样说：\n"
                     "  · 「支持哪些模型」——看能力范围\n"
                     "  · 「这是我的渔获数据，看看资源状态」+ 附 CSV——做评估\n"
                     "  · 「vast 是干什么的」——了解某个模型")
+            if ask.params:
+                base += self._param_remembered(ask.params)
+            return base
+
+        if ask.kind == "param_set":
+            return ("记住了：" + self._param_remembered(ask.params, prefix=False) + "。\n"
+                    "把数据给我，或者说「跑一下某个模型」，我就按这个参数跑。"
+                    "没有数据我不会替你编一份——参数只有落在真实数据上才有意义。")
 
         if ask.kind == "detail":
             d = turn.detail or {}
@@ -809,6 +845,18 @@ class Reporter:
         if crit.get("findings"):
             body += ["", self._critique_reply(crit)]
         return "\n".join(body)
+
+    @staticmethod
+    def _param_remembered(params: dict, prefix: bool = True) -> str:
+        """把抽到的参数回显成人话，让用户知道自己说的数被听见了。"""
+        zh = dict(PARAM_ZH)
+        zh.update({"resilience": "恢复力", "agemat": "成熟年龄", "depletion": "耗竭率",
+                   "r_range": "r 区间", "unit": "单位"})
+        parts = [f"{zh.get(k, k)}={v}" for k, v in (params or {}).items()
+                 if k in zh or k in tools.ASSESS_FLAGS]
+        if not parts:
+            return ""
+        return ("\n\n不过你给的参数我记住了：" if prefix else "") + "、".join(parts)
 
     @staticmethod
     def _critique_reply(crit: dict) -> str:
@@ -1301,9 +1349,12 @@ class Orchestrator:
         # 把「刚才因为还没定模型而暂存」的参数放回这个模型认得的那几个。
         # 不放回的话，界面上的 M=0.2 会在选型之后凭空消失，然后报「缺 M」。
         allowed = tools.allowed_params(tools.load_exec().get(pick["model_id"]) or {})
-        for k, v in (getattr(turn, "dropped_params", None) or {}).items():
+        for k, v in list((getattr(turn, "dropped_params", None) or {}).items()):
             if k in allowed and v not in (None, ""):
                 ask.params[k] = v
+                # 已经恢复执行了，就不能再留在 dropped 里让参数判定
+                # 误报「你说的 M 没照办」——那是最冤枉的一种错。
+                getattr(turn, "dropped_params", {}).pop(k, None)
         used = "、".join(tools.ITEM_ZH.get(i, i) for i in pick["need"])
         ask.rationale += f"；你给的 {len(paths)} 张表正好齐「{used}」，交给 {pick['model_id']}"
         turn.next_actions = [
@@ -1551,7 +1602,7 @@ class Orchestrator:
         # fork 不写报表：那一轮没有跑任何模型，写出来的「报表」里只有一段解释，
         # 存档反而让人以为跑过一次。
         if write_report and turn.ask is not None and turn.ask.kind not in (
-                "detail", "catalog", "explain", "unclear", "fork"):
+                "detail", "catalog", "explain", "unclear", "fork", "param_set"):
             try:
                 from agent.report_writer import write_html
                 turn.report_path = str(write_html(turn))
@@ -1576,10 +1627,22 @@ class Orchestrator:
         if substantive:
             self._last_turn = turn
             self._last_user_text = turn.user_text
-            if turn.ask is not None and turn.ask.params:
-                keep = {k: v for k, v in turn.ask.params.items() if k in tools.ASSESS_FLAGS}
-                if keep:
-                    self._last_params = keep
+        # 只口述参数的轮次也要把参数记下来，但不覆盖上一轮的结果——
+        # 用户在给下一轮备料，不是产生了一个新结论。
+        if (turn.ask is not None and turn.ask.params
+                and (substantive or turn.ask.kind == "param_set")):
+            # 口述过的参数也要记：它们未必在 ASSESS_FLAGS（m / linf / k 都不在），
+            # 但用户既然说了，下一轮就不该再问一遍。
+            spoken = self.intake._extract_params(turn.user_text or "")
+            # 口述参数在没定模型时会被收口挪进 dropped_params，光看 ask.params
+            # 会漏掉它们——「说了 M=0.5，下一轮又问一遍」的根因就在这。
+            pool = dict(turn.ask.params or {})
+            pool.update({k: v for k, v in (getattr(turn, "dropped_params", None) or {}).items()
+                         if v is not None})
+            keep = {k: v for k, v in pool.items()
+                    if k in tools.ASSESS_FLAGS or k in spoken}
+            if keep:
+                self._last_params = keep
         return turn
 
     @staticmethod
@@ -1668,18 +1731,28 @@ class Orchestrator:
         raw_files = {k: v for k, v in (files or {}).items() if v}
         # 评估参数跨轮记忆：用户说过一次「恢复力低」，后面每轮都算数。
         # 只继承白名单里的评估参数，控制类参数（dry_run/model/question）每轮重来。
-        p = {k: v for k, v in self._last_params.items() if k in tools.ASSESS_FLAGS}
+        # _last_params 里既有评估档位，也有用户口述过的参数（Linf/K/M 等）。
+        # 以前这里只继承 ASSESS_FLAGS，口述的那批当场丢——用户说过一次 M，
+        # 下一轮「看看状态」又问一遍，等于白说。
+        p = dict(self._last_params)
         p.update(params or {})
         # 这三个是编排层参数，不能混进 ask.params 透传给 assess.py
         dry_run = bool(p.pop("dry_run", False))
-        forced_model = p.pop("model_id", None)
+        # 前端参数抽屉把模型写在 params["model"]，URL/内部通道写的是
+        # params["model_id"]。以前只认后者，前端选的模型静默失效——
+        # 用户看着抽屉里选了 cmsy，系统却自己选了别的。
+        forced_model = p.pop("model_id", None) or p.pop("model", None)
         forced_q = p.pop("question", None)
 
         # 细节追问：没给新数据、没给新目录，才走这条。先判这个再判意图，
         # 否则「诊断是什么」会被「关键词里有评估」规则接走，变成又跑一遍模型。
+        is_setting = bool(_SETTING_RE.search(text or ""))
         if not raw_files and not p.get("data_dir"):
             topic = detail_mod.classify(text)
-            if topic:
+            # 「把 M 设成 0.5」会命中 detail 的 params 主题（里面含「设置」），
+            # 但用户是在改参数，不是在问「这次用了什么参数」。
+            # 不拦掉的话他会得到一句「这一轮没有参数」，而数据就在上一轮。
+            if topic and not (is_setting and topic == "params"):
                 # 没跑过也走这条：答案会是「还没有跑过，先跑一次」，
                 # 比回一句「没太听明白」有用——用户问的是细节，不是不会表达。
                 return self._detail_turn(turn, topic, write_report)
@@ -1704,7 +1777,11 @@ class Orchestrator:
             # 只把「本来在跑渔获 CSV」的轮次改回 assess。点名的若是体长/原生格式
             # 模型，改成 assess 等于把它又推回渔获体检那条路——同一份数据，
             # 上一轮能跑、这一轮报「找不到 catch 列」，用户只会觉得系统在抽风。
-            if turn.ask.model_id not in tools.catch_series_capable():
+            # model_id 为空是「还没选型」，不是「选了一个非渔获模型」。
+            # 老写法把 None 当成后者，于是「改个参数再看看」被改成 run_one，
+            # 随后报「None 没有可执行入口」——明明上一轮还是自动选型跑通的。
+            if (turn.ask.model_id
+                    and turn.ask.model_id not in tools.catch_series_capable()):
                 turn.ask.kind = "run_one"
             else:
                 turn.ask.kind = "assess"
@@ -1714,10 +1791,14 @@ class Orchestrator:
         elif turn.ask.data_dir:
             self._last_dir = turn.ask.data_dir
         # 「换成 wham 再跑」：这一类模型的输入是目录，用户不会再贴一遍路径。
-        if (turn.ask.kind == "run_one" and not turn.ask.data_dir
-                and self._last_dir and form_named == "directory"):
-            turn.ask.data_dir = self._last_dir
-            turn.ask.rationale += f"；沿用上一轮的目录 {self._last_dir}"
+        # form_named 以前写在这里，但它是 interpret() 的局部变量——只要上一轮
+        # 留下目录、这一轮点名的是目录型模型，这里就 NameError（实测踩到）。
+        # 按这一轮真正选中的模型重新判一次，不能用上一轮的结论。
+        if (turn.ask.kind == "run_one" and not turn.ask.data_dir and self._last_dir):
+            ex_dir = tools.load_exec().get(turn.ask.model_id or "") or {}
+            if tools.input_form(ex_dir) == "directory":
+                turn.ask.data_dir = self._last_dir
+                turn.ask.rationale += f"；沿用上一轮的目录 {self._last_dir}"
         turn.log(self.intake.name, "interpret", turn.ask.__dict__)
 
         # 上一轮是岔路口、这一轮只补了那几个数 → 接着上一轮的模型跑。
@@ -1733,6 +1814,17 @@ class Orchestrator:
         # 到模型那儿一个都没有，然后脚本报「缺必需参数」。命令行能跑、前端
         # 不能跑，差的就是这一行。
         ex_named = tools.load_exec().get(turn.ask.model_id or "") or {}
+        # 档位写错、数字填成文字的值，在开跑前就剔掉。跑完再说「没照办」
+        # 就晚了——用户手里已经有一份用错值算出来的报告。
+        try:
+            from agent import param_gate as _gate
+            bad = _gate.invalid_values(turn.ask.params, ex_named)
+            if bad:
+                for k in bad:
+                    turn.ask.params.pop(k, None)
+                turn.dropped_params = {**(getattr(turn, "dropped_params", None) or {}), **bad}
+        except Exception:
+            pass
         allowed = tools.allowed_params(ex_named) if turn.ask.model_id else set(tools.ASSESS_FLAGS)
         # data_dir 是编排层参数：它已经在 ask.data_dir 里，留在 params 会被
         # 当 CLI 参数透传（argparse 不认识 → 退出码 2，看着像模型挂了）。
@@ -1742,8 +1834,13 @@ class Orchestrator:
             # 还没定模型时先别扔干净：紧接着的多表/形态路由可能正好要这个参数。
             # 实测踩过：用户填了 M=0.2，选型落到 xsa，可 M 在这一步已被当成
             # 「不属于任何模型」删掉，于是报「缺 M」——参数明明填了。
+            # 不管有没有定模型都留一份：参数判定要据此告诉用户「没照办的理由」。
+            turn.dropped_params = dropped
             if not turn.ask.model_id:
-                turn.dropped_params = dropped
+                # 没定模型时这不是「拒绝」，只是「还没轮到它」。留在 ask.params
+                # 里，答复才能回显「记住了 M=0.5」、_finish 才能带到下一轮。
+                # 真跑之前 tools.run 会再按选中模型的白名单过滤一次，不会误传。
+                turn.ask.params.update(dropped)
             turn.log(self.intake.name, "drop_params", {
                 "dropped": extra,
                 "why": (f"不属于 {turn.ask.model_id} 声明的参数" if turn.ask.model_id
@@ -1934,6 +2031,34 @@ class Orchestrator:
             planner.mark(turn.plan, "critique", planner.FAILED, str(exc)[:160])
 
         turn.reply = self.reporter.compose(turn)
+        # 参数判定：用户说了要设什么，收下就回显、拒掉就给理由。
+        # 判定放在 compose 之后统一追加，所有分支（点名跑/自动选型/没跑成）
+        # 都覆盖到——任何一个分支静默丢参数，用户都会以为系统听懂了。
+        try:
+            from agent import param_gate
+            kept = {k: v for k, v in (turn.ask.params or {}).items()
+                    if k not in ("data_dir", "question", "model_id", "model")}
+            decisions = param_gate.judge(
+                turn.ask.model_id, kept,
+                dropped=getattr(turn, "dropped_params", None) or {})
+            # 只回显**这一轮用户口述**的参数。跨轮继承的那几个每轮都打字，
+            # 三句话之后满屏都是「已按你说的 M=0.2 跑」，反而看不清答复。
+            spoken = self.intake._extract_params(turn.user_text or "")
+            # param_set 轮压根没跑，Reporter 已经说了「记住了」。再写一句
+            # 「已按你说的跑」就是撒谎——用户会以为那组数已经重算过。
+            if turn.ask.kind != "param_set":
+                for k, v in kept.items():
+                    # 没定模型时的 dropped 只是「暂存」，不是「拒绝」，照常回显。
+                    if (k in spoken and k in (turn.ask.params or {})
+                            and (not turn.ask.model_id
+                                 or k not in (getattr(turn, "dropped_params", None) or {}))):
+                        decisions.insert(0, {"key": k, "value": v, "status": "accepted"})
+            turn.param_decisions = decisions
+            note = param_gate.reply_lines(decisions)
+            if note:
+                turn.reply += "\n\n" + note
+        except Exception as exc:
+            turn.log("汇报", "param_gate_failed", str(exc))
         planner.mark(turn.plan, "report", planner.DONE if turn.reply else planner.FAILED)
         # 问答类意图只有「回答」这一步；mark 找不到步骤时不会新增，所以这里可以无脑打。
         planner.mark(turn.plan, "answer", planner.DONE)

@@ -392,6 +392,9 @@
           <div class="chip" data-q="数据在 G:\assess\data，看看这片渔业的状态">给个文件夹让它自己找</div>
           <div class="chip" data-q="跑一下 jabba">用示例数据跑一个模型</div>
           <div class="chip" data-q="我用的是渔获和 CPUE，能估 MSY 吗">能估 MSY 吗</div>
+          <div class="chip" data-q="这个数靠谱吗">跑完问它靠不靠谱</div>
+          <div class="chip" data-q="为什么这个数这么低">跑完追问数的来历</div>
+          <div class="chip" data-q="把 M 设成 0.5">直接口述参数</div>
           <div class="chip" data-q="诊断是什么">跑完能追问什么</div>
         </div>
       </div>
@@ -445,6 +448,9 @@
            选完模型仍然没地方填这些必填项，于是那些模型在网页端永远跑不起来。 -->
       <div class="pform" id="pForm"></div>
       <div class="pnote" id="pNote"></div>
+      <div class="pnote">留空的参数不用管：能从你的表里认出来的（单位、列名），系统会自己认；
+        认不出来的才会问你。也可以直接在对话里说「把 M 设成 0.5」——能用的我就用，
+        不能用的我会告诉你为什么，不会悄悄改掉。</div>
     </details>
     <div class="box">
       <textarea id="ta" rows="1" placeholder="说人话就行：数据在哪、想回答什么、想跑哪个模型…（Enter 发送）"></textarea>
@@ -773,6 +779,23 @@ function preBlock(pre){
   return '<div class="pre"><div class="ttl">数据预处理（原文件未改动）</div>' + rows + '</div>';
 }
 
+/* 参数判定：用户口述的参数是收下还是拒了、为什么。
+   拒掉的必须看得见——藏在答复文字里，用户会以为系统听懂了。 */
+function paramBlock(ds){
+  if(!ds || !ds.length) return '';
+  const rows = ds.map(function(d){
+    const ok = d.status === 'accepted';
+    return '<tr><td class="mono">' + esc(d.key) + '</td>'
+      + '<td class="mono">' + esc(String(d.value)) + '</td>'
+      + '<td>' + (ok ? '已采用' : esc(d.why || '未采用')) + '</td>'
+      + '<td>' + esc(d.suggestion || '') + '</td></tr>';
+  }).join('');
+  return '<details><summary>参数判定（' + ds.length + ' 项：'
+    + ds.filter(function(x){return x.status === 'accepted';}).length + ' 已采用）</summary>'
+    + '<table class="dtable"><tr><th>参数</th><th>值</th><th>判定</th><th>怎么办</th></tr>'
+    + rows + '</table></details>';
+}
+
 function detailBlock(d){
   if(!d) return '';
   let extra = '';
@@ -934,6 +957,7 @@ function addAssistant(d){
     + metricsBlock(d.headline, d.usable === false)
     + critiqueBlock(d.critique)
     + detailBlock(d.detail)
+    + paramBlock(d.param_decisions)
     + scanBlock(d.scan)
     + failsBlock(d.failed_checks)
     + stepsBlock(d.steps)

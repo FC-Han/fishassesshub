@@ -96,6 +96,9 @@ def _payload(turn) -> dict[str, Any]:
         # 台账里这个入口自带的保留意见。它有值就说明「这次跑出来的东西大概率
         # 不能引用」——这件事在开跑前就该能看见，而不是等诊断失败才补一句解释。
         "advisory": turn.advisory or None,
+        # 用户口述参数的判定：收下/拒掉/为什么。前端要把它做成看得见的卡片，
+        # 否则「没照办」只藏在文字答复里，用户以为系统听懂了。
+        "param_decisions": getattr(turn, "param_decisions", None) or [],
         "seconds": out.seconds if out else None,
         # 有没有真的执行。网页右栏要区分「选中的模型」与「真跑过的模型」，
         # 只出计划时把候选模型标成已运行，是最容易误导人的一处。
