@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from agent.contracts import Turn
-from agent.tools import ITEM_ZH, humanize
+from agent.tools import ITEM_ZH, humanize, load_exec
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -269,16 +269,26 @@ def _result_card(turn: Turn) -> str:
         # 诊断不合格时整块换成警告，不摆表。摆出来就会被截图引用。
         tag_cls = "bad"
         fail = "".join(
-            f"<li><b>{esc(f.get('check'))}</b>：{esc(f.get('criterion') or '')}"
+            f"<li><b>{esc(f.get('check'))}</b>"
+            # 只有存在判据时才加「：」。脚本自评送来的是一整句中文、没有
+            # criterion，无条件拼会在句末留一个空冒号，恰好在最要紧那句话里。
+            + (f"：{esc(f.get('criterion'))}" if f.get("criterion") else "")
             + (f"　实测 {esc(json.dumps(f.get('value'), ensure_ascii=False))}"
                if f.get("value") is not None else "")
             + "</li>"
             for f in o.failed_checks
         ) or "<li>（未给出具体项）</li>"
+        # 台账里的保留意见：它不是这次跑出来的新情况，而是这个入口在实测里
+        # 一贯如此。写进报表，读报告的人才知道「换个日期再跑一次」没有用。
+        adv = turn.advisory or str(
+            (((load_exec().get(o.model_id) or {}).get("data_entry") or {}).get("advisory")) or ""
+        ).strip()
+        adv_html = f'<br><br><b>台账里的保留意见</b>：{esc(adv)}' if adv else ""
         note = ('<div class="notice warn" style="border-color:#b42318;background:#fdf3f2">'
                 '<b>诊断未通过，本页不展示关键量</b>'
                 f'这个模型确实跑完了，但下面这些检查没过，点估计不可引用：<ul>{fail}</ul>'
-                '未通过诊断仍被展示的数，最容易被当成结论抄走——所以这里一律不摆。</div>')
+                '未通过诊断仍被展示的数，最容易被当成结论抄走——所以这里一律不摆。'
+                f'{adv_html}</div>')
 
     raw = ""
     if o.raw:

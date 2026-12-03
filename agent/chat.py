@@ -93,6 +93,9 @@ def _payload(turn) -> dict[str, Any]:
         "headline": _headline_zh(out),
         # 纠错结论：网页右栏与卡片要显示「能不能引用」，否则用户只看到漂亮的数
         "critique": turn.critique,
+        # 台账里这个入口自带的保留意见。它有值就说明「这次跑出来的东西大概率
+        # 不能引用」——这件事在开跑前就该能看见，而不是等诊断失败才补一句解释。
+        "advisory": turn.advisory or None,
         "seconds": out.seconds if out else None,
         # 有没有真的执行。网页右栏要区分「选中的模型」与「真跑过的模型」，
         # 只出计划时把候选模型标成已运行，是最容易误导人的一处。

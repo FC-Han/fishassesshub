@@ -70,6 +70,39 @@ class MultiTablePickTest(unittest.TestCase):
         # 只有一张主表时不该由多表逻辑接管（len(paths) < 2）
         self.assertNotEqual(ask.kind, "run_one")
 
+    def test_only_available_model_has_a_caveat_and_says_so(self) -> None:
+        """能齐的模型都带保留意见时，必须说出来，并指出补哪张表能换来可引用的结论。
+
+        否则用户得到的是「跑完了，但数不能用」——问题原样丢回去。他知道补一份
+        重量频率就能换成 xsa，这件事比「不能用」有用得多。
+        """
+        from unittest import mock
+
+        from agent.orchestrator import get
+
+        rows = [
+            {"model_id": "rceattle",
+             "need": ["catch_series", "abundance_index", "age_composition"],
+             "have": ["catch_series", "abundance_index", "age_composition"],
+             "missing": [], "ready": True, "coverage": 1.0, "zh": "",
+             "advisory": "能跑，但实测这份数据下诊断不通过"},
+            {"model_id": "xsa",
+             "need": ["catch_series", "age_composition", "weight_frequency"],
+             "have": ["catch_series", "age_composition"],
+             "missing": ["weight_frequency"], "ready": False, "coverage": 0.67,
+             "zh": "", "advisory": ""},
+        ]
+        ask = Ask(kind="assess", catch_path=self.catch, index_path=self.index,
+                  extra_files=[self.age])
+        turn = Turn(user_text="测试")
+        with mock.patch("agent.needs.match", return_value=rows):
+            got = get()._pick_by_tables(ask, turn)
+
+        self.assertTrue(got, "有能齐的模型时不该退回渔获路径")
+        self.assertEqual(ask.model_id, "rceattle")
+        self.assertIn("诊断不通过", turn.advisory)
+        self.assertIn("xsa", turn.advisory, "要指出换成谁才可能拿到可引用的结论")
+
 
 if __name__ == "__main__":
     unittest.main()

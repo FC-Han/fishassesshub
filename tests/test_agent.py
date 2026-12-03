@@ -177,6 +177,82 @@ class TestOutcomeSemantics(unittest.TestCase):
         reply = Reporter().compose(turn)
         self.assertIn("0.7944", reply)
 
+    def test_pointed_run_gets_the_same_gate_as_assess(self):
+        """点名跑走 run_one 分支，同一个 Outcome 必须得到同样的守卫。
+
+        这条分支原先直接报「跑通了」+ 数字。诊断合不合格是 Outcome 的属性，
+        不该因为从哪条分支进来就换一种展示——那等于同一个模型点着跑能看数、
+        自动选着跑不能看数。
+        """
+        from agent.contracts import Ask
+
+        turn = Turn(user_text="跑一下 rceattle")
+        turn.ask = Ask(kind="run_one", question="status_vs_reference", model_id="rceattle")
+        turn.outcome = Outcome(ok=True, usable=False, model_id="rceattle", seconds=7.4,
+                               headline=[{"label": "B_over_Bmsy", "value": 0.7412}],
+                               failed_checks=[{"check": "有参数贴在上界/下界（36 个）"}])
+        reply = Reporter().compose(turn)
+        self.assertIn("不能用", reply)
+        self.assertNotIn("0.7412", reply, "点名跑也不能把未通过诊断的数摆出来")
+
+    def test_self_verdict_sentences_do_not_get_an_empty_colon(self):
+        """自评通道送的是整句中文、没有 criterion：不能拼出「……。：」。"""
+        turn = Turn(user_text="跑一下 sporc")
+        turn.ask = Intake().interpret("跑一下 sporc", {"catch": "c.csv"})
+        turn.choice = Choice(ok=True, model_id="sporc")
+        turn.outcome = Outcome(ok=True, usable=False, model_id="sporc", seconds=7.1,
+                               failed_checks=[{"check": "优化器未正常收敛（convergence=1）"}])
+        reply = Reporter().compose(turn)
+        for line in reply.splitlines():
+            if line.lstrip().startswith("·"):
+                self.assertFalse(line.rstrip().endswith("："), f"句末多了空冒号：{line!r}")
+
+    def test_self_verdict_sentences_are_kept_verbatim(self):
+        """脚本自己写的解释要原样出现——它是唯一知道「哪个参数顶在界上」的一方。"""
+        msg = "数字-at-age 触到 0.001 地板：拟合的是被截断的模型。"
+        turn = Turn(user_text="跑一下 rceattle")
+        turn.ask = Intake().interpret("跑一下 rceattle", {"catch": "c.csv"})
+        turn.choice = Choice(ok=True, model_id="rceattle")
+        turn.outcome = Outcome(ok=True, usable=False, model_id="rceattle", seconds=7.4,
+                               failed_checks=[{"check": msg}])
+        self.assertIn(msg, Reporter().compose(turn))
+
+
+class TestAdvisorySurfaced(unittest.TestCase):
+    """台账里的保留意见（data_entry.advisory）必须走到用户眼前。
+
+    它此前只是选型排序的一个键：算出来、排了序、然后丢掉。后果是用户点名跑
+    一个「实测过不了诊断」的入口时，系统一声不响跑七秒，最后告诉他数不能用——
+    而这句警告本来就在台账里躺着。知道却不说，比不知道更糟。
+    """
+
+    def test_caveat_is_spoken_before_running(self):
+        turn = Turn(user_text="跑一下 rceattle")
+        note = Reporter()._advisory_caveat("rceattle", turn)
+        self.assertIn("不可引用", note)
+        self.assertIn("实测", note)
+
+    def test_model_without_advisory_gets_no_caveat(self):
+        turn = Turn(user_text="跑一下 cmsy")
+        self.assertEqual(Reporter()._advisory_caveat("cmsy", turn), "")
+
+    def test_dry_run_says_it_before_spending_time(self):
+        """「只出计划」是唯一在开跑前就能给用户的时机，提醒必须放这儿。"""
+        from agent.contracts import Ask
+
+        turn = Turn(user_text="只出计划，跑一下 rceattle")
+        turn.ask = Ask(kind="run_one", question="status_vs_reference", model_id="rceattle")
+        turn.plan = [{"id": "execute", "status": "skipped", "note": "用户选了只出计划"}]
+        reply = Reporter().compose(turn)
+        self.assertIn("只出计划", reply)
+        self.assertIn("不可引用", reply)
+
+    def test_payload_carries_it_to_the_web(self):
+        """网页拿不到这个字段，就没有任何地方能显示「台账有保留意见」。"""
+        turn = Turn(user_text="跑一下 rceattle")
+        turn.advisory = "能跑，但实测这份数据下诊断不通过"
+        self.assertEqual(chat._payload(turn)["advisory"], turn.advisory)
+
 
 class TestScriptAdapterRefusesUserData(unittest.TestCase):
     def test_repro_only_rejects_catch(self):
@@ -204,6 +280,19 @@ class TestReport(unittest.TestCase):
         html = p.read_text(encoding="utf-8")
         self.assertIn("诊断未通过", html)
         self.assertNotIn(">123<", html, "诊断不过时页面不能出现那个数")
+
+    def test_report_states_the_ledger_caveat(self):
+        """报表是要存档的：保留意见必须跟着走，否则半年后没人知道这数不能引。"""
+        turn = Turn(user_text="跑一下 rceattle")
+        turn.ask = Intake().interpret("跑一下 rceattle", {"catch": "c.csv"})
+        turn.choice = Choice(ok=True, model_id="rceattle")
+        turn.outcome = Outcome(ok=True, usable=False, model_id="rceattle", seconds=7.0,
+                               failed_checks=[{"check": "优化器未正常收敛（convergence=1）"}])
+        turn.reply = Reporter().compose(turn)
+        html = write_html(turn, ROOT / "out" / "agent_test" / "t_caveat.html").read_text(encoding="utf-8")
+        self.assertIn("台账里的保留意见", html)
+        # 自评句没有 criterion，不能拼出「<b>检查名</b>：」这种空冒号
+        self.assertNotIn("</b>：</li>", html)
 
     def test_orchestrator_catalog_path(self):
         turn = get_orchestrator().handle("支持哪些模型", write_report=False)

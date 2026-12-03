@@ -112,6 +112,14 @@
   .metric .k{font-size:11px;color:var(--tx-3);margin-bottom:2px}
   .metric .v{font-family:var(--mono);font-size:18px;font-weight:600;letter-spacing:-.3px}
   .metric .r{font-size:11px;color:var(--tx-3);margin-top:2px}
+  /* 诊断未过：关键量默认收起。摆在最前面等于暗示它们能用。 */
+  .metrics-wrap{margin:12px 0 4px;border:1px solid var(--line);border-radius:11px;
+    background:var(--card-2);overflow:hidden}
+  .metrics-wrap>summary{padding:9px 12px;font-size:12px;color:var(--bad);border:none;margin:0}
+  .metrics-wrap .metrics{margin:0;padding:10px 11px 4px}
+  .metrics-wrap .metric{background:var(--bg-2);border-color:transparent}
+  .metrics-wrap .metric .v{color:var(--tx-2);font-weight:500}
+  .metrics-hint{font-size:11.5px;color:var(--tx-3);padding:2px 12px 11px;line-height:1.55}
   .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
   .tag{font-size:11px;padding:2px 8px;border-radius:7px;border:1px solid var(--line-2);color:var(--tx-2)}
   .tag.ok{color:var(--good);border-color:transparent;background:var(--good-dim)}
@@ -687,9 +695,9 @@ function fmt(v){
   return String(Math.round(n * 1e4) / 1e4);
 }
 
-function metricsBlock(list){
+function metricsBlock(list, unusable){
   if(!list || !list.length) return '';
-  return '<div class="metrics">' + list.slice(0,8).map(function(h){
+  const cards = list.slice(0,8).map(function(h){
     const name = h.name_zh || h.name || h.label || '';
     const lo = (h.lo !== null && h.lo !== undefined && h.hi !== null && h.hi !== undefined)
       ? fmt(h.lo) + ' – ' + fmt(h.hi) : '';
@@ -697,7 +705,16 @@ function metricsBlock(list){
       + '<div class="v">' + esc(fmt(h.value))
       + '<span style="font-size:11px;color:var(--tx-3);margin-left:3px">' + esc(h.unit || '') + '</span></div>'
       + (lo ? '<div class="r">区间 ' + esc(lo) + '</div>' : '') + '</div>';
-  }).join('') + '</div>';
+  }).join('');
+  if(!unusable) return '<div class="metrics">' + cards + '</div>';
+  // 诊断未过时默认收起。此前这里是照样摆出来的：同一条气泡上写着「数不可用」，
+  // 下面一排大号数字却是视觉重心——用户记住的是数字，不是那句话。
+  // 收起不是藏起来：点开还在，只是不再是这一屏的主角。
+  return '<details class="metrics-wrap"><summary>诊断未过 · 关键量已收起（点开可看原值）</summary>'
+    + '<div class="metrics">' + cards + '</div>'
+    + '<div class="metrics-hint">这些数确实是模型算出来的，但它没通过自己的诊断——'
+    + '未通过诊断的点估计一旦被当成结论引用，比不给结果更糟。展开后请连同上面'
+    + '「未通过的检查」一起读。</div></details>';
 }
 
 function planBlock(plan){
@@ -858,7 +875,10 @@ function addAssistant(d){
   const tags = [];
   if(d.model_id) tags.push('<span class="tag model">' + esc(d.model_id) + '</span>');
   if(d.usable === true) tags.push('<span class="tag ok">诊断通过</span>');
-  else if(d.usable === false) tags.push('<span class="tag no">诊断未过 · 数不可用</span>');
+  if(d.usable === false) tags.push('<span class="tag no">诊断未过 · 数不可用</span>');
+  // 保留意见是「事后不该出现的意外」，不是「这次才发现」：台账里早就记着。
+  // 标签上带全文，鼠标一放就知道为什么，不用翻报表。
+  if(d.advisory) tags.push('<span class="tag warn" title="' + esc(d.advisory) + '">台账有保留意见</span>');
   if(d.result_kind === 'software_repro') tags.push('<span class="tag warn">示例数据</span>');
   if(d.seconds !== null && d.seconds !== undefined) tags.push('<span class="tag">' + esc(d.seconds) + 's</span>');
   if(d.dry_run) tags.push('<span class="tag warn">只出计划</span>');
@@ -878,7 +898,7 @@ function addAssistant(d){
     + '<div class="reply">' + esc(d.reply_brief || d.reply || '') + '</div>'
     + planBlock(d.plan)
     + preBlock(d.preprocess)
-    + metricsBlock(d.headline)
+    + metricsBlock(d.headline, d.usable === false)
     + critiqueBlock(d.critique)
     + detailBlock(d.detail)
     + scanBlock(d.scan)

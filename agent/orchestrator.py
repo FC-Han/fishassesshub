@@ -549,6 +549,11 @@ class Reporter:
             if not ex:
                 return f"{ask.model_id} 没有可执行入口。"
             if out and out.ok:
+                # 同一个 Outcome 不该因为从哪条分支进来就换一种展示。点名跑这条
+                # 路上原先直接报「跑通了」+ 数字，哪怕诊断没通过——assess 分支
+                # 守着的那道门，这里也得守。
+                if not out.usable:
+                    return self._unusable_reply(turn, out, ask.model_id)
                 # 真跑过就报实况。只有「只跑示例」的结果才需要那句免责——
                 # 对吃用户数据的入口说「这是包内示例」，等于把真结论也打了折。
                 lines = [f"{ask.model_id} 跑通了（{out.seconds:.1f} 秒）。"]
@@ -600,12 +605,20 @@ class Reporter:
                 if turn.next_actions:
                     # 自动路由时用户没点名，得知道他还能换谁——否则「为什么是 lbb」
                     # 这个问题只能靠猜。
-                    alts = "、".join(str(a.get("model") or "") for a in turn.next_actions[:2])
+                    # 但只把**没有保留意见**的写进这句：并列摆出来等于说它们等价。
+                    # 「同一份数据也能交给 rceattle」读起来是推荐，实际换过去还是
+                    # 不可引用的结论——那不是选项，是同一个坑的另一个入口。
+                    clean_alts = [a for a in turn.next_actions if not a.get("caveat")]
+                    alts = "、".join(str(a.get("model") or "") for a in clean_alts[:2])
                     # 不写「要先补几个数」：有的入口零必填（vast 的 n_x 有默认），
                     # 有的要补，一刀切会让用户以为换过去一定要填东西。缺什么
                     # 在真正跑之前会逐项列出来。
-                    lines += ["", f"同一份数据也能交给 {alts}。想换直接说「跑一下 <模型>」，"
-                                  "真缺输入会在开跑前列出来。"]
+                    if alts:
+                        lines += ["", f"同一份数据也能交给 {alts}。想换直接说「跑一下 <模型>」，"
+                                      "真缺输入会在开跑前列出来。"]
+                    elif turn.next_actions:
+                        lines += ["", "这几张表还能选的入口，实测里都过不了诊断"
+                                      "（见下方按钮）：换过去拿到的仍然是不可引用的结论。"]
                 return "\n".join(lines)
             if out and not out.ok and out.need:
                 # 缺参数不是「模型跑挂了」：它一次都没启动。分开说，否则用户会去
@@ -637,7 +650,8 @@ class Reporter:
                 return msg + "\n失败原样返回，不包装成「环境问题」。"
             if out is None and self._is_dry_run(turn):
                 return (f"只出计划：{ask.model_id} 的入口已确认（{ex.get('kind')}），"
-                        "但按你的选择没有执行。去掉「只出计划」就会真跑。")
+                        "但按你的选择没有执行。去掉「只出计划」就会真跑。"
+                        + self._advisory_caveat(ask.model_id, turn))
             if ex.get("repro_only") and not (ex.get("data_entry") or {}).get("script"):
                 return (f"{ask.model_id} 只跑包内自带的示例数据（不是你的数据）。"
                         f"{ex.get('note') or ''}\n"
@@ -703,51 +717,17 @@ class Reporter:
                     if alts:
                         extra = f"\n同档位还能用：{'、'.join(alts[:3])}。"
                 return (f"只出计划，没有执行。\n选中的是 {target}：{choice.why if choice else ''}"
-                        f"{extra}\n去掉「只出计划」就会真跑。")
+                        f"{extra}\n去掉「只出计划」就会真跑。"
+                        + self._advisory_caveat(target if choice else None, turn))
             return (f"选中的 {choice.model_id} 执行失败：\n  {out.error if out else '未知'}\n\n"
                     "失败就是失败，不会换一个模型糊一个能看的数出来。")
 
         # 跑通 ≠ 结论可用。诊断不合格时**不摆关键量**——把不可引用的数摆在最前面，
-        # 等于暗示它们能用。这是这一轮实测踩到的：aspic 在示例数据上四项诊断全败
-        # （未收敛 error code=31、R²=-0.066、contrast=0.0004、参数贴边），
-        # 流程却报了「关键量 B/Bmsy=1.999」。那个数没有意义。
+        # 等于暗示它们能用。判定与措辞都收在 _unusable_reply 里：点名跑（run_one）
+        # 走的是另一条分支，原先那里没有这道守卫，同一个 Outcome 在两处得到两种
+        # 展示——分支不该改变「这个数能不能引用」。
         if not out.usable:
-            head = [
-                f"{choice.model_id} 跑完了（{out.seconds:.1f} 秒），但**诊断没通过，这些数不能用**。",
-                "",
-            ]
-            if out.failed_checks:
-                head.append("没通过的检查：")
-                for f in out.failed_checks:
-                    crit = self._clip(str(f.get("criterion") or ""), 90)
-                    val = f.get("value")
-                    got = ""
-                    if isinstance(val, dict):
-                        got = "，实测 " + "、".join(f"{k}={v}" for k, v in list(val.items())[:3])
-                    elif val is not None:
-                        got = f"，实测 {val}"
-                    head.append(f"  · {f.get('check')}：{crit}{got}")
-                head.append("")
-            head.append(
-                "所以这里不列关键量——一个未通过诊断的点估计会被当成结论引用，"
-                "比不给结果更糟。"
-            )
-            # 光说「不能用」等于把问题原样丢回去。补上这份数据的实况，
-            # 用户才知道下一步是加数据、换问题，还是这批数据本来就不适合定量评估。
-            if data is not None and data.summary:
-                items_zh = "、".join(tools.ITEM_ZH.get(k, k) for k in data.items) or "仅渔获"
-                head.append(f"\n这份数据：{data.summary}，识别到 {len(data.items)} 项"
-                            f"（{items_zh}）。")
-            alts = [a["model_id"] for a in (choice.alternatives or [])
-                    if a["model_id"] != choice.model_id]
-            if not alts:
-                alts = sorted(tools.csv_capable() - {choice.model_id})
-            if alts:
-                head.append(f"\n同一条通道上还能试：{'、'.join(alts[:3])}。"
-                            "换模型不是为了让结果好看，是为了看结论稳不稳——"
-                            "如果换了两三个都过不了诊断，问题多半在数据（序列太短、"
-                            "捕捞强度几乎没变化、或指数不反映资源量），不在模型。")
-            return "\n".join(head)
+            return self._unusable_reply(turn, out, choice.model_id, choice)
 
         body = [f"用 {choice.model_id} 跑完了（{out.seconds:.1f} 秒）。", ""]
         if out.headline:
@@ -774,6 +754,12 @@ class Reporter:
             if len(out.headline) > 4:
                 body.append(f"  ……另外 {len(out.headline) - 4} 个量在报表里")
         body += ["", self._limit_note(out, choice)]
+        # 这次过了诊断，不代表那句保留意见失效：它描述的是入口的固有短板
+        # （例如「结论由生物学假设而非渔获决定」），换一份数据照样成立。
+        adv = turn.advisory or self._advisory_of(choice.model_id)
+        if adv:
+            body += ["", f"一句保留意见：{adv}。这次诊断过了，但这句提醒仍然成立。"]
+
         crit = turn.critique or {}
         if crit.get("findings"):
             body += ["", self._critique_reply(crit)]
@@ -1002,6 +988,112 @@ class Reporter:
                 return cut[: idx + 1] + "…"
         return cut + "…"
 
+    @staticmethod
+    def _advisory_of(model_id: str | None) -> str:
+        """台账里给这个入口登记的保留意见。空串表示没有。"""
+        if not model_id:
+            return ""
+        ex = tools.load_exec().get(model_id) or {}
+        return str(((ex.get("data_entry") or {}).get("advisory")) or "").strip()
+
+    def _advisory_caveat(self, model_id: str | None, turn: Turn) -> str:
+        """开跑之前就该说的那句提醒。
+
+        只有「还没执行」的回复需要它：已经跑完了的，保留意见由 _unusable_reply
+        结合实测诊断一起说，不必先吓一遍。放在这里而不是查询接口里，是因为
+        用户看到的最后一句话才是他决定要不要跑的依据。
+        """
+        adv = turn.advisory or self._advisory_of(model_id)
+        if not adv:
+            return ""
+        return ("\n\n先说清楚：这个入口在实测里就是这样——" + adv
+                + "。真跑仍会执行并给出诊断，但报表会照实标成不可引用。")
+
+    def _failure_line(self, f: dict[str, Any]) -> str:
+        """一条未通过的检查。
+
+        检查名与判据之间**只在有判据时**才加冒号。自评通道（脚本自写的
+        why_not）送来的是一整句中文、没有 criterion，照 `f"{check}：{crit}"`
+        拼会在句末多出一个空冒号，恰好在「这个数不能用」这句最要紧的话里。
+        """
+        check = " ".join(str(f.get("check") or "").split())
+        crit = self._clip(str(f.get("criterion") or "").strip(), 90)
+        val = f.get("value")
+        got = ""
+        if isinstance(val, dict):
+            got = "，实测 " + "、".join(f"{k}={v}" for k, v in list(val.items())[:3])
+        elif val is not None:
+            got = f"，实测 {val}"
+        if crit:
+            return f"  · {check}：{crit}{got}"
+        return f"  · {check}{got}"
+
+    def _unusable_reply(self, turn: Turn, out: Outcome, model_id: str,
+                        choice: Any = None) -> str:
+        """跑完了，但诊断没通过：说清哪一项没过，**不列关键量**。
+
+        为什么不列：一个未通过诊断的点估计一旦摆在最前面，就会被当成结论引用。
+        实测踩过——aspic 在示例数据上四项诊断全败（未收敛 code=31、R²=-0.066、
+        contrast=0.0004、参数贴边），流程却报了「关键量 B/Bmsy=1.999」。
+
+        这条判定放在独立方法里，是为了让**每一条产出路径都过它**：诊断合不合格
+        是 Outcome 的属性，不该因为从哪条分支进来就变。
+        """
+        head = [f"{model_id} 跑完了（{out.seconds:.1f} 秒），"
+                "但**诊断没通过，这些数不能用**。", ""]
+        if out.failed_checks:
+            head.append("没通过的检查：")
+            head += [self._failure_line(f) for f in out.failed_checks]
+            head.append("")
+        head.append("所以这里不列关键量——一个未通过诊断的点估计会被当成结论引用，"
+                    "比不给结果更糟。")
+
+        # 台账里早就记着这个入口的保留意见。说出来，用户才知道这不是这批数据的
+        # 偶然，而是「它在实测里就一直过不了」，也才知道该不该继续在它身上花时间。
+        adv = turn.advisory or self._advisory_of(model_id)
+        if adv:
+            head.append(f"\n台账里这个入口本来就带着保留意见：{adv}。")
+
+        # 光说「不能用」等于把问题原样丢回去。补上这份数据的实况，
+        # 用户才知道下一步是加数据、换问题，还是这批数据本来就不适合定量评估。
+        data = turn.data
+        if data is not None and data.summary:
+            items_zh = "、".join(tools.ITEM_ZH.get(k, k) for k in data.items) or "仅渔获"
+            comp = getattr(turn.ask, "comp_path", None) if turn.ask else None
+            if comp:
+                # 体检（tools.probe）只认渔获与指数，组成表是另一条通路送的。
+                # 照 data.items 数会说「识别到 2 项」，而用户明明给了三张表——
+                # 他会以为自己那张被丢了，实际上模型正是靠它才估的选择性。
+                head.append(f"\n这份数据：{data.summary}，另有你附的年龄组成"
+                            f"（{Path(comp).name}），一共 {len(data.items) + 1} 项。")
+            else:
+                head.append(f"\n这份数据：{data.summary}，识别到 {len(data.items)} 项"
+                            f"（{items_zh}）。")
+
+        alts = [a["model_id"] for a in ((choice.alternatives if choice else None) or [])
+                if a.get("model_id") and a["model_id"] != model_id]
+        if not alts:
+            alts = sorted(tools.csv_capable() - {model_id})
+        # 没有保留意见的排前面：推荐一个「实测也过不了」的模型，等于把同一个坑
+        # 再挖一遍。仍然列在后面，但标出来，不假装它是一条好路。
+        alts.sort(key=lambda m: bool(self._advisory_of(m)))
+        if alts:
+            shown = "、".join(m + ("（实测过不了诊断）" if self._advisory_of(m) else "")
+                             for m in alts[:3])
+            # 用户多给了一张组成表，而这里推荐的通常只吃渔获+指数。不说清楚，
+            # 他会以为换过去还能用上那些表——换过去恰恰是把给过的信息丢掉。
+            loss = ""
+            if getattr(turn.ask, "comp_path", None):
+                loss = "（这几种只吃渔获+指数，你给的年龄组成对它们没用）"
+            head.append(f"\n同一条通道上还能试：{shown}{loss}。"
+                        "换模型不是为了让结果好看，是为了看结论稳不稳——"
+                        "如果换了两三个都过不了诊断，问题多半在数据（序列太短、"
+                        "捕捞强度几乎没变化、或指数不反映资源量），不在模型。")
+            if not turn.next_actions:
+                turn.next_actions = [{"label": f"改用 {m}", "text": f"跑一下 {m}", "model": m}
+                                     for m in alts[:3]]
+        return "\n".join(head)
+
     # 模型自己说的话常常是英文，而且「Data are unsuitable」这种既不像报错也不像
     # 数据问题。原样返回是对的（不包装），但多给一句人话不违背这条纪律——
     # 用户拿「unsuitable」去搜，搜到的是 LBB 的源码注释，不是下一步该干什么。
@@ -1129,19 +1221,28 @@ class Orchestrator:
                     f"{r['model_id']} 还缺{_needs.missing_zh(r)}" for r in near)
             return False
 
-        # 排序看三件事，顺序不能换：
-        #   ① 用上了几张**附加表** —— 用户多给的那张年龄组成表，aspic 根本不吃，
-        #      xsa 吃。按总 need 排会让 aspic 赢，等于把用户给的信息扔掉；
-        #   ② 需要的项多（信息用得充分）；
-        #   ③ 名字稳定，便于复现。
         # 排序四件事，顺序不能换：
         #   ⓪ 有保留意见的排后面 —— 它跑得完，但这份数据下结论不可引用；
         #      用户手里只有这几张表时，先给他一个能用的答案。
-        #   ① 用上了几张附加表；② 需要的项多；③ 名字稳定。
+        #   ① 用上了几张**附加表** —— 用户多给的那张年龄组成表，aspic 根本不吃，
+        #      xsa 吃。按总 need 排会让 aspic 赢，等于把用户给的信息扔掉；
+        #   ② 需要的项多（信息用得充分）；③ 名字稳定，便于复现。
         ready.sort(key=lambda r: (bool(r.get("advisory")),
                                   -len(extra_items & set(r["need"])),
                                   -len(r["need"]), r["model_id"]))
         pick = ready[0]
+        # 选中带保留意见的，必须当场说出来。否则用户花七秒等一个「不能用」，
+        # 而这句警告本来就在台账里躺着——知道却不说，比不知道更糟。
+        turn.advisory = pick.get("advisory") or ""
+        if turn.advisory:
+            clean_near = [r for r in rows if not r["ready"] and not r.get("advisory")
+                          and len(r["missing"]) == 1]
+            if clean_near:
+                # 有出路就给出路：补一张表，换一个实测能过诊断的模型。这比
+                # 「暂时没有可用模型」有用得多——它把结论从「不行」变成「差哪一步」。
+                give = "；".join(f"补{_needs.missing_zh(r)} 就能换 {r['model_id']}"
+                                 for r in clean_near[:2])
+                turn.advisory += f"（这几张表只有{'、'.join(r['model_id'] for r in ready)}能齐；{give}）"
         ask.kind = "run_one"
         ask.model_id = pick["model_id"]
         # 文件也要按它要的数据项重新分配：xsa 要的是「渔获年龄矩阵」，把总渔获表
@@ -1165,9 +1266,13 @@ class Orchestrator:
         used = "、".join(tools.ITEM_ZH.get(i, i) for i in pick["need"])
         ask.rationale += f"；你给的 {len(paths)} 张表正好齐「{used}」，交给 {pick['model_id']}"
         turn.next_actions = [
-            {"label": f"改用 {r['model_id']}（同样齐）", "text": f"跑一下 {r['model_id']}",
-             "model": r["model_id"]}
-            for r in ready[1:3]
+            {"label": (f"改用 {r['model_id']}" if not r.get("advisory")
+                       else f"改用 {r['model_id']}（实测过不了诊断）"),
+             "text": f"跑一下 {r['model_id']}", "model": r["model_id"],
+             # 是不是「实测过不了诊断」那条路。答复据此决定要不要把它写进
+             # 「也能交给 X」——并列摆出来等于说它们等价，那是在推荐一个坑。
+             "caveat": bool(r.get("advisory"))}
+            for r in sorted(ready[1:3], key=lambda r: bool(r.get("advisory")))
         ]
         turn.log("多表清点", "route", {"model_id": pick["model_id"], "need": pick["need"]})
         return True

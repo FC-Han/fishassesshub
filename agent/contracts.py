@@ -143,6 +143,10 @@ class Turn:
     # 下一步能点的动作：[{label, text, model}]。前端渲染成按钮，点一下就是一问，
     # 省掉用户「照着答复抄一句指令」这一步——抄错一个字就是另一条链路。
     next_actions: list[dict[str, Any]] = field(default_factory=list)
+    # 这一轮选中的入口自带的保留意见（台账 data_entry.advisory）。
+    # 它必须在**开跑之前**就能被答复读到：等跑完再解释「为什么不能用」，
+    # 用户已经花了七秒，而且会以为这是这批数据的偶然。
+    advisory: str = ""
 
     def log(self, role: str, act: str, detail: Any = None) -> None:
         self.steps.append({"role": role, "act": act, "detail": detail})
