@@ -201,6 +201,9 @@ L∞≈73 cm、K≈0.15、M=0.1、L50=55。沙丁、鲱、鳀拿来跑，等于�
 原文件的 md5 与行数写进 `data/fishbase/meta.json`，拿同一份导出重跑脚本应得到逐字节
 相同的表（`python tools/import_fishbase.py --src I:/fishbase --check` 可核对）。
 
+> `out/probe_result.json` 里仍是**初跑**那次的值（ss3 2.8e16、lbspr SPR≈0）。
+> 修复后是逐项手工复跑验证的，没有整组重跑探针——所以以本节和上面的状态表为准。
+
 ## 取值：两级中位数，不是「取第一条」
 
 同一物种在 FishBase 里常有多条生长参数，来自不同海区、不同年份。阿拉斯加鳕 28 条，
