@@ -308,10 +308,10 @@ models:
       data_zh: "渔获序列 CSV（year/catch）＋指数表（year/index）＋年龄组成（year/age/n；没有它选择性只能固定）"
       optional_args: [--index, --comp, --linf, --k, --m, --a50-mat, --a50-sel, --nages, --unit]
       result_kind: assessment_model
-      advisory: "能跑，但实测这份数据下诊断不通过（36/39 年的 F 贴在下界），结论自动标不可引用"
+      advisory: "能跑。单位修对后贴界归零（F 0.2–3.8），只剩 numbers-at-age 触地板一条，结论自动标不可引用"
       param_ui:
         - {arg: --comp, zh: 年龄组成表路径（year/age/n；不给则选择性只能固定，报告会标不可引用）, type: text, example: comp.csv,
-           hint: "实测：无组成时 36/39 年的 F 贴在下界，模型用补充量解释一切、渔获没进结论"}
+           hint: "给了组成才能估选择性；不给只能固定成假设曲线。实测：没组成时 F 会整段顶在上界，模型用补充量解释一切、渔获没进结论"}
         - {arg: --linf, zh: 渐近体长 L∞, unit: cm, type: number, example: 60}
         - {arg: --k, zh: 生长系数 K, unit: 1/年, type: number, example: 0.25}
         - {arg: --m, zh: 自然死亡率 M, unit: 1/年, type: number, example: 0.2,
@@ -502,10 +502,12 @@ models:
     # 双入口：给渔获 + 指数就跑你的数据。11 个 Setup_Mod_* 里数据能定 3 个
     # （渔获 / 渔业指数 / 调查指数），其余由脚本按默认值填并逐条登记成假设。
     # 实测（BS2017SS Pollock 39 年，fixture 见 tests/artifacts/rceattle_*_pollock.csv）：
-    # 1.0 秒出结果，但 convergence=1（singular convergence）——目标函数在几个
-    # 方向上平坦。敏感性说明了是哪些方向：选择年龄 ±30% → 结论 0% 变化（组成没
-    # 进结论），M ±50% → 21%、L∞ ±10% → 6%。也就是说这份数据下是「生物学假设
-    # 决定结论」，不是「渔获数据决定结论」。报告里 usable=false 并列出原因。
+    # 早先报 convergence=1（singular convergence），追下去是渔获单位错——SPoRC 自己的
+    # 示例数据 sgl_rg_sable_data 里 ObsCatch 3.1–30.0（千吨）、WAA 1.07–5.85（kg），
+    # 这层却把渔获换成 kg 送（放大 1e6），目标函数在一个方向上完全平坦。
+    # 改按千吨送之后：收敛、无失败项、末期耗竭 0.141，判可用。
+    # 敏感性仍要留意：选择年龄 ±30% → 结论 0% 变化，M ±50% → 21%、L∞ ±10% → 6%，
+    # 即这份数据下结论由生物学假设主导，引用时须把 M 的先验范围一并写出。
     data_entry:
       script: models/sporc/reference/run_sporc_from_csv.R
       arg_style: csv_plus_outdir
@@ -516,7 +518,7 @@ models:
       data_zh: "渔获序列 CSV（year/catch）＋指数表（year/index）＋年龄组成（year/age/n；给了才能估选择性）"
       optional_args: [--index, --comp, --linf, --k, --m, --a50-mat, --a50-sel, --nages, --unit]
       result_kind: assessment_model
-      advisory: "能跑，但实测这份数据下 singular convergence，结论由生物学假设而非渔获决定，自动标不可引用"
+      advisory: "能跑，实测判可用（末期耗竭 0.141）。早先的 singular convergence 是渔获按 kg 送进去造成的量纲错，已改按千吨"
       param_ui:
         - {arg: --comp, zh: 年龄组成表路径（year/age/n）, type: text, example: comp.csv}
         # species 不是模型参数：它只用来从 FishBase 取 L∞/K/M，编排层会在跑模型

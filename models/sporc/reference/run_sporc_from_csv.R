@@ -169,17 +169,30 @@ assumptions <- list(
   list(key = "weighting", zh = "数据权重（渔获/指数/补充）", value = "50 / 0.448 / 1.5", source = "default")
 )
 
-unit_fac <- switch(tolower(P$unit),
-                   "t" = 1000, "ton" = 1000, "吨" = 1000,
-                   "kt" = 1e6, "千吨" = 1e6, "kg" = 1, "公斤" = 1,
-                   "n" = NA_real_, "ind" = NA_real_, "条" = NA_real_, 1000)
+## SPoRC 的单位是**千吨（kt）**，不是 kg —— 照它自己的示例数据 sgl_rg_sable_data：
+## ObsCatch 3.1–30.0（sablefish 年渔获 2–3 万吨）、WAA 1.07–5.85 kg、
+## admb_spbiom 131–189（即 13–19 万吨）。三者里只有体重是 kg。
+## 早先这层把渔获换成 kg 再传（大 1e6 倍），模型只能把参数推到边界，
+## 表现为 singular convergence（目标函数在一个方向上完全平坦）——
+## 那不是「数据分辨不出模型」，是量纲错到模型连梯度都拿不到。
+unit_fac_kt <- switch(tolower(trimws(P$unit)),
+                      "t" = 1e-3, "ton" = 1e-3, "tonne" = 1e-3, "吨" = 1e-3,
+                      "kt" = 1, "千吨" = 1,
+                      "kg" = 1e-6, "公斤" = 1e-6,
+                      "n" = NA_real_, "ind" = NA_real_, "条" = NA_real_,
+                      1e-3)
 L_at_age <- P$Linf * (1 - exp(-P$K * (age - P$t0)))
 W_at_age <- P$wa * L_at_age^P$wb
 mean_w <- mean(W_at_age)
-catch_kg <- if (is.na(unit_fac)) catch_vec * mean_w else catch_vec * unit_fac
-implied_n <- sum(catch_kg / mean_w)
-unit_note <- sprintf("渔获按「%s」解释，总渔获 %.3g kg；平均体重 %.3g kg → 隐含约 %.3g 个个体。",
-                     P$unit, sum(catch_kg), mean_w, implied_n)
+if (is.na(unit_fac_kt)) {
+  catch_kt <- catch_vec * mean_w / 1e6   # 条数 → kg → kt
+} else {
+  catch_kt <- catch_vec * unit_fac_kt
+}
+catch_kt <- catch_kt * env_num("SPORC_CATCH_SCALE", 1)
+implied_n <- sum(catch_kt * 1e6 / mean_w)
+unit_note <- sprintf("渔获按「%s」解释，总渔获 %.3g kt；平均体重 %.3g kg → 隐含约 %.3g 个个体。",
+                     P$unit, sum(catch_kt), mean_w, implied_n)
 unit_suspect <- (implied_n < 1e3) || (implied_n > 1e15)
 
 ## ------------------------------------------------------------------ 装配
@@ -195,7 +208,7 @@ build_input <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf,
   for (a in seq_len(nages)) SAT[1, , a, a, 1] <- 1
 
   ObsCatch <- array(NA_real_, dim = c(1, ny, 1))
-  ObsCatch[1, , 1] <- catch_kg
+  ObsCatch[1, , 1] <- catch_kt
   UseCatch <- array(0, dim = c(1, ny, 1)); UseCatch[1, , 1] <- 1
 
   nsf <- if (is.null(idx_vec)) 0L else 1L
@@ -406,7 +419,7 @@ headline <- list()
 if (isTRUE(main$ok)) {
   headline <- list(
     list(name_zh = "末期产卵群体量 SSB", label_zh = "末期产卵群体量 SSB",
-         value = signif(main$ssb_end, 4), unit = "kg"),
+         value = signif(main$ssb_end, 4), unit = "kt"),
     list(name_zh = "末期耗竭率（相对历史最高）", label_zh = "末期耗竭率（相对历史最高）",
          value = signif(main$depletion, 3), unit = ""),
     list(name_zh = "负对数似然 nll", label_zh = "负对数似然 nll",

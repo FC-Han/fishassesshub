@@ -91,7 +91,11 @@ CASES: dict[str, list[dict]] = {
         {"mid": "sam", "data_dir": SAM_DIR, "params": {}},
         {"mid": "wham", "catch": WHAM_DAT, "params": {}},
         {"mid": "xsa", "catch": CAA, "index": INDEX, "params": {"m": 0.2}},
-        {"mid": "rceattle", "catch": CATCH, "index": INDEX, "comp": COMP, "params": {}},
+        # 和 ss3 同一个坑：不给物种名，脚本就沿用模板鱼的 L∞=60 / K=0.25 / M=0.2
+        # （a=1e-5·L³ 也一并照抄），报告里这些数只标 default。给物种名后
+        # defaults.fill 会用 FishBase 的先验替掉，报告里 source 变成 user。
+        {"mid": "rceattle", "catch": CATCH, "index": INDEX, "comp": COMP,
+         "species": POLLOCK, "params": {}},
         {"mid": "sporc", "catch": CATCH, "index": INDEX, "species": POLLOCK,
          "comp": COMP, "params": {}},
     ],

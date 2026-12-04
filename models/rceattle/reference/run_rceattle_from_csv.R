@@ -185,26 +185,34 @@ assumptions <- list(
 )
 
 ## ---------------------------------------------------------------- 单位换算
-## 统一到 kg：脚本内部体重是 kg，渔获也换成 kg。
-unit_fac <- switch(tolower(P$unit),
-                   "t" = 1000, "ton" = 1000, " tonne" = 1000, "吨" = 1000,
-                   "kt" = 1e6, "千吨" = 1e6,
-                   "kg" = 1, "公斤" = 1,
-                   "n" = NA_real_, "ind" = NA_real_, "条" = NA_real_,
-                   1000)
+## Rceattle 是**三套单位混用**的，照它的官方示例 BS2017SS 抄：
+##   · catch_data$Catch    —— 吨（t）。1979 年 pollock = 935714，即 93.6 万吨；
+##   · weight 表（Wt）      —— kg。Age1=0.0132、Age3=0.218；
+##   · B0 / SSB / biomass   —— 千吨（kt）。官方 B0 = 1.027e7，即 1027 万吨。
+## 三者不能统一成 kg：早先这层把渔获也换成 kg 传进去，渔获就凭空大了 1000 倍，
+## 模型只能把 40 年的 F 全顶到上界（log_F=10，即 F=22030）去「一年把鱼捕光」，
+## 诊断报「36 年 log_F 贴界」——那不是数据定不住，是量纲错了一位。
+unit_fac_t <- switch(tolower(trimws(P$unit)),
+                     "t" = 1, "ton" = 1, "tonne" = 1, "吨" = 1,
+                     "kt" = 1000, "千吨" = 1000,
+                     "kg" = 1e-3, "公斤" = 1e-3,
+                     "n" = NA_real_, "ind" = NA_real_, "条" = NA_real_,
+                     1)
 L_at_age <- P$Linf * (1 - exp(-P$K * (age - P$t0)))
 W_at_age <- P$wa * L_at_age^P$wb
 mean_w <- mean(W_at_age)
 
-if (is.na(unit_fac)) {
-  catch_kg <- cat_ch * mean_w   # 用户说给的是「条数」
+if (is.na(unit_fac_t)) {
+  catch_t <- cat_ch * mean_w / 1000   # 用户给的是「条数」：尾 × kg/尾 ÷ 1000 = 吨
 } else {
-  catch_kg <- cat_ch * unit_fac
+  catch_t <- cat_ch * unit_fac_t
 }
-implied_n <- sum(catch_kg / mean_w)
+## 标定开关只为排查保留，默认 1：查出量纲问题时能一键缩放验证，不必改代码。
+catch_t <- catch_t * env_num("RCEATTLE_CATCH_SCALE", 1)
+implied_n <- sum(catch_t * 1000 / mean_w)
 unit_note <- sprintf(
-  "渔获按「%s」解释，总渔获 %.3g kg；平均体重 %.3g kg → 隐含渔获约 %.3g 个个体。",
-  P$unit, sum(catch_kg), mean_w, implied_n)
+  "渔获按「%s」解释，总渔获 %.3g t；平均体重 %.3g kg → 隐含渔获约 %.3g 个个体。",
+  P$unit, sum(catch_t), mean_w, implied_n)
 unit_suspect <- (implied_n < 1e3) || (implied_n > 1e15)
 
 ## ---------------------------------------------------------------- 构造 data_list
@@ -262,7 +270,7 @@ make_dl <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf,
   }))
 
   cdf <- data.frame(Fleet_name = "fishery", Fleet_code = 1L, Species = 1L,
-                    Year = yr, Month = 0, Catch = catch_kg,
+                    Year = yr, Month = 0, Catch = catch_t,
                     Log_sd = 0.05, stringsAsFactors = FALSE)
   idf <- NULL
   if (!is.null(idx_d)) {
@@ -309,7 +317,10 @@ make_dl <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf,
     emp_sel = es, weight = wt, maturity = mt, M1_base = m1, sex_ratio = sr,
     age_error = ae, age_trans_matrix = atm,
     pop_wt_index = 1L, ssb_wt_index = 1L, pop_age_transition_index = 1L,
-    Cindex = 1L, sigma_rec = P$sigmaR)
+    Cindex = 1L, sigma_rec = P$sigmaR,
+    ## numbers-at-age 的下限。默认 0.001 会让老龄组触底并触发 zero_n_penalty
+    ## （「拟合的是被截断的模型」）；放到 1e-8 后模型不必靠地板代表「几乎没有」。
+    minNByage = rep(env_num("RCEATTLE_MIN_N", 1e-8), 1L))
 }
 
 ## 渔具行的模板：从包内数据借一份完整列结构，避免逐列手写 33 个字段
@@ -324,7 +335,15 @@ BS_tpl_fleet <- function(type) {
 
 fit_one <- function(d) {
   t0 <- Sys.time()
-  f <- try(fit_mod(data_list = d, msmMode = 0, estimateMode = 0, niter = 5,
+  ## niter 是分阶段拟合的轮数。5 轮时模型从「R0 初值」起步，若这份数据的
+  ## 渔获量级比初值大几个数量级，5 轮内尺度还没放大到位，F 会整段顶在上界
+  ## （实测 F=22030=exp(10)），表现为「36 年 log_F 贴界」。放大到 30 轮再判。
+  ## initMode：默认 NonEquilibrium(2) 从「每年龄一个 init_dev」起步，若渔获
+  ## 量级比初值大几个数量级，第一轮就能把 F 推到上界、种群打崩，之后回不来。
+  ## FishedNonEquilibriumScaled(4) 按渔获尺度定初始 N，正是为这种情形准备的。
+  f <- try(fit_mod(data_list = d, msmMode = 0, estimateMode = 0,
+                   initMode = Sys.getenv("RCEATTLE_INITMODE", "FishedNonEquilibrium"),
+                   niter = as.integer(env_num("RCEATTLE_NITER", 60)),
                    quiet_data_check = TRUE,
                    fit_control = fit_control(getsd = FALSE,
                                              getJointPrecision = FALSE,
@@ -340,6 +359,11 @@ fit_one <- function(d) {
        objective = f$opt$objective,
        max_gradient = f$opt$max_gradient,
        n_par = length(f$opt$par),
+       # 模型到底吃进了多少行渔获。40 行 vs 0 行，是「这份数据没信息」和
+       # 「这份数据没进去」的分界线；不写进报告就只能靠猜。
+       n_catch_rows = if (is.null(d$catch_data)) 0L else nrow(d$catch_data),
+       n_catch_na = if (is.null(d$catch_data)) 0L else sum(is.na(d$catch_data$Catch)),
+       catch_t_sum = if (is.null(d$catch_data)) NA_real_ else sum(d$catch_data$Catch, na.rm = TRUE),
        dep_end = tail(dep, 1), dep_min = min(dep),
        ssb_end = tail(ssb, 1),
        ssb_max = max(ssb),
@@ -350,6 +374,18 @@ fit_one <- function(d) {
 }
 
 main <- fit_one(make_dl())
+
+## 排查用：RCEATTLE_DEBUG=1 时把数量对象的名字与 F 序列打到 stdout。
+## 「F 贴界」到底是「F 真的被估成 0」还是「F 那一列根本没进优化」，
+## 只有把序列打出来才分得清。
+if (nzchar(Sys.getenv("RCEATTLE_DEBUG")) && isTRUE(main$ok)) {
+  cat("QUANT:", paste(names(main$fit$quantities), collapse = " | "), "\n")
+  cat("FSEQ:", paste(signif(as.numeric(main$fit$quantities$F_spp), 4), collapse = ","), "\n")
+  cat("CATCHOBS:", paste(signif(as.numeric(main$fit$data_list$catch_data$Catch), 4), collapse = ","), "\n")
+  cat("B0:", signif(as.numeric(main$fit$quantities$B0), 4),
+      "avgR:", signif(as.numeric(main$fit$quantities$avg_R), 4),
+      "SSBhead:", paste(signif(head(as.numeric(main$fit$quantities$ssb), 5), 4), collapse=","), "\n")
+}
 
 ## ---------------------------------------------------------------- 敏感性
 sens <- list()
@@ -431,7 +467,7 @@ headline <- list()
 if (isTRUE(main$ok)) {
   headline <- list(
     list(name_zh = "末期产卵群体量 SSB", label_zh = "末期产卵群体量 SSB",
-         value = signif(main$ssb_end, 4), unit = "kg"),
+         value = signif(main$ssb_end, 4), unit = "kt"),
     list(name_zh = "末期耗竭率（相对历史最高）", label_zh = "末期耗竭率（相对历史最高）",
          value = signif(main$dep_end, 3), unit = ""),
     list(name_zh = "历史最低耗竭率", label_zh = "历史最低耗竭率",
@@ -462,6 +498,8 @@ payload <- list(
   fit = list(objective = if (isTRUE(main$ok)) main$objective else NULL,
              max_gradient = if (isTRUE(main$ok)) main$max_gradient else NULL,
              n_par = if (isTRUE(main$ok)) main$n_par else NULL,
+             n_catch_rows = if (isTRUE(main$ok)) main$n_catch_rows else NULL,
+             catch_t_sum = if (isTRUE(main$ok)) main$catch_t_sum else NULL,
              status = if (isTRUE(main$ok)) main$status else NULL),
   sensitivity = sens,
   headline = headline,

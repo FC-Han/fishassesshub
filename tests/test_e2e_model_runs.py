@@ -63,11 +63,17 @@ CASES = [
                                      "years": "1996,1999,2001,2002,2009,2014,2016"}),
      True, True),
     ("sdmtmb", "带经纬度逐条记录", dict(catch=GEO), True, True),
-    # 这两个是「能跑，但这批数据下诊断不过」：ok 与 usable 必须分开报。
+    # ok 与 usable 必须分开报。sporc 单位改对（千吨，不是 kg）后判可用；
+    # rceattle 贴界已归零，只剩 zero_n_penalty 一条，仍不可引用。
+    # 这里显式给阿拉斯加鳕的 L∞/K/M（本地 FishBase 两级中位数），因为不给就会
+    # 落到脚本的自带默认值（60/0.25/0.2 = 模板鱼）——那套参数下它反而判可用，
+    # 测出来的就不是「用户拿真鱼跑」的结果了。
     ("rceattle", "渔获 + 指数 + 年龄组成",
-     dict(catch=CATCH, index=INDEX, comp=COMP), True, False),
+     dict(catch=CATCH, index=INDEX, comp=COMP,
+          params={"linf": 71.12, "k": 0.14, "m": 0.25}), True, False),
     ("sporc", "渔获 + 指数 + 年龄组成",
-     dict(catch=CATCH, index=INDEX, comp=COMP), True, False),
+     dict(catch=CATCH, index=INDEX, comp=COMP,
+          params={"linf": 71.12, "k": 0.14, "m": 0.25}), True, True),
 ]
 
 
