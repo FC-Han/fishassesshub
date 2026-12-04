@@ -169,6 +169,10 @@ def _fail_line(row: dict[str, Any]) -> str:
     why = row.get("reason")
     bits = [name]
     if val is not None:
+        # 贴界诊断的实测值是参数名列表（['B1/K', 'q(1)']）。原样 str 出来是
+        # Python 的表示法，人读着别扭、也不像报告里的话。
+        if isinstance(val, (list, tuple)):
+            val = "、".join(str(x) for x in val) if val else "（空）"
         bits.append(f"实测 {val if not isinstance(val, float) else f'{val:.4g}'}")
     if crit:
         bits.append(f"判据 {crit}")
@@ -180,6 +184,41 @@ def _fail_line(row: dict[str, Any]) -> str:
     if val is None and not crit:
         bits.append("脚本只报了「未通过」，没给实测值——原始数字在产物的日志里")
     return "：".join([bits[0], "，".join(bits[1:])]) if len(bits) > 1 else bits[0]
+
+
+# 「过不了」之后最有用的那句话是「补什么能过」。下面这几条只在诊断文字里
+# 确实出现了对应信号时才给，不是一张见谁都贴的清单——贴错了比不给更糟。
+# 顺序即优先级：前面的更「强」，先命中先给。
+#
+# 收敛那一条的匹配写得很窄，是踩过的：rceattle 的诊断文字里本来就带一句
+# 「改用组成 + 2 参数 logistic 后消失并收敛」，用「收敛」两个字当关键词
+# 会把这条建议贴到一个根本不是收敛问题的模型上。
+_NEXT_STEPS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("contrast",),
+     "ASPIC 的 contrast index 量的是「生物量轨迹有没有跨过 Bmsy」。低于 0.2 说明"
+     "这段序列太平，绝对尺度只能由起点决定。补更长的、含明显下降段的序列"
+     "（压低过再回升），这个数才会自己冒出来。"),
+    (("数字-at-age", "地板"),
+     "组成里有大量 0，模型被截断在 0.001。补更细的年龄箱，或让组成按多项式"
+     "而不是截断分布拟合。"),
+    (("at a configured bound", "parameters_at_bound", "贴在", "贴界"),
+     "贴界的那几个参数不是估出来的，是边界在起作用。常见成因是序列没有下降段"
+     "（K 与 F 互相补偿），或者观测点太少。"),
+    (("singular convergence", "convergence=1", "未正常收敛", "converged"),
+     "优化器没走到顶点。先查「参数个数是不是追上观测个数」：选择性、F 序列、"
+     "补充量偏差一起放，数据撑不住。把选择性收成 2 参数 logistic 通常有效。"),
+)
+
+
+def _next_steps(fails: list[dict[str, Any]], limit: int = 2) -> list[str]:
+    """按失败项的类型，给最多两条「接下来该动什么」。没匹配上就不给。"""
+    blob = " ".join(f"{r.get('check') or ''} {r.get('reason') or ''}"
+                    for r in fails).lower()
+    out: list[str] = []
+    for keys, tip in _NEXT_STEPS:
+        if any(k.lower() in blob for k in keys) and tip not in out:
+            out.append(tip)
+    return out[:limit]
 
 
 def _limit_lines(lim: Any) -> list[str]:
@@ -291,6 +330,10 @@ def answer(topic: str | None, turn: Any) -> dict[str, Any]:
                      "换一份信息更全的数据（更长的下降段、真实年龄组成、同一海区的"
                      "生物学参数）它就能过。三条路是补输入、换先验、或改用这份数据"
                      "能支撑的模型——把边界放宽、把初值试到过，那个「过」是买来的。")
+        steps = _next_steps(fails)
+        if steps:
+            lines.append("真要往下走，先看这一条：")
+            lines.extend("  · " + s for s in steps)
         return {"topic": topic, "title": title, "text": "\n".join(lines), "rows": rows}
 
     if topic == "diagnostics":

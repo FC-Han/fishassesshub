@@ -597,11 +597,12 @@ class AspicAdapter(AssessmentAdapter):
         }
 
         # 2) 收敛：error code 0 才是干净收敛。ASPIC 的 error code 沿用内部枚举，
-        #    这里只做「0 / 非 0」二分，不臆断细分码的语义。
+        #    这里只做「0 / 非 0」二分，不臆断细分码的语义——想查具体码去翻
+        #    ASPIC 手册，我不替它编一张码表。实测常见 21（MSY 贴界）。
         code = parsed["error_code"]
         items["converged"] = {
             "pass": code == 0,
-            "criterion": "ASPIC 内部 error code = 0",
+            "criterion": "ASPIC 内部 error code = 0（非 0 即优化器自报有问题，码表见 ASPIC 手册）",
             "value": code,
         }
 

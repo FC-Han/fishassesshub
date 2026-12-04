@@ -205,5 +205,52 @@ class UnusableReasonTest(unittest.TestCase):
             self.assertEqual(detail.classify(text), "why_unusable", text)
 
 
+class NextStepTest(unittest.TestCase):
+    """「补什么能过」的建议：只在实际出现对应信号时给，且不能贴错对象。
+
+    这组测试守着两条实际踩过的坑：
+      · rceattle 的诊断文字里本来就带一句「改用组成 + 2 参数 logistic 后
+        消失并收敛」，用它当收敛关键词，会把收敛建议贴到一个跟收敛无关的模型上；
+      · 失败项为空时不能凭模型名给建议（那等于编）。
+    """
+
+    def test_aspic_gets_contrast_and_bound(self) -> None:
+        got = detail._next_steps([{"check": "parameters_at_bound"},
+                                  {"check": "converged"},
+                                  {"check": "contrast"}])
+        self.assertGreaterEqual(len(got), 2)
+        self.assertIn("contrast index", got[0])
+        self.assertIn("贴界", got[1])
+
+    def test_singular_convergence_gets_optimizer_tip(self) -> None:
+        got = detail._next_steps([{
+            "check": "优化器未正常收敛（convergence=1）：singular convergence (7)"}])
+        self.assertEqual(len(got), 1)
+        self.assertIn("优化器没走到顶点", got[0])
+
+    def test_advice_text_mentioning_convergence_does_not_trigger(self) -> None:
+        # rceattle 的真实失败文本：既有 at a configured bound，也有一句
+        # 「…改用组成 + 2 参数 logistic 后消失并收敛」。后者是药方不是病因。
+        got = detail._next_steps([
+            {"check": "有参数贴在上界/下界（36 parameter(s) at a configured bound: log_F）"},
+            {"check": "数字-at-age 触到 0.001 地板：补年龄组成（comp.csv）通常能让它消失 —— "
+                      "实测改用组成 + 2 参数 logistic 选择性后消失并收敛。"},
+        ])
+        self.assertTrue(any("截断在 0.001" in g for g in got))
+        self.assertTrue(any("贴界" in g for g in got))
+        for g in got:
+            self.assertNotIn("优化器没走到顶点", g)
+
+    def test_no_fails_gives_no_advice(self) -> None:
+        self.assertEqual(detail._next_steps([]), [])
+
+    def test_advice_is_capped(self) -> None:
+        got = detail._next_steps([
+            {"check": "contrast"}, {"check": "数字-at-age 地板"},
+            {"check": "parameters_at_bound"}, {"check": "singular convergence"},
+        ], limit=2)
+        self.assertEqual(len(got), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

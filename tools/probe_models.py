@@ -40,6 +40,11 @@ GEO = str(A / "geo_jacopever.csv")
 CAA = str(A / "catch_at_age_demo.csv")
 RPATH = str(A / "rpath_spec_demo.json")
 
+# 这批序列/组成数据是阿拉斯加鳕（walleye pollock）。物种名不是「给探针开小灶」，
+# 而是资源评估的基本前提——不知道评的是什么鱼，任何模型都只能借模板鱼的参数。
+# ss3 与 sporc 的生物学参数（L∞/K/M/L50/体长-体重）就靠它从本地 FishBase 表取。
+POLLOCK = "Gadus chalcogrammus"
+
 # 原生输入目录（第三方数据，不入库；本机由 external/ 与 .scratch/ 提供）
 AMAK_DIR = str(ROOT / "external" / "amak" / "examples" / "atka" / "2022")
 ASAP_DAT = str(ROOT / "external" / "asap" / "app" / "app" / "Example" / "Simple.dat")
@@ -77,13 +82,18 @@ CASES: dict[str, list[dict]] = {
         {"mid": "casal", "catch": CASAL_DIR, "params": {}},
         {"mid": "gmacs", "data_dir": GMACS_DIR, "params": {}},
         {"mid": "r4ss", "catch": CAA, "comp": COMP, "params": {}},
-        {"mid": "ss3", "catch": CATCH, "params": {"age_csv": COMP}},
+        # ss3 三样都能吃：渔获、指数、年龄组成。少给指数（初版就是这样），
+        # 模型只有渔获和年龄结构、没有相对丰度信号，F 与可选择参数一起贴界，
+        # 判 convergence 不过——那不是模型的问题，是探针没把这份数据喂完。
+        {"mid": "ss3", "catch": CATCH, "index": INDEX, "species": POLLOCK,
+         "params": {"age_csv": COMP}},
         {"mid": "ss3diags", "catch": CAA, "comp": COMP, "params": {}},
         {"mid": "sam", "data_dir": SAM_DIR, "params": {}},
         {"mid": "wham", "catch": WHAM_DAT, "params": {}},
         {"mid": "xsa", "catch": CAA, "index": INDEX, "params": {"m": 0.2}},
         {"mid": "rceattle", "catch": CATCH, "index": INDEX, "comp": COMP, "params": {}},
-        {"mid": "sporc", "catch": CATCH, "index": INDEX, "comp": COMP, "params": {}},
+        {"mid": "sporc", "catch": CATCH, "index": INDEX, "species": POLLOCK,
+         "comp": COMP, "params": {}},
     ],
     "geo": [
         {"mid": "sdmtmb", "catch": GEO, "params": {}},
@@ -112,6 +122,7 @@ def one(case: dict) -> dict:
             params = defaults.fill(
                 mid, ex, params,
                 [case.get("catch"), case.get("index"), case.get("comp")],
+                species=case.get("species"),
             ).params
     except Exception:  # noqa: BLE001 - 推断失败不该阻断探针
         pass
