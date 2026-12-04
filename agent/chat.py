@@ -726,6 +726,61 @@ def show_trace(arg: str) -> int:
     return 0
 
 
+def _sweep_cli(args: Any, params: dict[str, Any]) -> int:
+    """命令行敏感性扫描：结果直接打表，产物路径也报出来。
+
+    为什么要求点名模型：扫描是「同一个模型换参数重跑」，选型结果不参与。
+    自动选型后再扫，扫的可能是另一个模型的另一套参数，比不出来。
+    """
+    from agent import sweep as _sweep
+
+    model_id = params.get("model")
+    if not model_id:
+        print("扫描要指定模型：--model cmsy --sweep dep=0.3:0.7")
+        print("（扫描是同一个模型换参数重跑，不先定模型没得比）")
+        return 2
+    try:
+        specs = [_sweep.parse_spec(s) for s in args.sweep]
+        _sweep.plan(specs, max_runs=args.sweep_max)      # 先试展开，不合格当场说
+    except ValueError as exc:
+        print(str(exc))
+        return 2
+
+    outdir = ROOT / "agent" / "runs" / time.strftime("%Y%m%d-%H%M%S") / "sweep"
+    base = {k: v for k, v in params.items() if k != "model"}
+    total = len(_sweep.plan(specs, max_runs=args.sweep_max))
+    print(f"扫 {model_id}：{total} 组，每组几十秒，预计 {total * 25 // 60 + 1} 分钟。")
+
+    def _progress(i: int, n: int, combo: dict[str, Any], row: dict[str, Any]) -> None:
+        tag = "✓" if row["usable"] else ("!" if row["ok"] else "✗")
+        print(f"  [{i}/{n}] {combo} {tag} {row['seconds']}s"
+              + (f"  {row['error'][:80]}" if not row["ok"] else ""))
+
+    res = _sweep.run(model_id, specs, base_params=base, catch=args.catch,
+                     index=args.index, data_dir=args.data_dir,
+                     outdir=outdir, timeout_s=900.0, log=_progress)
+
+    keys = [s["key"] for s in specs]
+    print("\n" + "  ".join(f"{k:>12s}" for k in keys)
+          + "".join(f"{_sweep._short(m):>16s}" for m in res["metrics"]) + "   可用")
+    for r in res["rows"]:
+        cells = "  ".join(f"{str(r.get(k)):>12s}" for k in keys)
+        for m in res["metrics"]:
+            v = r["metrics"].get(m)
+            cells += f"{('—' if v is None else f'{v:.4g}'):>16s}"
+        cells += "   " + ("✓" if r["usable"] else ("!" if r["ok"] else "✗"))
+        print(cells)
+    print(f"\n{res['n_ok']}/{res['n_runs']} 组跑通，{res['n_usable']} 组诊断通过，"
+          f"共 {res['seconds']}s。")
+    print("\n" + res["verdict"])
+    print("\n这是敏感度，不是推荐值——选一个让诊断最好看的取值报出去，等于用结果反选输入。")
+    print(f"\n表：{res['csv']}")
+    if res["png"]:
+        print(f"图：{res['png']}")
+    print(f"页：{res['html']}")
+    return 0 if res["n_ok"] else 1
+
+
 def main() -> int:
     _utf8_stdio()
     ap = argparse.ArgumentParser(description="模型评估多智能体：对话入口")
@@ -745,6 +800,12 @@ def main() -> int:
                     help="只出计划与选型，不执行模型")
     ap.add_argument("--clean", action="store_true",
                     help="只整理数据（格式标准化），不做评估")
+    # 敏感性扫描：与「调参」分开。它不挑最优值，只把「参数变化时结论怎么动」列出来。
+    ap.add_argument("--sweep", action="append", metavar="KEY=LO:HI",
+                    help="敏感性扫描，如 --sweep dep=0.3:0.7 或 --sweep resilience=High,Low；"
+                         "可给两次（两个参数做笛卡尔积）")
+    ap.add_argument("--sweep-max", type=int, default=12,
+                    help="扫描组数上限（默认 12，超过先让你收窄而不是闷头跑）")
     ap.add_argument("--rules", action="store_true",
                     help="走旧的确定性流水线（默认走多智能体协作）")
     ap.add_argument("--serve", action="store_true", help="启动网页对话服务")
@@ -782,6 +843,8 @@ def main() -> int:
     text = args.text
     if args.clean:
         text = text or "整理这份数据"
+    if args.sweep:
+        return _sweep_cli(args, params)
     return cli(text, args.catch, args.index, args.data_dir, params,
                legacy=args.rules)
 

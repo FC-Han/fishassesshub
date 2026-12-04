@@ -20,6 +20,12 @@ from typing import Any
 # 主题 → (正则, 中文名)。顺序即优先级：越具体的越靠前。
 TOPICS: list[tuple[str, re.Pattern[str], str]] = [
     ("error", re.compile(r"报错|错误|失败原因|为什么没跑|没跑起来|err\b|异常"), "失败原因"),
+    # 「为什么不能用」比「诊断」具体：它默认这一轮已经判了不可用，要的是逐条差在哪。
+    # 排在 diagnostics 前面，否则「诊断为什么没过」会被通用诊断话题接走，
+    # 答成「3/4 项通过」——那正是他已经知道的事。
+    ("why_unusable", re.compile(
+        r"为什么不能(?:用|引用|写)|为什么不可用|不可用|不能引用的原因|"
+        r"差在哪|哪一项没过|哪条没过|诊断(?:为什么|为什么没)过"), "为什么不能用"),
     ("diagnostics", re.compile(r"诊断|检查项|合格|usable|收敛|通过没有|过没过"), "诊断"),
     ("params", re.compile(r"参数|估计值|先验|设置|用了什么|配置"), "参数"),
     ("series", re.compile(r"中间结果|时间序列|轨迹|逐年|序列|逐年值|过程"), "中间结果"),
@@ -104,6 +110,68 @@ FILE_ZH = {
 }
 
 
+def _diag_rows(out: Any) -> list[dict[str, Any]]:
+    """把「诊断项」收成一张表，不管它是从哪条执行路径来的。
+
+    三种来源各写各的形状，这是历史：
+      · CLI 路径：`diagnostics.items` = {名字: {pass, criterion, value}}
+      · 脚本路径：`diagnostics.checks` 可能是 dict，也可能是 list（rpath 是 list）
+      · 脚本自己的结论：`failed_checks` = [{check, criterion?, value?}]
+    只读第一种的后果很具体：lbsp/ss3/rceattle 这些「跑通但判不可用」的模型
+    追问诊断时会答「这一轮没有诊断项」——而它明明刚说完「诊断未通过」。
+
+    合并规则：同名项以信息更全的为准（带 criterion/value 的优先）。
+    """
+    merged: dict[str, dict[str, Any]] = {}
+
+    def _put(name: str, rec: dict[str, Any]) -> None:
+        cur = merged.get(name)
+        if cur is None or (not cur.get("criterion") and rec.get("criterion")):
+            merged[name] = {**cur, **rec} if cur else rec
+
+    diag = getattr(out, "diagnostics", None) or {}
+    if isinstance(diag, dict):
+        for k, v in (diag.get("items") or {}).items():
+            if isinstance(v, dict):
+                _put(str(k), {"check": str(k), "pass": v.get("pass"),
+                              "criterion": v.get("criterion"), "value": v.get("value")})
+        chk = diag.get("checks")
+        if isinstance(chk, dict):
+            for k, v in chk.items():
+                if isinstance(v, dict):
+                    _put(str(k), {"check": str(k), "pass": v.get("pass", v.get("ok")),
+                                  "criterion": v.get("criterion"), "value": v.get("value")})
+        elif isinstance(chk, (list, tuple)):
+            for v in chk:
+                if isinstance(v, dict):
+                    name = str(v.get("check") or v.get("name") or v)
+                    _put(name, {"check": name, "pass": v.get("pass", v.get("ok")),
+                                "criterion": v.get("criterion"), "value": v.get("value")})
+
+    for f in (getattr(out, "failed_checks", None) or []):
+        if isinstance(f, dict):
+            name = str(f.get("check") or f.get("name") or "未命名检查")
+            _put(name, {"check": name, "pass": False,
+                        "criterion": f.get("criterion"), "value": f.get("value")})
+
+    return list(merged.values())
+
+
+def _fail_line(row: dict[str, Any]) -> str:
+    """一条未通过的诊断，说成「差在哪」：实测值 vs 判据。"""
+    name = str(row.get("check") or "未命名检查")
+    val = row.get("value")
+    crit = row.get("criterion")
+    bits = [name]
+    if val is not None:
+        bits.append(f"实测 {val if not isinstance(val, float) else f'{val:.4g}'}")
+    if crit:
+        bits.append(f"判据 {crit}")
+    if val is None and not crit:
+        bits.append("脚本只报了「未通过」，没给实测值——原始数字在产物的日志里")
+    return "：".join([bits[0], "，".join(bits[1:])]) if len(bits) > 1 else bits[0]
+
+
 def _limit_lines(lim: Any) -> list[str]:
     """把 limitations 里的「人话」捞出来。
 
@@ -179,28 +247,51 @@ def answer(topic: str | None, turn: Any) -> dict[str, Any]:
                 "text": f"{out.model_id} 用了 {out.seconds}s（模型墙钟，不含体检与报告）。",
                 "rows": []}
 
+    if topic == "why_unusable":
+        if out is None:
+            return {"topic": topic, "title": title,
+                    "text": "这一轮没有执行模型，没有可讨论的结论。", "rows": []}
+        if not out.ok:
+            return {"topic": topic, "title": title,
+                    "text": f"这一轮压根没跑起来（{out.error or '没有说明'}），"
+                            "所以问题不是「数能不能用」，而是「还没跑到那一步」。",
+                    "rows": []}
+        rows = _diag_rows(out)
+        fails = [r for r in rows if r.get("pass") is False]
+        if out.usable and not fails:
+            return {"topic": topic, "title": title,
+                    "text": f"{out.model_id} 这一轮诊断是过的（{len(rows)} 项），数可以引用。"
+                            "如果你怀疑某个具体数字，问「这个数怎么来的」更准。",
+                    "rows": rows}
+        if not fails:
+            return {"topic": topic, "title": title,
+                    "text": (f"{out.model_id} 被判为不可引用，但没留下逐条诊断——"
+                             "这种情况我会照实说「不知道为什么」，不编一个理由。"
+                             "原始产物里有它的日志，可以顺着产物清单去看。"),
+                    "rows": []}
+        lines = ["逐条差在这里："] + ["  · " + _fail_line(r) for r in fails]
+        lines.append(f"共 {len(rows)} 项诊断，{len(fails)} 项没过。"
+                     "只要有一项没过，这一轮的数就不该写进结论——"
+                     "不是「大致还行」，是「不能用」。")
+        return {"topic": topic, "title": title, "text": "\n".join(lines), "rows": rows}
+
     if topic == "diagnostics":
         if out is None:
             return {"topic": topic, "title": title, "text": "这一轮没有执行模型，没有诊断。", "rows": []}
-        diag = out.diagnostics or {}
-        items = diag.get("items") or {}
-        if not items:
+        rows = _diag_rows(out)
+        if not rows:
             return {"topic": topic, "title": title,
                     "text": ("这一轮没有诊断项。脚本类模型（只跑包内示例）只校验"
                              "「产物写出来了、JSON 合法」，不做拟合质量诊断。"),
                     "rows": []}
-        rows = []
-        for k, v in items.items():
-            if not isinstance(v, dict):
-                continue
-            rows.append({"check": k, "pass": v.get("pass"),
-                         "criterion": v.get("criterion"), "value": v.get("value")})
-        n_pass = sum(1 for r in rows if r["pass"] is True)
+        n_pass = sum(1 for r in rows if r.get("pass") is True)
         verdict = ("全部通过，数可以引用" if out.usable
                    else "有未通过项，这些数不能引用")
-        return {"topic": topic, "title": title,
-                "text": f"{out.model_id} 的诊断：{n_pass}/{len(rows)} 项通过。{verdict}",
-                "rows": rows}
+        text = f"{out.model_id} 的诊断：{n_pass}/{len(rows)} 项通过。{verdict}"
+        bad = [r for r in rows if r.get("pass") is False]
+        if bad:
+            text += "\n没过的这几项：\n" + "\n".join("  · " + _fail_line(r) for r in bad)
+        return {"topic": topic, "title": title, "text": text, "rows": rows}
 
     if topic == "params":
         if out is None:

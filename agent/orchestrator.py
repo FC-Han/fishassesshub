@@ -59,6 +59,52 @@ _PARAM_SET = "设成|设置为|设为|改成|改为|调到|调整到|调成|固�
 # 也含「设置」二字，不先拦下来，用户说「把 M 设成 0.5」会得到一句
 # 「这一轮没有执行模型，没有参数」——明明想改，却被当成提问。
 _SETTING_RE = re.compile(r"设成|设置为|设为|改成|改为|调到|调整到|调成|固定为|定在")
+
+# ---- 敏感性扫描的自然语言解析 ----
+# 只在话里出现「敏感/扫描/扫一遍」这类词时才当扫描请求。否则「M 从 0.2 到 0.6」
+# 是一句参数描述，直接按区间跑一次就是用户要的，不该被拦成扫描。
+_SWEEP_WORDS = re.compile(r"敏感|扫|sweep|网格", re.I)
+# 「明显是在说扫描」的词。没有它，「扫一下看看」会落到 unclear 回一句「没听明白」，
+# 而这句其实说得很清楚——只是没说扫哪个参数。
+_SWEEP_STRONG = re.compile(r"敏感性|敏感度|扫描|扫一遍|扫一下|扫下|sweep", re.I)
+_SWEEP_ALIAS = {
+    "耗竭率": "depletion", "耗竭": "depletion", "dep": "depletion", "d": "depletion",
+    "自然死亡": "m", "自然死亡系数": "m",
+    "恢复力": "resilience", "成熟年龄": "agemat", "成熟年": "agemat",
+}
+_LEVELS = ("Very low", "Low", "Medium", "High")
+
+
+def _parse_sweep(text: str) -> list[str]:
+    """从口语里认出「要把哪个参数扫一遍」。认不出就返回空，走正常流程。"""
+    t = text or ""
+    if not _SWEEP_WORDS.search(t):
+        return []
+    specs: list[str] = []
+
+    # ① 显式写法：m=0.2:0.6 / dep=0.3-0.7
+    for m in re.finditer(r"([A-Za-z_][\w\-]*)\s*=\s*([0-9.]+)\s*[:：~\-]\s*([0-9.]+)", t):
+        spec = f"{m.group(1)}={m.group(2)}:{m.group(3)}"
+        if spec not in specs:
+            specs.append(spec)
+
+    # ② 中文：「把 M 从 0.2 扫到 0.6」「耗竭率 0.3 到 0.7」
+    for m in re.finditer(
+            r"([A-Za-z_][\w\-]*|耗竭率|耗竭|恢复力|自然死亡系数|自然死亡|成熟年龄|成熟年)"
+            r"\s*(?:从|在|由)?\s*([0-9.]+)\s*(?:[^\d\s到至~—\-]{0,2}\s*)?"
+            r"(?:到|至|~|—|-)\s*([0-9.]+)", t):
+        key = _SWEEP_ALIAS.get(m.group(1), _SWEEP_ALIAS.get(m.group(1).lower(), m.group(1)))
+        spec = f"{key}={m.group(2)}:{m.group(3)}"
+        if spec not in specs:
+            specs.append(spec)
+
+    # ③ 档位类：「恢复力 High 和 Low 各扫一遍」。数值区间表达不了这个，
+    # 单独认一次——恢复力本来就是离散档位，不是连续参数。
+    if re.search(r"恢复力|resilience", t, re.I):
+        hits = [lv for lv in _LEVELS if re.search(rf"\b{lv}\b", t, re.I)]
+        if len(hits) >= 2:
+            specs.append("resilience=" + ",".join(hits))
+    return specs
 _PARAM_SEP = r"(?:\s*(?:是|为|=|＝|:|：|" + _PARAM_SET + r")\s*|\s+)"
 PARAM_PATTERNS: list[tuple[str, re.Pattern]] = [
     ("linf", re.compile(r"(?:linf|l∞|渐近体长|极限体长)\s*" + _PARAM_SEP + r"(\d+(?:\.\d+)?)", re.I)),
@@ -490,7 +536,8 @@ class Runner:
 
     name = "执行"
 
-    def execute(self, choice: Choice, ask: Ask, data: DataReport) -> Outcome:
+    def execute(self, choice: Choice, ask: Ask, data: DataReport,
+                turn: Turn | None = None) -> Outcome:
         if not choice.ok or not choice.model_id:
             return Outcome(ok=False, error="没有可执行的模型")
         ex = tools.load_exec().get(choice.model_id) or {}
@@ -503,14 +550,34 @@ class Runner:
         # 还是那份总渔获，脚本就去总渔获里找 age 列，报「表里找不到年龄列」，
         # 而表就在他手上。分配是幂等的，两条路都做一遍最省事。
         self._align_tables(ask, choice.model_id)
-        return tools.run(
+
+        def _note_fix(kind: str, why: str, action: str, done: bool, note: str) -> None:
+            """修复动作逐条入账。不写进 trace 的修复等于没发生过——
+            用户看到的只是一个比预期慢了几分钟的结果。"""
+            if turn is None:
+                return
+            turn.log("修复", kind, {"why": why, "action": action,
+                                    "done": done, "note": note})
+
+        from agent import repair as _repair
+        # 参数名先纠一遍写法：`l_inf` / `L-inf` 这类拼法用户会写，入口只认 `linf`。
+        # 只纠「拼写不同、指向同一个参数」，语义相近但不同的（m 与 m_prior）
+        # 不在这里换——那是替用户改口径。
+        params, spelling = _repair.normalize_params(choice.model_id, ask.params)
+        if spelling and turn is not None:
+            turn.log("修复", "param_spelling", spelling)
+        out = _repair.run(
             choice.model_id,
             catch=ask.catch_path, index=ask.index_path,
             comp=getattr(ask, "comp_path", None),
             data_dir=data_dir,
-            params=ask.params,
+            params=params,
             outdir=ROOT / "agent" / "runs" / time.strftime("%Y%m%d-%H%M%S"),
+            log=_note_fix,
         )
+        if turn is not None and out.repairs:
+            turn.log(self.name, "repaired", out.repairs)
+        return out
 
     @staticmethod
     def _align_tables(ask: Ask, model_id: str) -> None:
@@ -1276,6 +1343,100 @@ class Orchestrator:
         # 那不是谨慎，是失忆。
         self._last_params: dict[str, Any] = {}
 
+    def _sweep_turn(self, turn: Turn) -> Turn:
+        """把「扫一遍这个参数」跑成一张表 + 一张图 + 一句话。
+
+        三件事必须同时成立，否则这个功能是有害的：
+          1. 不挑最优值（那是用结果反选输入）；
+          2. 某一格跑挂了不中止（跑不出来本身是结论的一部分）；
+          3. 说清「这是敏感度，不是推荐值」——不然十个点里总有一个好看的。
+        """
+        from agent import sweep as _sweep
+
+        ask = turn.ask
+        assert ask is not None
+        if not ask.sweep:
+            turn.reply = ("要扫哪个参数、扫多大范围？两种写法：\n"
+                          "  · 「M 从 0.2 扫到 0.6」\n"
+                          "  · 「恢复力 High 和 Low 各扫一遍」\n"
+                          "也可以直接给：m=0.2:0.6 或 resilience=High,Low。")
+            turn.log("扫描", "spec_missing", "")
+            return self._finish(turn, write_report=False)
+        try:
+            specs = [_sweep.parse_spec(s) for s in ask.sweep]
+            _sweep.plan(specs)                       # 先展开，超限当场拒
+        except ValueError as exc:
+            turn.reply = str(exc)
+            turn.log("扫描", "spec_rejected", str(exc))
+            return self._finish(turn, write_report=False)
+
+        # 模型：点名优先，其次上一轮真跑过的那个。都没有就问——
+        # 替用户挑一个模型去扫，扫出来的曲线和上一个结论没有可比性。
+        model_id = ask.model_id
+        if not model_id and self._last_turn is not None:
+            prev = getattr(self._last_turn, "outcome", None)
+            model_id = getattr(prev, "model_id", None) or None
+        if not model_id:
+            turn.reply = ("扫描要先定一个模型：同一个模型换参数重跑才有「敏感」可言。\n"
+                          "说一句「用 cmsy 扫一下恢复力 High 和 Low」，我就开始。")
+            turn.log("扫描", "no_model", "")
+            return self._finish(turn, write_report=False)
+        ask.model_id = model_id
+
+        # 数据：这一轮给了就用这一轮的，没给就沿用上一轮的文件——
+        # 「跑完再扫一下」是最自然的下一句，不该逼用户重贴路径。
+        catch = ask.catch_path or (self._last_files or {}).get("catch")
+        index = ask.index_path or (self._last_files or {}).get("index")
+        if not (catch or index or ask.data_dir):
+            turn.reply = (f"扫 {model_id} 需要数据。这一轮和上一轮都没有可用的输入文件——"
+                          "把渔获表/体长表给我，或者先用它跑一次。")
+            turn.log("扫描", "no_data", "")
+            return self._finish(turn, write_report=False)
+
+        base = {k: v for k, v in (ask.params or {}).items()
+                if k not in ("data_dir", "question", "model_id", "model", "dry_run")}
+        outdir = ROOT / "agent" / "runs" / time.strftime("%Y%m%d-%H%M%S") / "sweep"
+
+        def _progress(i: int, n: int, combo: dict[str, Any], row: dict[str, Any]) -> None:
+            turn.log("扫描", "cell", {"i": i, "n": n, "combo": combo,
+                                      "ok": row["ok"], "usable": row["usable"],
+                                      "seconds": row["seconds"]})
+
+        try:
+            res = _sweep.run(model_id, specs, base_params=base, catch=catch,
+                             index=index, comp=getattr(ask, "comp_path", None),
+                             data_dir=ask.data_dir, outdir=outdir, log=_progress)
+        except Exception as exc:              # 扫描炸了不该连累整轮对话
+            turn.reply = f"扫描没跑起来：{exc}"
+            turn.log("扫描", "failed", str(exc))
+            return self._finish(turn, write_report=False)
+
+        keys = [s["key"] for s in specs]
+        table: list[str] = ["  ".join(keys) + "  "
+                            + "  ".join(_sweep._short(m) for m in res["metrics"])]
+        for r in res["rows"]:
+            cells = [str(r.get(k)) for k in keys]
+            for m in res["metrics"]:
+                v = (r.get("metrics") or {}).get(m)
+                cells.append("—" if v is None else f"{v:.4g}")
+            mark = "" if r["usable"] else ("（诊断未过）" if r["ok"] else "（没跑通）")
+            table.append("  ".join(cells) + mark)
+
+        turn.reply = (
+            f"扫了 {res['n_runs']} 组（{model_id}），{res['n_ok']} 组跑通，"
+            f"{res['n_usable']} 组诊断通过，共 {res['seconds']}s。\n\n"
+            + "\n".join(table)
+            + f"\n\n{res['verdict']}\n\n"
+            "这是敏感度，不是推荐值——从里面挑一个让诊断最好看的取值报出去，"
+            "等于用结果反选输入。要写进报告的是上面那句「结论在哪个区间翻转」。\n\n"
+            f"表：{res['csv']}\n" + (f"图：{res['png']}\n" if res["png"] else "")
+            + f"页：{res['html']}"
+        )
+        turn.report_path = res["html"]           # 这一轮的「报表」就是这份扫描页
+        turn.log("扫描", "done", {"n_runs": res["n_runs"], "n_usable": res["n_usable"],
+                                  "verdict": res["verdict"], "html": res["html"]})
+        return self._finish(turn, write_report=False)
+
     @staticmethod
     def _pick_in(text: str, res: Any) -> Any | None:
         """在给定的侦察结果里，按用户说到的名字找候选。长名优先，
@@ -1695,7 +1856,7 @@ class Orchestrator:
             p = Path(src)
             if not force and p.suffix.lower() == ".csv" and self._file_ok(src, role):
                 continue
-            res = preprocess.normalize(src, outdir, role_hint=role, name=f"{role}.csv")
+            res = preprocess.normalize_with_retry(src, outdir, role_hint=role, name=f"{role}.csv")
             items.append(res.to_dict())
             turn.log("数据预处理", "normalize", res.to_dict())
             if res.ok:
@@ -1788,12 +1949,22 @@ class Orchestrator:
             self._last_files = dict(files)
 
         turn.ask = self.intake.interpret(text, files, p)
+        # 扫描请求单独挂上去：它不是「再跑一次」，是「把一组值挨个跑」。
+        # 关键词命中但没说扫哪个参数时也要进来——让扫描分支去问一句
+        # 「扫哪个、范围多少」，比回一句「没太听明白」有用。
+        sweeps = _parse_sweep(text)
+        if sweeps or _SWEEP_STRONG.search(text or ""):
+            turn.ask.sweep = sweeps
         if forced_model:
             turn.ask.model_id = forced_model
             turn.ask.rationale += f"；指定模型 {forced_model}"
         if forced_q:
             turn.ask.question = forced_q
             turn.ask.rationale += f"；指定问题 {forced_q}"
+        # 敏感性扫描：走到这里就分叉，不占正常执行那条路。
+        # 分叉点放在「模型已确定」之后，因为扫描必须先有模型才谈得上比。
+        if turn.ask.sweep:
+            return self._sweep_turn(turn)
         if inherited and turn.ask.kind in ("assess", "run_one"):
             turn.ask.rationale += "；沿用上一轮的数据文件"
             # 只把「本来在跑渔获 CSV」的轮次改回 assess。点名的若是体长/原生格式
@@ -2004,7 +2175,7 @@ class Orchestrator:
                     planner.mark(turn.plan, "execute", planner.SKIPPED,
                                  "你选了只出计划，没有执行")
                 else:
-                    turn.outcome = self.runner.execute(turn.choice, turn.ask, turn.data)
+                    turn.outcome = self.runner.execute(turn.choice, turn.ask, turn.data, turn)
                     planner.mark(turn.plan, "execute",
                                  planner.DONE if turn.outcome.ok else planner.FAILED,
                                  f"{turn.outcome.seconds}s" if turn.outcome.ok
@@ -2028,7 +2199,7 @@ class Orchestrator:
             if turn.choice.ok and dry_run:
                 planner.mark(turn.plan, "execute", planner.SKIPPED, "你选了只出计划，没有执行")
             elif turn.choice.ok:
-                turn.outcome = self.runner.execute(turn.choice, turn.ask, turn.data)
+                turn.outcome = self.runner.execute(turn.choice, turn.ask, turn.data, turn)
                 planner.mark(turn.plan, "execute",
                              planner.DONE if turn.outcome.ok else planner.FAILED,
                              f"{turn.outcome.seconds}s" if turn.outcome.ok
@@ -2053,6 +2224,25 @@ class Orchestrator:
             planner.mark(turn.plan, "critique", planner.FAILED, str(exc)[:160])
 
         turn.reply = self.reporter.compose(turn)
+        # 修过就要说修过。放在参数判定之前：先讲「我为你做了什么」，
+        # 再讲「你说的参数用没用上」，顺序反了读起来像在找借口。
+        try:
+            reps = list(getattr(turn.outcome, "repairs", None) or [])
+            if reps:
+                ok_ones = [r for r in reps if r.get("done")]
+                bad_ones = [r for r in reps if not r.get("done")]
+                bits: list[str] = []
+                if ok_ones:
+                    bits.append("这次跑之前先修了一步：" + "；".join(
+                        f"{r.get('why')}，{r.get('action')}，{r.get('note')}（{r.get('seconds')}s）"
+                        for r in ok_ones))
+                if bad_ones:
+                    bits.append("有个问题试着修了但没修成：" + "；".join(
+                        f"{r.get('why')} → {r.get('note')}" for r in bad_ones))
+                if bits:
+                    turn.reply += "\n\n" + "\n".join(bits)
+        except Exception as exc:
+            turn.log("汇报", "repair_note_failed", str(exc))
         # 参数判定：用户说了要设什么，收下就回显、拒掉就给理由。
         # 判定放在 compose 之后统一追加，所有分支（点名跑/自动选型/没跑成）
         # 都覆盖到——任何一个分支静默丢参数，用户都会以为系统听懂了。

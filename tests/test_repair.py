@@ -1,0 +1,133 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""自动修复层的测试。
+
+这里测的不是「能不能修好」，而是**修的边界**：
+该修的修、不该修的绝不碰、修过必须留痕。
+
+运行：python -m unittest tests.test_repair -v
+"""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from agent import repair  # noqa: E402
+from agent.contracts import Outcome  # noqa: E402
+
+
+def _fail(err: str) -> Outcome:
+    return Outcome(ok=False, model_id="x", error=err)
+
+
+class DetectTest(unittest.TestCase):
+    def test_missing_package_is_repairable(self) -> None:
+        for err in ("Error in library(SAMtool) : there is no package called 'SAMtool'",
+                    "package or namespace load failed for ‘wham’"):
+            got = repair.detect(_fail(err))
+            self.assertIsNotNone(got, err)
+            self.assertEqual(got["kind"], "r_pkg")
+
+    def test_convergence_failure_is_not_repairable(self) -> None:
+        """目标函数不收敛不修。重试到收敛等于把调参结果包装成拟合结果。"""
+        for err in ("objective function is Inf, model did not converge",
+                    "退出码 1: Error in optim(...) : non-finite finite-difference value",
+                    "B/Bmsy 顶在 1e16，诊断未通过"):
+            self.assertIsNone(repair.detect(_fail(err)), err)
+
+    def test_unknown_function_is_not_mistaken_for_package(self) -> None:
+        """`could not find function "fitfun"` 可能是包内函数没导出，装包没用。"""
+        self.assertIsNone(repair.detect(_fail('Error: could not find function "fitfun"')))
+
+    def test_ok_outcome_is_never_touched(self) -> None:
+        out = Outcome(ok=True, model_id="x")
+        self.assertIsNone(repair.detect(out))
+
+
+class RunTest(unittest.TestCase):
+    def test_repairs_once_then_reruns(self) -> None:
+        calls = {"n": 0}
+
+        def fake_run(model_id, **kw):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return _fail("there is no package called 'SAMtool'")
+            return Outcome(ok=True, model_id=model_id)
+
+        with mock.patch("agent.tools.run", side_effect=fake_run), \
+             mock.patch.object(repair, "install_r_package", return_value=(True, "已装")):
+            out = repair.run("sam")
+        self.assertTrue(out.ok)
+        self.assertEqual(calls["n"], 2)
+        self.assertEqual(len(out.repairs), 1)
+        self.assertTrue(out.repairs[0]["done"])
+
+    def test_failed_install_does_not_rerun(self) -> None:
+        """装不上还硬跑一遍，只会白等一次超时——那不是修复，是撞运气。"""
+        calls = {"n": 0}
+
+        def fake_run(model_id, **kw):
+            calls["n"] += 1
+            return _fail("there is no package called 'Nope'")
+
+        with mock.patch("agent.tools.run", side_effect=fake_run), \
+             mock.patch.object(repair, "install_r_package", return_value=(False, "CRAN 装不到")):
+            out = repair.run("x")
+        self.assertFalse(out.ok)
+        self.assertEqual(calls["n"], 1)
+        self.assertFalse(out.repairs[0]["done"])
+
+    def test_non_repairable_error_runs_exactly_once(self) -> None:
+        calls = {"n": 0}
+
+        def fake_run(model_id, **kw):
+            calls["n"] += 1
+            return _fail("model did not converge")
+
+        with mock.patch("agent.tools.run", side_effect=fake_run):
+            out = repair.run("x")
+        self.assertEqual(calls["n"], 1)
+        self.assertEqual(out.repairs, [])
+
+    def test_same_package_is_not_retried_forever(self) -> None:
+        """同一个包修过一次还报，就该停——否则每轮都装一次、跑一次。"""
+        calls = {"n": 0}
+
+        def fake_run(model_id, **kw):
+            calls["n"] += 1
+            return _fail("there is no package called 'Zzz'")
+
+        with mock.patch("agent.tools.run", side_effect=fake_run), \
+             mock.patch.object(repair, "install_r_package", return_value=(True, "装了")):
+            repair.run("x")
+        self.assertLessEqual(calls["n"], repair.MAX_RUNS)
+
+
+class ParamSpellingTest(unittest.TestCase):
+    def test_spelling_variant_is_accepted(self) -> None:
+        got, fixes = repair.normalize_params("lbspr", {"l_inf": 45, "k": 0.3})
+        self.assertIn("linf", got)
+        self.assertNotIn("l_inf", got)
+        self.assertEqual(len(fixes), 1)
+        self.assertEqual(fixes[0]["kind"], "param_spelling")
+
+    def test_semantic_nearby_is_not_auto_substituted(self) -> None:
+        """m 与 m_prior 语义不同：自动顶替就是替用户改口径。只能留着等他说。"""
+        got, fixes = repair.normalize_params("cmsy", {"m": 0.5})
+        self.assertEqual(got, {"m": 0.5})
+        self.assertEqual(fixes, [])
+
+    def test_unknown_model_changes_nothing(self) -> None:
+        got, fixes = repair.normalize_params("no_such_model", {"l_inf": 1})
+        self.assertEqual(got, {"l_inf": 1})
+        self.assertEqual(fixes, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

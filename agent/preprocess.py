@@ -57,6 +57,9 @@ class NormResult:
     years: tuple[int, int] | None = None
     columns: list[str] = field(default_factory=list)
     skipped_rows: int = 0
+    # 这份产物是「换了个角色重试」后才成的。报表和答复要提一句：
+    # 用户有权知道系统把这份表当成了渔获还是指数，这一步改过口径。
+    repaired: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -65,6 +68,7 @@ class NormResult:
             "blocking": self.blocking, "n_rows": self.n_rows,
             "years": list(self.years) if self.years else None,
             "columns": self.columns, "skipped_rows": self.skipped_rows,
+            "repaired": self.repaired,
         }
 
 
@@ -257,11 +261,14 @@ def _write_csv(path: Path, header: list[str], rows: list[list[str]]) -> None:
 
 
 def normalize(src: str | Path, outdir: str | Path, *, role_hint: str | None = None,
-              name: str | None = None) -> NormResult:
+              name: str | None = None, extra_header_rows: int = 0) -> NormResult:
     """把一份不规则表整理成标准 CSV。
 
     返回的 changes 里每一行都对应一次真实发生的动作；没发生的动作不会写进去，
     所以「什么都不用改」时 changes 是空的，而不是一句「已优化」。
+
+    extra_header_rows：表头下面还有「单位行」「备注行」时，多跳几行再当数据读。
+    默认 0（行为与以前完全一致），只在重试时用——见 normalize_with_retry。
     """
     p = Path(src)
     res = NormResult(source=str(p), role=role_hint)
@@ -313,6 +320,14 @@ def normalize(src: str | Path, outdir: str | Path, *, role_hint: str | None = No
         return res
     if h > 0:
         res.changes.append(f"跳过前 {h} 行说明/空行，第 {h + 1} 行是表头")
+    if extra_header_rows:
+        # 表头下面还有一行「(吨)」「(万尾)」这类单位行。不跳掉的话，数据区第一行
+        # 全是文字，解析结果会是「0 行有效数据」——而文件明明是好的。
+        h += extra_header_rows
+        res.changes.append(f"表头下还有 {extra_header_rows} 行非数据行（单位/备注），已跳过")
+    if h >= len(rows):
+        res.blocking.append(f"跳过表头后没有数据行（共 {len(rows)} 行）")
+        return res
     headers = [c.strip() for c in rows[h]]
     body = rows[h + 1:]
     res.columns = headers
@@ -395,6 +410,63 @@ def normalize(src: str | Path, outdir: str | Path, *, role_hint: str | None = No
         return res
     res.ok = True
     return res
+
+
+def normalize_with_retry(src: str | Path, outdir: str | Path, *, role_hint: str | None = None,
+                         name: str | None = None) -> NormResult:
+    """整理失败时，按「原因确定、改法唯一」再做一次。最多一次。
+
+    只对这几种失败重试，每一种都对应一个真实见过、且改法是唯一的情形：
+
+      · **表头下面还有单位行** → 数据区第一行是「(吨)」，解析出 0 行。
+        改法唯一：多跳一行。（实测：从统计年鉴里导出的表几乎都这样）
+      · **角色对不上** → 按指数找不到数值列，按渔获就能找到。改法唯一：换角色。
+
+    其它失败一概不重试。尤其是「同一年出现多行」——那不是格式问题，是业务口径
+    问题（多物种/多船队混在一起）。换角色重试只会让人以为系统能猜对，
+    最后端出一份求和或平均过的序列，而用户并不知道是哪一种。
+    """
+    res = normalize(src, outdir, role_hint=role_hint, name=name)
+    if res.ok:
+        return res
+
+    joined = " ".join(res.blocking)
+
+    # ① 双行表头：数据区被单位行顶掉了
+    if "没有解析出任何有效行" in joined:
+        again = normalize(src, outdir, role_hint=role_hint, name=name, extra_header_rows=1)
+        if again.ok:
+            again.repaired = True
+            again.changes.insert(0, "第一遍解析不出数据行（表头下像是单位/备注行），"
+                                    "多跳一行后成功")
+            return again
+        return res                     # 还是不行就以第一遍的原因为准，别把话说乱
+
+    # ② 角色对不上：文件名与内容不符
+    other = None
+    if "找不到渔获数值列" in joined:
+        other = "index"
+    elif "找不到指数数值列" in joined:
+        other = "catch"
+    if not other or other == res.role:
+        return res
+
+    # 产物名字交给角色决定（不传 name）：第一次那份可能已经落盘了，
+    # 换个名字才不会让「按渔获整理的表」被命名成 catch.csv 却装着指数。
+    retry = normalize(src, outdir, role_hint=other, name=None)
+    if not retry.ok:
+        # 两次都失败：两份原因都留着。只报第二次的会让人以为系统一开始
+        # 就按另一个角色在看。
+        retry.changes.append(
+            f"先按「{res.role}」整理失败（{res.blocking[0] if res.blocking else '未通过自检'}），"
+            f"换「{other}」也没成功")
+        return retry
+
+    retry.repaired = True
+    retry.changes.insert(
+        0, f"按「{res.role}」找不到数值列，改按「{other}」整理才通——"
+           "文件名和内容对不上，以内容为准")
+    return retry
 
 
 def _guess_value_col(headers: list[str], body: list[list[str]], ycol: int) -> int | None:

@@ -132,5 +132,64 @@ class AnswerTest(unittest.TestCase):
         self.assertEqual(got["rows"][0]["name"], "catch_series")
 
 
+class UnusableReasonTest(unittest.TestCase):
+    """「跑通但判不可用」的那批模型，追问必须能说出差在哪一条。
+
+    以前只读 diagnostics.items（CLI 路径的形状），脚本类模型把结论写在
+    failed_checks / diagnostics.checks 里，于是追问会得到「这一轮没有诊断项」——
+    而答复刚刚才说「诊断未通过」。前后矛盾比不答更糟。
+    """
+
+    @staticmethod
+    def _out(**kw) -> Outcome:
+        o = Outcome(ok=True, usable=False, model_id="lbspr")
+        for k, v in kw.items():
+            setattr(o, k, v)
+        return o
+
+    def test_checks_dict_shape_is_read(self) -> None:
+        o = self._out(diagnostics={"checks": {
+            "boundary": {"pass": False, "criterion": "0.01<SPR<0.999", "value": 0.0},
+            "converged": {"pass": True}}})
+        got = detail.answer("diagnostics", _turn(outcome=o))
+        self.assertEqual(len(got["rows"]), 2)
+        self.assertIn("boundary", got["text"])
+
+    def test_checks_list_shape_is_read(self) -> None:
+        """rpath 把 checks 写成 list，只按 dict 处理会直接翻车。"""
+        o = self._out(diagnostics={"checks": [
+            {"name": "mass_balance", "pass": False, "criterion": "|EE|<1"}]})
+        got = detail.answer("diagnostics", _turn(outcome=o))
+        self.assertEqual(len(got["rows"]), 1)
+        self.assertIn("mass_balance", got["text"])
+
+    def test_failed_checks_only_is_still_answerable(self) -> None:
+        o = self._out(failed_checks=[{"check": "spike"},
+                                     {"check": "boundary", "value": 0.0, "criterion": "<0.999"}])
+        got = detail.answer("why_unusable", _turn(outcome=o))
+        self.assertIn("spike", got["text"])
+        self.assertIn("实测 0", got["text"])
+
+    def test_no_detail_does_not_invent_a_reason(self) -> None:
+        """没有逐条诊断就说「不知道」，不编一个听起来合理的理由。"""
+        got = detail.answer("why_unusable", _turn(outcome=self._out()))
+        self.assertIn("不知道为什么", got["text"])
+
+    def test_usable_outcome_says_it_passed(self) -> None:
+        o = Outcome(ok=True, usable=True, model_id="cmsy")
+        o.diagnostics = {"items": {"converged": {"pass": True}}}
+        got = detail.answer("why_unusable", _turn(outcome=o))
+        self.assertIn("可以引用", got["text"])
+
+    def test_not_run_at_all_is_a_different_answer(self) -> None:
+        o = Outcome(ok=False, model_id="x", error="缺渔获")
+        got = detail.answer("why_unusable", _turn(outcome=o))
+        self.assertIn("没跑起来", got["text"])
+
+    def test_specific_phrasings_route_here(self) -> None:
+        for text in ("为什么不能用", "哪一项没过", "诊断为什么没过", "差在哪"):
+            self.assertEqual(detail.classify(text), "why_unusable", text)
+
+
 if __name__ == "__main__":
     unittest.main()

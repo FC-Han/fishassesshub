@@ -42,6 +42,10 @@ class Ask:
     # `--comp=<路径>`，藏在 extra_files 里等于「收下了但没交给模型」——
     # 上一轮用户抱怨的正是这件事（给了三张，模型只见到一张）。
     comp_path: str | None = None
+    # 敏感性扫描请求（agent/sweep.py 的规格字符串，如 "m=0.2:0.6"）。
+    # 与 params 分开：params 是「按这组值跑一次」，sweep 是「把这组值挨个跑一遍」。
+    # 混在一起会让「M=0.5」被当成扫描范围。
+    sweep: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -105,6 +109,10 @@ class Outcome:
     # 这次运行的落盘目录。细节追问（「中间结果在哪」）要按它去列文件；
     # 不记下来就只能重跑一遍才知道产物在哪，等于让用户为一句追问付一次模型时间。
     run_dir: str = ""
+    # 自动修复记录（agent/repair.py）：第几次、看到什么错、做了什么、成没成。
+    # 为空表示这次没修过。它有值的每一轮，答复都要提一句——「悄悄修好了」
+    # 和「没修」一样不可接受，用户有权知道这个数是重跑出来的。
+    repairs: list[dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         # 没跑起来，就没有「结果能不能用」这回事。早先 usable 默认 True，
