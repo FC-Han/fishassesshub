@@ -725,8 +725,10 @@ function fmt(v){
   if(v === null || v === undefined) return '—';
   const n = Number(v);
   if(!isFinite(n)) return String(v);
-  if(n !== 0 && Math.abs(n) < 0.001) return n.toExponential(2);
-  if(Math.abs(n) >= 1e6) return n.toExponential(3);
+  if(n === 0) return '0';
+  if(Math.abs(n) < 0.001) return n.toExponential(2);
+  // 生物量常以吨计，动辄上百万。科学计数法在卡片上读不出量级，改千分位。
+  if(Math.abs(n) >= 1e6) return Math.round(n).toLocaleString('en-US');
   return String(Math.round(n * 1e4) / 1e4);
 }
 
