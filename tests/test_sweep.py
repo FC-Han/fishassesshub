@@ -131,5 +131,34 @@ class RunTest(unittest.TestCase):
         self.assertEqual(res["n_usable"], 0)
 
 
+class MetricMapTest(unittest.TestCase):
+    """指标提取要认三种键名。
+
+    踩过：只认 label，于是走 CLI 的那批模型（归一化后键叫 name）扫描表整列
+    空白——五格全跑成功了，表里一个数都没有，图也画不出来。
+    """
+
+    def _out(self, *rows):
+        o = Outcome(ok=True, model_id="x")
+        o.headline = list(rows)
+        return o
+
+    def test_label_key(self) -> None:
+        got = sweep._metric_map(self._out({"label": "SPR", "value": 0.9}))
+        self.assertEqual(got, {"SPR": 0.9})
+
+    def test_name_key_is_read_too(self) -> None:
+        got = sweep._metric_map(self._out(
+            {"name": "stock_status.B_over_Bmsy", "value": 1.25},
+            {"name": "stock_status.depletion", "value": 0.625}))
+        self.assertEqual(got["stock_status.B_over_Bmsy"], 1.25)
+        self.assertEqual(len(got), 2)
+
+    def test_non_numeric_is_skipped(self) -> None:
+        got = sweep._metric_map(self._out({"name": "note", "value": "n/a"},
+                                          {"name": "ok", "value": 2}))
+        self.assertEqual(got, {"ok": 2.0})
+
+
 if __name__ == "__main__":
     unittest.main()

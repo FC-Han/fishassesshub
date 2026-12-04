@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>认表、挑模型、推参数、判能不能用</title>
+<style>
+:root{--ink:#24313a;--muted:#6b7d86;--accent:#0f766e;--line:#e6ecee;--bg:#eef2f3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,
+ 'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif;color:var(--ink);
+ -webkit-font-smoothing:antialiased}
+.page{max-width:760px;margin:32px auto 64px;background:#fff;border-radius:16px;
+ box-shadow:0 10px 40px rgba(15,40,50,.08);padding:38px 44px 56px}
+h1{font-size:31px;line-height:1.38;margin:0 0 22px;font-weight:800;letter-spacing:-.5px;color:#12232b}
+h2{font-size:21px;margin:46px 0 16px;padding-left:14px;border-left:5px solid var(--accent);
+ font-weight:800;color:#12232b;line-height:1.4}
+h3{font-size:17.5px;margin:32px 0 12px;font-weight:800;color:#0b5f58}
+p{font-size:16.5px;line-height:1.9;margin:16px 0}
+blockquote{margin:24px 0;padding:16px 22px;background:#f1f8f7;border-left:4px solid var(--accent);
+ border-radius:0 10px 10px 0;color:#35545b}
+blockquote p{margin:6px 0;font-size:15.5px;line-height:1.85}
+strong{color:#0b5f58;font-weight:700}
+img{display:block;width:100%;max-width:100%;height:auto;margin:26px auto 6px;border-radius:12px;
+ border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;margin:22px 0;font-size:14.5px}
+th{background:#eef7f5;color:#0b5f58;font-weight:700;text-align:left}
+th,td{border:1px solid var(--line);padding:9px 12px;line-height:1.6}
+tr:nth-child(even) td{background:#fafcfc}
+code{background:#f0f4f5;padding:2px 6px;border-radius:4px;font-size:14px;color:#0b5f58;
+ font-family:Consolas,Monaco,monospace}
+pre{background:#10262c;color:#d6e9e6;padding:18px 20px;border-radius:10px;overflow:auto;margin:22px 0}
+pre code{background:none;color:inherit;padding:0;font-size:13.5px;line-height:1.75}
+hr{border:none;border-top:1px solid var(--line);margin:40px 0}
+.meta{font-size:13px;color:var(--muted);letter-spacing:.5px;margin-bottom:22px}
+.foot{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);
+ font-size:13px;color:var(--muted);line-height:1.8}
+@media(max-width:820px){.page{margin:0;border-radius:0;padding:24px 18px 40px}h1{font-size:26px}}
+</style></head><body>
+<article class="page">
+<div class="meta">FishAssessHub · 多智能体渔业资源评估</div>
+<h1>认表、挑模型、推参数、判能不能用</h1>
+<blockquote>
+<p>25 个能吃用户数据的渔业资源评估模型，一个输入框。</p>
+<p>你丢一份糙表进去，说句话，中间那些活它自己干完——最后告诉你这个数能不能用。</p>
+</blockquote>
+<p><img alt="FishAssessHub" src="img/fig-cover.png"></p>
+
+<h2>先说个我记了很久的数</h2>
+<p>一份体长频率表，12 条记录，鱼在 300 到 360 毫米之间。扔给 LBSPR 算产卵潜力比。</p>
+<p>我手填了四个参数：Linf 440、M/K 1.8、L50 200、L95 300。这四个数放在鱼类参数表里都不算离谱，440 毫米的渐近体长，一条不到半米的鱼。</p>
+<p>跑完了。SPR 0.611，F/M 28.15。</p>
+<p>模型一声不吭。</p>
+<p>F/M 28 的意思是，捕捞死亡是自然死亡的二十八倍。真实渔业里这个比值过 5 就算压得狠了。28 这个数在自然界不存在。</p>
+<p>问题不在数字本身荒不荒谬，单个看都还好。问题在它们和这份数据的关系：L50 填了 200，意思是 200 毫米就算成鱼，而数据里所有个体都在 300 以上。按这组参数，样本里全是成鱼、选择性曲线是完整的，于是体长分布的形状被整个归因到捕捞强度上，F 就爆了。</p>
+<p><strong>参数错不会让模型变笨，只会让它非常认真地算一件错的事。</strong></p>
+<p>我改了一句话，让系统从数据自己推：</p>
+<pre><code>Linf = 362.79    M/K = 1.5    L50 = 166.0    L95 = 182.6</code></pre>
+<p>同一份数据，同一段代码。</p>
+<p><img alt="手填与推断的对比" src="img/fig-cmp.png"></p>
+<p>从一个不存在的捕捞强度，回到一个说得通的水平。差别全在四个输入上。</p>
+
+<h2>这活真正烦的地方不在模型</h2>
+<p>跑模型那一步其实最简单。脚本调通了，剩下就是等。</p>
+<p>烦的是前面和后面。</p>
+<p><strong>前面是数据。</strong> 年鉴里抄出来的表，GBK 编码，表头上头压着两行说明，中间夹一行「(吨)」，合计行混在年份里，Excel 里合并单元格拉一片。模型要的是干干净净两列，你得先手工捋一遍。</p>
+<p><strong>中间是选模型。</strong> 文献里几十个，每个要的数据不一样。手里只有渔获的时候能跑的就那么几个，到底挑哪个，很多时候靠师兄的经验。</p>
+<p><strong>后面是判断。</strong> 数出来了，B/Bmsy 1.2，看着挺好。但这个数是点估计还是中位数、区间多宽、数据到哪一年、验证做到什么程度——这几件事不定下来，数就不敢往报告里写。</p>
+<p>这套活我做过很多次，每次都要重来一遍。所以干脆让它自己跑。</p>
+
+<h2>你只说了「看看状态」，剩下的活它自己做</h2>
+<p><img alt="一轮到底发生了什么" src="img/fig-pipeline.png"></p>
+<p>下面一件一件说，都是真跑出来的。</p>
+
+<h3>一、认表</h3>
+<p>支持到哪一步，我说具体的：xlsx / tsv / txt、GBK 和 UTF-16、竖线或分号分隔、表头前压着的说明行、表头下面那行「(吨)」、数字里的 <code>1,234</code> 和 <code>¥</code> 和「吨」字、从新到旧排的年份、以及宽表转长表（一年一列的那种年鉴表）。</p>
+<p>改完必须过一遍自检才认，原文件一个字节不动，改了什么都逐条列给你看。</p>
+<p>有一条我故意留着手工：<strong>同一年出现多行</strong>。多物种、多船队混在一张表里，求和还是取平均？这是业务口径，不是格式问题。自动合并等于替你选了一个口径，然后端出一份你不知道是什么的序列。这种时候它停下来问你。</p>
+
+<h3>二、挑模型</h3>
+<p>25 个能吃用户数据的条目，一个格子一个模型：</p>
+<p><img alt="25 个模型逐个实测" src="img/fig-matrix.png"></p>
+<p>挑的逻辑是两层。先看你手上是什么形态的数据——渔获序列、体长频率、年龄矩阵、地理记录、食谱组成，形态直接砍掉一大半候选。再按每个模型自己声明的输入清单，一项项清点齐不齐，分「能跑」「补点东西能跑」「跑不了」三档。</p>
+<p>排除了谁、为什么排除，写在答复里，不是默默换一个。</p>
+<p>我拿阿拉斯加狭鳕的渔获试过，1979 到 2017 年，两列。它认出来是 39 年序列，没有资源指数也没有年龄结构，然后挑了 cmsy。这个选择不是拍的——那批模型里能吃纯渔获序列的就那几个。</p>
+
+<h3>三、推参数</h3>
+<p>参数是这套东西里最容易被忽略的一环，这里只讲结论和边界。</p>
+<p>推的依据全部落在文献上，不落在「常见值」上：</p>
+<table>
+<tr><th>参数</th><th>从哪来</th><th>依据</th></tr>
+<tr><td>Linf</td><td>体长的上分位（P99）</td><td>Froese &amp; Binohlan 2000 的 L∞–Lmax 回归</td></tr>
+<tr><td>L50</td><td>由上一步的 Linf 推</td><td>同文式(4) 的 Lm–L∞ 关系</td></tr>
+<tr><td>L95</td><td>由 L50 按成熟曲线陡度推</td><td>常见 1.1~1.3 倍</td></tr>
+<tr><td>M</td><td>年龄表里的最大年龄</td><td>Then 2015 与 Hoenig 1983 两条公式交叉</td></tr>
+<tr><td>M/K</td><td>跨鱼类中位数</td><td>Then, Hoenig &amp; Hall 2015</td></tr>
+<tr><td>体长单位</td><td>表头自己写的</td><td><code>length_mm</code> 就按毫米读</td></tr>
+</table>
+<p>每个值都带区间、带出处、带把握程度，答复里长这样：</p>
+<p><img alt="有 5 个参数是我推的" src="img/fig-reply.png"></p>
+<p>三个刻意的选择，值得单独说：</p>
+<p><strong>Linf 用 P99，不用最大值。</strong> 一个个体的测量误差能把最大值顶出去。</p>
+<p><strong>M 取两条公式的几何均值。</strong> 最大年龄 7 岁时两条公式分别给 0.82 和 0.60，差三成。挑一条当答案，等于把公式的偏差伪装成精度。所以取中间，区间照实给两端。</p>
+<p><strong>单位必须跟着推。</strong> 它不是必填项，脚本有默认值，默认是厘米；而用户的表常常是毫米。不推，就等于把 300 毫米的鱼当 300 厘米算。这一步错了，上面推的一切都错。</p>
+<p>然后是那条更要紧的边界：</p>
+<p><strong>推不出来，就说推不出来。</strong></p>
+<p>拿另一份数据试，只有逐年的平均体长，没有体长频率也没有年龄表。MLZ 要 Linf、K、t0、Lc。系统停下了，一项都没填。</p>
+<p>K=1.2、t0=-0.1 这类数字看着无害，谁都见过。但它把「我不知道」变成了「我知道」，报告上看不出来。一个用假设值堆出来的 Z，和一个真做过生长研究的 Z，在页面上长得一模一样。</p>
+
+<h3>四、跑</h3>
+<p>R 的、Python 的、编译好的 exe，走同一个执行层。超时、退出码、日志全留。</p>
+<p>出错先自己修一次，但只修技术上确定、语义上没歧义的那几种：</p>
+<p>R 包没装（装上重跑）、参数名写成 <code>l_inf</code>（归一成入口声明的那种）、文件名写着 index 其实是渔获（换角色重整理）、表头下面多一行单位（多跳一行）。</p>
+<p>修了几次、每次为什么修，写进记录，答复里单独一句「这次跑之前先装了个包，花了 24 秒」。</p>
+<p>不收敛、诊断不过，一律不修。原因后面说。</p>
+
+<h3>五、判</h3>
+<p>这一步我觉得最该做对，而我见过的多数脚本跑到这里就停了。</p>
+<p>跑通不等于数能用。所以每个模型跑完，要把它自己的诊断和通用检查两边取与：脚本说「SPR 贴在边界上」，那就不能用，哪怕进程退出码是 0、JSON 也合法。</p>
+<p>25 个里 20 个诊断全过，5 个跑通了但判不可用——aspic、lbspr、ss3、rceattle、sporc。页面上照实标「不可用」，没有粉饰。</p>
+
+<h2>它说自己不行的时候，能问出为什么</h2>
+<p>问一句「为什么不能用」：</p>
+<p><img alt="为什么不能用" src="img/fig-diag.png"></p>
+<p>实测值、判据、触发的是哪条子条件，都在。三项诊断哪项没过，一次说清。</p>
+<p>我一开始这步做错了：只把结论「boundary 未通过」存下来，没存实测值。于是追问只能答「脚本说没过，没说数值」——而数值就写在同一份报告里。结论有、依据没有，追问就成了念结论。现在三个位置都读，脚本自己写的诊断原文优先。</p>
+<p>没有明细的时候，它直说「不知道为什么，原始日志在这儿」，不编一个理由。</p>
+
+<h2>推完还会自己证伪</h2>
+<p>每个推断值都带区间。把握低的会直接给一句建议：<code>--sweep mk=1:2</code>。</p>
+<p>出一张表、一张图：</p>
+<p><img alt="M/K 扫描" src="img/fig-sweep.png"></p>
+<p>把 M/K 从 1.5 挪到 0.8，SPR 掉到 0.733，F/M 涨到 6.68——<strong>直接顶到模型上界，诊断判不可用</strong>。往 2.4 那头走，SPR 到 0.975。</p>
+<p>一个参数从低到高，能从「不可用」走到「很健康」。这就是为什么参数不能随手填，也是为什么推出来的值必须配一个区间，让你自己看哪一端站不住。</p>
+<p>跑完先看一件事：B/Bmsy 在这个区间里有没有跨过 1。跨过 1 不是「变了百分之十」，是结论翻转——从「没过度捕捞」变成「已过度捕捞」。这比参数本身重要。</p>
+<p>扫描只出表出图，页头固定一句「这是敏感度，不是推荐值」。哪个值合适，你自己判。</p>
+<p><strong>为什么不自动挑一组最好看的？</strong> 技术上能做：扫一遍网格，挑诊断最漂亮的那组。但那不叫拟合，那叫用结果反选输入。拿这种结果写论文，评审第一句话就是「你的参数是怎么定的」。</p>
+
+<h2>每一步都能翻出来</h2>
+<p>每一轮落一份 JSON：你说了什么、它怎么理解的、看到哪些文件、选了谁排除了谁、算了多久、哪一步是自动修的、大模型有没有参与。<code>--trace</code> 能查。</p>
+<p>我不用黑箱，所以宁可多写一份记录。</p>
+<p>对话和命令行是同一套东西，参数同名同义：</p>
+<pre><code class="language-bash"># 命令行：一份渔获表 + 一句话
+python -m agent.chat --catch data/catch.csv "看看状态"
+
+# 网页工作台，能点能问
+python -m agent.chat --serve
+
+# 没有模型凭据也能用，走确定性规则
+python -m agent.chat --serve --rules
+
+# 敏感性扫描
+python -m agent.chat --model cmsy --catch data/catch.csv --sweep resilience=High,Low</code></pre>
+<p>跑完自动出一份 HTML 报表。数字和诊断项是程序填的，写报告的那一层不许自己写数。</p>
+
+<h2>现在到哪一步了</h2>
+<p>25 个能吃用户数据的模型，我拿真实数据逐个跑过：<strong>25 个全部跑通</strong>，20 个数可引用，5 个跑通了但诊断判不合格。剩下一个按物种名查 FishBase 的，要连外网，这一轮没纳入。模型库一共 32 个条目，另外那几个只跑官方示例、不吃用户数据。</p>
+<p>验证的深浅不一样，这点必须说清：多数模型只做到「按官方示例跑出同一组数」，证明接口接对了、没接错；离「拿模拟真值反检它估得准不准」还有距离。目前只有一个模型做过后面这层。所以不少结论带保留，不拍胸脯。</p>
+<p>数据太差的时候，它一样跑不出东西。</p>
+<p>但至少它不装。跑不了就说跑不了，推不出来就说推不出来，诊断不过就标不可用——不会硬编一个数塞给你。</p>
+<p>项目在 <a href="https://github.com/FC-Han/fishassesshub">https://github.com/FC-Han/fishassesshub</a></p>
+
+<div class="foot">配图说明：流程图与终端卡片是把真实运行输出排出来的，两张曲线图的数字来自实跑，模型矩阵直接读的是探针结果文件。没有一张是示意。</div>
+</article></body></html>

@@ -134,25 +134,29 @@ def _diag_rows(out: Any) -> list[dict[str, Any]]:
         for k, v in (diag.get("items") or {}).items():
             if isinstance(v, dict):
                 _put(str(k), {"check": str(k), "pass": v.get("pass"),
-                              "criterion": v.get("criterion"), "value": v.get("value")})
+                              "criterion": v.get("criterion"), "value": v.get("value"),
+                              "reason": v.get("reason")})
         chk = diag.get("checks")
         if isinstance(chk, dict):
             for k, v in chk.items():
                 if isinstance(v, dict):
                     _put(str(k), {"check": str(k), "pass": v.get("pass", v.get("ok")),
-                                  "criterion": v.get("criterion"), "value": v.get("value")})
+                                  "criterion": v.get("criterion"), "value": v.get("value"),
+                                  "reason": v.get("reason")})
         elif isinstance(chk, (list, tuple)):
             for v in chk:
                 if isinstance(v, dict):
                     name = str(v.get("check") or v.get("name") or v)
                     _put(name, {"check": name, "pass": v.get("pass", v.get("ok")),
-                                "criterion": v.get("criterion"), "value": v.get("value")})
+                                "criterion": v.get("criterion"), "value": v.get("value"),
+                                "reason": v.get("reason")})
 
     for f in (getattr(out, "failed_checks", None) or []):
         if isinstance(f, dict):
             name = str(f.get("check") or f.get("name") or "未命名检查")
             _put(name, {"check": name, "pass": False,
-                        "criterion": f.get("criterion"), "value": f.get("value")})
+                        "criterion": f.get("criterion"), "value": f.get("value"),
+                        "reason": f.get("reason")})
 
     return list(merged.values())
 
@@ -162,11 +166,17 @@ def _fail_line(row: dict[str, Any]) -> str:
     name = str(row.get("check") or "未命名检查")
     val = row.get("value")
     crit = row.get("criterion")
+    why = row.get("reason")
     bits = [name]
     if val is not None:
         bits.append(f"实测 {val if not isinstance(val, float) else f'{val:.4g}'}")
     if crit:
         bits.append(f"判据 {crit}")
+    # 触发项：有模型会给一句「是哪条子条件没过」。boundary 的 value 是
+    # 最大 SPR，而它 fail 的原因可能是 FM 顶到上界——不写出来，用户会
+    # 拿着一个 0.61 去对「SPR 该在 0.01~0.999 之间」这条判据，然后困惑。
+    if isinstance(why, str) and why.strip():
+        bits.append(f"触发项 {why.strip()}")
     if val is None and not crit:
         bits.append("脚本只报了「未通过」，没给实测值——原始数字在产物的日志里")
     return "：".join([bits[0], "，".join(bits[1:])]) if len(bits) > 1 else bits[0]

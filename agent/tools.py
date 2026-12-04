@@ -754,6 +754,35 @@ def run(model_id: str, *, catch: str | None = None, index: str | None = None,
                            params, data_dir, comp)
 
 
+def _diag_items(run_dir: str | Path | None) -> dict[str, dict[str, Any]]:
+    """读脚本自己写的 diagnostics.json 里的 items。
+
+    这是模型自报的诊断原文（pass / value / criterion / reason），比上层
+    整理的摘要权威。读不到就返回空——不编一条判据出来。
+    """
+    if not run_dir:
+        return {}
+    try:
+        root = Path(run_dir)
+        p = root / "diagnostics.json"
+        if not p.is_file():
+            # ScriptAdapter 的产物目录会再套一层 runs/<id>，诊断写在里层。
+            # 只认顶层就等于读不到脚本的诊断原文——而这层嵌套是实现细节，
+            # 不该让「能不能解释清楚」依赖于知道它。
+            found = sorted(root.rglob("diagnostics.json"),
+                           key=lambda x: x.stat().st_mtime) if root.is_dir() else []
+            if not found:
+                return {}
+            p = found[-1]
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    items = d.get("items") if isinstance(d, dict) else None
+    if not isinstance(items, dict):
+        return {}
+    return {str(k): v for k, v in items.items() if isinstance(v, dict)}
+
+
 def _run_via_script(model_id: str, catch: str | None, index: str | None,
                     outdir: str | Path | None, timeout_s: float, started: float,
                     params: dict[str, Any] | None = None,
@@ -893,7 +922,51 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
                 why_not = [str(x.get("check") or x.get("name") or x)
                            for x in chk
                            if isinstance(x, dict) and x.get("pass") is False]
-        self_fail = [{"check": w, "passed": False} for w in why_not]
+        # 把脚本自己的 checks 合并进诊断，且把每项的实测值与判据带上来。
+        # 原来只留 why_not 的名字（boundary），于是「为什么不能用」只能答
+        # 「脚本只报了未通过，没给实测值」——而实测值就在同一份报告里写着
+        # （boundary: value 0.611）。结论有、依据没有，追问就成了念结论。
+        self_checks = self_diag.get("checks") or {}
+        detail_by_check: dict[str, dict] = {}
+        if isinstance(self_checks, dict):
+            detail_by_check = {str(k): v for k, v in self_checks.items()
+                               if isinstance(v, dict)}
+        elif isinstance(self_checks, (list, tuple)):
+            detail_by_check = {str(x.get("check") or x.get("name") or ""): x
+                               for x in self_checks if isinstance(x, dict)}
+        # 报告体里的自评是精简版（只有 pass / value）。判据原文在脚本写的
+        # diagnostics.json 里（items.<名>.criterion），通用 diagnose 只查
+        # 进程与 JSON 合法性，拿不到它。不补这一步，「为什么不能用」只能
+        # 说「实测 0.611」，说不出「0.01 < SPR < 0.999」——而后者才是用户
+        # 拿去判断「这标准合不合理」的东西。
+        for name, item in _diag_items(art.run_dir).items():
+            row = detail_by_check.setdefault(name, {})
+            for k, v in item.items():
+                if v is not None and row.get(k) is None:
+                    row[k] = v
+        # 两路来源都要：报告体里的自评（pass / value，判定口径）和适配器
+        # 整理过的 diagnose（criterion / reason，判据原文）。前者的更新，
+        # 后者的更全——同名项合并，非空字段互相补。
+        base_checks: dict[str, dict] = {}
+        if isinstance(dg.get("checks"), dict):
+            base_checks = {str(k): v for k, v in dg["checks"].items()
+                           if isinstance(v, dict)}
+        merged_checks: dict[str, dict] = {}
+        for name in list(detail_by_check) + [k for k in base_checks if k not in detail_by_check]:
+            row = dict(detail_by_check.get(name) or {})
+            for k, v in (base_checks.get(name) or {}).items():
+                if v is not None:
+                    row[k] = v
+            if row:
+                merged_checks[name] = row
+        self_fail = [{"check": w, "passed": False,
+                      "criterion": merged_checks.get(w, {}).get("criterion"),
+                      "value": merged_checks.get(w, {}).get("value")}
+                     for w in why_not]
+        if merged_checks:
+            merged = dict(dg)
+            merged["checks"] = merged_checks
+            dg = merged
         return Outcome(
             ok=True, model_id=model_id,
             # 吃了用户数据的脚本，结果能不能引用，取决于它自己的诊断；

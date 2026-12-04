@@ -694,4 +694,4 @@ python -m unittest discover -s tests -p "test_*.py"
 | [`docs/2026-12-04-model-coverage.md`](docs/2026-12-04-model-coverage.md) | 25 个能吃用户数据的模型逐个真跑的清单：谁跑通、谁判不可用、修了哪 18 处断点 |
 | [`docs/2026-12-04-autonomy.md`](docs/2026-12-04-autonomy.md) | 自动修复的边界（哪些错能修、哪些绝不修）、敏感性扫描怎么用、诊断追问为什么能说到具体哪一条 |
 | [`docs/2026-12-04-param-inference.md`](docs/2026-12-04-param-inference.md) | 缺的 Linf/M/L50 怎么从数据里推、凭什么、什么时候坚决不推 |
-| [`docs/article/wechat-param-inference.md`](docs/article/wechat-param-inference.md) | 公众号推文：参数填错，模型一声不吭 |
+| [`docs/article/wechat-param-inference.md`](docs/article/wechat-param-inference.md) | 公众号推文：认表、挑模型、推参数、判能不能用（配图由 `docs/article/make_figs.py` 生成） |

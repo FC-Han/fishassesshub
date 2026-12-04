@@ -117,7 +117,12 @@ def _metric_map(outcome: Any) -> dict[str, float]:
     """从 headline 里取指标。取不到就返回空——不为凑数去算模型没给的量。"""
     got: dict[str, float] = {}
     for row in (getattr(outcome, "headline", None) or []):
-        label = str(row.get("label") or "")
+        # 键名不统一：脚本产出写 label（lb1pr 的 lbsp_report.json），
+        # 归一化之后变成 name / name_zh（cmsy 这批走 CLI 的直接是 name）。
+        # 只认 label 的后果是——CLI 型模型的扫描表整列空白，一个指标都没有，
+        # 图也画不出来，而每一格其实都算成功了。
+        label = str(row.get("label") or row.get("name") or row.get("key")
+                    or row.get("name_zh") or "")
         val = row.get("value")
         if not label or not isinstance(val, (int, float)):
             continue

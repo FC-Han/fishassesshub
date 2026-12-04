@@ -170,6 +170,20 @@ class UnusableReasonTest(unittest.TestCase):
         self.assertIn("spike", got["text"])
         self.assertIn("实测 0", got["text"])
 
+    def test_reason_is_shown_when_value_looks_fine(self) -> None:
+        """boundary 的 value 是最大 SPR，fail 的原因却可能是 FM 顶到上界。
+
+        只给 value 不给 reason，用户会拿着 0.61 去对「SPR 该在 0.01~0.999」
+        这条判据，然后困惑：明明在区间里，为什么说没过。
+        """
+        o = self._out(failed_checks=[{
+            "check": "boundary", "value": 0.6114,
+            "criterion": "0.01 < SPR < 0.999 and 1e-6 < FM < maxFM*0.999",
+            "reason": "FM at maxFM bound"}])
+        got = detail.answer("why_unusable", _turn(outcome=o))
+        self.assertIn("0.6114", got["text"])
+        self.assertIn("FM at maxFM bound", got["text"])
+
     def test_no_detail_does_not_invent_a_reason(self) -> None:
         """没有逐条诊断就说「不知道」，不编一个听起来合理的理由。"""
         got = detail.answer("why_unusable", _turn(outcome=self._out()))
