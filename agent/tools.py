@@ -535,6 +535,9 @@ def select(have: dict[str, int | None], questions: list[str] | None = None) -> C
 ASSESS_FLAGS = {
     "agemat", "depletion", "m_prior", "nsims", "age_csv", "resilience",
     "r_range", "startbio", "endbio", "npoints", "seed", "question",
+    # 生物学参数（SS3 等年龄结构模型的输入）。漏在这里就是静默丢参数：
+    # 用户在对话里给了 L∞=71，模型收不到，用模板鱼的 73 照常跑完。
+    "linf", "k", "m", "l50", "lw_a", "lw_b", "t0",
 }
 
 

@@ -1,0 +1,81 @@
+{
+  "dataset": "FishBase（rfishbase 底层表导出）",
+  "note": "只减列、不减行。原始导出在项目外（I:/fishbase，59 MB），这里保留评估链路读到的列；source_md5 是原文件指纹，拿同一份导出重跑 tools/import_fishbase.py 应得到逐字节相同的表。",
+  "discipline": "FishBase 是二次汇编，跨海区、跨年份、跨文献。用途是**先验**：给参数一个量级与范围，不是本数据源的实测值。报告里引用时必须写明「来自 FishBase，n 条记录，中位数 X（范围 a–b）」，不能写成「实测」。",
+  "imported_at": "2026-12-04T15:28:00+0800",
+  "tables": [
+    {
+      "file": "species.csv",
+      "rows": 36132,
+      "bytes": 2704904,
+      "md5": "04ed3c76a10d1f9673cde22c94dcd414",
+      "source_md5": "cb7f0c1d6a460940a07d7ebc9b653b66",
+      "source_rows_checked": 36132,
+      "columns": [
+        "speccode",
+        "genus",
+        "species",
+        "fbname",
+        "length",
+        "ltypemaxm",
+        "longevitywild",
+        "famcode",
+        "demerspelag",
+        "fresh",
+        "brack",
+        "saltwater"
+      ]
+    },
+    {
+      "file": "popgrowth.csv",
+      "rows": 13426,
+      "bytes": 1494488,
+      "md5": "54434db68204930ca27cb11a21d0da3f",
+      "source_md5": "b2e9a7d8d97403ab1db4e244675b0340",
+      "source_rows_checked": 13426,
+      "columns": [
+        "speccode",
+        "sex",
+        "loo",
+        "k",
+        "to",
+        "tmax",
+        "m",
+        "methodm",
+        "mquality",
+        "lm",
+        "lmloo",
+        "winfinity",
+        "b",
+        "locality",
+        "yearstart",
+        "yearend",
+        "popgrowthref",
+        "c_code",
+        "e_code",
+        "temperature",
+        "number",
+        "r2"
+      ]
+    },
+    {
+      "file": "maturity.csv",
+      "rows": 9532,
+      "bytes": 555536,
+      "md5": "d3be361d78a0ed6e67d4b13926955cfe",
+      "source_md5": "23482fe7e19cb46260be46f27d7f23c4",
+      "source_rows_checked": 9532,
+      "columns": [
+        "speccode",
+        "sex",
+        "lm",
+        "lcl_lm",
+        "ucl_lm",
+        "lmaxstudy",
+        "locality",
+        "maturityrefno",
+        "agematmin"
+      ]
+    }
+  ]
+}

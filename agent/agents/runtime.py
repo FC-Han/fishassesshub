@@ -327,10 +327,33 @@ class AgentRuntime:
         index = files.get("index")
         attach = [v for k, v in files.items() if k == "attach" or k.startswith("attach")]
         comp = attach[0] if attach else files.get("comp")
+        # 跑之前先把缺的参数补齐。这条链路原来直接把 st.params 交给 tools.run，
+        # 于是参数推断（defaults.fill）只有老的单体入口才走——多智能体这条路
+        # 遇到 lbspr 缺 Linf、xsa 缺 M 只会报「缺参数」，而参数智能体已经说过
+        # exec_ready（它看的是台账的 required，脚本内部默认值不算缺）。
+        # 顺带把 species 摘出来：它不是模型参数，是「去 FishBase 取 L∞/K/M」
+        # 的查询串，传给适配器会被当成非法参数。
+        params = dict(st.params)
+        species = str(params.pop("species", "") or "").strip() or None
+        try:
+            from agent import defaults as _defaults
+            ex = tools.load_exec().get(mid) or {}
+            f = _defaults.fill(mid, ex, params,
+                               [catch, index, comp, files.get("dir")], species=species)
+            if f.any:
+                params = f.params
+                st.params = dict(params)
+                st.note("参数", "param_defaults",
+                        "补了 %d 项：%s" % (len(f.guessed), "、".join(g.key for g in f.guessed)),
+                        f.to_dict())
+            elif species and f.notes:
+                st.note("参数", "species_unresolved", "；".join(f.notes[:2]))
+        except Exception as exc:      # 推断失败不该阻断执行，但要留痕
+            st.note("参数", "defaults_error", f"参数推断没跑成：{exc}")
         try:
             out = tools.run(mid, catch=catch, index=index, comp=comp,
                             data_dir=files.get("dir"),
-                            params=dict(st.params), timeout_s=900.0)
+                            params=params, timeout_s=900.0)
         except Exception as exc:          # 工具本身炸了，也要留下原文
             out = Outcome(ok=False, usable=False, model_id=mid,
                           error=f"执行工具异常：{exc}")

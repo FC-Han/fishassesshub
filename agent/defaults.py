@@ -288,8 +288,12 @@ def _m(st: Stats, p: dict[str, Any]) -> Guess | None:
         basis=f"你年龄表里最大的年龄是 {st.tmax:g}（{st.n_age} 条记录）；"
               f"两条独立公式分别给 {a:.2f} 与 {b:.2f}，取其几何均值",
         source="Then et al. 2015（M=4.899·tmax^-0.916）；Hoenig 1983（ln M=1.46−1.01·ln tmax）",
-        confidence="high",
-        matters="M 决定 VPA 回溯与 F 的绝对水平，是 xsa/vpa 里最敏感的一个输入",
+        # 原来是 high，改 medium：两式本身很稳，但「样本最大年龄 = 寿命」这个
+        # 前提在渔业样本里经常不成立，误差来自前提而不是公式。
+        confidence="medium",
+        matters="M 决定 VPA 回溯与 F 的绝对水平，是 xsa/vpa 里最敏感的一个输入。"
+                "注意：样本最大年龄常小于寿命（网具挑大鱼），用它推 M 会偏高——"
+                "FishBase 有原值或你手上有实测 M 时，以后者为准",
     )
 
 
@@ -371,7 +375,7 @@ _RULES: dict[str, Any] = {
     "t0": _t0,
     "resilience": _resilience,
 }
-_ORDER = ["linf", "m", "k", "mk", "l50", "l95", "lc", "t0", "resilience"]
+_ORDER = ["linf", "m", "k", "mk", "l50", "l95", "lc", "t0", "lw_a", "lw_b", "resilience"]
 
 # 这些参数**永远不猜**。写在这里是为了让「为什么没推」有据可查，
 # 而不是被当成漏实现。
@@ -387,13 +391,148 @@ _IMPLICIT: dict[str, list[str]] = {
     "cmsy": ["resilience"],
 }
 
+# 脚本里有「静默默认值」的模型。这些参数不填也能跑——但跑的是别人的鱼：
+# SPoRC 缺省 Linf=60 / K=0.25 / M=0.2，Rceattle 同类。默认值不报错、不进
+# 报告的显眼处，用户看到的是一个「收敛了」的结果，实际结论由这几个数决定。
+# 所以只要用户给了物种名，就主动去 FishBase 补，把 source 从 default 变 user。
+# 没给物种名就不动——推不出来还硬填，等于替用户假设了一个种群。
+_SILENT_DEFAULT: dict[str, list[str]] = {
+    "sporc": ["linf", "k", "m"],
+    "rceattle": ["linf", "k", "m"],
+    # ss3 的生物学参数写在模板 control.ss 里，不给也能跑——跑的是模板那条鱼
+    # （L∞≈72 cm、K≈0.15、M=0.1）。这正是「静默默认」里最危险的一类：
+    # 不报错、不警告，报告里却写着另一个物种的生长曲线。给了物种名就换掉。
+    "ss3": ["linf", "k", "m", "l50", "lw_a", "lw_b"],
+}
+
+
+# --------------------------------------------------------------------------- #
+# FishBase 兜底。顺序是「用户表里的数据 > FishBase > 不填」，不能反。
+#
+# 为什么不反过来：FishBase 的 Loo/K 是别的海区、别的年份的鱼，用户表里的
+# Lmax 至少是他自己那批样本。表里能推的必须先用表。
+#
+# 为什么不换算单位就完蛋：FishBase 一律 cm，而用户的表常常是 mm。
+# 直接把 148 cm 填进「按 mm 读」的入口，等于 Linf=148 mm——比不填更糟，
+# 因为模型不会报错，只会给一个荒唐的 SPR。
+# --------------------------------------------------------------------------- #
+def _to_table_unit(v_cm: float | None, unit: Any) -> float | None:
+    if v_cm is None:
+        return None
+    u = str(unit or "").strip().lower()
+    if u in ("mm", "millimeter", "millimetre"):
+        return round(v_cm * 10, 2)
+    if u in ("m", "meter", "metre"):
+        return round(v_cm / 100.0, 2)
+    return round(v_cm, 2)
+
+
+def _prior_bits(lk: Any) -> str:
+    """先验的「有多分散」：几条记录、区间多宽。
+
+    不是误差棒。同一物种在 FishBase 里 L∞ 能差一倍（阿拉斯加鳕 51–127 cm），
+    这是不同海区不同年代的鱼，不是一个数的置信区间。写进 basis 是为了让读者
+    知道这个数有多不唯一，而不是为了显得精确。
+    """
+    n = getattr(lk, "n_records", 0) or 0
+    if not n:
+        return ""
+    bits = f"，FishBase 该物种共 {n} 条生长参数记录"
+    rng = getattr(lk, "linf_range", None)
+    if rng:
+        bits += f"，L∞ 跨文献 {rng[0]:g}–{rng[1]:g} cm"
+    return bits
+
+
+def _fishbase(key: str, working: dict[str, Any], lk: Any) -> Guess | None:
+    """用 FishBase 的值补一个参数。只在表里推不出来时被调用。"""
+    if lk is None:
+        return None
+    unit = working.get("unit")
+    u_mm = str(unit or "").strip().lower().startswith("mm")
+    prior = _prior_bits(lk)
+
+    if key == "linf" and lk.linf_cm:
+        v = _to_table_unit(lk.linf_cm, unit)
+        return Guess(
+            key="linf", value=v, low=round(v * 0.8, 2), high=round(v * 1.2, 2),
+            basis=(f"你的表里推不出体长（没有体长列或全是空值），按物种「{lk.species}」"
+                   f"取 FishBase 的 L∞={lk.linf_cm:g} cm" + ("，已换成 mm" if u_mm else "")
+                   + f"{prior}。这是**先验**，不是本数据源的实测"),
+            source=f"{lk.source}（popgrowth.Loo）",
+            confidence="medium",
+            unit=("cm（你的表里没有体长列，按 FishBase 的原单位）" if not unit
+                  else "与表的体长单位一致"),
+            matters="Linf 直接改 SPR 的分母；这条来自别的海区，建议 ±20% 扫一遍",
+        )
+
+    if key == "k" and lk.k:
+        return Guess(
+            key="k", value=round(lk.k, 3), low=round(lk.k * 0.7, 3), high=round(lk.k * 1.3, 3),
+            basis=f"按物种「{lk.species}」取 FishBase 的 K={lk.k:g} /年{prior}。先验值",
+            source=f"{lk.source}（popgrowth.K）",
+            confidence="medium",
+            matters="K 与 Linf 一起定生长曲线，MLZ 的年化死亡率对 K 敏感",
+        )
+
+    if key == "m" and lk.m:
+        # 原值比推出来的硬：FishBase 有 M 就用，没有才用它推的（m_basis 写明是推的）。
+        raw = bool(lk.m_basis.startswith("FishBase popgrowth"))
+        return Guess(
+            key="m", value=round(lk.m, 3),
+            low=round(lk.m * 0.7, 3), high=round(lk.m * 1.3, 3),
+            basis=f"按物种「{lk.species}」：{lk.m_basis or '取 FishBase 的 M'}{prior}。先验值",
+            source=(f"{lk.source}（popgrowth.M）" if raw
+                    else f"{lk.source}；M 本身是推的，不是 FishBase 原值"),
+            confidence="medium" if raw else "low",
+            matters="M 决定 F 的绝对水平与 VPA 回溯，是这类模型最敏感的一个输入",
+        )
+
+    if key == "l50" and lk.lm_cm:
+        v = _to_table_unit(lk.lm_cm, unit)
+        return Guess(
+            key="l50", value=v, low=round(v * 0.85, 2), high=round(v * 1.15, 2),
+            basis=(f"按物种「{lk.species}」取 FishBase 的 Lm={lk.lm_cm:g} cm（50% 成熟体长）"
+                   + ("，已换成 mm" if u_mm else "")),
+            source=f"{lk.source}（popgrowth.Lm）",
+            confidence="medium", unit="与表的体长单位一致",
+            matters="L50 决定「多少体长算成鱼」，是 SPR 判读的基准线",
+        )
+
+    if key in ("lw_a", "lw_b") and getattr(lk, "lw_a", None) and getattr(lk, "lw_b", None):
+        # W = a·L^b。a 不是 FishBase 的原生字段，是由同一记录里的 W∞ 与 b 反解的：
+        # a = W∞ / L∞^b。反解值只在这一条记录内部自洽，换条记录就变，所以
+        # confidence 给 medium 而不是 high。
+        if key == "lw_a":
+            return Guess(
+                key="lw_a", value=lk.lw_a, low=round(lk.lw_a * 0.7, 8), high=round(lk.lw_a * 1.3, 8),
+                basis=(f"按物种「{lk.species}」由同一记录的 W∞={lk.lw_a * lk.linf_cm ** lk.lw_b:.0f} g"
+                       f" 与 b={lk.lw_b:g} 反解 a=W∞/L∞^b"),
+                source=f"{lk.source}（popgrowth.Winfinity, b）",
+                confidence="medium", unit="与 L 的单位配套（L 用 cm 时 W 为 g）",
+                matters="a 决定绝对生物量；它错不影响 B/Bmsy，但会把 MSY 的绝对值带偏",
+            )
+        return Guess(
+            key="lw_b", value=lk.lw_b, low=round(lk.lw_b * 0.97, 4), high=round(lk.lw_b * 1.03, 4),
+            basis=f"按物种「{lk.species}」取 FishBase 的体长-体重指数 b={lk.lw_b:g}",
+            source=f"{lk.source}（popgrowth.b）",
+            confidence="high", unit="—",
+            matters="b 接近 3 表示等速生长；偏离 3 会改变大个体的权重",
+        )
+    return None
+
 
 def fill(model_id: str, ex: dict[str, Any], params: dict[str, Any] | None,
-         paths: list[str | None] | None = None) -> Fill:
+         paths: list[str | None] | None = None, *,
+         species: str | None = None, allow_network: bool = True) -> Fill:
     """把缺的必填参数尽量补上。不覆盖用户给的值，一个都不覆盖。
 
     paths 是这一轮用户给的所有表（主表、指数、组成表…）。推断只看这些，
     不去猜别的目录，也不从缓存里捡上一次的参数——那会把两个资源的数混在一起。
+
+    species 是可选的物种学名。给了才去 FishBase 兜底，而且**只在表里推不出来
+    的那几个参数上兜底**（见 _fishbase 上面的说明）。不给就不联网，
+    行为与接这一层之前完全一样。
     """
     from agent import tools
 
@@ -405,16 +544,34 @@ def fill(model_id: str, ex: dict[str, Any], params: dict[str, Any] | None,
     ui = tools.param_ui(ex)
     has_unit = any(tools._arg_key(x.get("arg")) == "unit" for x in ui)   # noqa: SLF001
     implicit = [k for k in _IMPLICIT.get(model_id, []) if p.get(k) in (None, "")]
-    if not need and not has_unit and not implicit:
+    # 静默默认那几个只在「用户给了物种名」时才算「要补」：没有物种名就没有
+    # 可查的来源，硬补只能编，而编出来的数正是这条链路要避免的东西。
+    silent = [k for k in _SILENT_DEFAULT.get(model_id, [])
+              if p.get(k) in (None, "") and species]
+    if not need and not has_unit and not implicit and not silent:
         return out
 
     st = collect([x for x in (paths or []) if x])
     need = need or []
     keys = [tools._arg_key(x.get("arg")) for x in need]      # noqa: SLF001
     keys += [k for k in implicit if k not in keys]
+    keys += [k for k in silent if k not in keys]
     by_key = {tools._arg_key(x.get("arg")): x for x in need}  # noqa: SLF001
 
     working = dict(p)
+    # FishBase 只在「这一轮确实要补体长/生长/死亡参数」时才查。查缓存是毫秒级，
+    # 但没缓存时要联网几分钟，所以不能不加条件地查。
+    lk = None
+    if species and any(k in keys for k in ("linf", "k", "m", "l50")):
+        from agent import lifehistory as _lh
+        lk = _lh.get(species, allow_network=allow_network)
+    if species and lk is None and silent:
+        # 给不出值就要说清「为什么给不出」。否则用户以为 FishBase 生效了，
+        # 实际模型还在用 Linf=60 那种默认值——这比不接这一层更危险。
+        out.notes.append(
+            f"物种名「{species}」没有查到可用的生活史参数（本地无缓存且联网失败）。"
+            f"{model_id} 的 {'、'.join(silent)} 仍在用脚本默认值，"
+            "结论由这些默认值决定——请直接给出参数，或在能联网时再跑一次。")
     if has_unit and working.get("unit") in (None, ""):
         g = _unit(st, working)
         if g is not None:
@@ -423,10 +580,25 @@ def fill(model_id: str, ex: dict[str, Any], params: dict[str, Any] | None,
     for key in _ORDER:
         if key not in keys:
             continue
+        # 没有本地规则的键（lw_a / lw_b）不跳过：它们只能从 FishBase 拿，
+        # 跳过等于「这一层声明了要补、实际永远补不上」。
         fn = _RULES.get(key)
-        if fn is None:
-            continue
-        g = fn(st, working)
+        g = fn(st, working) if fn is not None else None
+        # M 的顺序要反过来一次：年龄表里的「最大年龄」是**样本**最大年龄，
+        # 被网具挑过大鱼，系统性低于寿命，用它推 M 会偏高（实测鳕鱼样本
+        # tmax=12 → M=0.42；FishBase 的生长研究给 Loo=148、K=0.12 → M≈0.18）。
+        # 所以 FishBase 有**原值** M 时优先用它；只有推算值时不抢。
+        if key == "m" and lk is not None:
+            raw_m = _fishbase("m", working, lk)
+            if raw_m is not None and "popgrowth.M" in raw_m.source:
+                g = raw_m
+        # L50 同理：FishBase 的 Lm 是**实测**的成熟体长，而表推出来的那个
+        # 是 L∞ 的回归产物（Then 2015 式 4）。实测胜过回归，即使实测来自别的海区。
+        if key == "l50" and lk is not None and getattr(lk, "lm_cm", None):
+            g = _fishbase("l50", working, lk) or g
+        if g is None and lk is not None:
+            # 表里推不出来才轮到 FishBase。顺序在代码里也是这个顺序。
+            g = _fishbase(key, working, lk)
         if g is None:
             continue
         # 用户已经给过就不动。这里再判一次是因为 l50/l95 这类会读 working 里
@@ -452,6 +624,13 @@ def fill(model_id: str, ex: dict[str, Any], params: dict[str, Any] | None,
             )
             working["k"] = g.value
             out.guessed.append(g)
+        elif lk is not None:
+            # 没有年龄表、推不出 M，于是 M/K 折算也走不通——这时才用 FishBase
+            # 的 K。它至少是「这个物种」的量级，比 M/K 中位数折算更贴。
+            g = _fishbase("k", working, lk)
+            if g is not None:
+                working["k"] = g.value
+                out.guessed.append(g)
 
     # 推不出来的，原样交回去让上层问用户。附一句为什么推不出——
     # 「我说不出来」和「我不肯说」对用户是两件事。

@@ -86,6 +86,10 @@ def _r_child_env(rscript: str) -> dict[str, str]:
 # 也能挡住「优化其实没走完」的情况。
 GRADIENT_TOL = 1e-3
 
+# 年龄组成没有 nsamp 列时的等效样本量。见 _aggregate_age 里的说明：
+# 用「总尾数」当样本量会把年龄组成的权重放大到压过渔获与指数。
+DEFAULT_AGE_NSAMP = 200.0
+
 
 @dataclass(frozen=True)
 class SS3Input:
@@ -104,6 +108,9 @@ class SS3Input:
     index_se: float = 0.3
     age_obs: tuple[tuple[int, int, float], ...] = ()
     age_nsamp: tuple[tuple[int, float], ...] = ()
+    # 生物学先验（L∞/K/M/L50/体重-体长）。空字典 = 用模板鱼的参数，
+    # 这条会写进 input_provenance，报告里必须标明「生物学参数来自模板」。
+    biology: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass
@@ -330,6 +337,15 @@ class SS3Adapter(AssessmentAdapter):
         df.set_age_comp(2, [], age_bins)
         df.save()
 
+        # 2.5 生物学参数：把模板鱼换成用户的鱼。不给就不动（仍是模板），
+        # 但这件事必须写进 input_plan —— 报告里「生长参数来自模板」和
+        # 「来自 FishBase 先验」是两句完全不同的话。
+        bio_info: dict[str, Any] = {}
+        if data.biology:
+            from models.ss3.reference.ss3_biology import apply as apply_biology
+            mean_catch = (sum(r[3] for r in plan.catch_rows) / max(len(plan.catch_rows), 1))
+            bio_info = apply_biology(ctl, data.biology, mean_catch=mean_catch)
+
         (run_dir / "input_plan.json").write_text(
             json.dumps(
                 {
@@ -339,6 +355,8 @@ class SS3Adapter(AssessmentAdapter):
                     "n_age_years": len(plan.age_rows),
                     "age_mapping": plan.age_mapping,
                     "survey_fleets_disabled": disabled,
+                    "biology_from_prior": bool(data.biology),
+                    "biology": bio_info,
                 },
                 ensure_ascii=False,
                 indent=2,
@@ -607,7 +625,19 @@ def _aggregate_age(
         if total <= 0:
             dropped_years.append(y)
             continue
-        nsamp = nsamp_map.get(y) or total
+        # 样本量：表里有 nsamp 列就用它的；没有就用**等效样本量**，不用 total。
+        #
+        # 这里原先写的是 `nsamp_map.get(y) or total`。碰上「每年的真实年龄结构（尾数）」
+        # 这种表就出事：total≈2.4e6，SS3 于是认为这是 240 万尾的抽样，
+        # 年龄组成的多项式似然权重压过渔获与指数 4 个数量级，模型只能靠
+        # 40 个 recruitment deviation 去逐点拟合每一年的年龄比例——
+        # 实测那 40 个 dev 全部贴在 ±5 的边界上，梯度 3.2（判据 1e-4）。
+        #
+        # 240 万尾不是「抽样」，是种群本身。真实的等效样本量通常在 100~500 之间
+        # （SS3 手册与 r4ss 的 Francis 权重讨论都按这个量级），取 200 是中性选择。
+        # 这个数写进 input_plan.json 的 nsamp_rule，报告里能看出来。
+        given_nsamp = nsamp_map.get(y)
+        nsamp = float(given_nsamp) if given_nsamp else min(total, DEFAULT_AGE_NSAMP)
         # SS3 的 datavector 按性别拼接；模板是 joint sex（两边相同），所以复制
         rows.append((y, float(nsamp), vec * n_sexes))
 
@@ -617,6 +647,9 @@ def _aggregate_age(
         "expanded": _describe_bins(age_bins),
         "n_sexes": n_sexes,
         "dropped_years": dropped_years,
+        "nsamp_rule": ("表里有 nsamp 列就用它；没有则取 min(当年总尾数, "
+                       f"{DEFAULT_AGE_NSAMP:g}) 作为等效样本量——"
+                       "总尾数是种群本身，不是抽样量"),
     }
     return rows, mapping
 

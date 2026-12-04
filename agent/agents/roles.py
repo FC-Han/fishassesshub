@@ -346,6 +346,10 @@ class Reporter(Agent):
   · 不可引用时不要摆关键量，说清楚哪项诊断没过；
   · 这一轮没有真的跑模型时（沿用上一轮结果），不要写成「刚跑完」「重跑了」，
     说「按上一轮的结果」；
+  · 如果参数里有系统补齐的（参数补齐那一段非空），用一句话交代来源：
+    从你的表里推的，还是按物种从 FishBase 取的。不要写成一串参数值。
+    注意：「参数决定」那段说某项缺，而「参数补齐」里有这一项，就是**已经补上了**，
+    不要再跟用户说缺——实际送进模型的是补齐后的值。
   · 不要解释调度过程（为什么停在这一步、为什么没再跑一遍），用户问的是结果；
   · 不超过 180 字，不堆术语，不列内部字段名。"""
     schema = """{"reply":"给用户的答复，180 字以内"}"""
@@ -353,6 +357,10 @@ class Reporter(Agent):
     def prompt(self, state: State, instruction: str = "") -> str:
         ran = any(h.get("agent") == "执行" and h.get("action") == "run"
                   for h in state.history)
+        # 参数补齐的记录：用户没给、是系统从表里推的或从 FishBase 取的。
+        # 不传给汇报，答复里就会把它们当「用户给的参数」——用户改天复核时
+        # 找不到自己什么时候填过 Linf=148。
+        filled = [h for h in state.history if h.get("action") == "param_defaults"]
         return (f"用户这句话：{state.user_text}\n"
                 f"这一轮有没有真的跑模型：{'跑了' if ran else '没有（沿用上一轮结果）'}\n"
                 f"知识库概览（事实）：{self.facts_only(state.catalog, 2500)}\n"
@@ -360,6 +368,8 @@ class Reporter(Agent):
                 f"选型：{self.facts_only(state.selection, 1500)}\n"
                 f"审核：{self.facts_only(state.critique, 1500)}\n"
                 f"参数决定：{self.facts_only(state.param_plan, 1200)}\n"
+                f"参数补齐（用户没给、系统推的）："
+                f"{self.facts_only(filled[-1].get('detail') if filled else None, 1500)}\n"
                 f"这一轮步骤：{[h['agent'] + ':' + h['action'] for h in state.history]}\n"
                 f"额外指令：{instruction or '无'}")
 

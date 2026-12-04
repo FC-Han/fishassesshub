@@ -479,6 +479,15 @@ def main() -> int:
     ap.add_argument("--nsims", type=int, default=2000, help="DB-SRA 模拟次数，默认 2000")
     ap.add_argument("--age-csv", dest="age_csv",
                     help="年龄组成长表 CSV，列：year, age, count[, nsamp]。SS3 必需")
+    # 生物学参数：SS3 这类年龄结构模型的「输入」不只是数据，还有生长与自然死亡。
+    # 不给就走模板鱼的参数（报告里会标明），给了就换成用户的鱼。
+    ap.add_argument("--linf", type=float, help="渐近体长 L∞（与数据同一长度单位）")
+    ap.add_argument("--k", type=float, help="von Bertalanffy 生长系数 K（/年）")
+    ap.add_argument("--m", type=float, help="自然死亡系数 M（/年）")
+    ap.add_argument("--l50", type=float, help="50%% 成熟体长（与数据同一长度单位）")
+    ap.add_argument("--lw-a", dest="lw_a", type=float, help="体长-体重系数 a，W=a·L^b")
+    ap.add_argument("--lw-b", dest="lw_b", type=float, help="体长-体重指数 b，W=a·L^b")
+    ap.add_argument("--t0", type=float, help="理论初始年龄 t0（年，通常为负；缺省 0）")
     ap.add_argument("--resilience", choices=["High", "Medium", "Low", "Very low"],
                     help="恢复力档位（CMSY 的 r 先验，四档取官方区间）")
     ap.add_argument("--r-range", dest="r_range",

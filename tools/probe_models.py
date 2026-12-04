@@ -61,8 +61,12 @@ CASES: dict[str, list[dict]] = {
     ],
     "length": [
         {"mid": "lbb", "catch": LEN, "params": {"unit": "mm"}},
-        {"mid": "lbspr", "catch": LEN,
-         "params": {"unit": "mm", "linf": 440, "mk": 1.8, "l50": 200, "l95": 300}},
+        # 参数一个都不给：让 defaults.fill 自己去推。原先这里手填了
+        # linf=440 / l50=200 / l95=300，而这张表最大体长只有 216.75 mm——
+        # Linf 不可能 440。手填的错值让 F 顶到上界、SPR 归零，
+        # 探针于是把一个「跑得通」的模型记成了「不可用」。
+        # 用户拿到这张表时并不会知道 Linf 该填多少，所以探针也不该知道。
+        {"mid": "lbspr", "catch": LEN, "params": {}},
         {"mid": "tropfishr", "catch": LEN, "params": {"unit": "mm"}},
         {"mid": "mlz", "catch": MEANLEN,
          "params": {"unit": "mm", "linf": 440, "k": 0.5, "t0": 0, "lc": 150, "m": 0.4}},
@@ -94,22 +98,36 @@ TIMEOUT = 900.0
 
 
 def one(case: dict) -> dict:
-    from agent import tools
+    from agent import defaults, tools
 
     mid = case["mid"]
+    params = dict(case.get("params") or {})
+    # 和用户实际走的路保持一致：缺的必填参数先由 defaults 从表里推出来。
+    # 探针不走这一步，测出的「不可用」里就会混进「探针自己填错参数」——
+    # lbspr 就是这么被误判的（手填 Linf 440，而表最大体长 216.75 mm）。
+    # 记录里存最终生效的参数，这样每条结果都能重放。
+    try:
+        ex = tools.load_exec().get(mid)
+        if ex is not None:
+            params = defaults.fill(
+                mid, ex, params,
+                [case.get("catch"), case.get("index"), case.get("comp")],
+            ).params
+    except Exception:  # noqa: BLE001 - 推断失败不该阻断探针
+        pass
     # 每次给一个独立的输出根目录：脚本类入口按「输入内容 hash」决定 run_dir，
     # 同一份输入第二次跑就会撞上上次的目录，进而 rmtree —— 在带安全策略的
     # 环境里会直接被打断（实测 casal 就这样中断了整轮探针）。
     outdir = ROOT / "out" / "probe_runs" / f"{mid}-{int(time.time())}"
     kw = {"catch": case.get("catch"), "index": case.get("index"),
           "comp": case.get("comp"), "data_dir": case.get("data_dir"),
-          "params": case.get("params") or {}, "timeout_s": TIMEOUT,
+          "params": params, "timeout_s": TIMEOUT,
           "outdir": str(outdir)}
     t0 = time.monotonic()
     names = {k: Path(v).name for k, v in
              (("catch", case.get("catch")), ("index", case.get("index")),
               ("comp", case.get("comp")), ("data_dir", case.get("data_dir"))) if v}
-    rec = {"mid": mid, "inputs": names, "params": case.get("params") or {}}
+    rec = {"mid": mid, "inputs": names, "params": params}
     try:
         o = tools.run(mid, **kw)
         rec.update({

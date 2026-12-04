@@ -124,9 +124,21 @@ class ParamSpellingTest(unittest.TestCase):
         self.assertEqual(fixes, [])
 
     def test_unknown_model_changes_nothing(self) -> None:
-        got, fixes = repair.normalize_params("no_such_model", {"l_inf": 1})
-        self.assertEqual(got, {"l_inf": 1})
+        """没有台账就没有「这个模型认哪些参数」，不能凭猜把参数名换掉。"""
+        got, fixes = repair.normalize_params("no_such_model", {"zzz_custom": 1})
+        self.assertEqual(got, {"zzz_custom": 1})
         self.assertEqual(fixes, [])
+
+    def test_global_param_spelling_still_fixed_without_ledger(self) -> None:
+        """但 l_inf → linf 这类拼写变体与模型无关，是全局已知的参数名。
+
+        2026-12-04 把 linf/k/m/l50 等加进 ASSESS_FLAGS（SS3 的生物学参数
+        要走命令行透传），于是这条也跟着变：未知模型下 l_inf 仍会被正名。
+        这不是语义替换——l_inf 与 linf 指的是同一个量，换个模型也一样。
+        """
+        got, fixes = repair.normalize_params("no_such_model", {"l_inf": 1})
+        self.assertEqual(got, {"linf": 1})
+        self.assertEqual([f["kind"] for f in fixes], ["param_spelling"])
 
 
 if __name__ == "__main__":

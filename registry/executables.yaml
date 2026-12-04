@@ -519,6 +519,12 @@ models:
       advisory: "能跑，但实测这份数据下 singular convergence，结论由生物学假设而非渔获决定，自动标不可引用"
       param_ui:
         - {arg: --comp, zh: 年龄组成表路径（year/age/n）, type: text, example: comp.csv}
+        # species 不是模型参数：它只用来从 FishBase 取 L∞/K/M，编排层会在跑模型
+        # 之前把它摘掉，不会传给 R 脚本。放在这里是为了让用户有个地方填——
+        # 这个模型有 10 个静默默认的生物学参数，不给物种名就只能用别人的鱼。
+        - {arg: --species, zh: 物种学名（从 FishBase 取 L∞/K/M）, type: text,
+           example: "Gadus chalcogrammus",
+           hint: "填了就用该物种的 L∞/K/M 覆盖默认值（来源、rfishbase 版本、查询日期都写进报告）；不填则沿用默认值并在 assumptions 里标 default"}
         - {arg: --linf, zh: 渐近体长 L∞, unit: cm, type: number, example: 60}
         - {arg: --k, zh: 生长系数 K, unit: 1/年, type: number, example: 0.25}
         - {arg: --m, zh: 自然死亡率 M, unit: 1/年, type: number, example: 0.2,

@@ -67,6 +67,8 @@ def run(bundle: data_probe.DataBundle, opts: argparse.Namespace) -> dict[str, An
         index_value=index_value,
         age_obs=age_obs,
         age_nsamp=age_nsamp,
+        biology={k: float(getattr(opts, k)) for k in ("linf", "k", "m", "l50", "lw_a", "lw_b", "t0")
+                 if getattr(opts, k, None) not in (None, "")},
     )
     adapter = SS3Adapter(_workdir(opts))
     return _do_run(adapter, data, opts)
@@ -77,7 +79,8 @@ register(CsvModel(
     title="SS3",
     handler=run,
     required_items=('catch_series', 'age_composition'),
-    params=('--age-csv',),
-    note="SS3 是年龄结构模型，年龄组成由 --age-csv 以长表提供",
+    params=('--age-csv', '--linf', '--k', '--m', '--l50', '--lw-a', '--lw-b', '--t0'),
+    note="SS3 是年龄结构模型，年龄组成由 --age-csv 以长表提供；"
+         "L∞/K/M/L50/体重-体长不给就用模板鱼的值（报告会标明）",
     source=__file__,
 ))

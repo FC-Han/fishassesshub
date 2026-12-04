@@ -411,9 +411,9 @@ class AspicAdapter(AssessmentAdapter):
         n_years = len(years)
         n_series = len(data.indices)
 
-        # MSY 的初值取「平均渔获」，上界按 100 倍均渔获放开。
-        # 这不是先验，只是优化器的起点；真正的边界由 config 或这里给出的量级决定，
-        # 越界会在 .fit 的 error code 里报「MSY at bound」，诊断层会拦下来。
+        # MSY 的初值取「平均渔获」，边界由调用方给（见 _invoke：按历史最高渔获
+        # 的 3 倍封顶）。这不是先验，只是优化器的起点；真正的边界决定解能跑到
+        # 多远，越界会在 .fit 的 error code 里报「MSY at bound」，诊断层会拦下来。
         mean_catch = sum(data.catch) / max(len(data.catch), 1)
         msy_guess = max(mean_catch, 1e-9)
         lo, hi = msy_bounds
@@ -474,8 +474,16 @@ class AspicAdapter(AssessmentAdapter):
 
         msy_bounds = config.get("msy_bounds") or data.msy_bounds
         if msy_bounds is None:
+            # 上界不再放「均渔获的 1000 倍」。实测：放这么宽时，模型会解出一组
+            # MSY = 11.65 亿、K = 15.5 亿的「解」，而历史最高渔获才 149 万——
+            # 差 900 倍。更糟的是这组荒谬解的拟合优度还更好（obj 3.21 对 3.29），
+            # 于是优化器有充分理由往那儿跑，只能靠贴界检查兜住。
+            # 物理约束：MSY 是「能长期稳定拿到的最大产量」，不可能比历史最高
+            # 渔获还高一个量级以上——船捞上来的就这么多。取 3 倍历史最高渔获
+            # 当上界，是给「渔获记录不完整」留的余量，不是先验。
             mean_catch = sum(data.catch) / max(len(data.catch), 1)
-            msy_bounds = (max(mean_catch * 1e-3, 1e-6), max(mean_catch * 1e3, 1e-3))
+            peak = max(data.catch) if data.catch else mean_catch
+            msy_bounds = (max(mean_catch * 1e-3, 1e-6), max(peak * 3.0, mean_catch))
 
         inp = input_dir / "model.a7inp"
         inp.write_text("", encoding="ascii")  # 先建空文件，避免路径权限问题在写内容时才暴露

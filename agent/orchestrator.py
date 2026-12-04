@@ -570,10 +570,15 @@ class Runner:
         # 推不出来才问——「能判断该用哪个模型，却卡在最后一步要用户填一个
         # 他手上没有的数」是自动选型最没意义的一种失败。
         from agent import defaults as _defaults
+        # 物种学名不是模型参数：它只用来从 FishBase 取生物学参数（Linf/K/M），
+        # 适配器的签名里没有这个名字，传进去会被当成非法参数。所以在补齐前
+        # 摘出来，跑模型时不带它。
+        species = str((params or {}).pop("species", "") or "").strip() or None
         filled = _defaults.fill(
             choice.model_id, ex, params,
             [ask.catch_path, ask.index_path, getattr(ask, "comp_path", None),
              *(ask.extra_files or []), ask.data_dir],
+            species=species,
         )
         if filled.any:
             params = filled.params

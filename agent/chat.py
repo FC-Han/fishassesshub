@@ -796,6 +796,10 @@ def main() -> int:
     ap.add_argument("--agemat", type=int, help="成熟年龄（DB-SRA 必填）")
     ap.add_argument("--depletion", help="耗竭率先验区间，如 0.2,0.7")
     ap.add_argument("--m-prior", help="M 先验：中位数,对数标准差，如 0.25,0.4")
+    # 物种名不是模型参数：模型不估它。它是「去 FishBase 取 L∞/K/M」的查询串，
+    # 用于把 ss3/sporc 那类静默默认的生物学参数换成这个物种的。
+    ap.add_argument("--species", metavar="学名",
+                    help="物种学名（如 Gadus chalcogrammus），从 FishBase 取 L∞/K/M 补生物学参数")
     ap.add_argument("--dry-run", "--plan", dest="dry_run", action="store_true",
                     help="只出计划与选型，不执行模型")
     ap.add_argument("--clean", action="store_true",
@@ -833,7 +837,8 @@ def main() -> int:
         return serve(args.port, args.host, rules=args.rules)
 
     params: dict[str, Any] = {}
-    for key in ("model", "question", "resilience", "agemat", "depletion", "m_prior"):
+    for key in ("model", "question", "resilience", "agemat", "depletion", "m_prior",
+                "species"):
         val = getattr(args, key, None)
         if val not in (None, ""):
             params[key] = val
