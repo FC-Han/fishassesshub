@@ -255,6 +255,15 @@ class ParamAdvisor(Agent):
     def prompt(self, state: State, instruction: str = "") -> str:
         fact = state.param_plan or {}
         obs = fact.get("_observed") or {}
+        answer = ""
+        if state.answer_to:
+            # 用户回的往往是「100」「毫米」这种短答，脱离问题看不出在答什么。
+            # 把上一轮的问题原文一起给它，它才知道该把这个值填进哪个参数。
+            answer = (f"上一轮你问用户的是：{state.answer_to[:300]}\n"
+                      f"用户这一轮的回答：{state.user_text}\n"
+                      f"如果这句话就是在回答你刚才问的那个参数，把值填进 use；"
+                      f"用户已经拍板的值优先采纳，不要用你自己的判断把它否掉，"
+                      f"除非它明显超出合理范围（那种情况写进 reject 并说明）。\n")
         return (f"用户要求：{state.user_text}\n"
                 f"选中的模型：{obs.get('model')}\n"
                 f"模型声明的参数：{self.facts_only(obs.get('declared'), 3000)}\n"
@@ -262,6 +271,7 @@ class ParamAdvisor(Agent):
                 f"用户已给：{obs.get('user_given')}\n"
                 f"工具判断还缺：{self.facts_only(obs.get('missing'), 1500)}\n"
                 f"数据里可用的列：{obs.get('data_columns')}\n"
+                f"{answer}"
                 f"额外指令：{instruction or '无'}")
 
 

@@ -76,6 +76,12 @@ class AgentRuntime:
                 st.params.update(prior.params or {})
                 st.selection = dict(prior.selection or {})
                 st.data = dict(prior.data or {})
+                # 用户这句是回答参数问题，不是要换模型。打上标记，选型智能体
+                # 再被派到时不重新选——实测踩过：答完 Linf 之后模型从 lbb
+                # 换成了 lbspr，用户完全没提，追问的参数也对不上了。
+                if (st.selection or {}).get("model_id"):
+                    st.data["_resumed"] = True
+                st.answer_to = str(prior.ask or "")
                 st.params.update(_answered_prior(prior.ask, text))
                 st.note("规划", "resume_ask", f"接上一轮提问：{str(prior.ask)[:60]}",
                         {"params": st.params})
@@ -176,6 +182,15 @@ class AgentRuntime:
         # 单位是否敏感交给参数智能体按模型判断。
         if probe.get("ok") and not probe.get("blocking"):
             quality = "ok"
+        # 把形态判定里的列名提到顶层。参数智能体要靠它判断「这份数据里到底
+        # 有什么、能不能推出某个参数」；只放在 shapes 里它读不到，于是每份
+        # 体长表、年龄组成表都会得到一句「数据列清单为空」，然后反过来向用户
+        # 要本来就在文件里的东西。
+        cols: list[str] = []
+        for s in (st.data.get("shapes") or []):
+            for c in (s.get("columns") or []):
+                if c and c not in cols:
+                    cols.append(c)
         st.data.update({
             "shape": shape,
             "quality": quality,
@@ -183,6 +198,8 @@ class AgentRuntime:
             "reason": str(dec.get("reason") or ""),
             "_done": True,
         })
+        if cols:
+            st.data["columns"] = cols
         st.note("数据", "judge", st.data["reason"],
                 {"shape": shape, "quality": st.data["quality"]})
         # 只有「认不出形态」或「数据根本不能用」才值得打断用户。
@@ -199,6 +216,10 @@ class AgentRuntime:
     def _select(self, st: State, instr: str) -> None:
         if (st.selection or {}).get("forced"):
             st.note("选型", "skip", "用户点名了模型，不覆盖他的选择")
+            return
+        if (st.data or {}).get("_resumed") and (st.selection or {}).get("model_id"):
+            st.note("选型", "skip", "这一轮只是在补上一轮问的参数，沿用已选模型 "
+                                   + str(st.selection["model_id"]))
             return
         dec = self.selector.think(st, instr)
         if dec.get("_error"):
@@ -238,17 +259,27 @@ class AgentRuntime:
             return
         use = dec.get("use") if isinstance(dec.get("use"), dict) else {}
         # 只接受模型声明过的参数名；其余留在 reject/ask 里说明。
-        allowed = set(obs.get("allowed") or [])
-        kept = {k: v for k, v in use.items() if k in allowed}
-        dropped = {k: v for k, v in use.items() if k not in allowed}
+        #
+        # 键要先归一化再比：模型把参数写成 `--linf`（照抄 CLI 旗标）是最常见的
+        # 输出形式，而白名单里是 `linf`。不做这一步，用户明明给了 Linf=100，
+        # 参数也全被丢掉，执行时仍然报「缺 4 项必填」——用户看到的却是
+        # 「你已经说了，系统没收到」，这比不问更让人火大。
+        allowed = {_key(x) for x in (obs.get("allowed") or [])}
+        kept: dict[str, Any] = {}
+        dropped: list[dict[str, Any]] = []
+        for k, v in use.items():
+            nk = _key(k)
+            if nk in allowed:
+                kept[nk] = v
+            else:
+                dropped.append({"arg": k, "value": v, "why": "模型不接受这个参数名",
+                                "suggestion": ""})
         st.params.update(kept)
         st.param_plan.update({
             "use": kept,
             "infer": dec.get("infer") or {},
             "ask": dec.get("ask") or [],
-            "reject": (dec.get("reject") or []) +
-                      [{"arg": k, "value": v, "why": "模型不接受这个参数名",
-                        "suggestion": ""} for k, v in dropped.items()],
+            "reject": (dec.get("reject") or []) + dropped,
             "reason": str(dec.get("reason") or ""),
         })
         st.note("参数", "decide", st.param_plan["reason"],
@@ -269,9 +300,18 @@ class AgentRuntime:
         # cmsy 的 param_ui 是空的、missing 也是空的，参数智能体却坚持要
         # startbio 区间，把一条本可以跑通的链路卡在提问上。
         if asks and (obs.get("missing") or not obs.get("exec_ready", True)):
-            first = asks[0]
-            st.ask = (f"{first.get('why') or '差一项输入'}。"
-                      f"你可以这样给：{first.get('how') or first.get('zh') or ''}")
+            # 一次问完，不要一问一答挤牙膏。lbspr 缺 Linf、M/K、L50/L95 三样，
+            # 只问第一项的话用户要来回四轮才能出结果——他每轮都得重新组织语言，
+            # 而这三项本来一句话就能给全。
+            items = asks[:3]
+            lines = []
+            for a in items:
+                label = str(a.get("zh") or a.get("arg") or "参数").strip()
+                how = str(a.get("how") or "").strip()
+                lines.append(f"· {label}" + (f"：{how}" if how else ""))
+            head = str(items[0].get("why") or "还差几项输入").strip()
+            tail = f"\n（还有 {len(asks) - 3} 项，先给这几项也行）" if len(asks) > 3 else ""
+            st.ask = f"{head}\n这些一次说清就行：\n" + "\n".join(lines) + tail
             st.done = True
         elif asks:
             st.risks.append("参数智能体建议补充，但工具判断参数已齐，继续执行："
@@ -510,6 +550,15 @@ def _safe_reply(st: State) -> str:
 # --------------------------------------------------------------------------- #
 # 报表：把 State 翻译成 report_writer 认的那一轮，并落盘
 # --------------------------------------------------------------------------- #
+def _key(name: Any) -> str:
+    """参数名归一到白名单的写法。
+
+    模型常照抄 CLI 旗标（`--linf`），而模型声明里的名字是 `linf`；
+    只差两个连字符，参数却会被整条丢掉，执行时仍旧报「缺必填参数」。
+    """
+    return str(name or "").strip().lstrip("-").replace("-", "_").lower()
+
+
 # 什么样的追问值得接上上一轮的结果。能力咨询（「支持哪些模型」）不该接：
 # 那会把一个清清楚楚的目录问题，答成对上个数据集的评价。
 _FOLLOWUP_RE = re.compile(

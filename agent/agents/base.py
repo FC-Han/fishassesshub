@@ -41,6 +41,9 @@ class State:
     files: dict[str, str] = field(default_factory=dict)
     params: dict[str, Any] = field(default_factory=dict)
     question: str = "status_vs_reference"
+    # 上一轮问用户的问题原文。用户回「100」「毫米」这类短答时，参数智能体
+    # 光看一句话看不出在答什么，得把问题一起给它，否则它只会再问一遍。
+    answer_to: str = ""
 
     # 数据智能体的产出
     data: dict[str, Any] | None = None

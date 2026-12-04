@@ -293,6 +293,44 @@ class TalkBackTest(unittest.TestCase):
         # 问的不是恢复力，就不要硬套
         self.assertEqual(_answered_prior("这个模型需要体长数据", "低"), {})
 
+    def test_param_key_with_cli_prefix_is_accepted(self):
+        """模型照抄 CLI 旗标（--linf）也要认。
+
+        只差两个连字符，参数会被整条丢掉，然后执行报「缺 4 项必填」，
+        用户看到的却是「我已经说了，它说没收到」——实测在 lbspr 上撞过。
+        """
+        from unittest.mock import patch
+
+        from agent.agents.runtime import AgentRuntime
+
+        rt = AgentRuntime()
+        st = State(user_text="Linf 100，M/K 1.5")
+        st.selection = {"model_id": "lbspr", "why": "体长数据"}
+        st.data = {"shape": "length_composition", "quality": "ok",
+                   "columns": ["year", "length_mm", "count"]}
+        with patch.object(rt.param_agent, "think",
+                          return_value={"use": {"--linf": 100, "--mk": 1.5},
+                                        "ask": [], "reason": "用户给的"}):
+            rt._params(st, "")
+        self.assertEqual(st.params.get("linf"), 100)
+        self.assertEqual(st.params.get("mk"), 1.5)
+
+    def test_columns_from_shape_reach_param_agent(self):
+        """形态判定里的列名要进 state.data，否则参数智能体只会说「列清单为空」。"""
+        from unittest.mock import patch
+
+        from agent.agents.runtime import AgentRuntime
+
+        rt = AgentRuntime()
+        st = State(user_text="这份体长表能评估吗",
+                   files={"catch": "tests/artifacts/lbb_official_length.csv"})
+        with patch.object(rt.data_agent, "think",
+                          return_value={"shape": "length_composition", "quality": "ok",
+                                        "reason": "有 length_mm + count"}):
+            rt._data(st, "")
+        self.assertIn("length_mm", st.data.get("columns") or [])
+        self.assertIn("count", st.data.get("columns") or [])
+
 
 @unittest.skipUnless(LIVE, "设 AGENT_E2E=1 才跑真实 LLM 与模型")
 class LiveAgentTest(unittest.TestCase):
