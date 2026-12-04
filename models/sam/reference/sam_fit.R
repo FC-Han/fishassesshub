@@ -119,18 +119,25 @@ if (official) {
   # 缺任何一个都直接停：setup.sam.data 对缺项的处理是「当作没有这条 fleet」，
   # 于是模型会以少一条渔获或调查的方式跑完，结论完全不同却没有任何提示。
   need <- c("cn.dat", "cw.dat", "dw.dat", "lf.dat", "lw.dat",
-            "mo.dat", "nm.dat", "pf.dat", "pm.dat", "sw.dat", "survey.dat")
+            "mo.dat", "nm.dat", "pf.dat", "pm.dat", "sw.dat")
   miss <- need[!file.exists(file.path(data_dir, need))]
+  # survey 有两种标准写法：单份 survey.dat，或多份 survey_00001.dat…
+  # 早先只认第一种，于是按上游规范给多份的目录被拒，理由是「缺 survey.dat」。
+  survey_files <- sort(list.files(data_dir, pattern = "^survey.*\\.dat$"))
+  if (length(survey_files) == 0) miss <- c(miss, "survey.dat（或 survey_00001.dat…）")
   if (length(miss) > 0) {
     fail(paste0("输入目录缺标准文件: ", paste(miss, collapse = ", "),
-                "。SAM 的 setup.sam.data 需要这 11 个 .dat（与上游 sam_script.R 同构）。"))
+                "。SAM 的 setup.sam.data 需要 cn/cw/dw/lf/lw/mo/nm/pf/pm/sw 十份，",
+                "外加至少一份 survey 数据。"))
   }
   old_wd <- getwd()
   setwd(data_dir)
   on.exit(setwd(old_wd), add = TRUE)
   rd <- function(f) read.ices(f)
+  # 多份调查要传 list，单份传矩阵——setup.sam.data 按类型区分 fleet 数。
+  surveys <- if (length(survey_files) == 1) rd(survey_files) else lapply(survey_files, rd)
   dat <- setup.sam.data(
-    surveys = rd("survey.dat"),
+    surveys = surveys,
     residual.fleet = rd("cn.dat"),
     prop.mature = rd("mo.dat"),
     stock.mean.weight = rd("sw.dat"),

@@ -220,6 +220,18 @@ def _fix_semantic_years(dst: Path, old: YearWindow, new: YearWindow) -> None:
             newval = -new.end
         if newval is not None and newval != val:
             lines[i] = f"{newval} #" + ln.split("#", 1)[1] if "#" in ln else str(newval)
+
+        # recdev 主段必须**覆盖整个窗口**，不能跟着平移。
+        # 模板 31 年（1971–2001）、用户 39 年（1979–2017）时，平移给的是
+        # 1979–2009：后 8 年被当成「补充量没有偏离」——SS3 不报错、照样收敛，
+        # 但那 8 年的补充量是替用户假设成完美的，比不跑更糟。
+        # 所以这两行直接锚到窗口两端，而不是 old+偏移。
+        if "first year of main recr_devs" in tag:
+            lines[i] = (f"{new.start} # first year of main recr_devs; "
+                        "early devs can precede this era")
+        elif "last year of main recr_devs" in tag:
+            lines[i] = (f"{new.end} # last year of main recr_devs; "
+                        "forecast devs start in following year")
     ctl.write_text("\n".join(lines), encoding="utf-8")
 
     # ---- forecast.ss ----

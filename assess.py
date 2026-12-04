@@ -138,23 +138,84 @@ def run_selection(questions: list[str], have: dict[str, int | None]) -> dict[str
 
 
 # 缺哪项数据 → (类别, 内容)。类别二选一：
-#   "arg"          这条能靠命令行参数补上，内容就是参数名；
-#   "unsupported"  本入口补不了，内容是缺的东西本身。
-# 不分这两类的话，`sam` 会同时显示「本入口不支持（需年龄组成目录）」和
-# 「用 --index 提供指数 CSV」，读起来像「加了 --index 就能跑 SAM」——而它不能。
+#   "arg"   这条能靠命令行参数补上，内容就是参数名；
+#   "file"  这是要用户再交一份数据（或指个目录），参数补不出来。
+#
+# 为什么必须分开：早先把「体长组成」和「生长参数」一律写成 unsupported，
+# 结果 lbspr 明明就是吃体长频率的模型，只因缺 Linf 就被判成「本入口无法运行：
+# 需体长组成」——用户读完会以为体长数据在这套工具里没有出路，其实补四个
+# 参数就能跑。反过来，渔获序列缺失早先根本没登记，于是 cmsy 的「补法」
+# 只剩 --resilience，写着「补齐 --resilience 即可运行」，而它还缺 20 年渔获。
 # 提示写错比不写更坏：用户会照着做，然后疑惑为什么还是不行。
 ITEM_FIX = {
-    "abundance_index": ("arg", "--index"),
-    "natural_mortality": ("arg", "--m-prior"),
-    "depletion_prior": ("arg", "--depletion"),
-    "maturity_selectivity": ("arg", "--agemat"),
-    "length_composition": ("unsupported", "需体长组成，走 models/lbspr"),
-    "growth_params": ("unsupported", "需生长参数"),
-    "stock_recruit_prior": ("arg", "--resilience"),
-    "age_composition": ("unsupported", "需年龄组成目录，走 models/sam 或 models/wham"),
-    "catch_at_age": ("unsupported", "需渔获年龄矩阵"),
-    "tagging_data": ("unsupported", "需标记重捕数据"),
+    # —— 要用户再交一份数据 ——
+    "catch_series": ("file", "渔获序列 CSV（年份 + 渔获）"),
+    "abundance_index": ("file", "资源指数 CSV（用 --index 给）"),
+    "length_composition": ("file", "体长频率 CSV（year/length/count）"),
+    "mean_length": ("file", "年均体长 CSV（year/mean_length）"),
+    "age_composition": ("file", "年龄组成表（year/age/n）"),
+    "catch_at_age": ("file", "渔获年龄矩阵（year/age/catch）"),
+    "diet_composition": ("file", "食谱组成数据"),
+    "geo_records": ("file", "带经纬度的记录（year/lon/lat）"),
+    "tagging_data": ("file", "标记重捕数据"),
+    # —— 这些本来就要用户给个数，给了就能跑 ——
+    "stock_recruit_prior": ("arg", "恢复力先验"),
+    "natural_mortality": ("arg", "自然死亡系数 M"),
+    "depletion_prior": ("arg", "耗竭率先验"),
+    "maturity_selectivity": ("arg", "成熟/选择性参数"),
+    "growth_params": ("arg", "生长参数"),
 }
+
+# 「缺的这个参数，各模型入口管它叫什么」。不写死成某一个旗标，是因为同一件事
+# 在不同入口里名字不一样：Linf 在 lbspr/mlz 是 --linf，LBB 也是 --linf，
+# 而 M 在 lbspr 里根本没有（它要的是 M/K = --mk），在 mlz 里是 --m。
+# 早先全局表把 growth_params 写成「--linf/--k/--t0」，lbspr 的用户照着敲
+# --k 会得到「不认识这个参数」——提示反而制造了新的失败。
+ITEM_ARG_KEYS = {
+    "stock_recruit_prior": ("resilience", "r_prior"),
+    "natural_mortality": ("m_prior", "m", "mk"),
+    "depletion_prior": ("depletion",),
+    "maturity_selectivity": ("agemat", "a50_mat", "l50", "l95"),
+    "growth_params": ("linf", "k", "t0"),
+}
+
+_EXEC_FLAGS: dict[str, set[str]] | None = None
+
+# 没有独立入口脚本的模型（cmsy / dbsra / aspic / spict）走本文件自己的命令行，
+# 它们的参数不在 executables.yaml 的 data_entry 里。以本文件的 argparse 为准，
+# 才能把「缺恢复力先验」翻译成「加 --resilience」，而不是含糊地说「要你给个参数」。
+ASSESS_ARG_FLAGS = {
+    "resilience", "m_prior", "depletion", "agemat", "index", "r_range",
+    "startbio", "endbio", "nsims", "npoints", "age_csv", "seed", "question",
+}
+
+
+def _model_flags() -> dict[str, set[str]]:
+    """各模型入口自己声明过的参数名（去掉 -- 前缀、连字符换下划线）。
+
+    直接读台账，不经过 agent 层：assess.py 是被 agent 调用的那一层，
+    反向 import 会成环。没有 data_entry 的走本文件 argparse 的参数集。
+    """
+    global _EXEC_FLAGS
+    if _EXEC_FLAGS is not None:
+        return _EXEC_FLAGS
+    table: dict[str, set[str]] = {}
+    try:
+        import yaml  # noqa: PLC0415 - 只有这条提示路径需要，延迟导入
+
+        data = yaml.safe_load((ROOT / "registry" / "executables.yaml")
+                              .read_text(encoding="utf-8")) or {}
+        for e in data.get("models") or []:
+            de = e.get("data_entry") or {}
+            flags: set[str] = set()
+            for key in ("optional_args", "required_args"):
+                for a in (de.get(key) or []):
+                    flags.add(str(a).lstrip("-").replace("-", "_"))
+            table[str(e.get("model_id"))] = flags or set(ASSESS_ARG_FLAGS)
+    except Exception:  # noqa: BLE001 - 台账读不到就退回笼统说法，不阻断选型
+        table = {}
+    _EXEC_FLAGS = table
+    return table
 
 
 def decorate_fixes(buckets: dict[str, Any]) -> None:
@@ -163,30 +224,52 @@ def decorate_fixes(buckets: dict[str, Any]) -> None:
     只报「缺 natural_mortality」等于把问题原样丢回给用户——他知道缺，但不知道
     这个东西在这个工具里对应哪个参数。补一句之后，「不可行」才变成可操作的清单。
 
-    但只在「所有缺口都能补」时才说「补齐即可」：有一个补不了就说补不了，
-    不能让人以为照着做就能跑。
+    三类缺口分开说：
+      · 要再交一份数据 —— 不是模型不行，是输入还没给；
+      · 要补一个参数，且这个入口确实收它 —— 直接写旗标，照着敲就能跑；
+      · 要补参数但这个入口不收 —— 不硬编一个旗标，只说清还差什么，
+        免得用户敲了一个不存在的参数，得到另一个错。
+    只有一条缺口都不剩时，才敢说「补齐即可」。
     """
+    flags_by_model = _model_flags()
     for item in buckets.get("infeasible") or []:
+        files: list[str] = []
         args: list[str] = []
-        gaps: list[str] = []
+        soft: list[str] = []
         for reason in item.get("reasons") or []:
             if not str(reason).startswith("缺必需数据"):
                 continue
             body = str(reason).split("：", 1)[-1]
             for token in body.replace("，", "、").split("、"):
                 token = re.sub(r"[（(].*?[)）]", "", token).strip()
-                kind, value = ITEM_FIX.get(token, (None, None))
-                if kind == "arg" and value not in args:
-                    args.append(value)
-                elif kind == "unsupported" and value not in gaps:
-                    gaps.append(value)
+                if not token:
+                    continue
+                kind, value = ITEM_FIX.get(token, ("file", token))
+                if kind == "file":
+                    if value not in files:
+                        files.append(value)
+                    continue
+                keys = ITEM_ARG_KEYS.get(token) or ()
+                mine = flags_by_model.get(item.get("model_id")) or set()
+                hits = [k for k in keys if k in mine]
+                if hits:
+                    for k in hits:
+                        # 旗标后面带上中文名：只写 --resilience，用户还得去查
+                        # 这是什么意思；写成「--resilience（恢复力先验）」就不用。
+                        label = "--" + k.replace("_", "-") + f"（{value}）"
+                        if label not in args:
+                            args.append(label)
+                elif value not in soft:
+                    soft.append(value)
 
-        if gaps:
-            item["fixes"] = ["本入口无法运行：" + "；".join(gaps[:2])]
-        elif args:
-            item["fixes"] = ["补齐 " + "、".join(args) + " 即可运行"]
-        else:
-            item["fixes"] = []
+        parts: list[str] = []
+        if files:
+            parts.append("还要交：" + "；".join(files[:3]))
+        if args:
+            parts.append(("再补 " if files else "补齐 ") + "、".join(args) + " 即可运行")
+        if soft:
+            parts.append("另有参数要你给：" + "、".join(soft[:3]))
+        item["fixes"] = parts
 
 
 def fix_hint(buckets: dict[str, Any], limit: int = 3) -> list[str]:
@@ -278,6 +361,65 @@ def _forced_target(model_id: str, have: dict[str, Any], log) -> dict[str, Any] |
     return None
 
 
+# 缺项的内部 id → 用户看得懂的叫法。上一条提示只写 `stock_recruit_prior`
+# 等于把术语原样丢回去：他知道少了点什么，但不知道那是什么，也不知道该给谁。
+ITEM_ZH = {
+    "catch_series": "渔获序列",
+    "abundance_index": "资源指数",
+    "length_composition": "体长频率",
+    "mean_length": "年均体长",
+    "age_composition": "年龄组成",
+    "catch_at_age": "渔获年龄矩阵",
+    "diet_composition": "食谱组成",
+    "geo_records": "带经纬度的记录",
+    "tagging_data": "标记重捕数据",
+    "stock_recruit_prior": "恢复力先验",
+    "natural_mortality": "自然死亡系数 M",
+    "depletion_prior": "耗竭率先验",
+    "maturity_selectivity": "成熟/选择性",
+    "growth_params": "生长参数",
+}
+
+
+def _explain_miss(model_id: str, buckets: dict[str, Any], log) -> str:
+    """点名了一个这次跑不了的模型：说清缺什么、怎么补。
+
+    早先这里只打印「不在候选里」，读起来像「这个模型不能用」。而实际绝大多数
+    是少给了一份数据或一个先验——补上就能跑。选型器早就算出了每条排除理由和
+    补法（ITEM_FIX），只是那句话没被带出来，等于让人自己去猜。
+
+    返回一句可写进 assessment.json 的结论，调用方据此给退出码。
+    """
+    hit = next((r for r in buckets.get("infeasible") or []
+                if r.get("model_id") == model_id), None)
+    if hit is None:
+        log(f"\n指定的模型 {model_id} 这次没有进入候选，也不在「不可行」名单里。")
+        log("      可能是台账里没这个名字（拼错了？），或者它不吃用户数据、只跑自带示例。")
+        log("      先用 --dry-run 看这次到底有哪些候选。")
+        return f"{model_id} 不在本次候选列表中（可能未登记，或只跑自带示例）"
+
+    tokens: list[str] = []
+    for reason in hit.get("reasons") or []:
+        if not str(reason).startswith("缺必需数据"):
+            continue
+        body = str(reason).split("：", 1)[-1]
+        for token in body.replace("，", "、").split("、"):
+            token = re.sub(r"[（(].*?[)）]", "", token).strip()
+            if token and ITEM_ZH.get(token, token) not in tokens:
+                tokens.append(ITEM_ZH.get(token, token))
+
+    log(f"\n指定的模型 {model_id} 现在还跑不了。")
+    if tokens:
+        log("      它缺：" + "、".join(tokens))
+    for line in hit.get("fixes") or []:
+        log("      " + line)
+    others = [r["model_id"] for r in buckets.get("ready") or []][:4]
+    if others:
+        log("      手上的数据现在能直接跑的：" + "、".join(others))
+    log("      （加 --dry-run 可看全部候选与每一条排除理由）")
+    return ("；".join(tokens) + " 未提供") if tokens else f"{model_id} 不满足本次输入要求"
+
+
 def execute(model_id: str, bundle: data_probe.DataBundle, opts: argparse.Namespace) -> dict[str, Any]:
     """查插件表并调用。这里刻意不认识任何一个具体模型。"""
     spec = csv_registry.get(model_id)
@@ -293,7 +435,22 @@ def execute(model_id: str, bundle: data_probe.DataBundle, opts: argparse.Namespa
                   f"{model_id} 不在本入口的支持范围内。"
                   f"本入口能直接吃用户 CSV 的模型：{', '.join(sorted(CSV_MODELS))}。")
         return {"status": "skipped", "model_id": model_id, "reason": reason}
-    return spec.handler(bundle, opts)
+    try:
+        return spec.handler(bundle, opts)
+    except AdapterError:
+        raise
+    except Exception as exc:  # noqa: BLE001 — 入口内部的意外错误要变成一句话，不是堆栈
+        # 实测踩过：dbsra 的 --depletion 只给一个数时 float("") 抛 ValueError，
+        # 用户看到的是十几行 traceback，既不知道是哪个参数，也不知道该找谁。
+        # 这不是数据问题，是入口代码没校验——必须这么说不让用户去改数据。
+        traceback.print_exc()
+        return {
+            "status": "skipped",
+            "model_id": model_id,
+            "reason": (f"{model_id} 的入口在处理参数时出错了（{type(exc).__name__}: {exc}）。"
+                       "这不是你数据的问题，是 models/{m}/csv_model.py 少了一层校验；"
+                       "完整堆栈已打印在上方。").format(m=model_id),
+        }
 
 
 # --------------------------------------------------------------------------- #
@@ -397,9 +554,9 @@ def main() -> int:
         if target is None:
             target = _forced_target(args.model, have, log)
         if target is None:
-            log(f"\n指定的模型 {args.model} 不在候选里。不强行执行——先用 --dry-run 看候选。")
+            reason = _explain_miss(args.model, buckets, log)
             _write(out_dir, b, buckets, {"status": "skipped", "model_id": args.model,
-                                         "reason": f"{args.model} 不在本次候选列表中"}, None, args)
+                                         "reason": reason}, None, args)
             return 4
     else:
         target, why = pick_target(buckets)

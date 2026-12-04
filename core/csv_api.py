@@ -57,23 +57,40 @@ def read_age_csv(path: str) -> tuple[tuple[tuple[int, int, float], ...], tuple[t
 
     刻意要求长表而不是宽表：宽表的列是年龄，列名一改（比如 1+ 写成 1plus）
     就会静默丢箱；长表每行都自带年龄，丢不了。
+
+    列名容错只做「同一件事的不同写法」，不做语义猜测：`n` 是本库里自己的样例
+    都在用的写法（rceattle_comp_pollock.csv 就是 year,age,n），早先只认 `count`，
+    于是用户拿一张完全正确的年龄组成表来，得到「年龄 CSV 缺列 ['count']」。
+    这不是数据错，是入口太挑。
     """
     import csv
+
+    # 尾数的常见写法。按顺序取第一个命中的，避免一张表里同时有 n 和 count 时不确定。
+    n_aliases = ("count", "n", "number", "freq", "frequency", "nsamp_obs",
+                 "catchno", "尾数", "数量", "频数")
+    nsamp_aliases = ("nsamp", "sample_size", "samples", "n_samp", "样本量", "样品数")
 
     age_obs: list[tuple[int, int, float]] = []
     nsamp: dict[int, float] = {}
     with open(path, encoding="utf-8-sig", newline="") as fh:
         reader = csv.DictReader(fh)
         cols = {c.strip().lower(): c for c in (reader.fieldnames or [])}
-        need = ("year", "age", "count")
+        need = ("year", "age")
         miss = [c for c in need if c not in cols]
+        n_key = next((a for a in n_aliases if a in cols), None)
+        if n_key is None:
+            miss.append("count")
         if miss:
-            raise ValueError(f"年龄 CSV 缺列 {miss}，实际列：{list(cols)}")
-        nsamp_col = cols.get("nsamp")
+            raise ValueError(
+                f"年龄 CSV 缺列 {miss}，实际列：{list(cols)}"
+                f"（要有 year、age 和尾数列，尾数写成 "
+                f"{'/'.join(n_aliases[:3])} 都认）")
+        nsamp_col = next((cols[a] for a in nsamp_aliases if a in cols), None)
         for row in reader:
             y = int(float(row[cols["year"]]))
             a = int(float(row[cols["age"]]))
-            c = float(row[cols["count"]])
+            raw = row[cols[n_key]]
+            c = float(raw) if raw not in (None, "") else 0.0
             age_obs.append((y, a, c))
             if nsamp_col and row[nsamp_col] not in (None, ""):
                 nsamp[y] = float(row[nsamp_col])

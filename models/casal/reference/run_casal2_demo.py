@@ -157,13 +157,22 @@ def main() -> int:
     shutil.copytree(src, run_dir)
 
     # 旧日志留着会让人误以为「这次跑的就是它」。
-    for stale in list(run_dir.glob("*.log")) + list(run_dir.rglob("*.log")):
-        stale.unlink()
-    for stale in list(run_dir.glob("*.err")) + list(run_dir.rglob("*.err")):
-        stale.unlink()
+    # 必须去重：glob("*.log") 与 rglob("*.log") 都会列出顶层日志，同一个文件
+    # 出现两次，第二次 unlink 就 FileNotFoundError —— 实测用户目录带着上轮
+    # 日志时必崩，而崩溃信息是个 Python 路径，看不出真实原因。
+    stales = {p for p in run_dir.glob("*.log")}
+    stales |= {p for p in run_dir.rglob("*.log")}
+    stales |= {p for p in run_dir.glob("*.err")}
+    stales |= {p for p in run_dir.rglob("*.err")}
+    for stale in stales:
+        stale.unlink(missing_ok=True)
 
-    # 只对官方示例修那处上下界笔误；用户的配置一个字节都不动。
-    patches = patch_bounds(run_dir / "config") if not user_dir else []
+    # 上下界写反（lower_bound > upper_bound）是必然报错的笔误，不是建模选择：
+    # 无论谁的配置，v26.06 都在解析期直接退出。官方发布包的 Examples/* 都带着
+    # 这处错——用户拿官方示例当自己的起点时（最常见的情形）同样会撞上。
+    # 所以两边都修，但把改动逐条记进 patches，报告里看得见改了哪一行。
+    # 除这一处之外，用户的配置一个字节都不动。
+    patches = patch_bounds(run_dir / "config")
 
     # 结果文件必须先删：`-E MPD_run.dat` 只是**指定写到哪儿**，不是「跑成功了吗」。
     # 用户目录里往往带着上一次的 MPD_run.dat，跑失败时留着它，下面那句

@@ -127,22 +127,59 @@ class ValidateInputTest(unittest.TestCase):
 
 
 class RequiredFilesTest(unittest.TestCase):
-    def test_required_dat_is_the_eleven_standard_files(self) -> None:
-        """清单本身是被测对象：少一个文件名，缺文件检查就失效。"""
-        self.assertEqual(len(REQUIRED_DAT), 11)
+    def test_required_dat_is_the_ten_fixed_files(self) -> None:
+        """清单本身是被测对象：少一个文件名，缺文件检查就失效。
+
+        survey 不在这个元组里（它有两种合法命名，见下一条测试），所以是 10 个。
+        """
+        self.assertEqual(len(REQUIRED_DAT), 10)
+        self.assertNotIn("survey.dat", REQUIRED_DAT,
+                         "survey 有两种命名，写死成 survey.dat 会误判 survey_00001.dat 为缺项")
         for f in REQUIRED_DAT:
             self.assertTrue(f.endswith(".dat"), f"{f} 不是 .dat")
 
-    def test_runtime_export_produces_the_eleven_files(self) -> None:
+    def test_survey_accepts_both_namings(self) -> None:
+        """survey 单份、多份都算齐——不然照 SAM 规范给文件的用户会被判缺数据。"""
+        for names in (["survey.dat"], ["survey_00001.dat", "survey_00002.dat"],
+                      ["survey1.dat"]):
+            with tempfile.TemporaryDirectory() as td:
+                d = Path(td)
+                for f in REQUIRED_DAT:
+                    (d / f).write_text("0\n", encoding="utf-8")
+                for f in names:
+                    (d / f).write_text("0\n", encoding="utf-8")
+                ad = SamAdapter(td)
+                ad._probe_age_count = lambda _d: 6  # type: ignore[method-assign]
+                codes = [i.rule_id for i in ad.validate_input(SamInput(official=False, data_dir=td))]
+                self.assertNotIn("E_DAT_FILES_MISSING", codes, f"{names} 应被视为齐全")
+
+    def test_missing_survey_blocks(self) -> None:
+        """一份 survey 都没有就真的缺项：setup.sam.data 会静默当成没有该 fleet。"""
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            for f in REQUIRED_DAT:
+                (d / f).write_text("0\n", encoding="utf-8")
+            ad = SamAdapter(td)
+            ad._probe_age_count = lambda _d: 6  # type: ignore[method-assign]
+            issues = ad.validate_input(SamInput(official=False, data_dir=td))
+            block = [i for i in issues if i.rule_id == "E_DAT_FILES_MISSING"]
+            self.assertEqual(len(block), 1)
+            self.assertIn("survey", block[0].message)
+
+    def test_runtime_export_produces_the_standard_files(self) -> None:
         """--dir 路径的输入由导出脚本在运行时还原，不是仓库里的副本。
 
-        这条同时守住两件事：清单里的 11 个文件名与导出脚本对得上；导出确实能跑出
-        完整一套。取不到就 skip——不用旧副本伪装成通过。
+        这条同时守住两件事：清单里的文件名与导出脚本对得上；导出确实能跑出
+        完整一套（含 survey）。取不到就 skip——不用旧副本伪装成通过。
         """
         d = sam_data_dir()
         if d is None:
             self.skipTest("本机无法导出官方示例（缺 R / stockassessment）")
         miss = [f for f in REQUIRED_DAT if not (d / f).is_file()]
+        has_survey = (d / "survey.dat").is_file() or bool(
+            list(d.glob("survey_*.dat")) or list(d.glob("survey*.dat")))
+        if not has_survey:
+            miss.append("survey")
         self.assertEqual(miss, [], f"导出目录缺 {miss}，--dir 路径的测试会失真")
 
 

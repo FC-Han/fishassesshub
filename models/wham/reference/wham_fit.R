@@ -149,6 +149,18 @@ selectivity_m1 <- list(
 # 不指向「你把 block 数写死了」。
 sel_mode <- get_opt("sel", "vignette")
 if (!sel_mode %in% c("vignette", "free")) fail(paste0("--sel 只接受 vignette|free，收到 ", sel_mode))
+# vignette m1 的选择性是「3 个 block × 6 个年龄」，那是 FAH 那份示例的形状。
+# 换一份 ASAP3 数据（fleet 数或年龄数不同）时，写死的 initial_pars 长度就对不上，
+# prepare_wham_input 只会抛一句 "Length of vector ... is not equal to the number of
+# selectivity parameters"，不指向原因。这等于「只有官方那份数据能跑」。
+# 所以形状对不上就自动切 free（block 数由数据定），并在日志里说清为什么。
+n_blk <- as.integer(asap3[[1]]$dat$n_fleets) + as.integer(asap3[[1]]$dat$n_indices)
+n_age <- as.integer(asap3[[1]]$dat$n_ages)
+if (identical(sel_mode, "vignette") && (n_blk != 3L || n_age != 6L)) {
+  cat(sprintf(paste0("选择性: 这份数据是 %d 个 block × %d 个年龄，与 vignette m1 的 3×6 不符，",
+                     "改用 free（全年龄自由估计）\n"), n_blk, n_age))
+  sel_mode <- "free"
+}
 if (sel_mode == "free") {
   nb <- as.integer(asap3[[1]]$dat$n_fleets) + as.integer(asap3[[1]]$dat$n_indices)
   na <- as.integer(asap3[[1]]$dat$n_ages)

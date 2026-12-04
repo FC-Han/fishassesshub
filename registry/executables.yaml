@@ -151,13 +151,14 @@ models:
     # WHAM 的 prepare_wham_input() 读的就是 ASAP3 dat，直接吃它。
     # 目录里有多个 .dat 时驱动脚本会报错而不挑一个——挑错文件不会跑挂，
     # 只会给出另一份数据的、平滑可信但不对的 SSB 曲线。
+    # input_kind 写 path：一个 .dat 文件、或装着它的目录，两种都收（脚本自己认）。
     data_entry:
       script: models/wham/reference/run_wham_from_dat.py
       arg_style: prefix_outdir
       report: wham_report.json
       data_input: [catch_at_age, age_composition]
-      input_kind: directory
-      data_zh: "ASAP3 .dat 文件"
+      input_kind: path
+      data_zh: "ASAP3 .dat 文件（或装着它的目录）"
       optional_args: [--stock]
       param_ui:
         - {arg: --stock, zh: 资源名称（写进报告与图标题）, type: text, example: SNEMAYT}

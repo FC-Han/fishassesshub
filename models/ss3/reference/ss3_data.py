@@ -251,7 +251,11 @@ def _locate_sections(lines: list[str]) -> dict[str, Section]:
             if lines[j].lstrip().startswith(TERMINATOR):
                 term = j
                 break
-        if term is None or term <= first:
+        # term == first 表示这一段被清空了（终止符紧跟段首），是合法状态：
+        # 用户不给指数时，SURVEY1/SURVEY2 的行都会被删掉，只剩一个 -9999。
+        # 早先把它当成「找不到终止符」，于是「只给渔获 + 年龄组成」这种最常见
+        # 的用法反而跑不动——空段和坏掉了是两回事，不能一起报错。
+        if term is None or term < first:
             raise ValueError(f"{name} 段找不到终止符 {TERMINATOR}")
         found[name] = Section(
             name=name, header=header, first_data=first, last_data=term - 1, terminator=term

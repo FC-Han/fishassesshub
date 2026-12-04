@@ -44,9 +44,13 @@ R_SCRIPT = PROJECT_ROOT / "models" / "sam" / "reference" / "sam_fit.R"
 
 # SAM 的标准输入文件集（与上游 sam_script.R 同构）。缺任何一个都不能跑：
 # setup.sam.data 会把缺失项当成「没有这条 fleet」，模型照常跑完，结论完全不同。
+# survey 单独处理：SAM 支持「一份 survey.dat」和「多份 survey_00001.dat…」两种写法，
+# 两种都是标准输入。早先把 survey.dat 写死在这个元组里，于是用户按 SAM 规范
+# 给了一套 survey_00001/00002 的文件，却被判「缺 survey.dat」——那是文件名猜错，
+# 不是数据缺项。
 REQUIRED_DAT = (
     "cn.dat", "cw.dat", "dw.dat", "lf.dat", "lw.dat", "mo.dat",
-    "nm.dat", "pf.dat", "pm.dat", "sw.dat", "survey.dat",
+    "nm.dat", "pf.dat", "pm.dat", "sw.dat",
 )
 
 # corFlag 的文档定义（sam.fit.Rd）。3 不在其中：不报错，目标函数反而更低（R05）。
@@ -151,6 +155,12 @@ class SamAdapter(AssessmentAdapter):
                 issues.append(issue("block", "E_DATA_DIR_MISSING", f"data_dir 不存在: {d}"))
             else:
                 miss = [f for f in REQUIRED_DAT if not (d / f).is_file()]
+                # survey 允许两种命名：单份 survey.dat，或多份 survey_00001.dat…
+                # 一份都没有才算缺——「有一份调查指数」是能跑的最低条件。
+                has_survey = (d / "survey.dat").is_file() or bool(
+                    list(d.glob("survey_*.dat")) or list(d.glob("survey*.dat")))
+                if not has_survey:
+                    miss.append("survey.dat（或 survey_00001.dat…）")
                 if miss:
                     issues.append(issue("block", "E_DAT_FILES_MISSING",
                                         f"输入目录缺标准文件 {miss}。setup.sam.data 会把缺项当成"

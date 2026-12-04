@@ -16,6 +16,7 @@ DB-SRA 只吃渔获，但必须给成熟年龄：它在实现里是产量函数�
 from __future__ import annotations
 
 import argparse
+import math
 from typing import Any
 
 from core import data_probe
@@ -54,11 +55,28 @@ def run(bundle: data_probe.DataBundle, opts: argparse.Namespace) -> dict[str, An
         seed=int(opts.seed),
     )
     if opts.depletion:
-        lo, _, hi = opts.depletion.partition(",")
+        lo, _, hi = str(opts.depletion).partition(",")
+        if not hi.strip():
+            # 只给一个数时早先是 float("") 直接崩，用户看到的是 Python 堆栈。
+            # 而 DB-SRA 的结论对耗竭先验极敏感（文档先验 0.10→0.40，OFL 中位数
+            # 差 2.35 倍），拿单点硬凑一个区间等于替用户编一个范围。
+            return {
+                "status": "skipped",
+                "model_id": "dbsra",
+                "reason": f"--depletion 要给区间（低,高），例如 0.3,0.5；"
+                          f"只给 {lo} 一个数说不清范围。这个先验直接决定结论，不替你猜。",
+            }
         data.depletion_prior = {"dist": "unif", "low": float(lo), "up": float(hi)}
 
     if opts.m_prior:
-        med, _, sdlog = opts.m_prior.partition(",")
+        med, _, sdlog = str(opts.m_prior).partition(",")
+        if not sdlog.strip():
+            return {
+                "status": "skipped",
+                "model_id": "dbsra",
+                "reason": f"--m-prior 要给「中位数,对数标准差」，例如 0.4,0.6；"
+                          f"只给 {med} 一个数时不知道离散程度。",
+            }
         # DB-SRA 的 M 以 lnorm 给出，参数是**对数尺度**的 mean/sd。
         # 用户给的是生物学习惯的中位数（0.055/yr 这种），这里换成 meanlog。
         # 直接让用户填 meanlog=-2.90 会算错——负号容易被 argparse 当成选项。

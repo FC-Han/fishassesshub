@@ -79,10 +79,17 @@ def main(argv: list[str]) -> int:
         res = adapter.extract_results(art)
         diag = adapter.diagnose(art)
     except Exception as exc:  # noqa: BLE001 — 任何失败都要落成可读报告
+        # 校验类异常把逐条问题放在 detail["issues"] 里，str(exc) 只有一句
+        # 「共 N 项阻断问题」。只写这一句，用户知道有 1 项却不知道是哪一项。
+        detail = getattr(exc, "detail", None) or {}
+        bits = [str(x).strip() for x in (detail.get("issues") or []) if str(x).strip()]
+        msg = f"SAM 运行失败：{exc}"
+        if bits:
+            msg += "。具体：" + "；".join(bits[:4])
         return fail(out, REPORT,
                     {"model": "SAM", "stock": stock,
                      "input": {"data_dir": str(src)}},
-                    f"SAM 运行失败：{exc}")
+                    msg)
 
     q = res.get("quantities") or {}
     series = q.get("series") or {}

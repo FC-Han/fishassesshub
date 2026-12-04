@@ -825,6 +825,12 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
             extra.append(f"--{key.replace('_', '-')}={val}")
         if catch:
             config["input_csv"] = str(Path(catch).resolve())
+            # input_kind: path 表示「一个文件或一个目录都行」（wham 的 ASAP3 .dat）。
+            # 这类模型的 arg_style 多半是 prefix_outdir，只认 config["input_dir"]；
+            # 早先只写 input_csv，于是用户给了文件却被报「需要一个输入目录」——
+            # 而脚本自己的用法里明明写着「一个 .dat 文件也接」。
+            if (de.get("input_kind") or "") == "path":
+                config.setdefault("input_dir", str(Path(catch).resolve()))
         if data_dir:
             # 年龄结构类模型（sam/wham）吃的是一个装着 .dat 的目录，
             # 不是某一张 CSV。给目录就走 input_dir，让驱动脚本按自己的
@@ -835,7 +841,10 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
         data = {"catch": int(bool(catch)), "index": int(bool(index)),
                 "dir": int(bool(data_dir))}
 
-    work = Path(outdir or (ROOT / "agent" / "runs"))
+    # 基类自己会拼 workdir/"runs"/<key>，这里再传 agent/runs 就成了
+    # agent/runs/runs/<key>——产物确实在，但报表里的路径和用户去翻的地方
+    # 差一层。传 agent，让层级只出现一次。
+    work = Path(outdir or (ROOT / "agent"))
     try:
         a = ScriptAdapter(work, model_id)
         art = a.run(data, config, timeout_s=timeout_s, reuse=False)
@@ -846,13 +855,35 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
         # 参数在界内，但 36/39 年的 F 贴在下界，报告里 usable=false ——
         # 只看通用诊断就会把它当「结论可用」端上去。
         sv = res.get("self_verdict") or {}
-        self_fail = [{"check": w, "passed": False}
-                     for w in (sv.get("why_not") or [])]
+        # 自评字段名不统一：有的入口写 self_verdict.usable（rceattle），有的写在
+        # 报告体的 diagnostics.usable（lbspr 就在 report["diagnostics"] 里）。
+        # 只认前一个的后果很具体——脚本明明判了 usable=false，上层仍当可用，
+        # 于是一个「SPR 贴在 0」的结果被端成「诊断通过」。
+        # 三个位置都读，任何一个说不可用就不可用。
+        rep = res.get("report") or {}
+        self_diag = res.get("diagnostics") or (rep.get("diagnostics") if isinstance(rep, dict) else None) or {}
+        self_usable = sv.get("usable")
+        if self_usable is None:
+            self_usable = self_diag.get("usable")
+        why_not = list(sv.get("why_not") or [])
+        if not why_not:
+            chk = self_diag.get("checks") or {}
+            # checks 有两种形状：字典（{名字: {pass: …}}，lbsp 这样写）和
+            # 列表（[{check: …, pass: …}]，rpath 这样写）。只按字典处理会
+            # 直接 AttributeError，把一条本可以跑通的链路变成崩溃。
+            if isinstance(chk, dict):
+                why_not = [k for k, v in chk.items()
+                           if isinstance(v, dict) and v.get("pass") is False]
+            elif isinstance(chk, (list, tuple)):
+                why_not = [str(x.get("check") or x.get("name") or x)
+                           for x in chk
+                           if isinstance(x, dict) and x.get("pass") is False]
+        self_fail = [{"check": w, "passed": False} for w in why_not]
         return Outcome(
             ok=True, model_id=model_id,
             # 吃了用户数据的脚本，结果能不能引用，取决于它自己的诊断；
             # 只跑示例的那批天生到不了这一层，由 result_kind 再拦一道。
-            usable=bool(dg.get("all_passed")) and bool(sv.get("usable", True)),
+            usable=bool(dg.get("all_passed")) and self_usable is not False,
             seconds=round(time.monotonic() - started, 1),
             result_kind=res["result_kind"],
             headline=res["headline"], raw=res["report"],
@@ -864,9 +895,14 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
         # 把脚本的最后一句话带出来。驱动脚本失败时会把原因写进报告和 stdout，
         # 只报「以退出码 1 结束」等于让用户去翻 run_dir 才知道缺什么——
         # 而他要的信息（缺参数、目录里有多个 .dat）就在那一行里。
-        tail = (exc.detail or {}).get("tail") or []
-        hint = _tail_hint([str(x) for x in tail])
-        return Outcome(ok=False, model_id=model_id,
+        detail = exc.detail or {}
+        # 校验类是 issues（「缺 cn.dat」这种一条一条的），执行类是 tail。
+        # 早先只看 tail，于是 SAM 只报「共 1 项阻断问题」——用户知道有 1 项，
+        # 但不知道是哪一项，等于没说。
+        items = [str(x) for x in (detail.get("issues") or [])][:4]
+        items += [str(x) for x in (detail.get("tail") or [])]
+        hint = _tail_hint(items)
+        return Outcome(ok=False, usable=False, model_id=model_id,
                        seconds=round(time.monotonic() - started, 1),
                        error=f"{exc.code}: {exc.message}" + (f" —— {hint}" if hint else ""))
 

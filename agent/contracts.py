@@ -106,6 +106,14 @@ class Outcome:
     # 不记下来就只能重跑一遍才知道产物在哪，等于让用户为一句追问付一次模型时间。
     run_dir: str = ""
 
+    def __post_init__(self) -> None:
+        # 没跑起来，就没有「结果能不能用」这回事。早先 usable 默认 True，
+        # 于是「指定的模型不在候选里」这类根本没启动的失败，在界面上会被
+        # 渲染成「诊断通过 · 0s」，和同一条消息里的失败原因自相矛盾。
+        # 放在契约层而不是每个 return 前手写一遍：散在各处的默认值迟早漏一个。
+        if not self.ok:
+            self.usable = False
+
 
 @dataclass
 class Turn:

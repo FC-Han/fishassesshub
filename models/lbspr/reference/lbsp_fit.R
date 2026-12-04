@@ -205,14 +205,22 @@ verdict <- function(pass, value = NA, criterion = NA_character_, reason = NA_cha
 }
 
 # 6.1 边界：SPR 是否贴在上界 1，或 FM 是否贴在下界 0 / 上界 maxFM
-spr_at_one <- any(!is.na(spr) & spr >= 0.999)
+#      SPR 贴在下界 0 同样要拦：产卵群体被完全捕尽是生物学上不可能的状态。
+#      实测过 SPR=0.0 而诊断判通过的情形（Linf/L50 与数据量级不匹配时），
+#      那种结果读出来像「资源已经崩溃」，其实是参数配错了。
+#      原始值与平滑值都要查：报告首屏「最新年 SPR」用的是平滑值，
+#      只查 raw 会出现「标题写 0.0、诊断说没问题」这种自相矛盾。
+spr_all <- c(spr, as.numeric(ests[, "SPR"]))
+spr_at_one <- any(!is.na(spr_all) & spr_all >= 0.999)
+spr_at_zero <- any(!is.na(spr_all) & spr_all <= 0.01)
 fm_at_zero <- any(!is.na(fm) & fm <= 1e-6)
 fm_at_max <- any(!is.na(fm) & fm >= as.numeric(fit@maxFM) * 0.999)
 v_bound <- verdict(
-  pass = !(spr_at_one || fm_at_zero || fm_at_max),
+  pass = !(spr_at_one || spr_at_zero || fm_at_zero || fm_at_max),
   value = max(spr, na.rm = TRUE),
-  criterion = "SPR < 0.999 and 1e-6 < FM < maxFM*0.999",
+  criterion = "0.01 < SPR < 0.999 and 1e-6 < FM < maxFM*0.999",
   reason = if (spr_at_one) "SPR pinned at 1 (parameter out of range, not 'no fishing')"
+           else if (spr_at_zero) "SPR pinned near 0 (F 把产卵群体打到零，多半是 Linf/L50 与数据量级不匹配)"
            else if (fm_at_zero) "FM pinned at 0"
            else if (fm_at_max) "FM at maxFM bound"
            else NA_character_
