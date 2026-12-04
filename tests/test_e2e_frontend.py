@@ -218,13 +218,20 @@ class BrowserFlowTest(unittest.TestCase):
             pg.close()
 
     def test_missing_param_says_missing_and_shows_no_diagnosis(self) -> None:
+        """推不出来的参数要如实说「还缺」，且不能渲染成「诊断通过」。
+
+        原先用 xsa 测，只要不填 M 就会说「还缺」。现在 M 能从年龄表的最大年龄
+        推出来，这条路不再是「缺参数」的场景——用它测就变成测「自动推断能否跑通」，
+        而那条由 test_defaults.py 管。这里换成 mlz：它要的 Linf/K/t0 只能来自
+        生长研究，从数据里推不出来，才是真正「必须问用户」的那一类。
+        """
         pg = self._page()
         try:
-            pg.set_input_files("#fileIn", FILES)
+            pg.set_input_files("#fileIn", [str(A / "mlz_mean_length_demo.csv")])
             pg.wait_for_timeout(500)
-            pg.click('.mitem[data-id="xsa"]')
+            pg.click('.mitem[data-id="mlz"]')
             pg.wait_for_timeout(300)
-            text = self._ask(pg, pg.input_value("#ta") or "跑一下 xsa")
+            text = self._ask(pg, pg.input_value("#ta") or "跑一下 mlz")
             self.assertIn("还缺", text)
             tags = pg.eval_on_selector_all(".msg:last-child .tag",
                                             "e => e.map(x => x.textContent)")

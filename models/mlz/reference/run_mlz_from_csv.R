@@ -4,6 +4,7 @@
 ## 用法：
 ##   Rscript run_mlz_from_csv.R <length.csv> <out_dir> \
 ##       --linf=44 --k=0.35 --t0=-0.5 --m=0.42 [--lc=22] [--unit=cm] [--cpue=列名]
+##   Linf / Lc 与表的体长同单位（表 mm 就填 mm），内部统一折到 mm。
 ##
 ## CSV 列（列名容错见下方 pick()）：
 ##   year          年份

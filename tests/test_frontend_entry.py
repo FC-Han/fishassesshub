@@ -135,9 +135,18 @@ class MissingParamsReplyTest(unittest.TestCase):
     """
 
     def test_reply_lists_missing_inputs(self) -> None:
+        """推不出来的参数要逐项列出，且不许启动模型。
+
+        改用 mlz 而不是 lbspr：lbspr 的 Linf/L50/L95 现在能从体长表推出来，
+        已经不走「缺参数」这条分支了（那条由 tests/test_defaults.py 守）。
+        mlz 要的 Linf/K/t0 只能来自生长研究——只有年均体长时推不出来，
+        才是真正「必须问用户」的那一类。
+        """
         o = Orchestrator()
-        t = o.handle("跑一下 lbspr", files={"catch": _make_length_csv()},
-                     params={"model_id": "lbspr"}, write_report=False)
+        t = o.handle("跑一下 mlz",
+                     files={"catch": str(ROOT / "tests" / "artifacts"
+                                         / "mlz_mean_length_demo.csv")},
+                     params={"model_id": "mlz"}, write_report=False)
         self.assertIn("缺", t.reply or "")
         self.assertIn("--linf", t.reply or "")
         self.assertIn("没有启动模型", t.reply or "")

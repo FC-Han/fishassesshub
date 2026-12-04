@@ -438,7 +438,7 @@ out/
 | `amak` | 你的 AMAK 输入目录（控制文件 + 它第一行指的数据文件） | AFSC 那套 AMAK 配置；给目录即跑，认控制文件看**内容**不看文件名 | `models/amak/reference/run_amak_example.py --dir=<目录>` |
 | `gmacs` | 你的 GMACS 输入目录（`gmacs.dat` / `.ctl` / `.prj` / 体长组成） | 甲壳类评估。注意：普通模式不写 SSB 时序（挂在 `mceval_phase` 上），所以只报似然结构与是否收敛 | `models/gmacs/reference/run_gmacs_example.py --dir=<目录>` |
 | `tropfishr` | 体长频率 `year,[month],length,count` | 想知道**生长**而不只是相对趋势：给 phi'、Linf、K 与 Z。**不报 F**（拆 M/F 要实测水温，缺了偏 −38% 还不报错） | `models/tropfishr/reference/run_tropfishr_from_csv.R` |
-| `mlz` | 逐年平均体长 + Linf/K/t0/Lc/M | 只有「年份 + 平均体长 + 样品数」的报表，连体长频率都没有。Lc 是模型必需项（缺了 JAGS 直接报 `Lc length=0`），不给默认值 | `models/mlz/reference/run_mlz_from_csv.R` |
+| `mlz` | 逐年平均体长 + Linf/K/t0/Lc/M | 只有「年份 + 平均体长 + 样品数」的报表，连体长频率都没有。Lc 是模型必需项（缺了 JAGS 直接报 `Lc length=0`）。Linf/K/t0 要生长研究才能给，从年均体长推不出来，所以这四项仍然问你——能推的那几个参数由 `agent/defaults.py` 补 | `models/mlz/reference/run_mlz_from_csv.R` |
 | `sporc` | 分龄数据目录（SSB/Rec/Catch/组成） | 有分龄结构，想要 RTMB 的高速综合模型 | 还没接：11 个 `Setup_Mod_*` 里数据只能定 3 个（渔获/渔业指数/调查指数），选择性与数据权重没有任何观测量能约束 |
 | `rpath` | Ecopath 规格 JSON（功能群 + 食物矩阵 + 渔获） | 生态系统的物质流：EE、营养级、谁在吃什么（**稳态，没有 B/Bmsy**） | `models/rpath/reference/run_rpath_from_spec.py` |
 | `sdmtmb` | 长表（渔获 + 经纬度 + 年份） | 有空间坐标，想做时空分布或指数标准化 | `models/sdmtmb/reference/run_sdmtmb_from_csv.R` |
@@ -693,3 +693,5 @@ python -m unittest discover -s tests -p "test_*.py"
 | [`docs/2026-11-30-model-coverage.md`](docs/2026-11-30-model-coverage.md) | 模型覆盖率的来龙去脉：跑通、卡住、以及为什么主动放弃 11 条 |
 | [`docs/2026-12-04-model-coverage.md`](docs/2026-12-04-model-coverage.md) | 25 个能吃用户数据的模型逐个真跑的清单：谁跑通、谁判不可用、修了哪 18 处断点 |
 | [`docs/2026-12-04-autonomy.md`](docs/2026-12-04-autonomy.md) | 自动修复的边界（哪些错能修、哪些绝不修）、敏感性扫描怎么用、诊断追问为什么能说到具体哪一条 |
+| [`docs/2026-12-04-param-inference.md`](docs/2026-12-04-param-inference.md) | 缺的 Linf/M/L50 怎么从数据里推、凭什么、什么时候坚决不推 |
+| [`docs/article/wechat-param-inference.md`](docs/article/wechat-param-inference.md) | 公众号推文：参数填错，模型一声不吭 |

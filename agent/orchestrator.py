@@ -566,6 +566,35 @@ class Runner:
         params, spelling = _repair.normalize_params(choice.model_id, ask.params)
         if spelling and turn is not None:
             turn.log("修复", "param_spelling", spelling)
+        # 缺的必填参数：先看能不能从用户自己的数据里推出来。推得出来就跑，
+        # 推不出来才问——「能判断该用哪个模型，却卡在最后一步要用户填一个
+        # 他手上没有的数」是自动选型最没意义的一种失败。
+        from agent import defaults as _defaults
+        filled = _defaults.fill(
+            choice.model_id, ex, params,
+            [ask.catch_path, ask.index_path, getattr(ask, "comp_path", None),
+             *(ask.extra_files or []), ask.data_dir],
+        )
+        if filled.any:
+            params = filled.params
+            if turn is not None:
+                turn.assumed = filled.to_dict()
+                turn.log("推断", "param_defaults", filled.to_dict())
+        # 体长单位可能已经被接待角色从列名里认出来了（_infer_units），那条不在
+        # defaults 的推断清单里——但它恰恰是「错了就全错」的那一个参数，
+        # 答复里不写，用户就以为模型用的是脚本默认的 cm。
+        unit_note = (ask.shape or {}).get("unit") or {}
+        if (turn is not None and unit_note.get("value")
+                and not any(g.get("key") == "unit"
+                            for g in (turn.assumed or {}).get("guessed") or [])):
+            turn.assumed = turn.assumed or {"guessed": [], "unfilled": [], "notes": []}
+            turn.assumed.setdefault("guessed", []).insert(0, {
+                "key": "unit", "value": unit_note["value"], "low": None, "high": None,
+                "basis": f"你的表头写了单位（{unit_note.get('why') or '列名'}）",
+                "source": "列名/表头（你自己标注）", "confidence": "high",
+                "unit": "", "matters": "单位错 10 倍，Linf、L50、Lc 全跟着错，而模型不会报错",
+            })
+            turn.log("推断", "unit_from_columns", unit_note)
         out = _repair.run(
             choice.model_id,
             catch=ask.catch_path, index=ask.index_path,
@@ -794,8 +823,10 @@ class Reporter:
                 de = (tools.load_exec().get(ask.model_id) or {}).get("data_entry") or {}
                 if de.get("data_zh"):
                     lines += ["", f"数据它要的是：{de['data_zh']}。"]
-                lines += ["", "这些是模型的**输入**而不是输出——本系统不会替你填默认值，"
-                              "填了之后报告上的数就是「用假设值堆出来的」，而且看不出来。"]
+                lines += ["", "这些是模型的**输入**而不是输出。能从你数据里推的我会推，"
+                              "并且把依据和区间写在答复里；推不出来的才来问你——"
+                              "因为拿一个「常见值」顶上，报告上的数就成了「用假设值堆出来的」，"
+                              "而报告上看不出区别。"]
                 return "\n".join(lines)
             if out and not out.ok:
                 resumed = next((s.get("detail") for s in turn.steps
@@ -1667,12 +1698,19 @@ class Orchestrator:
         cols = " ".join(shape.columns or []).lower()
         found = "mm" if re.search(r"(?<![a-z])(mm|毫米)", cols) else (
             "cm" if re.search(r"(?<![a-z])(cm|厘米)", cols) else "")
+        # 不能写 `(ask.shape or {})[...] = ...`：shape 为 None 时那是个临时字面量，
+        # 赋值直接丢掉，于是「单位来自列名」这条事实连 trace 里都查不到。
+        if ask.shape is None:
+            ask.shape = {}
         if found:
             ask.params["unit"] = found
             ask.rationale += f"；体长单位取自列名（{found}）"
-            (ask.shape or {})["unit"] = {"value": found, "why": "列名里写了单位"}
+            hit = next((c for c in (shape.columns or [])
+                        if re.search(rf"(?<![a-z])({found})", str(c).lower())), "")
+            ask.shape["unit"] = {"value": found,
+                                 "why": f"列名「{hit}」里写了单位" if hit else "列名里写了单位"}
             return
-        (ask.shape or {})["unit"] = {"value": None, "why": "列名没写单位"}
+        ask.shape["unit"] = {"value": None, "why": "列名没写单位"}
 
     def _resume_fork(self, turn: Turn) -> None:
         """岔路口之后，用户直接说了那几个数：接着上一轮的模型跑。
@@ -2271,6 +2309,23 @@ class Orchestrator:
                 turn.reply += "\n\n" + note
         except Exception as exc:
             turn.log("汇报", "param_gate_failed", str(exc))
+        # 推断值：用户没给、系统替他推的那些。必须跟答复一起出去，且要显得
+        # 比参数判定更「重」——用户口述的参数是他自己的，推断值是我的猜测，
+        # 两者的可信度不一样，混在一段里等于把猜测包装成他的设定。
+        if turn.assumed:
+            try:
+                from agent import defaults as _defaults
+                g = turn.assumed.get("guessed") or []
+                if g:
+                    fake = _defaults.Fill()
+                    fake.guessed = [_defaults.Guess(**{k: v for k, v in d.items()
+                                                       if k in _defaults.Guess.__dataclass_fields__})
+                                    for d in g]
+                    block = _defaults.reply_lines(fake)
+                    if block:
+                        turn.reply += "\n\n" + block
+            except Exception as exc:
+                turn.log("汇报", "assumed_failed", str(exc))
         planner.mark(turn.plan, "report", planner.DONE if turn.reply else planner.FAILED)
         # 问答类意图只有「回答」这一步；mark 找不到步骤时不会新增，所以这里可以无脑打。
         planner.mark(turn.plan, "answer", planner.DONE)

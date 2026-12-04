@@ -629,6 +629,20 @@ def _as_float(v: Any) -> float | None:
     return f if f == f and abs(f) != float("inf") else None
 
 
+def _linf_declared_cm(ex: dict[str, Any]) -> bool:
+    """入口声明的 Linf 单位是不是「恒为 cm」。
+
+    判据写在台账的 `data_entry.param_ui[].unit` 里，这是模型自己的契约：
+    `lbb` 写 `cm`，`lbspr`/`mlz` 写「同体长单位」。没写或写成「同…」一律按
+    「与表同单位」处理——那是不折算的一侧，也是脚本里 `scale` 的真实行为。
+    """
+    for item in param_ui(ex):
+        if _arg_key(item.get("arg")) == "linf":
+            u = str(item.get("unit") or "").strip().lower()
+            return u in ("cm", "厘米")
+    return False
+
+
 def _length_guard(ex: dict[str, Any], path: str | None, params: dict[str, Any]) -> str:
     """Linf 与数据里的最大体长对不上时，拒绝启动。
 
@@ -639,10 +653,13 @@ def _length_guard(ex: dict[str, Any], path: str | None, params: dict[str, Any]) 
     判据只用一条硬事实：渐近体长是鱼能长到的上限，不该显著小于观测到的最大个体。
     小于 0.9 倍最大体长按「单位或量级对不上」处理；大于 50 倍也拦（mm/cm 反着填）。
 
-    比较前必须把 Linf 和表里的长度放到同一单位：脚本里 Linf 一律是 cm，
-    表里是 mm 还是 cm 由 --unit 决定。此前守卫直接拿 cm 的 Linf 和 mm 表比，
-    把官方示例（Linf=23 cm、Length 最大 235 mm）判成「Linf 小于最大体长」——
-    正确的参数被拦下，错误的反而在跑。
+    比较前要不要折算，**按入口自己声明的 Linf 单位**决定，不能一刀切：
+      · `lbb` 的台账写 `--linf` 单位是 `cm`，脚本里 `Linf.user` 直接收 cm 值，
+        所以 unit=mm 的表要先把 Linf×10 再比（官方示例就是 Linf=23 cm 配 235 mm 的表）；
+      · `lbspr` / `mlz` 的台账写「同体长单位」，脚本里 `scale = 10 if unit=="cm" else 1`
+        只把 cm 折到 mm，所以 Linf 与表同单位，比之前不折算。
+    此前守卫把「Linf 一律 cm」写死，lbspr 那条路于是把 mm 的 Linf 又乘了 10，
+    「表是 mm、Linf 按 cm 填」这个最常见的错反而不拦——恰好是它该拦的那一个。
     """
     if not path:
         return ""
@@ -653,10 +670,8 @@ def _length_guard(ex: dict[str, Any], path: str | None, params: dict[str, Any]) 
     linf = _as_float(params.get("linf"))
     if linf is None or linf <= 0:
         return ""
-    # 脚本约定：Linf 永远是 cm；表里是 mm 还是 cm 由 --unit 说。
-    # 先统一到「表里的单位」再比，否则官方示例那组成员会被冤枉。
     unit = str(params.get("unit") or "").strip().lower()
-    linf_in_table_unit = linf * 10.0 if unit == "mm" else linf
+    linf_in_table_unit = linf * 10.0 if (_linf_declared_cm(ex) and unit == "mm") else linf
     try:
         from core.data_probe import _read_rows
         from agent import shaper
@@ -673,18 +688,18 @@ def _length_guard(ex: dict[str, Any], path: str | None, params: dict[str, Any]) 
     if not vals:
         return ""
     top = max(vals)
+    folded = (f"（表中单位 {unit}，折算为 {linf_in_table_unit:g} "
+              f"{unit or '表单位'}）" if unit == "mm" and linf_in_table_unit != linf else "")
     if linf_in_table_unit < top * 0.9:
-        return (f"参数与数据对不上：Linf={linf:g} cm"
-                + (f"（表中单位 mm，折算为 {linf_in_table_unit:g} mm）" if unit == "mm" else "")
-                + f" 小于数据里最大的体长 {top:g}。"
+        return (f"参数与数据对不上：Linf={linf:g} 小于数据里最大的体长 {top:g}"
+                f"{folded}。"
                 "渐近体长是鱼能长到的上限，不该比观测到的最大个体还小——"
                 "多半是单位错了（cm / mm 差 10 倍），或者把「最大体长」当成了 Linf。"
                 "这一组数算出来的 SPR 会贴近 0、F/M 会大得离谱，而模型不会报错。")
     if linf_in_table_unit > top * 50:
-        return (f"参数与数据对不上：Linf={linf:g} cm"
-                + (f"（表中单位 mm，折算为 {linf_in_table_unit:g} mm）" if unit == "mm" else "")
-                + f" 是数据里最大体长 {top:g} 的 "
-                f"{linf_in_table_unit / top:.0f} 倍。单位很可能填反了（cm / mm）。")
+        return (f"参数与数据对不上：Linf={linf:g} 是数据里最大体长 {top:g} 的 "
+                f"{linf_in_table_unit / top:.0f} 倍{folded}。"
+                "单位很可能填反了（cm / mm）。")
     return ""
 
 

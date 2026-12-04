@@ -170,6 +170,10 @@ class Turn:
     # 这一轮用户亲口说的参数（不含跨轮继承的）。答复要据此说人话：
     # 「已经按你说的 M=0.5 重跑了」——而不是摆一张「参数判定」表。
     spoken_params: dict[str, Any] = field(default_factory=dict)
+    # 用户没给、系统替他推的参数（agent/defaults.py 的 Fill.to_dict）。
+    # 必须有这个字段：推断值一旦悄悄进了模型，报告上那个数与用户以为的输入
+    # 就不是一回事了。答复、报表、trace 三处都要能读到它。
+    assumed: dict[str, Any] | None = None
 
     def log(self, role: str, act: str, detail: Any = None) -> None:
         self.steps.append({"role": role, "act": act, "detail": detail})
