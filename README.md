@@ -52,7 +52,7 @@ python -m agent.chat --serve      # http://127.0.0.1:8765
 | 吃逐龄渔获 + 分龄指数 | 1 | `xsa` | 长表装配成 `FLStock` 再交给 `FLXSA`；M 必填、指数必须分龄 |
 | 吃模型原生格式 | 7 | `rpath` `sam` `wham` `asap` `amak` `gmacs` `casal` | `rpath` 吃 Ecopath 规格 JSON；`sam` 吃一整套 ICES `.dat`；`wham` 吃 ASAP3 `.dat`；`asap` 直接跑你的 `asap3.dat`；`amak`/`gmacs` 吃你的一整套控制文件；`casal` 吃你组好的 `config.csl2`。**不给它们造中间格式**——转换错时它们照样收敛，只是给出别的数据的结论 |
 | 吃你跑完的 SS3 目录 | 2 | `r4ss` `ss3diags` | 指一个含 `Report.sso` 的目录，读出 SSB、参考点、收敛梯度，或跑残差游程/RMSE 判据。它们是后处理层，真实用法本来就是「我跑完 SS3，看它到底说了什么」 |
-| 吃渔获 + 指数 + 年龄组成（综合评估） | 2 | `rceattle` `sporc` | 都能跑。`sporc` 判**可用**（末期耗竭 0.141）；`rceattle` 贴界年数已归零（F 0.2–3.8），只剩 `zero_n_penalty` 一条，标 `usable=false`。两者早先的诊断不过都是**量纲错**——SPoRC 与 Rceattle 的渔获要千吨/吨，这层曾按 kg 送。修完才知道「收敛不了」与「模型不行」之间隔着适配代码 |
+| 吃渔获 + 指数 + 年龄组成（综合评估） | 2 | `rceattle` `sporc` | 都能跑。`sporc` 判**可用**（末期耗竭 0.141）；`rceattle` 贴界年数已归零（F 0.2–3.8、末期耗竭 0.383），只剩 `zero_n_penalty` 一条，标 `usable=false`。两者早先的诊断不过都是**量纲错**——SPoRC 与 Rceattle 的渔获要千吨/吨，这层曾按 kg 送。修完才知道「收敛不了」与「模型不行」之间隔着适配代码 |
 | 不属于「跑你的数据」 | 7 | `flr` `mizer` `ramlegacy` `ss3sim` `ssmse` `openmse` `fishbase_fishlife` | 容器框架 / 群落模型 / 数据源 / 模拟器 / MSE——产物不是对你这份资源的评估。**它们仍在左栏「工具箱」一档里，点一下就能真跑**（标注「只跑示例、不产资源结论」）。`fishbase_fishlife` 仍可直接点名：给物种名取 Linf / K / M，正好补上面那些模型的先验 |
 
 > **「能跑通」和「能解决实际问题」差的不是模型，是数据装配层。**

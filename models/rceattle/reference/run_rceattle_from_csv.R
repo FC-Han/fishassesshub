@@ -355,6 +355,14 @@ fit_one <- function(d) {
   }
   dep <- as.numeric(f$quantities$ssb_depletion)
   ssb <- as.numeric(f$quantities$ssb)
+  ## 取哪一年当作「末期」，是这一层最容易错的地方。
+  ## Rceattle 的 ssb / depletion / F 序列覆盖 styr..**projyr**，而 projyr =
+  ## endyr + 10（模型必需的 10 年投影）。tail(x, 1) 拿到的是 2030 年那一格：
+  ## 那一年没有渔获，F 恒为 0，SSB 在「不捕」的假设下回升——于是报告上写着
+  ## 「末期 F = 0、耗竭率 0.507」，而最后一年真正有数据的是 2020：
+  ## F 估到 0.4 上下、耗竭 0.127。两个数差 4 倍，看着像模型估错，其实是取错年份。
+  i_end <- endyr - styr + 1
+  if (!is.finite(i_end) || i_end < 1 || i_end > length(ssb)) i_end <- length(ssb)
   list(ok = TRUE, seconds = secs,
        objective = f$opt$objective,
        max_gradient = f$opt$max_gradient,
@@ -364,12 +372,14 @@ fit_one <- function(d) {
        n_catch_rows = if (is.null(d$catch_data)) 0L else nrow(d$catch_data),
        n_catch_na = if (is.null(d$catch_data)) 0L else sum(is.na(d$catch_data$Catch)),
        catch_t_sum = if (is.null(d$catch_data)) NA_real_ else sum(d$catch_data$Catch, na.rm = TRUE),
-       dep_end = tail(dep, 1), dep_min = min(dep),
-       ssb_end = tail(ssb, 1),
-       ssb_max = max(ssb),
+       years_observed = c(styr, endyr),
+       years_projected = c(endyr + 1, endyr + 10),
+       dep_end = dep[i_end], dep_min = min(dep[seq_len(i_end)]),
+       ssb_end = ssb[i_end],
+       ssb_max = max(ssb[seq_len(i_end)]),
        status = paste(attr(f$convergence, "status"), collapse = "/"),
        checks = f$convergence$checks,
-       F_end = tryCatch(tail(as.numeric(f$quantities$F_spp), 1), error = function(e) NA_real_),
+       F_end = tryCatch(as.numeric(f$quantities$F_spp)[i_end], error = function(e) NA_real_),
        fit = f)
 }
 
