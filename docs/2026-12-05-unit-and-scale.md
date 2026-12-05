@@ -158,6 +158,7 @@ AssertionError: 'kt' not found in {'kg', 't'} : rceattle 的脚本在
 到这一轮为止，跑一次 `python -m unittest discover -s tests` 会同时检查：
 
 - 13 条输入契约规则（C01–C13），每条一个用例；
+  （2026-12-05 晚补了第 14 条 C14：长序列 + 平均补充量 → 耗竭率偏高，见 `docs/2026-12-05-structural-assumptions.md`）
 - 25 个模型的单位声明形态与字面量一致性；
 - 17 个模型在已知真值模拟数据上的表现（`tools/contract_selftest.py`）；
 - 生成的契约文档与 YAML 不漂移（`tools/contract_doc.py --check`）。

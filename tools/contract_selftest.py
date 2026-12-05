@@ -40,12 +40,22 @@ LEN = str(S / "length.csv")
 MEANLEN = str(S / "mean_length.csv")
 CAA = str(S / "catch_at_age.csv")
 GEO = str(S / "geo.csv")
+# 十年级别的小样本（10 年 × 45 站 = 450 行，零值 78%）。给 VAST 判结论用：
+# 40 年 × 150 站那份跑不完（单次 45 分钟以上），而「跑不完」不是结论。
+GEO_SMALL = str(S / "geo_small.csv")
 RPATH = str(ROOT / "tests" / "artifacts" / "rpath_spec_demo.json")
 
 # 模拟时用的物种（L∞=71.12、K=0.14），让先验与真值同源；M 单独覆盖成 0.2，
 # 因为真值就是 0.2——这一步不是「调到通过」，是把估计器能力和先验误差分开看。
 SP = "Gadus chalcogrammus"
 TRUE_M = 0.2
+# 模拟数据造的时候用的整套生物学参数（tools/make_selftest_fixture.py）。
+# 年龄结构模型要拿它算体重、成熟度、spr0——少给一项，脚本就退回模板鱼。
+TRUE_BIO = {
+    "linf": 71.12, "k": 0.14, "t0": -0.5,
+    "wa": 4.5e-6, "wb": 3, "m": TRUE_M,
+    "a50_mat": 4.5, "a50_sel": 4.0, "nages": 12,
+}
 
 CASES: list[dict] = [
     # ---- 只有渔获 ----
@@ -71,13 +81,30 @@ CASES: list[dict] = [
     # 这份自检数据的指数是 Q·Σ(SURV·N)（相对 CPUE，几千量级），所以必须声明
     # relative；照默认的 absolute 传进去，模型的绝对尺度会被指数锁死——
     # 实测 F 22030 顶界、末期耗竭算成 0.000。声明之后同一份数据 F 0.346、诊断全过。
+    # 补充-补充关系是**结构假设**，不是数据。这两个包的默认都是「平均补充量」
+    # （Rceattle srr_fun=0、SPoRC mean_rec），它不承认「亲鱼少 → 补充少」，
+    # 于是长年高渔获的序列被压平。这份模拟数据的真值是 BH h=0.7、末期耗竭
+    # 0.127：用 mean 报 0.288（rceattle）/ 0.357（sporc），改用 BH 报
+    # 0.175 / 0.278。所以自检里必须显式声明，否则测的是「默认假设下的模型」，
+    # 而用户真正会问的是「这份数据能定到多准」。
+    # 生物学参数必须给真值。不给的话这两个脚本会退回内置的「模板鱼」
+    # （L∞=60 cm、wa=1e-5、K=0.25），而真值是 L∞=71.1、wa=4.5e-6、K=0.14——
+    # 体重直接差 2.2 倍，SSB 就差这么多倍。实测：只给 M 时 sporc 报 SSB 1195 kt，
+    # 真值 200 kt；补齐之后才回到同一量级。这不是模型不准，是喂了别的鱼。
     {"mid": "rceattle", "catch": CATCH, "index": INDEX, "comp": COMP,
-     "params": {"m": TRUE_M, "index_scale": "relative"}},
-    {"mid": "sporc",    "catch": CATCH, "index": INDEX, "comp": COMP, "params": {"m": TRUE_M}},
+     "params": {"index_scale": "relative", "sr_fun": "2", "steepness": 0.7,
+                **TRUE_BIO}},
+    {"mid": "sporc",    "catch": CATCH, "index": INDEX, "comp": COMP,
+     "params": {"sr_model": "bh_rec", "steepness": 0.7, **TRUE_BIO}},
     # ---- 空间 / 生态 ----
     # VAST 要拟合空间随机场，6000 行（40 年 × 150 站）通常要半小时以上。
     # 这是模型本身的成本，不是卡死——所以给它单独放宽，其余模型仍按 20 分钟判。
-    {"mid": "vast",   "catch": GEO, "timeout": 2700},
+    # VAST 用十年级别的小样本。大样本（40 年 × 150 站）单次要 45 分钟以上，
+    # 而「跑不完」不是结论。小样本能跑到 check_fit，它自己会说话：
+    # 空间（L_omega）与时空（L_epsilon）随机场的方差参数趋零 → 「这份数据
+    # 估不出空间结构」。关掉空间场（VAST_NO_SPATIAL=1）也一样——RhoConfig=0
+    # 时这些载荷本来就该是 0，check_fit 会对空模型报同一句。
+    {"mid": "vast",   "catch": GEO_SMALL, "timeout": 900},
     {"mid": "sdmtmb", "catch": GEO},
     {"mid": "rpath",  "catch": RPATH},
 ]

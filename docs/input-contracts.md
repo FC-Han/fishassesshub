@@ -72,7 +72,9 @@
 - **`dbsra`**：渔获表之外还要三组先验（`--m-prior`、`--depletion`、`--agemat`），它们不是 表、无法从 CSV 里认出来，所以不在 requires 里。缺任何一项适配器都会阻断 （agemat 缺了会静默改变产量函数的滞后结构，属于「必须拦」那一类）。 区间要用户给：FishBase 只提供 M 的点估计，把点估计摊成区间就是编先验。
 - **`gmacs`**：gmacs.dat / .ctl / .prj / 渔获与体长组成。
 - **`r4ss`**：SS3 运行目录（含 Report.sso）。
+- **`rceattle`**：**表之外还要选补充-补充关系**（`--sr-fun`：0=平均补充量、2=Beverton-Holt、 4=Ricker，配 `--steepness`）。默认 0 不承认「亲鱼少 → 补充少」，长年高渔获 的序列会被压平：已知真值的模拟数据上（BH h=0.7、末期耗竭 0.127）， mean 报 0.288、BH 报 0.175。另外选择性要靠年龄组成才能估（见 C13）， 生物学参数（L∞/K/W 系数）不给就用模板鱼，SSB 会整体偏。
 - **`sam`**：ICES .dat 文件集（cn/cw/lf/sw/mo/nm/pf/pm/vb/survey），格式由 ICES 规定。
+- **`sporc`**：**表之外还要选补充-补充关系**（`--sr-model`：mean_rec / bh_rec，配 `--steepness`）。默认 mean_rec 不承认「亲鱼少 → 补充少」：同一份真值数据 （BH h=0.7、末期耗竭 0.127），mean 报 0.357、bh 报 0.277。 生物学参数（L∞/K/W 系数/成熟年龄）不给就用模板鱼——耗竭率是比值看着正常， 只有 SSB 的绝对量级露出来（实测差 5 倍以上）。
 - **`ss3diags`**：SS3 运行目录（含 Report.ssso）——与 r4ss 同一份产物，用途不同。
 - **`wham`**：ASAP3 .dat；格式由 NMFS 规定。
 

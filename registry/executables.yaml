@@ -329,7 +329,7 @@ models:
       data_input: [catch_series, abundance_index, age_composition]
       columns: [year, catch]
       data_zh: "渔获序列 CSV（year/catch）＋指数表（year/index）＋年龄组成（year/age/n；没有它选择性只能固定）"
-      optional_args: [--index, --comp, --linf, --k, --m, --a50-mat, --a50-sel, --nages, --unit, --index-scale]
+      optional_args: [--index, --comp, --linf, --k, --m, --a50-mat, --a50-sel, --nages, --unit, --index-scale, --sr-fun, --steepness, --wa, --wb, --t0, --sigma-r]
       result_kind: assessment_model
       advisory: "能跑。单位修对后贴界归零（F 0.2–3.8），只剩 numbers-at-age 触地板一条，结论自动标不可引用"
       param_ui:
@@ -339,12 +339,24 @@ models:
         - {arg: --k, zh: 生长系数 K, unit: 1/年, type: number, example: 0.25}
         - {arg: --m, zh: 自然死亡率 M, unit: 1/年, type: number, example: 0.2,
            hint: "实测这条假设对末期耗竭率的影响最大（±50% → 41%）"}
+        - {arg: --a50-mat, zh: 50% 成熟年龄, type: number, example: 4.5,
+           hint: "只影响 SSB 的加权；给错不会报错，只会把 SSB0 与耗竭率一起推偏"}
+        - {arg: --wa, zh: 体重-体长系数 a（W=a·L^b，cm→kg）, type: number, example: 4.5e-6,
+           hint: "不给就用模板值 1e-5——同一份数据 SSB 会差两倍多。这一项以前在脚本里可传、在界面上没声明，等于界面上给不了"}
+        - {arg: --wb, zh: 体重-体长指数 b, type: number, example: 3}
+        - {arg: --t0, zh: von Bertalanffy t0, type: number, example: -0.5}
         - {arg: --a50-sel, zh: 50% 选择年龄, type: number, example: 4}
         - {arg: --nages, zh: 年龄组数, type: number, example: 12}
+        - {arg: --sigma-r, zh: 补充量对数偏差的标准差 σR, type: number, example: 0.4,
+           hint: "默认 0.7。给真值（模拟/已知研究）能明显改善耗竭率的估计"}
         - {arg: --unit, zh: 渔获单位, type: choice, choices: [t, kt, kg, n], example: t,
            hint: "必须与体重单位一致；填错不会报错，只会把数字压到地板上"}
         - {arg: --index-scale, zh: 指数是绝对丰度还是相对 CPUE, type: choice, choices: [absolute, relative], example: absolute,
            hint: "官方示例的指数是拖网估的绝对尾数（2.9e6，与 R0 同量级），所以默认 absolute、q 固定为 1。若给的是相对 CPUE（几百到几千），必须选 relative 让它估 q —— 实测选错会把绝对尺度锁死：F 顶到 22030、末期耗竭算成 0.000"}
+        - {arg: --sr-fun, zh: 补充-补充关系（0=平均补充量，2=Beverton-Holt，4=Ricker）, type: choice, choices: ['0', '2', '4'], example: '2',
+           hint: "默认 0 是「补充量取历史平均」，它不承认「亲鱼少→补充少」。序列超过 15 年、有明显下降段时用它，耗竭率会系统性偏高：同一份真值已知的模拟数据（BH h=0.7、末期耗竭 0.127），mean 报 0.288、BH 报 0.175。改这一项比洗数据有用"}
+        - {arg: --steepness, zh: 陡度初值/先验均值（仅 SR 选 2 或 4 时用）, type: number, example: 0.7,
+           hint: "选 2 时按 Beta 先验估（默认 sd 0.2），约束在 (0,1) 内。若用估计模式（初值当起点）会报 NA/NaN gradient —— BH 的 alpha/beta 由 h 反解，h 跑到边界就出 NaN"}
   - model_id: fishbase_fishlife
     kind: script
     entry: models/fishbase_fishlife/reference/run_fishbase_example.R
@@ -541,9 +553,9 @@ models:
       data_input: [catch_series, abundance_index, age_composition]
       columns: [year, catch]
       data_zh: "渔获序列 CSV（year/catch）＋指数表（year/index）＋年龄组成（year/age/n；给了才能估选择性）"
-      optional_args: [--index, --comp, --linf, --k, --m, --a50-mat, --a50-sel, --nages, --unit]
+      optional_args: [--index, --comp, --linf, --k, --m, --a50-mat, --a50-sel, --nages, --unit, --sr-model, --steepness, --wa, --wb, --t0]
       result_kind: assessment_model
-      advisory: "能跑，实测判可用（末期耗竭 0.141）。早先的 singular convergence 是渔获按 kg 送进去造成的量纲错，已改按千吨"
+      advisory: "能跑，实测判可用（末期耗竭 0.141）。convergence=1 不再等于不可用：那份模拟数据上 nlminb 走满 364 步、目标函数降 99.2%，码 1 的意思是末期 Hessian 秩亏（点估计可用、标准误不可用），报告里降级为警告"
       param_ui:
         - {arg: --comp, zh: 年龄组成表路径（year/age/n）, type: text, example: comp.csv}
         # species 不是模型参数：它只用来从 FishBase 取 L∞/K/M，编排层会在跑模型
@@ -556,9 +568,19 @@ models:
         - {arg: --k, zh: 生长系数 K, unit: 1/年, type: number, example: 0.25}
         - {arg: --m, zh: 自然死亡率 M, unit: 1/年, type: number, example: 0.2,
            hint: "实测这条假设对末期耗竭率的影响最大（±50% → 21%）"}
+        - {arg: --a50-mat, zh: 50% 成熟年龄, type: number, example: 4.5,
+           hint: "决定哪些年龄算进 SSB；与真值差 1 岁，SSB0 就能差三成"}
+        - {arg: --wa, zh: 体重-体长系数 a（W=a·L^b，cm→kg）, type: number, example: 4.5e-6,
+           hint: "不给就用 1e-5（模板值），SSB 会整体偏大两倍多——而耗竭率是比值、看着正常，只有绝对量级露出来"}
+        - {arg: --wb, zh: 体重-体长指数 b, type: number, example: 3}
+        - {arg: --t0, zh: von Bertalanffy t0, type: number, example: -0.5}
         - {arg: --a50-sel, zh: 50% 选择年龄, type: number, example: 4}
         - {arg: --nages, zh: 年龄组数, type: number, example: 12}
         - {arg: --unit, zh: 渔获单位, type: choice, choices: [t, kt, kg, n], example: t}
+        - {arg: --sr-model, zh: 补充-补充关系（mean_rec=平均补充量，bh_rec=Beverton-Holt）, type: choice, choices: [mean_rec, bh_rec], example: bh_rec,
+           hint: "默认 mean_rec 不承认「亲鱼少→补充少」。同一份真值已知的模拟数据（BH h=0.7、末期耗竭 0.127）：mean_rec 报 0.357，bh_rec 报 0.278。序列长于 15 年、有明显下降段时必须显式选"}
+        - {arg: --steepness, zh: 陡度初值（仅 bh_rec）, type: number, example: 0.7,
+           hint: "包内部按 logit 变换（h = 0.2 + 0.8·plogis(x)），这里给的是 h 的初值"}
 
   # ===== 四、曾写死输出目录，2026-11-30 已改造为 argv[1] =====
   # 改造只动了「往哪儿写」，没动任何算法与参数：脚本里 argv[1] 缺省时仍退回

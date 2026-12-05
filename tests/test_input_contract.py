@@ -274,6 +274,29 @@ class MissingRoleTest(unittest.TestCase):
                            "age_composition": COMP}, {"unit": "t"})
         self.assertNotIn("C13", _rules(issues))
 
+    def test_default_sr_is_flagged_on_long_series(self):
+        """「平均补充量」是一条结构假设，不是数据缺陷，但长序列上它会把衰退压平。
+
+        实测（已知真值的模拟数据，BH h=0.7、末期耗竭 0.127）：rceattle 用 mean
+        报 0.288、用 BH 报 0.175；sporc 用 mean 报 0.357、用 BH 报 0.277。
+        报告里没有任何一项会为此发红——它只让耗竭率那一格悄悄偏高。
+        """
+        for mid in ("rceattle", "sporc"):
+            issues = ic.check(mid, {"catch_series": CATCH, "abundance_index": INDEX,
+                                    "age_composition": COMP}, {"unit": "t"})
+            self.assertIn("C14", _rules(issues), mid)
+            self.assertEqual(ic.blocking(issues), [], mid)
+
+    def test_declaring_sr_clears_the_flag(self):
+        body = {"catch_series": CATCH, "abundance_index": INDEX, "age_composition": COMP}
+        self.assertNotIn("C14", _rules(ic.check(
+            "rceattle", body, {"unit": "t", "sr_fun": "2"})))
+        self.assertNotIn("C14", _rules(ic.check(
+            "sporc", body, {"unit": "t", "sr_model": "bh_rec"})))
+        # 显式选 mean 也不算「说清楚了」——它仍然是那条把衰退压平的假设。
+        self.assertIn("C14", _rules(ic.check(
+            "sporc", body, {"unit": "t", "sr_model": "mean_rec"})))
+
 
 class DocTest(unittest.TestCase):
     """文档不能与 YAML 漂移。手写的输入说明曾经写着「渔获统一按 kg」，而脚本

@@ -75,7 +75,8 @@ dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 .kv_map <- c(linf = "SPORC_LINF", k = "SPORC_K", t0 = "SPORC_T0",
              wa = "SPORC_WA", wb = "SPORC_WB", m = "SPORC_M",
              a50_mat = "SPORC_A50_MAT", a50_sel = "SPORC_A50_SEL",
-             nages = "SPORC_NAGES", unit = "SPORC_CATCH_UNIT")
+             nages = "SPORC_NAGES", unit = "SPORC_CATCH_UNIT",
+             sr_model = "SPORC_SR_MODEL", steepness = "SPORC_STEEPNESS")
 for (.k in names(.kv_map)) {
   if (!is.null(kv[[.k]])) do.call(Sys.setenv, setNames(list(as.character(kv[[.k]])), .kv_map[[.k]]))
 }
@@ -153,7 +154,13 @@ P <- list(
   wb = env_num("SPORC_WB", 3), M = env_num("SPORC_M", 0.2),
   a50_mat = env_num("SPORC_A50_MAT", 0.4 * nages),
   a50_sel = env_num("SPORC_A50_SEL", 0.35 * nages),
-  unit = Sys.getenv("SPORC_CATCH_UNIT", "t")
+  unit = Sys.getenv("SPORC_CATCH_UNIT", "t"),
+  ## 补充-补充关系。默认 mean_rec 是「补充量取历史平均」——它不承认「亲鱼少
+  ## → 补充少」这件事，所以在长年高渔获的序列上会把种群衰退压平：实测同一份
+  ## 模拟数据（真值 BH h=0.7、末期耗竭 0.127），mean_rec 报 0.356，差 2.8 倍。
+  ## 这不是模型错，是结构假设选错了。
+  sr_model = Sys.getenv("SPORC_SR_MODEL", "mean_rec"),
+  steepness = env_num("SPORC_STEEPNESS", 0.8)
 )
 def <- function(k) if (nzchar(Sys.getenv(k, ""))) "user" else "default"
 
@@ -230,10 +237,25 @@ build_input <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf,
                       lens = seq_len(nages), n_regions = 1, n_sexes = 1,
                       n_fish_fleets = 1, n_srv_fleets = max(1, nsf),
                       verbose = FALSE)
-  il <- Setup_Mod_Rec(input_list = il, do_rec_bias_ramp = 0, sigmaR_switch = 1L,
-                      dont_est_recdev_last = 1, ln_sigmaR = log(c(0.4, 1.2)),
-                      rec_model = "mean_rec", sigmaR_spec = "fix",
-                      init_age_strc = 1, init_F_prop = 0.1)
+  ## sr_model 只接受 SPoRC 自己的两个值（mean_rec=平均补充、bh_rec=BH）。
+  ## bh_rec 时 h_spec 留 NULL 让包**估** steepness（只有一个区域时它就是标量），
+  ## 并把用户给的 steepness 当**初值**——注意是初值，不是固定值。
+  sr_rec_args <- list(
+    input_list = il, do_rec_bias_ramp = 0, sigmaR_switch = 1L,
+    dont_est_recdev_last = 1, ln_sigmaR = log(c(0.4, 1.2)),
+    rec_model = P$sr_model, sigmaR_spec = "fix",
+    init_age_strc = 1, init_F_prop = 0.1)
+  if (identical(P$sr_model, "bh_rec")) sr_rec_args$steepness_h <- P$steepness
+  ## R0 的初值。SPoRC 默认 log(15)——「15 个个体」的平衡补充量，对任何真实
+  ## 量级的渔获都是荒谬起点。实测后果不是「估得偏」，而是**优化器一步都不走**：
+  ## 96 个参数全部停在初值（ln_global_R0=2.708=log(15)、ln_F_mean=-2.303=log(0.1)），
+  ## nlminb 当场返回 convergence=1 singular convergence。换 SR 函数、换权重、
+  ## 换 ISS 全都一样——因为根子在起点，不在结构。
+  ## 按「平均年渔获尾数 ÷ 0.2 的开发率」给量级：只求同一个数量级，不求准。
+  catch_n_year <- sum(catch_kt * 1e6 / mean_w) / max(1, ny)
+  r0_init <- max(15, catch_n_year / 0.2)
+  sr_rec_args$ln_global_R0 <- log(env_num("SPORC_R0_INIT", r0_init))
+  il <- do.call(Setup_Mod_Rec, sr_rec_args)
   il <- Setup_Mod_Biologicals(input_list = il, WAA = WAA, MatAA = MatAA,
                               AgeingError = diag(nages), SizeAgeTrans = SAT,
                               Use_M_prior = 0, fit_lengths = 0, M_spec = "fix",
@@ -300,7 +322,7 @@ build_input <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf,
       if (s > 0) {
         ObsFishAge[1, j, , 1, 1] <- ObsFishAge[1, j, , 1, 1] / s
         UseFishAge[1, j, 1] <- 1
-        ISS_FishAge[1, j, 1, 1] <- 200
+        ISS_FishAge[1, j, 1, 1] <- env_num("SPORC_ISS", 200)
       }
     }
     FishAgeType <- "agg_Year_1-terminal_Fleet_1"
@@ -340,7 +362,9 @@ build_input <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf,
   WtFishAge <- array(0, dim = c(1, ny, 1, 1))
   if (has_comp) WtFishAge[1, , 1, 1] <- 1
   il <- Setup_Mod_Weighting(
-    input_list = il, Wt_Catch = 50, Wt_FishIdx = 0.448, Wt_SrvIdx = 0.448,
+    input_list = il, Wt_Catch = env_num("SPORC_WT_CATCH", 50),
+    Wt_FishIdx = env_num("SPORC_WT_IDX", 0.448),
+    Wt_SrvIdx = env_num("SPORC_WT_IDX", 0.448),
     Wt_Rec = 1.5, Wt_F = 0.1, Wt_Tagging = 0,
     Wt_FishAgeComps = WtFishAge,
     Wt_FishLenComps = array(0, dim = c(1, ny, 1, 1)),
@@ -361,8 +385,53 @@ fit_one <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf, comp = comp_tab
     return(list(ok = FALSE, error = substr(as.character(r)[1], 1, 400), seconds = secs))
   }
   ssb <- tryCatch(as.numeric(r$rep$SSB), error = function(e) NULL)
-  nll <- tryCatch(as.numeric(r$fn(r$par)), error = function(e) NA_real_)
-  list(ok = TRUE, seconds = secs, nll = nll,
+  ## nll 必须取**最优点**的值。r$par 是 AD 对象的**起始参数**（优化过程中
+  ## RTMB 不会回写它），r$fn(r$par) 算的是起点的目标函数——两者能差两个
+  ## 数量级（这份模拟数据：起点 4.16e5，最优点 3500.7）。报告里写错这个数，
+  ## 读的人会以为「模型根本没拟合上」。
+  nll <- tryCatch(as.numeric(r$optim$objective), error = function(e) NA_real_)
+  nll_start <- tryCatch(as.numeric(r$fn(r$par)), error = function(e) NA_real_)
+  ## 诊断用：把估计出的参数落盘。singular convergence 说的是「Hessian 有一个
+  ## 零方向」，但不说是哪个方向；不把 par 与 map 摊开看，就只能靠猜。
+  if (nzchar(Sys.getenv("SPORC_DUMP_PAR", ""))) {
+    dump <- list(par = tryCatch(as.list(r$par), error = function(e) NULL),
+                 map = tryCatch(lapply(r$env$map, function(x) as.integer(x)),
+                                error = function(e) NULL),
+                 convergence = tryCatch(as.integer(r$optim$convergence), error = function(e) NA_integer_),
+                 message = tryCatch(r$optim$message, error = function(e) NULL))
+    dump[["par_values"]] <- tryCatch(as.numeric(unlist(r$par)), error = function(e) numeric(0))
+    dump[["par_names"]] <- tryCatch(names(unlist(r$par)), error = function(e) character(0))
+    dump[["gradient"]] <- tryCatch(as.numeric(r$gr(r$par)), error = function(e) NA_real_)
+    dump[["gradient_names"]] <- tryCatch(names(unlist(r$gr(r$par))), error = function(e) character(0))
+    ## 沿每个参数方向走一小步，看目标函数能不能算。若走一步就 NaN，
+    ## line search 只能退回起点，nlminb 于是报 singular convergence 且 par 不动。
+    probe <- tryCatch({
+      base <- r$par
+      out <- numeric(length(base))
+      for (i in seq_along(base)) {
+        p2 <- base; p2[i] <- p2[i] + 0.05
+        out[i] <- tryCatch(as.numeric(r$fn(p2)), error = function(e) NA_real_)
+      }
+      out
+    }, error = function(e) NA_real_)
+    dump[["nll_at_step"]] <- as.numeric(probe)
+    ## 优化器自己返回了什么。r$par 与 r$optim$par 若不同，说明报告取错了对象。
+    dump[["optim_par"]] <- tryCatch(as.numeric(r$optim$par), error = function(e) NA_real_)
+    dump[["optim_names"]] <- tryCatch(names(unlist(r$optim$par)), error = function(e) character(0))
+    dump[["optim_fields"]] <- tryCatch(names(r$optim), error = function(e) character(0))
+    dump[["optim_objective"]] <- tryCatch(as.numeric(r$optim$objective), error = function(e) NA_real_)
+    dump[["optim_iterations"]] <- tryCatch(as.integer(r$optim$iterations), error = function(e) NA_integer_)
+    dump[["optim_evaluations"]] <- tryCatch(as.integer(r$optim$evaluations), error = function(e) NA_integer_)
+    dump[["best_par_5"]] <- tryCatch(as.numeric(r$env$last.par.best)[1:5], error = function(e) NA_real_)
+    dump[["nll_at_best"]] <- tryCatch(as.numeric(r$fn(r$env$last.par.best)), error = function(e) NA_real_)
+    dump[["optim_counts"]] <- tryCatch(as.list(r$optim$counts), error = function(e) NULL)
+    dump[["start_par"]] <- tryCatch(as.numeric(unlist(r$env$parList))[1:5],
+                                    error = function(e) NA_real_)
+    writeLines(jsonlite::toJSON(dump, auto_unbox = TRUE, digits = 8, na = "null"),
+               Sys.getenv("SPORC_DUMP_PAR"))
+  }
+  list(ok = TRUE, seconds = secs, nll = nll, nll_start = nll_start,
+       iterations = tryCatch(as.integer(r$optim$iterations), error = function(e) NA_integer_),
        ssb_end = if (is.null(ssb)) NA_real_ else tail(ssb, 1),
        ssb_max = if (is.null(ssb)) NA_real_ else max(ssb),
        depletion = if (is.null(ssb)) NA_real_ else tail(ssb, 1) / max(ssb),
@@ -404,14 +473,31 @@ if (isTRUE(main$ok) && is.finite(main$depletion)) {
 
 usable <- TRUE
 why_not <- character(0)
+warnings <- character(0)
 if (!isTRUE(main$ok)) {
   usable <- FALSE
   why_not <- c(why_not, paste("模型没跑完：", main$error))
 } else {
   if (!is.na(main$convergence) && main$convergence != 0) {
-    usable <- FALSE
-    why_not <- c(why_not, sprintf("优化器未正常收敛（convergence=%s）：%s",
-                                  main$convergence, paste(main$message, collapse = " ")))
+    ## 收敛码不能单独当死刑。实测这份数据：nlminb 走满 364 步，目标函数
+    ## 从 4.16e5 降到 3500.7（下降 99.2%），只是**末期 Hessian 秩亏**——
+    ## 参数强相关（F 序列与补充量偏差、选择性两参数之间），点估计仍然可用，
+    ## 不能用的是协方差矩阵与标准误。一刀切成「不可引用」会把一个拟合得
+    ## 很好的结果扔掉，还会让人以为「模型没收敛 = 没拟合上」。
+    dropped <- is.finite(main$nll) && is.finite(main$nll_start) &&
+      main$nll_start > 0 && main$nll <= 0.5 * main$nll_start
+    if (main$convergence == 1L && dropped) {
+      warnings <- c(warnings, sprintf(
+        paste("优化器收敛码 1（singular convergence）：目标函数从 %.4g 降到 %.4g",
+              "（下降 %.1f%%），说明模型确实拟合上了。这个码的意思是**末期",
+              "Hessian 秩亏**（参数之间强相关），所以点估计可以用、标准误不能用。"),
+        main$nll_start, main$nll,
+        100 * (1 - main$nll / main$nll_start)))
+    } else {
+      usable <- FALSE
+      why_not <- c(why_not, sprintf("优化器未正常收敛（convergence=%s）：%s",
+                                    main$convergence, paste(main$message, collapse = " ")))
+    }
   }
   if (is.null(comp_tab)) {
     usable <- FALSE
@@ -451,8 +537,11 @@ payload <- list(
   aggregate_note = agg_note,
   assumptions = assumptions,
   ok = isTRUE(main$ok), usable = usable, why_not = as.list(why_not),
+  warnings = as.list(warnings),
   seconds = round(main$seconds, 1),
   fit = list(nll = if (isTRUE(main$ok)) main$nll else NULL,
+             nll_start = if (isTRUE(main$ok)) main$nll_start else NULL,
+             iterations = if (isTRUE(main$ok)) main$iterations else NULL,
              convergence = if (isTRUE(main$ok)) main$convergence else NULL),
   sensitivity = sens, headline = headline,
   note = paste(
@@ -472,7 +561,7 @@ cat(unit_note, "\n")
 if (isTRUE(main$ok)) {
   cat(sprintf("用时 %.1f s ｜ nll %.4g ｜ convergence %s\n",
               main$seconds, main$nll, main$convergence))
-  cat(sprintf("末期 SSB %.4g kg ｜ 耗竭率 %.3f\n", main$ssb_end, main$depletion))
+  cat(sprintf("末期 SSB %.4g kt ｜ 耗竭率 %.3f\n", main$ssb_end, main$depletion))
   for (s in sens) cat(sprintf("敏感性 %-22s 相对变化 %.1f%%（%s）\n", s$zh,
                               s$max_rel_change * 100, paste(s$values, collapse = " / ")))
 } else {
@@ -480,4 +569,5 @@ if (isTRUE(main$ok)) {
 }
 cat(sprintf("可用性：%s\n", if (usable) "可以引用" else "不可引用"))
 for (w in why_not) cat("  -", w, "\n")
+for (w in warnings) cat("  !", w, "\n")
 cat("产物：", file.path(out_dir, "sporc_report.json"), "\n")

@@ -100,6 +100,11 @@ class Outcome:
     raw: dict[str, Any] = field(default_factory=dict)
     diagnostics: dict[str, Any] = field(default_factory=dict)
     failed_checks: list[dict[str, Any]] = field(default_factory=list)
+    # 脚本说的「能用，但有件事你得知道」。与 failed_checks 的区别是致命与否：
+    # 比如 nlminb 收敛码 1 = 末期 Hessian 秩亏，点估计照用、标准误不能用。
+    # 这类话若只留在模型日志里，用户看到的就只是「诊断通过」，等于替他
+    # 抹掉了唯一的保留意见。
+    notes: list[str] = field(default_factory=list)
     error: str = ""
     trace_id: str = ""
     # 缺哪些输入才能跑（参数名、中文名、单位、示例值）。空表示不缺。

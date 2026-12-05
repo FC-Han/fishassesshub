@@ -77,7 +77,8 @@ dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
              a50_mat = "RCEATTLE_A50_MAT", a50_sel = "RCEATTLE_A50_SEL",
              nages = "RCEATTLE_NAGES", unit = "RCEATTLE_CATCH_UNIT",
              sigma_r = "RCEATTLE_SIGMAR", comp_n = "RCEATTLE_COMP_N",
-             index_scale = "RCEATTLE_INDEX_SCALE")
+             index_scale = "RCEATTLE_INDEX_SCALE",
+             sr_fun = "RCEATTLE_SRR_FUN", steepness = "RCEATTLE_STEEPNESS")
 for (.k in names(.kv_map)) {
   if (!is.null(kv[[.k]])) do.call(Sys.setenv, setNames(list(as.character(kv[[.k]])), .kv_map[[.k]]))
 }
@@ -389,9 +390,27 @@ fit_one <- function(d) {
   ## initMode：默认 NonEquilibrium(2) 从「每年龄一个 init_dev」起步，若渔获
   ## 量级比初值大几个数量级，第一轮就能把 F 推到上界、种群打崩，之后回不来。
   ## FishedNonEquilibriumScaled(4) 按渔获尺度定初始 N，正是为这种情形准备的。
+  ## 补充-补充关系。build_srr 的 srr_fun 编码：0=mean（平均补充）、2=Beverton-Holt、
+  ## 4=Ricker。默认 0 是「补充量取历史平均」，它不承认「亲鱼少 → 补充少」，
+  ## 于是在长年高渔获的序列上把衰退压平：同一份模拟数据（真值 BH h=0.7、
+  ## 末期耗竭 0.127）用 mean 报 0.288。结构假设选错不会报错，只会让结论偏。
+  ## srr_est_mode=1（Estimated）时 srr_prior 是 **steepness 的初值**，不是固定值。
+  sr_args <- list(srr_fun = as.integer(env_num("RCEATTLE_SRR_FUN", 0)))
+  if (sr_args$srr_fun %in% c(2L, 4L)) {
+    ## est_mode：1=Estimated（srr_prior 当 steepness 初值）、3=BetaPrior
+    ## （srr_prior 当 prior 均值，需要 sd < sqrt(h(1-h))）。
+    ## 实测 1 在这份数据上报 NA/NaN gradient——BH 的 alpha/beta 由 h 反解，
+    ## h 跑到边界就会出 NaN。3 把 h 约束在 (0,1) 内，梯度不会炸。
+    sr_args$srr_est_mode <- as.integer(env_num("RCEATTLE_SRR_EST_MODE", 3))
+    sr_args$srr_prior <- env_num("RCEATTLE_STEEPNESS", 0.7)
+    if (sr_args$srr_est_mode == 3L) {
+      sr_args$srr_prior_sd <- env_num("RCEATTLE_STEEPNESS_SD", 0.2)
+    }
+  }
   f <- try(fit_mod(data_list = d, msmMode = 0, estimateMode = 0,
                    initMode = Sys.getenv("RCEATTLE_INITMODE", "FishedNonEquilibrium"),
                    niter = as.integer(env_num("RCEATTLE_NITER", 60)),
+                   recFun = do.call(build_srr, sr_args),
                    quiet_data_check = TRUE,
                    fit_control = fit_control(getsd = FALSE,
                                              getJointPrecision = FALSE,
@@ -579,7 +598,7 @@ cat(unit_note, "\n")
 if (isTRUE(main$ok)) {
   cat(sprintf("用时 %.1f s ｜ 参数 %d ｜ 目标函数 %.2f ｜ max_gradient %.3g ｜ 诊断 %s\n",
               main$seconds, main$n_par, main$objective, main$max_gradient, main$status))
-  cat(sprintf("末期 SSB %.4g kg ｜ 耗竭率 %.3f（历史最低 %.3f）｜ F %.3f\n",
+  cat(sprintf("末期 SSB %.4g t ｜ 耗竭率 %.3f（历史最低 %.3f）｜ F %.3f\n",
               main$ssb_end, main$dep_end, main$dep_min, main$F_end))
   for (s in sens) {
     cat(sprintf("敏感性 %-22s 相对变化 %.1f%%（%s）\n", s$zh,

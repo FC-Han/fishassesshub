@@ -508,6 +508,11 @@ class ScriptAdapter(AssessmentAdapter):
             self_verdict = {
                 "usable": bool(report.get("usable")),
                 "why_not": [str(x) for x in (report.get("why_not") or [])],
+                # 脚本还可以说「能用，但有件事你得知道」。它与 why_not 的区别
+                # 是致命与否：比如 nlminb 收敛码 1（末期 Hessian 秩亏）——
+                # 点估计照用，标准误不能用。以前这类话只打到控制台，报告里
+                # 没有字段可放，于是「能用」就等于「没有任何保留」，太过干净。
+                "notes": [str(x) for x in (report.get("warnings") or [])],
             }
 
         user_data = bool(self._user_input)

@@ -223,10 +223,15 @@ class NextStepTest(unittest.TestCase):
         self.assertIn("贴界", got[1])
 
     def test_singular_convergence_gets_optimizer_tip(self) -> None:
+        # 措辞跟着判定改过一次。原来这条说「优化器没走到顶点，把选择性收成
+        # 2 参数 logistic」——实测那份模拟数据上它走满 364 步、目标函数降了
+        # 99.2%，码 1 只是末期 Hessian 秩亏。按旧话术去「修」会把一个拟合得
+        # 很好的结果改坏，所以这条提示现在要求先看降幅，再看是不是真的定不住。
         got = detail._next_steps([{
             "check": "优化器未正常收敛（convergence=1）：singular convergence (7)"}])
         self.assertEqual(len(got), 1)
-        self.assertIn("优化器没走到顶点", got[0])
+        self.assertIn("降幅", got[0])
+        self.assertIn("Hessian", got[0])
 
     def test_advice_text_mentioning_convergence_does_not_trigger(self) -> None:
         # rceattle 的真实失败文本：既有 at a configured bound，也有一句

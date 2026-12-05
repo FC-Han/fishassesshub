@@ -322,6 +322,24 @@ def check(model_id: str, files: dict[str, str | None],
             "组成表，这条就消失。",
             "age_composition"))
 
+    # 2g) 补充-补充关系（SR 函数）。这是第三类「结构假设没说」的错：
+    # 两个年龄结构模型的默认都是「平均补充量」——它不承认「亲鱼少 → 补充少」，
+    # 于是长年高渔获的序列被压平。同一份已知真值的模拟数据（BH h=0.7、
+    # 末期耗竭 0.127）：mean 报 0.357/0.288，差 2.8 倍。报告里没有任何一项
+    # 会为此发红——它只会在「耗竭率」那一格上悄悄偏低。
+    # 不阻断：mean 是合法模型（短期、低渔获时够用）。但超过 15 年的序列
+    # 用它，耗竭率的含义就变了，必须说出来。
+    if spec.get("sr_selection") and len(years_by_role.get("catch_series") or ()) >= 15:
+        sr = str(params.get("sr_fun") or params.get("sr_model") or "").strip().lower()
+        if sr in ("", "0", "mean", "mean_rec"):
+            issues.append(_issue(
+                "C14", "warn",
+                f"{model_id} 现在用的是「平均补充量」（不承认亲鱼量影响补充量）。"
+                "这条序列超过 15 年，用它会把衰退压平：同一份真值已知的模拟数据里，"
+                "末期耗竭被报成 0.36，真值 0.13。若序列有明显的下降段，"
+                "请显式选 Beverton-Holt 或 Ricker 再跑一次。",
+                "sr_fun"))
+
     # 3) 单位
     uspec = spec.get("unit") or {}
     accepted = uspec.get("accepted")

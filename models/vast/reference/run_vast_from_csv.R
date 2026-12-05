@@ -89,12 +89,26 @@ g <- expand.grid(Lon = lons, Lat = lats)
 g$Area_km2 <- (diff(lons)[1] * 111.32 * cos(mean(lats) * pi / 180)) * (diff(lats)[1] * 110.57)
 
 settings <- make_settings(
-  n_x = nx, Region = "User", purpose = "index",
+  n_x = nx, Region = "User",
+  ## purpose="index" 是旧默认，VAST 作者现在推荐 index2（更新的默认结构）。
+  ## 用旧默认在弱数据上报的是一串「方差参数趋零」，换成 index2 再判，
+  ## 才能分清是「这份数据撑不起空间场」还是「默认值太旧」。
+  purpose = Sys.getenv("VAST_PURPOSE", "index"),
   fine_scale = FALSE, use_anisotropy = FALSE, bias.correct = FALSE,
   max_cells = 2000, mesh_package = "fmesher"
 )
 settings$max_nu <- 1
 settings$RhoConfig["Epsilon1"] <- 2
+## 诊断开关：关掉空间/时空随机场，只留固定效应 + 时间趋势。
+## 用途不是「绕过错误」——是判断「check_fit 说方差趋零」到底意味着
+## 「数据撑不起空间场」还是「模型写错了」。若关掉之后拟合正常、
+## 空间项方差本来就在 0 附近，那就说明这份数据的空间结构确实没有信息，
+## 结论是「前提不满足」，不是「模型坏了」。
+if (nzchar(Sys.getenv("VAST_NO_SPATIAL", ""))) {
+  settings$RhoConfig[c("Beta1", "Beta2", "Epsilon1", "Epsilon2")] <- 0
+  settings$use_anisotropy <- FALSE
+  cat("VAST_NO_SPATIAL：空间与时空随机场全部关闭（只作诊断，产量指数会失去空间成分）\n")
+}
 
 cat("样本:", nrow(d), " 有观测年份:", length(yrs), " 零值占比:",
     round(mean(d[[col_val]] == 0), 3), " 响应列:", col_val, "\n")

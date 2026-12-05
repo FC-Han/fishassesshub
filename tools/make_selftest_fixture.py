@@ -219,6 +219,24 @@ with (OUT / "geo.csv").open("w", newline="", encoding="utf-8") as f:
     w.writerow(["year", "lon", "lat", "density"])
     w.writerows(geo_rows)
 
+# 十年级别的小样本，专给 VAST 判结论用。6000 行那份单次要 45 分钟以上，
+# 而「跑不完」不是结论；这份能跑到它自己的 check_fit。
+# 抽样是**固定种子**的，不能每次生成不一样——否则今天判「空间场没信息」、
+# 明天判别的，就成了换个随机数换一个结论。
+SMALL_YEARS, SMALL_N = 10, 45
+by_year: dict[int, list[tuple]] = {}
+for row in geo_rows:
+    by_year.setdefault(row[0], []).append(row)
+geo_small_rows = []
+for yr in sorted(by_year)[-SMALL_YEARS:]:
+    pts = by_year[yr]
+    pick = rng.permutation(len(pts))[:SMALL_N]
+    geo_small_rows.extend(pts[i] for i in sorted(pick))
+with (OUT / "geo_small.csv").open("w", newline="", encoding="utf-8") as f:
+    w = csv.writer(f)
+    w.writerow(["year", "lon", "lat", "density"])
+    w.writerows(geo_small_rows)
+
 truth = {
     "years": [int(YEARS[0]), int(YEARS[-1])],
     "R0": R0,

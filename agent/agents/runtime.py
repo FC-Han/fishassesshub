@@ -478,7 +478,28 @@ class AgentRuntime:
         # 只改显示精度，不改值：模型本来也不该给数据撑不起的位数。
         from agent.report_writer import _tidy
         text = _tidy(text or _safe_reply(st))
-        st.answer = _unusable_phrase(text, st)
+        st.answer = _note_phrase(_unusable_phrase(text, st), st)
+
+
+def _note_phrase(text: str, st: State) -> str:
+    """判定可用、但模型自己留了保留意见时，答复里必须把它带出来。
+
+    契约层分两级：`why_not` 是「别用」，`notes` 是「能用，但…」。后者最容易被
+    吞掉——诊断全过、headline 有数、报表漂亮，唯一那句「标准误不能用」留在
+    模型日志里。用户看到一个干净的结果，会以为它没有条件。
+    """
+    out = st.outcome or {}
+    if not out or not out.get("ok") or not out.get("usable"):
+        return text
+    notes = [str(n).strip() for n in (out.get("notes") or []) if str(n).strip()]
+    if not notes:
+        return text
+    # 已经提到就不用补：避免同一句在正文和结尾各说一遍。
+    head = notes[0]
+    probe = [p for p in ("Hessian", "标准误", "收敛码", "秩亏") if p in head]
+    if probe and any(p in text for p in probe):
+        return text
+    return (text.rstrip() + "\n\n另外一句得说在前面：" + head)
 
 
 _UNABLE_WORDS = ("不能用", "不能引用", "不可用", "不可引用")

@@ -1054,6 +1054,7 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
             result_kind=res["result_kind"],
             headline=res["headline"], raw=res["report"],
             diagnostics=dg, failed_checks=self_fail,
+            notes=list(sv.get("notes") or []),
             trace_id=art.trace_id,
             run_dir=str(work),
         )
