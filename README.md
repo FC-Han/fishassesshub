@@ -334,6 +334,11 @@ cp config/llm.example.json config/llm.json
 
 CSV，两列就够。**列名中英文都认**，年份要能解析成 4 位数字。
 
+> 每个模型到底要哪几张表、每张表要哪些列、单位怎么算，现在有一份**唯一声明**：
+> [`docs/input-contracts.md`](docs/input-contracts.md)（由 `registry/input_contracts.yaml`
+> 生成，不会与代码漂移）。跑之前会先按它核对一遍，缺列/单位不对会当场返回一句
+> 能照着改的话，而不是等模型报「参数贴界」。
+
 ```csv
 year,catch
 1995,1200.5

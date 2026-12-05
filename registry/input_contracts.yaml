@@ -1,0 +1,255 @@
+# 输入契约：每个模型到底要什么样的数据
+# ---------------------------------------------------------------------------
+# 这个文件回答一个问题：**把一张表交给某个模型之前，必须先满足什么。**
+# 它和 registry/executables.yaml 的分工：
+#   executables.yaml  → 「怎么调用」（脚本路径、参数、arg_style）
+#   input_contracts   → 「喂什么」（几个文件、哪些列、什么单位、多少年）
+#
+# 为什么必须有这一层（两次真实事故）：
+#   1) sporc 的渔获被按 kg 传进去，而 SPoRC 内部是**千吨**，放大 1e6 倍。
+#      优化器报 singular convergence，我读成「数据定不住参数」——错了两天。
+#   2) rceattle 的渔获被按 kg 传，而 Rceattle 内部是**吨**，放大 1000 倍。
+#      40 年的 F 全顶在上界（log_F=10，F=22030），模型在「一年把鱼捕光」。
+#   这两次都不是模型的问题，也不是数据的问题，是**这层契约根本不存在**：
+#   单位只活在每个脚本自己的换算代码里，错了没有任何一处会报。
+#
+# 列名不在本文件重复写：别名表已经集中在 agent/shaper.py（YEAR_ALIASES 等），
+# 这里只声明「这个角色需要哪几列」，由 agent/contract.py 去对照别名。
+# 重复一份别名字面量，迟早会和 shaper 漂移成两套。
+# ---------------------------------------------------------------------------
+schema: input-contracts/1
+updated: "2026-12-04"
+
+# ---- 数据角色：一种「表」的语义，多个模型共享 ----
+# keys 是 shaper 里的别名组名，不是列名字面量。
+roles:
+  catch_series:
+    zh: 渔获序列
+    keys: [year, catch]
+    layout: long                 # 一行一年
+  abundance_index:
+    zh: 相对丰度指数
+    keys: [year, index]
+    layout: long
+  age_composition:
+    zh: 年龄组成
+    keys: [year, age, count]
+    layout: long                 # 一行一年一龄
+  length_composition:
+    zh: 体长频率
+    keys: [year, length, count]
+    layout: long
+  mean_length:
+    zh: 逐年平均体长
+    keys: [year, mean_length]
+    layout: long
+  catch_at_age:
+    zh: 逐年逐龄渔获
+    # 数量列：脚本认 catch / cn / count / n 等多种写法，契约层用同一组别名。
+    # 但「尾数」有两种来源——真实的逐年总渔获，和一份抽样组成；两者数量级差
+    # 几个量级，混用会让模型把样本当总量。C11 专门盯这件事。
+    keys: [year, age, catch_numbers]
+    layout: long
+  geo_records:
+    zh: 带经纬度的逐条记录
+    keys: [year, lon, lat, value]
+    layout: long
+  diet_composition:
+    zh: Ecopath 规格
+    layout: json                 # 不按列检查，按 schema 检查
+  native:
+    zh: 模型原生输入（.dat / 目录）
+    layout: native               # 由各模型官方格式决定，本契约不越权解释
+
+# ---- 通用阈值 ----
+# 少于这么多年，序列类模型的趋势项估不出来；这是工程经验值，不是统计学定理。
+defaults:
+  min_years: 10
+  # 年数够但对比度不够时，剩余产量模型定不住 K（aspic 就是这么被判不可用的）。
+  # 这里只做提示不做阻断：够不够是模型自己说了算，契约层不该替它下结论。
+  low_contrast_hint: 3.0         # 渔获 max/min 低于此值 → 提示「对比度偏低」
+
+models:
+
+  # ===== 只有渔获 =====
+  cmsy:
+    requires: [catch_series]
+    unit:
+      canonical: 用户单位          # CMSY 的 K、MSY 与渔获同单位，本身无量纲化
+      note: 只要全表同一单位即可；换单位只改 K/MSY 的量级，不改 B/Bmsy。
+  dbsra:
+    requires: [catch_series]
+    note: |
+      渔获表之外还要三组先验（`--m-prior`、`--depletion`、`--agemat`），它们不是
+      表、无法从 CSV 里认出来，所以不在 requires 里。缺任何一项适配器都会阻断
+      （agemat 缺了会静默改变产量函数的滞后结构，属于「必须拦」那一类）。
+      区间要用户给：FishBase 只提供 M 的点估计，把点估计摊成区间就是编先验。
+    unit:
+      canonical: 用户单位
+      note: 同上。MSY 与渔获同单位。
+  cmsypp:
+    requires: [catch_series]
+    unit:
+      canonical: 用户单位
+      note: |
+        CPUE 是**同一张渔获表里的一列**（脚本用 `--cpue=<列名>` 指认，认不到就
+        只跑 CMSY 第一步），不接受单独的指数表。所以这里没有 abundance_index：
+        写成可选角色会让契约层以为「再给一张指数表也行」，而那张表会被忽略。
+        没有 CPUE 时只出 B/Bmsy 与相对 F，不能与年龄结构模型估的 F 并列。
+  jabba:
+    requires: [catch_series]
+    optional: [abundance_index]
+    unit:
+      canonical: 用户单位
+      note: |
+        指数可以并入渔获表（index_rel 列）或单独一张表，两种都认。
+        实测踩过：`columns` 里写了 index_rel/se_input，但脚本对单独指数表的列名
+        另有一套候选（index/cpue/指数/abundance/value/观测值），两边要都能认。
+
+  # ===== 渔获 + 指数 =====
+  spict:
+    requires: [catch_series, abundance_index]
+    unit:
+      canonical: 用户单位
+      note: SPiCT 用 Pella-Tomlinson，B/Bmsy、F/Fmsy 无量纲；渔获与指数各自同单位即可。
+  aspic:
+    requires: [catch_series, abundance_index]
+    unit:
+      canonical: 用户单位
+      note: |
+        ASPIC 自己会把 K 按渔获量级定，所以单位不影响 B/Bmsy，只影响 K/MSY 的绝对值。
+        真正卡它的是**对比度**：contrast index < 0.2 时它自报尺度不可识别。
+        实测这份 pollock 数据 contrast=0.083、渔获 max/min=1.85 → 判不可用。
+  xsa:
+    requires: [catch_at_age, abundance_index]
+    unit:
+      canonical: 用户单位（渔获全表同一重量单位）
+      note: 报告里 SSB 标「同渔获重量单位」，不做换算。
+
+  # ===== 渔获 + 指数 + 年龄组成 =====
+  ss3:
+    requires: [catch_series, abundance_index, age_composition]
+    unit:
+      canonical: 用户单位（渔获 t 最常见）
+      note: |
+        适配器不改单位，原样写进 SS3 的 catch 表，所以渔获与体重表必须自洽。
+        少给指数时 F 与选择性参数会一起贴界——初版探针就是这么错的。
+  rceattle:
+    requires: [catch_series, abundance_index, age_composition]
+    unit:
+      canonical: t                 # ← 模型内部单位，这条是硬约束
+      accepted: [t, kt, kg, n]     # 脚本按 --unit 换算成吨
+      sibling: {weight: kg, ssb: kt}   # 同一份报告里另外两套单位
+      note: |
+        Rceattle 内部是**三套单位混用**：渔获吨、体重 kg、SSB 千吨（与官方
+        BS2017SS 一致：catch=935714、Wage1=0.0132、B0=1.027e7）。
+        把渔获按 kg 传入会大 1000 倍，模型只能把 F 顶到上界去「捕光」，
+        表现为「N 年 log_F 贴界」——诊断说的是真话，但原因在换算不在数据。
+    min_years: 10
+    alignment:
+      age_composition: {years_subset_of: catch_series}
+  sporc:
+    requires: [catch_series, abundance_index, age_composition]
+    unit:
+      canonical: kt                # ← 模型内部单位，硬约束
+      accepted: [t, kt, kg, n]
+      sibling: {weight: kg, ssb: kt}
+      note: |
+        SPoRC 内部是**千吨**（示例数据 sgl_rg_sable_data：ObsCatch 3.1–30.0、
+        WAA 1.07–5.85 kg、admb_spbiom 131–189）。
+        按 kg 传入等于放大 1e6 倍，目标函数一个方向全平 → singular convergence。
+    min_years: 10
+
+  # ===== 体长类 =====
+  lbb:
+    requires: [length_composition]
+    unit:
+      canonical: 由 --unit 声明（cm|mm）
+      note: Linf/Lm50 必须与表同单位；--linf 缺省时按最大体长 ×1.05 兜底。
+  lbspr:
+    requires: [length_composition]
+    unit:
+      canonical: 由 --unit 声明（cm|mm）
+      note: |
+        Linf/M/K/L50/L95 四项是**输入**不是输出，缺了脚本直接拒绝。
+        实测踩过：探针手填 Linf=440 而表里最大体长 216.75 mm → F 顶界、SPR 归零。
+        agent/tools.py 的 _length_guard 现在会在启动前拦这类量级错。
+  tropfishr:
+    requires: [length_composition]
+    unit:
+      canonical: 由 --unit 声明（cm|mm）
+      note: |
+        Linf/K/t0 是**参数**不是表：从 --linf / --k / --t0 传，或由 defaults 从
+        FishBase 推。不写成可选角色——那会被当成「可以再给一张生长参数表」，
+        而没有任何脚本吃这种表。
+  mlz:
+    requires: [mean_length]
+    unit:
+      canonical: 由 --unit 声明（cm|mm）
+      note: 除四列外还要 Linf/K/t0/Lc；Lc 缺了 JAGS 直接报 Lc length=0。
+
+  # ===== 空间 / 生态 =====
+  vast:
+    requires: [geo_records]
+    unit:
+      canonical: 用户单位（密度或生物量）
+      note: |
+        --nx 是收敛开关不是精度旋钮：实测 36/60/80 会被 check_fit 拒收，默认 100。
+  sdmtmb:
+    requires: [geo_records]
+    unit:
+      canonical: 用户单位
+  rpath:
+    requires: [diet_composition]
+    unit:
+      canonical: 由规格文件自带（B/PB/QB 与渔获同一年⁻¹量纲）
+
+  # ===== 原生格式：本契约只登记入口，不解释格式 =====
+  sam:
+    requires: [native]
+    unit:
+      canonical: 由原生格式自带（ICES .dat）
+      note: "契约层**不另外校验**单位：ICES .dat 里 cw/sw 自带 kg 与 cm，读的是包自己的解析器。单位错时包会报错或给出明显离谱的 B0（例如 B0 与总渔获差几个数量级），不会静默算错——这与 CSV 通道不同，那里单位是我们自己换算的，必须校验。"
+    note: ICES .dat 文件集（cn/cw/lf/sw/mo/nm/pf/pm/vb/survey），格式由 ICES 规定。
+  wham:
+    requires: [native]
+    unit:
+      canonical: 由原生格式自带（ASAP3 .dat）
+      note: "契约层**不另外校验**单位：ASAP3 .dat 的 wt 列自带 kg，读的是包自己的解析器。单位错时包会报错或给出明显离谱的 B0（例如 B0 与总渔获差几个数量级），不会静默算错——这与 CSV 通道不同，那里单位是我们自己换算的，必须校验。"
+    note: ASAP3 .dat；格式由 NMFS 规定。
+  asap:
+    requires: [native]
+    unit:
+      canonical: 由原生格式自带（ASAP3 .dat）
+      note: "契约层**不另外校验**单位：ASAP3 .dat 的 wt 列自带 kg，读的是包自己的解析器。单位错时包会报错或给出明显离谱的 B0（例如 B0 与总渔获差几个数量级），不会静默算错——这与 CSV 通道不同，那里单位是我们自己换算的，必须校验。"
+    note: ASAP3 .dat 或装着它的运行目录。
+  amak:
+    requires: [native]
+    unit:
+      canonical: 由原生格式自带（AMAK 控制文件）
+      note: "契约层**不另外校验**单位：控制文件里的体重/渔获字段自带单位，读的是包自己的解析器。单位错时包会报错或给出明显离谱的 B0（例如 B0 与总渔获差几个数量级），不会静默算错——这与 CSV 通道不同，那里单位是我们自己换算的，必须校验。"
+    note: 输入目录（控制文件第一行写数据文件名）。
+  gmacs:
+    requires: [native]
+    unit:
+      canonical: 由原生格式自带（gmacs.dat 及其 ctl）
+      note: "契约层**不另外校验**单位：ctl 里的 wt/catch 字段自带单位，读的是包自己的解析器。单位错时包会报错或给出明显离谱的 B0（例如 B0 与总渔获差几个数量级），不会静默算错——这与 CSV 通道不同，那里单位是我们自己换算的，必须校验。"
+    note: gmacs.dat / .ctl / .prj / 渔获与体长组成。
+  casal:
+    requires: [native]
+    unit:
+      canonical: 由原生格式自带（CASAL2 config.csl2）
+      note: "契约层**不另外校验**单位：csl2 里的 units 字段自带声明，读的是包自己的解析器。单位错时包会报错或给出明显离谱的 B0（例如 B0 与总渔获差几个数量级），不会静默算错——这与 CSV 通道不同，那里单位是我们自己换算的，必须校验。"
+    note: CASAL2 目录（config.csl2 + config/*.csl2）。
+  r4ss:
+    requires: [native]
+    unit:
+      canonical: 由原生格式自带（SS3 Report.sso）
+      note: "契约层**不另外校验**单位：SS3 的 wt 用 kg、SSB 用千吨，由 Report.sso 自带，读的是包自己的解析器。单位错时包会报错或给出明显离谱的 B0（例如 B0 与总渔获差几个数量级），不会静默算错——这与 CSV 通道不同，那里单位是我们自己换算的，必须校验。"
+    note: SS3 运行目录（含 Report.sso）。
+  ss3diags:
+    requires: [native]
+    unit:
+      canonical: 由原生格式自带（SS3 Report.sso）
+      note: "契约层**不另外校验**单位：同上，读的是同一份 Report.sso，读的是包自己的解析器。单位错时包会报错或给出明显离谱的 B0（例如 B0 与总渔获差几个数量级），不会静默算错——这与 CSV 通道不同，那里单位是我们自己换算的，必须校验。"
+    note: SS3 运行目录（含 Report.ssso）——与 r4ss 同一份产物，用途不同。

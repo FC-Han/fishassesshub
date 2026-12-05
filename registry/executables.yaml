@@ -47,6 +47,29 @@ models:
     data_input: [catch_series]
     repro_only: false
     pool: auto
+    # 三个先验不是表，是参数：写在顶层 param_ui。适配器没有脚本入口，
+    # 不能用 data_entry 那套结构（那套要求 arg_style 与 script，dbsra 都没有）。
+    # 此前它们只在适配器深处报错：用户等十几秒才看到「它缺 M、耗竭率、agemat」，
+    # 而且那句话混在「模型跑挂了」里，看不出是「你少给了三项」。
+    param_ui:
+      - arg: --m-prior
+        zh: 自然死亡系数 M 的先验区间
+        type: text
+        example: "0.4,0.6"
+        required: true
+        hint: 两个数（区间）。FishBase 只给 M 的点估计，不会替你把它变成区间——那样等于编先验
+      - arg: --depletion
+        zh: 末期耗竭率先验区间
+        type: text
+        example: "0.3,0.5"
+        required: true
+        hint: 两个数（区间）。它决定绝对尺度，换区间结论会成倍变化
+      - arg: --agemat
+        zh: 产量函数的滞后龄 agemat
+        type: number
+        example: 5
+        required: true
+        hint: 成熟年龄（年）。产量 P[t]∝B[t-agemat]，缺了会直接阻断
   - model_id: aspic
     kind: adapter
     entry: adapters/aspic_adapter.py

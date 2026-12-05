@@ -244,7 +244,10 @@ class BrowserFlowTest(unittest.TestCase):
         try:
             pg.set_input_files("#fileIn", FILES)
             pg.wait_for_timeout(500)
-            text = self._ask(pg, "跑一下 rceattle")
+            # rceattle 是这套里最慢的一个：60 轮迭代 + 单物种年龄结构，
+            # 实测 100 秒上下（模板鱼参数下更慢）。90 秒的上限会把「慢」误报成
+            # 「没回复」，所以这条单独放宽。
+            text = self._ask(pg, "跑一下 rceattle", timeout_s=240)
             self.assertIn("不能用", text)
             details = pg.eval_on_selector_all(".msg:last-child details", "e => e.length")
             self.assertGreater(details, 0, "诊断没过时关键量要收进 details")

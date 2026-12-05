@@ -477,7 +477,26 @@ class AgentRuntime:
         # 卡片上写 1.2499，答复里写 1.24990827，同一屏两个数看着像打架。
         # 只改显示精度，不改值：模型本来也不该给数据撑不起的位数。
         from agent.report_writer import _tidy
-        st.answer = _tidy(text or _safe_reply(st))
+        text = _tidy(text or _safe_reply(st))
+        st.answer = _unusable_phrase(text, st)
+
+
+_UNABLE_WORDS = ("不能用", "不能引用", "不可用", "不可引用")
+
+
+def _unusable_phrase(text: str, st: State) -> str:
+    """判定不可用时，答复里必须有一句「这些数不能用」。
+
+    这条不能交给模型：它是这一轮最重要的结论，措辞却随模型心情变——同一屏上
+    详情块写着「这些数不能用」、正文写「结果不能引用」，用户会以为是两件事。
+    所以这里只做一件事：没有这句话就补上，有就不动。
+    """
+    out = st.outcome or {}
+    if not out or not out.get("ok") or out.get("usable"):
+        return text
+    if any(w in text for w in _UNABLE_WORDS):
+        return text
+    return "这些数不能用（诊断没通过，原因见下）。" + text
 
 
 # --------------------------------------------------------------------------- #
@@ -564,7 +583,7 @@ def _safe_reply(st: State) -> str:
     if not out.get("ok"):
         return f"{mid} 没有跑起来：{str(out.get('error') or '未知原因')[:160]}"
     if not out.get("usable"):
-        return (f"{mid} 跑完了，但诊断没通过，这些数不能引用。"
+        return (f"{mid} 跑完了，但诊断没通过，这些数不能用。"
                 f"{crit.get('summary') or ''}")
     return (f"{mid} 跑完了，诊断通过。具体数值见报表；"
             f"{crit.get('summary') or ''}")
@@ -724,7 +743,7 @@ def _clean_meta(st: State, meta: dict[str, Any]) -> dict[str, Any]:
     if str(crit.get("verdict") or "") == "not_usable" and not any(
             "引用" in x or "不能" in x for x in keep):
         # 审核已经判定不可引用，摘要里却没有一句对应的话：补一条事实。
-        keep.insert(0, "诊断未通过，本报告不展示关键量，这些数不能引用。")
+        keep.insert(0, "诊断未通过，本报告不展示关键量，这些数不能用。")
     meta["emphasis"] = keep[:6]
     return meta
 
@@ -744,7 +763,7 @@ def _plain_meta(st: State) -> dict[str, Any]:
     if out and not out.get("ok"):
         em.append("模型没有跑起来，本报告只有失败原因，没有任何结论。")
     elif out and not out.get("usable"):
-        em.append("诊断未通过，本报告不展示关键量，这些数不能引用。")
+        em.append("诊断未通过，本报告不展示关键量，这些数不能用。")
     for x in (crit.get("caveats") or [])[:3]:
         s = str(x).strip()
         if s and not _numbers_not_in(s, st.numeric_whitelist()):

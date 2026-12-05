@@ -149,6 +149,76 @@ with (OUT / "comp.csv").open("w", newline="", encoding="utf-8") as f:
     for row in comp_rows:
         w.writerow(row)
 
+# ---------------------------------------------------------------- 派生形态
+# 各模型吃的数据形状不同（渔获序列 / 体长频率 / 逐年逐龄 …）。这些表**都从同一套
+# 动力学派生**，不是各造一份：否则「模型 A 通过、模型 B 不通过」就分不清是模型
+# 差异还是数据差异——那正是这一轮要排除的东西。
+
+# 1) 逐年逐龄渔获（重量，吨）。合计必须与 catch.csv 一致，否则 XSA 这类
+#    「按龄再加总」的模型会认为渔获总量对不上。
+caa_rows = []
+for t, yr in enumerate(YEARS):
+    for a, w_kg in zip(AGES, catch_age[t]):
+        caa_rows.append((int(yr), int(a), round(float(w_kg) / 1000.0, 4)))
+with (OUT / "catch_at_age.csv").open("w", newline="", encoding="utf-8") as f:
+    w = csv.writer(f)
+    w.writerow(["year", "age", "catch"])
+    w.writerows(caa_rows)
+
+# 2) 体长频率：按渔获的**尾数**比例抽 400 尾，体长取 L(a) 加 10% 的个体变异，
+#    再按 2 cm 分档。世代随捕捞变稀，样品里的平均体长会逐年上升——
+#    这与「生长参数固定」并不矛盾，是选择性的结果，LBB/LBSPR 都靠它估 F/M。
+L_AT_AGE = LINF * (1.0 - np.exp(-K_GROW * (AGES - T0)))
+LEN_N = 400
+len_rows, mean_rows = [], []
+for t, yr in enumerate(YEARS):
+    nums = catch_age[t] / W
+    p = nums / nums.sum()
+    picks = rng.choice(NA, size=LEN_N, p=p)
+    lens = np.clip(L_AT_AGE[picks] * (1.0 + rng.normal(0.0, 0.10, LEN_N)), 1.0, None)
+    bins = (np.floor(lens / 2.0) * 2.0).astype(int)
+    for b, c in zip(*np.unique(bins, return_counts=True)):
+        len_rows.append((int(yr), int(b), int(c)))
+    mean_rows.append((int(yr), round(float(lens.mean()), 2), LEN_N,
+                      round(float(index_obs[t]) / 1e6, 3)))
+with (OUT / "length.csv").open("w", newline="", encoding="utf-8") as f:
+    w = csv.writer(f)
+    w.writerow(["year", "length", "count"])
+    w.writerows(len_rows)
+with (OUT / "mean_length.csv").open("w", newline="", encoding="utf-8") as f:
+    w = csv.writer(f)
+    w.writerow(["year", "mean_length", "sample_size", "cpue"])
+    w.writerows(mean_rows)
+
+# 3) 空间记录：每年 150 个站点，密度与 SSB 成正比 + 30% 的站点间变异。
+#    重心故意不设漂移——这一轮只验证「模型能不能跑、能不能把下降读出来」，
+#    不测它能不能追踪空间位移（那要另一套真值）。
+#    **必须有零值**：VAST 这类 δ（delta）模型把观测拆成「遇到率 × 正密度」，
+#    全靠零与非零的比例估遇到率。全站为正时它会直接报
+#    「Some years and/or categories have 100% encounters」，那不是它坏了，
+#    是数据里没有「没捕到」这件事。真实拖网数据通常三到五成是空网。
+#    **还必须有空间结构**：站点均匀撒、密度与位置无关时，空间随机场无从估计，
+#    VAST 的 check_fit 会判「参数估计有问题」并停掉。真实资源本来就有热点。
+HOT_LON, HOT_LAT, HOT_SD = 176.0, 57.0, 1.6
+ENCOUNTER = 0.62
+geo_rows = []
+for t, yr in enumerate(YEARS):
+    lon = rng.uniform(170.0, 180.0, 150)
+    lat = rng.uniform(54.0, 60.0, 150)
+    # 固定的空间热点（不漂移）：给空间模型一个能估的场，同时不引入「位移」这个真值
+    spatial = np.exp(-(((lon - HOT_LON) ** 2 + (lat - HOT_LAT) ** 2) / (2 * HOT_SD ** 2)))
+    dens = (ssb[t] / ssb.max()) * 500.0 * (0.35 + 0.65 * spatial) * np.exp(rng.normal(0.0, 0.30, 150))
+    # 遇到率随资源密度下降：鱼少的时候更容易空网（比常数遇到率更真实）
+    p_hit = ENCOUNTER * (0.55 + 0.45 * float(ssb[t] / ssb.max())) * (0.5 + 0.5 * spatial)
+    hit = rng.random(150) < p_hit
+    dens = dens * hit                      # 空网记 0，不是删掉——删掉等于改取样设计
+    for x, y, d in zip(lon, lat, dens):
+        geo_rows.append((int(yr), round(float(x), 3), round(float(y), 3), round(float(d), 3)))
+with (OUT / "geo.csv").open("w", newline="", encoding="utf-8") as f:
+    w = csv.writer(f)
+    w.writerow(["year", "lon", "lat", "density"])
+    w.writerows(geo_rows)
+
 truth = {
     "years": [int(YEARS[0]), int(YEARS[-1])],
     "R0": R0,

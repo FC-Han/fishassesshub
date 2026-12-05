@@ -35,6 +35,9 @@ TABLE_ITEMS = frozenset({
     # 带坐标的逐条记录：它不是「另一列渔获」，列齐了才叫齐——少经纬度就只能
     # 当时间序列用，那等于把「在哪」这层信息扔掉，而 sdmtmb/vast 答的正是它。
     "geo_records",
+    # Ecopath 规格（功能群 B/PB/QB + 食物矩阵）。漏了这一项时 rpath 在任何
+    # 情况下都显示「缺数据」，于是用户明明递了规格 JSON，选型也永远轮不到它。
+    "diet_composition",
 })
 
 # 形态 → 它能充当的数据项。一张表可以同时是「渔获年龄矩阵」和「年龄组成」，
@@ -49,6 +52,9 @@ SHAPE_ITEMS: dict[str, tuple[str, ...]] = {
     # 把它当普通渔获序列送去 cmsy 这类模型，坐标会被丢掉，等于把分层取样
     # 当成同一资源的时间序列——文档里警告过的那个错。宁可让它只匹配时空模型。
     shaper.GEO_RECORDS: ("geo_records",),
+    # 单文件形态的 Ecopath 规格。整个目录形态下面另走 DIR_ITEMS（目录本身就是
+    # 一种交付方式，不按「缺哪张表」算），所以这里只覆盖 .json 这一路。
+    shaper.ECOPATH: ("diet_composition",),
 }
 
 # 目录形态的模型：整个目录就是它的输入，不拆成表。
@@ -152,12 +158,22 @@ def match(sv: dict[str, dict[str, Any]], execs: dict[str, dict[str, Any]] | None
 
 
 def missing_zh(row: dict[str, Any]) -> str:
-    """「缺哪几项」的人话，带上每项要什么列——只说「缺年龄组成」等于没说。"""
-    from agent import tools
+    """「缺哪几项」的人话，带上每项要什么列——只说「缺年龄组成」等于没说。
+
+    列要求从 `registry/input_contracts.yaml` 读，不是在这里另写一份：那两处一旦
+    各有说法，用户就会拿到一句和实际检查不一致的提示，然后按那句去改表。
+    """
+    from agent import input_contract as ic, tools
 
     if not row["missing"]:
         return ""
-    return "、".join(tools.ITEM_ZH.get(i, i) for i in row["missing"])
+    parts = []
+    for item in row["missing"]:
+        zh = tools.ITEM_ZH.get(item, item)
+        keys = (ic.role_def(item).get("keys") or []) if ic.known(row["model_id"]) else []
+        cols = "、".join(ic._KEY_ZH.get(k, k) for k in keys)
+        parts.append(f"{zh}（需 {cols} 列）" if cols else zh)
+    return "、".join(parts)
 
 
 def coverage_zh(rows: list[dict[str, Any]], limit: int = 6) -> str:

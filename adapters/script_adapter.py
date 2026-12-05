@@ -54,6 +54,14 @@ _META_KEYS = {
 _META_HINTS = ("version", "root", "_dir", "dir_", "path", "file", "commit", "sha", "timestamp", "platform")
 
 
+def _read_tail(path: Path, limit: int = 1500) -> str:
+    """读日志尾部。超时时用：这时子进程已经不在，但日志已经落盘了。"""
+    try:
+        return path.read_text(encoding="utf-8", errors="replace")[-limit:]
+    except Exception:
+        return ""
+
+
 def _looks_like_meta(key: str, value: Any) -> bool:
     k = key.lower()
     if any(h in k for h in _META_HINTS):
@@ -391,29 +399,42 @@ class ScriptAdapter(AssessmentAdapter):
         argv = self._argv(Path(run_dir).resolve(), config or {})
         # cwd 型的脚本把报告写在当前目录，所以两种模式都让 cwd = run_dir
         started = time.monotonic()
+        # 输出**落到文件**而不是管道。原因是一次真实的卡死：LBB 的脚本用 parallel
+        # 起了 3 个 worker，worker 继承了父进程的 stdout 管道；父进程退出后管道
+        # 仍有写端开着（worker 还活着），于是 capture_output=True 永远等不到 EOF，
+        # 明明脚本 3 秒就报错退出了，这边却一直挂到超时才松手——报出来的还是
+        # 「超过 N 秒未结束」，与真相（脚本已经失败）完全不符。
+        # 落文件没有这个问题：子进程一退出，run 就返回。
+        out_file = Path(run_dir) / "stdout.log"
+        err_file = Path(run_dir) / "stderr.log"
         try:
-            proc = subprocess.run(
-                argv,
-                cwd=str(Path(run_dir).resolve()),
-                env=self._env(),
-                capture_output=True,
-                timeout=timeout_s,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-            )
+            with out_file.open("w", encoding="utf-8", errors="replace") as fo, \
+                 err_file.open("w", encoding="utf-8", errors="replace") as fe:
+                proc = subprocess.run(
+                    argv,
+                    cwd=str(Path(run_dir).resolve()),
+                    env=self._env(),
+                    stdout=fo,
+                    stderr=fe,
+                    timeout=timeout_s,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                )
         except subprocess.TimeoutExpired as exc:
             raise ModelRunError(
                 f"{self.model_id} 超过 {timeout_s:.0f} 秒未结束（脚本耗时随数据规模变化，"
                 "不是偶发问题，故不重试）",
                 detail={"argv": argv, "timeout_s": timeout_s,
-                        "stdout_tail": (exc.stdout or "")[-1500:]},
+                        "stdout_tail": _read_tail(out_file)},
             ) from exc
         except OSError as exc:
             raise EnvironmentNotReady(f"无法启动 {argv[0]}: {exc}") from exc
 
-        out = (proc.stdout or "") + (("\n[stderr]\n" + proc.stderr) if proc.stderr else "")
-        (run_dir / "stdout.log").write_text(out, encoding="utf-8", errors="replace")
+        stdout = out_file.read_text(encoding="utf-8", errors="replace") if out_file.exists() else ""
+        stderr = err_file.read_text(encoding="utf-8", errors="replace") if err_file.exists() else ""
+        out = stdout + (("\n[stderr]\n" + stderr) if stderr.strip() else "")
+        out_file.write_text(out, encoding="utf-8", errors="replace")
         tail = out.splitlines()[-40:]
 
         if proc.returncode != 0:

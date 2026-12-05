@@ -148,14 +148,18 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(got["emphasis"], ["区间跨参考点"])
 
     def test_not_usable_meta_must_say_so(self):
-        """口径错了比数字错更隐蔽：审核说不能引用，摘要就不能写成「已完成分析」。"""
+        """口径错了比数字错更隐蔽：审核说不能用，摘要就不能写成「已完成分析」。
+
+        措辞统一在「这些数不能用」：网页详情块、报告正文、答复正文用的是同一句。
+        此前三处各写各的（「不能引用」「不可用」「不能用」），同一屏上像是三件事。
+        """
         from agent.agents.runtime import _clean_meta
 
         st = self._state()
         st.critique = {"verdict": "not_usable", "summary": "诊断三项未过"}
         got = _clean_meta(st, {"title": "报告", "summary": "分析已完成",
                                "emphasis": []})
-        self.assertTrue(any("不能引用" in x for x in got["emphasis"]))
+        self.assertTrue(any("不能用" in x for x in got["emphasis"]))
 
     def test_payload_exposes_report_link(self):
         from agent.chat import _payload_state

@@ -194,6 +194,10 @@ def _fail_line(row: dict[str, Any]) -> str:
 # 「改用组成 + 2 参数 logistic 后消失并收敛」，用「收敛」两个字当关键词
 # 会把这条建议贴到一个根本不是收敛问题的模型上。
 _NEXT_STEPS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("biology_prior", "模板鱼"),
+     "这条不是数据不够，是模型还不知道自己在算哪种鱼。给出物种名（由本地 FishBase "
+     "表推 L∞/K/M），或直接填这三个参数，再跑一次——同一份数据只换生长曲线，结论"
+     "就可能翻过来。"),
     (("contrast",),
      "ASPIC 的 contrast index 量的是「生物量轨迹有没有跨过 Bmsy」。低于 0.2 说明"
      "这段序列太平，绝对尺度只能由起点决定。补更长的、含明显下降段的序列"

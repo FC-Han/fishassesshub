@@ -579,8 +579,11 @@ def param_ui(ex: dict[str, Any]) -> list[dict[str, Any]]:
     用户不知道该填 cm 还是 mm；后端也只能等脚本自己报错——而脚本报错时
     已经花掉几十秒，还把失败混进「模型跑挂了」的统计里。
     """
+    # 参数表单有两个合法位置：脚本入口写在 data_entry.param_ui（跟着入口走），
+    # 适配器写在顶层 param_ui。dbsra 是纯适配器（没有脚本），它要的三个先验
+    # 只能放顶层——塞进 data_entry 会连带要求 arg_style/script，那是脚本才有的东西。
     de = ex.get("data_entry") or {}
-    items = de.get("param_ui") or []
+    items = de.get("param_ui") or ex.get("param_ui") or []
     return [x for x in items if isinstance(x, dict) and x.get("arg")]
 
 
@@ -706,6 +709,34 @@ def _length_guard(ex: dict[str, Any], path: str | None, params: dict[str, Any]) 
     return ""
 
 
+def _contract_guard(model_id: str, *, catch: str | None, index: str | None,
+                    comp: str | None, data_dir: str | None,
+                    params: dict[str, Any]) -> str:
+    """按 registry/input_contracts.yaml 查这一轮的表能不能交给这个模型。
+
+    只拦「阻断项」：给错了必然得出错结论的（缺必需列、年份重复、单位不在
+    允许集里）。年数偏少、对比度偏低只警告，不在这里变成拒绝——那是模型
+    诊断的活儿，契约层替它下结论会把「能跑但结论要打折」误伤成「跑不起来」。
+    """
+    try:
+        from agent import input_contract as contract
+    except Exception:                      # 契约层不可用不该拖垮执行
+        return ""
+    if not contract.known(model_id):
+        return ""
+    files = contract.files_from_run(model_id, catch=catch, index=index,
+                                    comp=comp, data_dir=data_dir)
+    if not any(files.values()):
+        return ""                          # 没给数据（跑示例或走别的路），不查
+    issues = contract.check(model_id, files, params)
+    blocks = contract.blocking(issues)
+    if not blocks:
+        return ""
+    first = blocks[0]["message"]
+    extra = f"（另有 {len(blocks) - 1} 处同类问题）" if len(blocks) > 1 else ""
+    return f"输入不符合 {model_id} 的要求：{first}{extra}"
+
+
 def run(model_id: str, *, catch: str | None = None, index: str | None = None,
         comp: str | None = None,
         data_dir: str | None = None,
@@ -737,6 +768,15 @@ def run(model_id: str, *, catch: str | None = None, index: str | None = None,
         )
 
     bad = _length_guard(ex, catch, params)
+    if bad:
+        return Outcome(ok=False, usable=False, model_id=model_id, error=bad)
+
+    # 输入契约：列、年份、单位。放在启动前，理由与必填参数那条一致——
+    # 单位错不会让脚本失败，只会让它**跑出一份看起来很正常的错结果**
+    # （sporc 按 kg 送 → singular convergence；rceattle 按 kg 送 → F 全顶界）。
+    # 这类错事后从报告上分辨不出来，只能在这里拦。
+    bad = _contract_guard(model_id, catch=catch, index=index, comp=comp,
+                          data_dir=data_dir, params=params)
     if bad:
         return Outcome(ok=False, usable=False, model_id=model_id, error=bad)
 
@@ -784,6 +824,30 @@ def _diag_items(run_dir: str | Path | None) -> dict[str, dict[str, Any]]:
     if not isinstance(items, dict):
         return {}
     return {str(k): v for k, v in items.items() if isinstance(v, dict)}
+
+
+# 这几个模型的生物学参数缺失时，脚本会用内置的模板鱼照跑，不报错、不提示。
+# 名单要短：只有「模板值与真实值差得足以改变结论」的模型才进来。
+VITAL_FROM_TEMPLATE = frozenset({"rceattle", "sporc", "ss3"})
+
+
+def _biology_prior_missing(model_id: str, params: dict[str, Any]) -> str:
+    """模型该有本物种的生物学参数，却只能拿到模板默认值时，返回一句实测值。
+
+    返回空串表示没问题。这里不判断数值大小是否合理（那是 _length_guard 的事），
+    只判断「来源」：是用户/物种给的，还是脚本自带的。
+
+    逐项判，不是「给了任意一项就算齐全」——只给 M 而 L∞/K 仍是模板值时，
+    生长曲线照样是另一条鱼，而那正是改变结论的那一项。
+    """
+    if model_id not in VITAL_FROM_TEMPLATE:
+        return ""
+    zh = {"linf": "L∞", "k": "K", "m": "M"}
+    gone = [zh[k] for k in ("linf", "k", "m") if params.get(k) in (None, "")]
+    if not gone:
+        return ""
+    return (f"没拿到本物种的 {'、'.join(gone)}，脚本在这些项上用模板鱼默认值"
+            if len(gone) < 3 else "全是模板鱼默认值（L∞=60 cm、K=0.25、M=0.2）")
 
 
 def _run_via_script(model_id: str, catch: str | None, index: str | None,
@@ -966,6 +1030,17 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
                       "criterion": merged_checks.get(w, {}).get("criterion"),
                       "value": merged_checks.get(w, {}).get("value")}
                      for w in why_not]
+        # 生物学参数是不是「本物种」的。这几个模型的脚本在没有 L∞/K/M 时会用
+        # 内置的模板鱼（L∞=60 cm）照跑不误，报告里不写、诊断里不查，最后端出去
+        # 的数看着合理、其实建立在另一条鱼上。实测差别不是小数点：阿拉斯加鳕
+        # 给模板参数判「可用」，给本物种参数（L∞=71.1/K=0.14）判「不可用」——
+        # 同一份数据，结论被一条生长曲线翻过来。
+        # 所以它必须是一条诊断，不能是沉默：跑了、出数了，但数不能引用。
+        bio_bad = _biology_prior_missing(model_id, params or {})
+        if bio_bad:
+            self_fail.append({"check": "biology_prior", "passed": False,
+                              "criterion": "生物学参数须来自本物种（给物种名由 FishBase 推，或直接给 L∞/K/M）",
+                              "value": bio_bad})
         if merged_checks:
             merged = dict(dg)
             merged["checks"] = merged_checks
@@ -974,7 +1049,7 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
             ok=True, model_id=model_id,
             # 吃了用户数据的脚本，结果能不能引用，取决于它自己的诊断；
             # 只跑示例的那批天生到不了这一层，由 result_kind 再拦一道。
-            usable=bool(dg.get("all_passed")) and self_usable is not False,
+            usable=bool(dg.get("all_passed")) and self_usable is not False and not bio_bad,
             seconds=round(time.monotonic() - started, 1),
             result_kind=res["result_kind"],
             headline=res["headline"], raw=res["report"],
