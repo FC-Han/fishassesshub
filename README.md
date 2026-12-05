@@ -338,6 +338,10 @@ CSV，两列就够。**列名中英文都认**，年份要能解析成 4 位数�
 > [`docs/input-contracts.md`](docs/input-contracts.md)（由 `registry/input_contracts.yaml`
 > 生成，不会与代码漂移）。跑之前会先按它核对一遍，缺列/单位不对会当场返回一句
 > 能照着改的话，而不是等模型报「参数贴界」。
+>
+> 单位那一节现在逐个模型说清三件事：**本层做不做换算、报告里的数是吨还是千吨、
+> 声明错了会不会被拦**。背景见 [`docs/2026-12-05-unit-and-scale.md`](docs/2026-12-05-unit-and-scale.md)
+> ——SSB 曾被标成 `kt` 而实际是吨（差 1000 倍，且没有任何诊断会响）。
 
 ```csv
 year,catch

@@ -48,20 +48,23 @@ kv <- list()
 pos <- character(0)
 for (a in args) {
   if (grepl("^--[A-Za-z0-9_-]+=", a)) {
-    k <- sub("=.*$", "", sub("^--", "", a))
+    ## 键统一成下划线：param_ui 里写的是 --a50-mat（连字符），脚本内部是
+    ## a50_mat（下划线）。不归一化的话 --a50-mat=4 会被当成**位置参数**，
+    ## 变成「第三个文件名」，报错还是「cannot open file '4'」——查半天。
+    k <- gsub("-", "_", sub("=.*$", "", sub("^--", "", a)))
     v <- sub("^[^=]*=", "", a)
     kv[[k]] <- v
   } else pos <- c(pos, a)
 }
 catch_file <- pos[1]
 out_dir <- pos[2]
-index_file <- if (!is.null(kv$index) && !kv$index %in% c("none", "")) {
-  kv$index
+index_file <- if ("index" %in% names(kv) && !kv[["index"]] %in% c("none", "")) {
+  kv[["index"]]
 } else if (length(pos) >= 3 && !pos[3] %in% c("none", "NA", "")) {
   pos[3]
 } else NULL
-comp_file <- if (!is.null(kv$comp) && !kv$comp %in% c("none", "")) {
-  kv$comp
+comp_file <- if ("comp" %in% names(kv) && !kv[["comp"]] %in% c("none", "")) {
+  kv[["comp"]]
 } else if (length(pos) >= 4 && !pos[4] %in% c("none", "NA", "")) {
   pos[4]
 } else NULL
@@ -73,7 +76,8 @@ dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
              wa = "RCEATTLE_WA", wb = "RCEATTLE_WB", m = "RCEATTLE_M",
              a50_mat = "RCEATTLE_A50_MAT", a50_sel = "RCEATTLE_A50_SEL",
              nages = "RCEATTLE_NAGES", unit = "RCEATTLE_CATCH_UNIT",
-             sigma_r = "RCEATTLE_SIGMAR", comp_n = "RCEATTLE_COMP_N")
+             sigma_r = "RCEATTLE_SIGMAR", comp_n = "RCEATTLE_COMP_N",
+             index_scale = "RCEATTLE_INDEX_SCALE")
 for (.k in names(.kv_map)) {
   if (!is.null(kv[[.k]])) do.call(Sys.setenv, setNames(list(as.character(kv[[.k]])), .kv_map[[.k]]))
 }
@@ -185,11 +189,13 @@ assumptions <- list(
 )
 
 ## ---------------------------------------------------------------- 单位换算
-## Rceattle 是**三套单位混用**的，照它的官方示例 BS2017SS 抄：
+## Rceattle 是**两套单位**，照它的官方示例 BS2017SS 抄：
 ##   · catch_data$Catch    —— 吨（t）。1979 年 pollock = 935714，即 93.6 万吨；
 ##   · weight 表（Wt）      —— kg。Age1=0.0132、Age3=0.218；
-##   · B0 / SSB / biomass   —— 千吨（kt）。官方 B0 = 1.027e7，即 1027 万吨。
-## 三者不能统一成 kg：早先这层把渔获也换成 kg 传进去，渔获就凭空大了 1000 倍，
+##   · B0 / SSB / biomass   —— 也是**吨**。官方 B0 = 1.027e7、SB0 = 1.512e6，
+##     白令海 pollock 未捕生物量约一千万吨，按千吨读就是一百亿吨——不可能。
+##     （早先这里写成「千吨」，于是报告把 SSB 标成 kt，整体小了 1000 倍。）
+## 渔获和生物量不能换成 kg：早先这层把渔获按 kg 传，凭空大 1000 倍，
 ## 模型只能把 40 年的 F 全顶到上界（log_F=10，即 F=22030）去「一年把鱼捕光」，
 ## 诊断报「36 年 log_F 贴界」——那不是数据定不住，是量纲错了一位。
 unit_fac_t <- switch(tolower(trimws(P$unit)),
@@ -214,6 +220,39 @@ unit_note <- sprintf(
   "渔获按「%s」解释，总渔获 %.3g t；平均体重 %.3g kg → 隐含渔获约 %.3g 个个体。",
   P$unit, sum(catch_t), mean_w, implied_n)
 unit_suspect <- (implied_n < 1e3) || (implied_n > 1e15)
+
+## ---------------------------------------------------------------- 指数的尺度
+## Rceattle 的调查渔具没有「相对指数」这个概念：index_data$Observation 被当作
+## **绝对丰度**，而 catchability 由 fleet_control 的 Catchability 决定。
+## 官方 BS2017SS 的调查渔具是 Catchability=0（也就是 q 固定为 1），因为那份
+## Observation 就是拖网估计的绝对尾数（2.9e6 量级，与 R0=1e10 同一数量级）。
+##
+## 用户给的多半是相对 CPUE（几百到几千）。若照抄 q=1，模型必须把 R0 缩到
+## 指数那个量级才配得上指数，可渔获是按吨给的、折成尾数比它大三个数量级——
+## 于是只能「每年把鱼捕光」：log_F 整段顶在上界（F=exp(10)）、末期耗竭率算成 0.000、
+## zero_n_penalty 一直响。看着像模型不行，实际是「指数没告诉它尺度，它也不许自己学」。
+##
+## 所以这里把 q 放开估（Catchability=1），初值只按量级给：中位渔获尾数 ≈ 中位指数/q。
+## 这一步不是「调到通过」，是把「指数是相对还是绝对」这件事交给数据自己定——
+## 若用户的指数本来就是绝对的，q 会估到 1 附近。
+est_q <- !is.null(idx_d) &&
+  tolower(trimws(Sys.getenv("RCEATTLE_INDEX_SCALE", "absolute"))) %in%
+    c("relative", "rel", "cpue", "相对", "相对cpue")
+med_catch_n <- stats::median(catch_t * 1000 / mean_w)
+q_init <- if (est_q && is.finite(med_catch_n) && med_catch_n > 0) {
+  max(1e-12, stats::median(idx_d$index) / med_catch_n)
+} else 1
+q_note <- if (!is.null(idx_d)) {
+  sprintf(paste0("指数中位数 %.4g，中位渔获约 %.4g 尾 → q 初值 %.3g。",
+                 if (est_q) "指数按**相对 CPUE**处理，q 放开估（绝对指数会估到 q≈1）"
+                 else "指数按**绝对丰度**处理，q 固定为 1（官方 BS2017SS 的约定）"), 
+          stats::median(idx_d$index), med_catch_n, q_init)
+} else "没有指数表，不涉及可捕系数。"
+## 追加到 assumptions（这一项要等 q 的初值算出来才写得了）
+assumptions <- c(assumptions, list(list(
+  key = "index_q", zh = "指数可捕系数 q",
+  value = if (est_q) sprintf("估计（初值 %.3g）", q_init) else 1,
+  source = if (est_q) "user" else "default")))
 
 ## ---------------------------------------------------------------- 构造 data_list
 na_ <- sprintf("Age%d", age)
@@ -263,6 +302,15 @@ make_dl <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf,
     ## 有组成数据的渔具才能估选择性；没有的（比如调查）只能固定成假设曲线，
     ## 否则 data_check 直接拒收：「estimated Selectivity but no comp_data」。
     r$Selectivity <- if (ftype[i] == 1L && !is.null(cmp_d)) 1L else "Fixed"
+    ## 调查渔具的 q：模板行带的是 Catchability=0（q 固定为 1，官方示例的指数就是
+    ## 绝对尾数）。用户给的相对 CPUE 照抄这个，尺度就锁死了，见上面「指数的尺度」。
+    ## Catchability=1 + Catchability_prior_sd=0 是官方 EIT_Pollock 那一行的写法：
+    ## 估、但不加先验（先验 sd=0 表示不约束）。
+    if (ftype[i] == 2L && !is.null(idx_d)) {
+      r$Catchability <- if (est_q) 1L else 0L
+      r$Catchability_init <- q_init
+      r$Catchability_prior_sd <- 0
+    }
     r$N_sel_bins <- NA
     r$Sel_curve_pen1 <- NA; r$Sel_curve_pen2 <- NA
     r$Time_varying_sel <- 0; r$Time_varying_sel_sd <- 0
@@ -477,7 +525,7 @@ headline <- list()
 if (isTRUE(main$ok)) {
   headline <- list(
     list(name_zh = "末期产卵群体量 SSB", label_zh = "末期产卵群体量 SSB",
-         value = signif(main$ssb_end, 4), unit = "kt"),
+         value = signif(main$ssb_end, 4), unit = "t"),
     list(name_zh = "末期耗竭率（相对历史最高）", label_zh = "末期耗竭率（相对历史最高）",
          value = signif(main$dep_end, 3), unit = ""),
     list(name_zh = "历史最低耗竭率", label_zh = "历史最低耗竭率",
@@ -498,6 +546,7 @@ payload <- list(
               n_comp_rows = if (is.null(cmp_d)) 0L else nrow(cmp_d),
               nages = nages, minage = minage),
   unit_note = unit_note,
+  index_q_note = q_note,
   unit_suspect = unit_suspect,
   aggregate_note = agg_note,
   assumptions = assumptions,

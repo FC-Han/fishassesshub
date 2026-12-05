@@ -329,7 +329,7 @@ models:
       data_input: [catch_series, abundance_index, age_composition]
       columns: [year, catch]
       data_zh: "渔获序列 CSV（year/catch）＋指数表（year/index）＋年龄组成（year/age/n；没有它选择性只能固定）"
-      optional_args: [--index, --comp, --linf, --k, --m, --a50-mat, --a50-sel, --nages, --unit]
+      optional_args: [--index, --comp, --linf, --k, --m, --a50-mat, --a50-sel, --nages, --unit, --index-scale]
       result_kind: assessment_model
       advisory: "能跑。单位修对后贴界归零（F 0.2–3.8），只剩 numbers-at-age 触地板一条，结论自动标不可引用"
       param_ui:
@@ -343,6 +343,8 @@ models:
         - {arg: --nages, zh: 年龄组数, type: number, example: 12}
         - {arg: --unit, zh: 渔获单位, type: choice, choices: [t, kt, kg, n], example: t,
            hint: "必须与体重单位一致；填错不会报错，只会把数字压到地板上"}
+        - {arg: --index-scale, zh: 指数是绝对丰度还是相对 CPUE, type: choice, choices: [absolute, relative], example: absolute,
+           hint: "官方示例的指数是拖网估的绝对尾数（2.9e6，与 R0 同量级），所以默认 absolute、q 固定为 1。若给的是相对 CPUE（几百到几千），必须选 relative 让它估 q —— 实测选错会把绝对尺度锁死：F 顶到 22030、末期耗竭算成 0.000"}
   - model_id: fishbase_fishlife
     kind: script
     entry: models/fishbase_fishlife/reference/run_fishbase_example.R

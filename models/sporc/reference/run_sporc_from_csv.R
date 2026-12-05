@@ -48,20 +48,23 @@ kv <- list()
 pos <- character(0)
 for (a in args) {
   if (grepl("^--[A-Za-z0-9_-]+=", a)) {
-    k <- sub("=.*$", "", sub("^--", "", a))
+    ## 键统一成下划线：param_ui 里写的是 --a50-mat（连字符），脚本内部是
+    ## a50_mat（下划线）。不归一化的话 --a50-mat=4 会被当成**位置参数**，
+    ## 变成「第三个文件名」，报错还是「cannot open file '4'」——查半天。
+    k <- gsub("-", "_", sub("=.*$", "", sub("^--", "", a)))
     v <- sub("^[^=]*=", "", a)
     kv[[k]] <- v
   } else pos <- c(pos, a)
 }
 catch_file <- pos[1]
 out_dir <- pos[2]
-index_file <- if (!is.null(kv$index) && !kv$index %in% c("none", "")) {
-  kv$index
+index_file <- if ("index" %in% names(kv) && !kv[["index"]] %in% c("none", "")) {
+  kv[["index"]]
 } else if (length(pos) >= 3 && !pos[3] %in% c("none", "NA", "")) {
   pos[3]
 } else NULL
-comp_file <- if (!is.null(kv$comp) && !kv$comp %in% c("none", "")) {
-  kv$comp
+comp_file <- if ("comp" %in% names(kv) && !kv[["comp"]] %in% c("none", "")) {
+  kv[["comp"]]
 } else if (length(pos) >= 4 && !pos[4] %in% c("none", "NA", "")) {
   pos[4]
 } else NULL
@@ -161,7 +164,10 @@ assumptions <- list(
   list(key = "wb", zh = "体重-体长指数 b", value = P$wb, source = def("SPORC_WB")),
   list(key = "M", zh = "自然死亡率 M（常数）", value = P$M, source = def("SPORC_M")),
   list(key = "a50_mat", zh = "50% 成熟年龄", value = P$a50_mat, source = def("SPORC_A50_MAT")),
-  list(key = "a50_sel", zh = "50% 选择年龄（logistic）", value = P$a50_sel, source = def("SPORC_A50_SEL")),
+  ## 这一项是**不生效**的：SPoRC 的选择性由组成数据估，初值走包自己的参数表。
+  ## 留在表里是为了让用户看到「你填的 4 没有被用上」，而不是以为填了就算数。
+  list(key = "a50_sel", zh = "50% 选择年龄（不生效：选择性由年龄组成估）",
+       value = P$a50_sel, source = "ignored"),
   list(key = "nages", zh = "年龄组数", value = nages,
        source = if (is.na(nages_u)) "default" else "user"),
   list(key = "catch_unit", zh = "渔获单位", value = P$unit, source = def("SPORC_CATCH_UNIT")),
@@ -371,11 +377,15 @@ sens <- list()
 if (isTRUE(main$ok) && is.finite(main$depletion)) {
   base <- main$depletion
   variants <- list(
-    list(key = "a50_sel", zh = "50% 选择年龄 ±30%",
-         f = function() list(fit_one(a50_sel = P$a50_sel * 0.7),
-                             fit_one(a50_sel = P$a50_sel * 1.3))),
+    ## `a50_sel` 这一档不在这里，因为它**根本没进模型**：SPoRC 的选择性由
+    ## fish_fixed_sel_pars_spec 决定要不要估，初值来自包自己的参数表，
+    ## 我们传的 a50_sel 只出现在函数签名里。以前它在敏感性表上永远显示
+    ## 「相对变化 0.0%」——那不是「结论稳健」，是这一档压根没被施加。
+    ## 报一个 0.0% 的敏感性比不报更糟：它会被读成「选择年龄不影响结论」。
     list(key = "M", zh = "自然死亡率 ±50%",
          f = function() list(fit_one(M = P$M * 0.5), fit_one(M = P$M * 1.5))),
+    ## Linf ±10% 的 0.0% 是真结论，留着：耗竭率是比值，体重尺度在分子分母约掉，
+    ## 只有绝对吨位跟着变。这一条要保留，它不是 bug。
     list(key = "Linf", zh = "渐近体长 ±10%",
          f = function() list(fit_one(Linf = P$Linf * 0.9), fit_one(Linf = P$Linf * 1.1)))
   )

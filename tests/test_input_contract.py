@@ -125,11 +125,17 @@ class UnitTest(unittest.TestCase):
         self.assertIn("t", msg)
 
     def test_unit_spec_records_internal_convention(self):
-        """吨/千克/千吨混用这件事必须写在契约里——它就是事故的成因。"""
+        """渔获/生物量吨、体重 kg 这件事必须写在契约里——它就是事故的成因。
+
+        SSB 一度在这里写成 kt（照「B0=1.027e7 是千吨」推的），于是报告把
+        SSB 标成 kt：数值对、标签错 1000 倍。官方 SB0=1.512e6 若按千吨读，
+        等于白令海 pollock 有一百亿吨产卵群体——数量级上就不可能，所以是吨。
+        """
         note = ic.unit_spec("rceattle").get("note") or ""
-        self.assertIn("千吨", note)
+        self.assertIn("吨", note)
         sib = ic.unit_spec("rceattle").get("sibling") or {}
-        self.assertEqual(sib.get("ssb"), "kt")
+        self.assertEqual(sib.get("ssb"), "t")
+        self.assertEqual(sib.get("weight"), "kg")
 
 
 class ColumnTest(unittest.TestCase):
@@ -249,6 +255,24 @@ class MissingRoleTest(unittest.TestCase):
         self.assertEqual(ic.required("lbb"), ["length_composition"])
         got = ic.files_from_run("lbb", catch="len.csv")
         self.assertEqual(got.get("length_composition"), "len.csv")
+
+    def test_missing_age_composition_is_flagged_as_f_identifiability(self):
+        """缺组成表不是「少一张可选表」，是「F 估不出来」。
+
+        实测：rceattle 无组成时把 40 年的 F 整段顶在上界、末期耗竭算成 0.000；
+        sporc 无组成时给出「没被捕过」的耗竭率 1.000。所以这条要单独说话，
+        而不是混在 C01「缺表」里——C01 说的是「这张表没给」，C13 说的是后果。
+        """
+        issues = ic.check("rceattle", {"catch_series": CATCH, "abundance_index": INDEX},
+                          {"unit": "t"})
+        self.assertIn("C13", _rules(issues))
+        self.assertEqual(ic.blocking(issues), [])
+
+    def test_age_composition_present_clears_the_flag(self):
+        issues = ic.check("rceattle",
+                          {"catch_series": CATCH, "abundance_index": INDEX,
+                           "age_composition": COMP}, {"unit": "t"})
+        self.assertNotIn("C13", _rules(issues))
 
 
 class DocTest(unittest.TestCase):

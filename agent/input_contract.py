@@ -309,15 +309,31 @@ def check(model_id: str, files: dict[str, str | None],
                         "如果这确实是抽样，请换算成该年的总渔获尾数再给。",
                         str(p)))
 
+    # 2f) 年龄结构模型的选择性靠年龄组成才能估。没有组成时模型会把选择性固定成
+    # 一条假设曲线，渔获就没东西约束 F——实测 rceattle 在这种情形下把 40 年的 F
+    # 整段顶到上界（「一年把鱼捕光」），sporc 干脆给「没被捕过」的耗竭率。
+    # 这不是缺一张「可选」表那么简单：它改变的是**能不能估出 F**，所以单列一条。
+    if spec.get("selectivity_needs_comp") and not files.get("age_composition"):
+        issues.append(_issue(
+            "C13", "warn",
+            f"{model_id} 的选择性要吃年龄组成才能估。这一轮没给组成表，它只能把"
+            "选择性固定成一条假设曲线，渔获就失去了约束捕捞强度的能力"
+            "（实测 F 会整段顶在上界、耗竭率被算成 0 或 1）。给一份 year/age/n 的"
+            "组成表，这条就消失。",
+            "age_composition"))
+
     # 3) 单位
     uspec = spec.get("unit") or {}
     accepted = uspec.get("accepted")
+    # 声明的东西得叫什么名字：体长模型的 --unit 是「cm/mm」，不是「吨」。
+    # 措辞错了用户会去查渔获单位，然后发现问题不在那儿。
+    what = unit_what(model_id)
     if accepted:
         declared = str(params.get("unit") or "").strip().lower()
         if declared and declared not in {str(a).lower() for a in accepted}:
             issues.append(_issue(
                 "C09", "block",
-                f"{model_id} 的渔获单位只能是 { '、'.join(map(str, accepted)) }，"
+                f"{model_id} 的{what}只能是 { '、'.join(map(str, accepted)) }，"
                 f"这一轮给的是「{declared}」。",
                 "unit"))
         elif not declared:
@@ -325,11 +341,23 @@ def check(model_id: str, files: dict[str, str | None],
             note_first = (uspec.get("note") or "").splitlines()[0].replace("**", "").strip()
             issues.append(_issue(
                 "C10", "warn",
-                f"{model_id} 没有声明渔获单位，将按它的默认（{uspec.get('canonical')}）理解。"
+                f"{model_id} 没有声明{what}，将按它的默认（{uspec.get('canonical')}）理解。"
                 + (f"内部约定：{note_first}" if note_first else ""),
                 "unit"))
 
     return issues
+
+
+def unit_what(model_id: str) -> str:
+    """这个模型的 `--unit` 声明的是渔获单位，还是体长单位？
+
+    两种都叫 `--unit`，但差一个量纲。契约层按它要查的数据项判断，
+    不按模型名硬编码——新加的体长类模型不用再补一条 if。
+    """
+    roles = set(required(model_id)) | set(optional(model_id))
+    if "length_composition" in roles and "catch_series" not in roles:
+        return "体长单位"
+    return "渔获单位"
 
 
 def blocking(issues: list[dict[str, Any]]) -> list[dict[str, Any]]:

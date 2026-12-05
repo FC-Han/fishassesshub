@@ -67,7 +67,12 @@ CASES: list[dict] = [
     # ---- 年龄结构 ----
     {"mid": "xsa",      "catch": CAA, "index": INDEX, "params": {"m": TRUE_M}},
     {"mid": "ss3",      "catch": CATCH, "index": INDEX, "comp": COMP, "params": {"age_csv": COMP}},
-    {"mid": "rceattle", "catch": CATCH, "index": INDEX, "comp": COMP, "params": {"m": TRUE_M}},
+    # rceattle 的 index_data 被当作**绝对丰度**，q 由 --index-scale 决定。
+    # 这份自检数据的指数是 Q·Σ(SURV·N)（相对 CPUE，几千量级），所以必须声明
+    # relative；照默认的 absolute 传进去，模型的绝对尺度会被指数锁死——
+    # 实测 F 22030 顶界、末期耗竭算成 0.000。声明之后同一份数据 F 0.346、诊断全过。
+    {"mid": "rceattle", "catch": CATCH, "index": INDEX, "comp": COMP,
+     "params": {"m": TRUE_M, "index_scale": "relative"}},
     {"mid": "sporc",    "catch": CATCH, "index": INDEX, "comp": COMP, "params": {"m": TRUE_M}},
     # ---- 空间 / 生态 ----
     # VAST 要拟合空间随机场，6000 行（40 年 × 150 站）通常要半小时以上。

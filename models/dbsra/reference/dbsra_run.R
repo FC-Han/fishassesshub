@@ -233,7 +233,7 @@ fit <- withCallingHandlers(
   tryCatch(
     dbsra(
       year = year, catch = catch, catchCV = NULL,
-      catargs = list(dist = "none", low = 0, up = Inf, unit = "MT"),
+      catargs = list(dist = "none", low = 0, up = Inf, unit = "as_supplied"),
       agemat = agemat,
       k = priors$k,
       btk = priors$btk,
@@ -289,7 +289,7 @@ key_quantities[["_meta"]] <- list(
   n_sims = nrow(values), n_accepted = nrow(acc),
   accept_rate = round(nrow(acc) / nrow(values), 6),
   refyr_index = as.integer(fit$end1yr), agemat = fit$agemat,
-  type = fit$type, unit_catch = "MT"
+  type = fit$type, unit_catch = "as_supplied"
 )
 
 # 接受样本与全样本都落盘：Python 侧要独立复算恒等式，不能只信 R 侧的摘要

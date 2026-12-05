@@ -31,6 +31,20 @@ roles:
     zh: 相对丰度指数
     keys: [year, index]
     layout: long
+    # 「相对 CPUE」和「绝对丰度」是两件事，模型不一定分得清：
+    # Rceattle 的 index_data$Observation 被当作**绝对丰度**，可捕系数由
+    # fleet_control 的 Catchability 决定。官方示例里它填 0（q 固定为 1），
+    # 因为那份指数就是拖网估的绝对尾数（2.9e6，与 R0 同一数量级）。
+    # 2026-12-05 事故：把相对 CPUE（3984）照这个喂进去，模型只能把 R0 缩到
+    # 指数那个量级才配得上指数，可渔获是按吨给的——于是「每年把鱼捕光」，
+    # F=22030 顶在上界、末期耗竭算成 0.000。放开 q 之后同一份数据 F=0.346、
+    # 诊断全过。所以「指数要不要带尺度」必须问清楚，别默认。
+    note: |
+      相对 CPUE 和绝对丰度都收，但必须说清是哪一种：把相对指数当绝对丰度喂，
+      模型的绝对尺度会被指数锁死（rceattle 曾因此把 F 顶到 22030、耗竭率算成 0）。
+      本层现在的做法是让 q 由数据自己估（rceattle 的 Catchability=1、
+      SPoRC 的 srv_q_spec=est_all），绝对指数会估到 q≈1，相对指数会估到 q≪1。
+
   age_composition:
     zh: 年龄组成
     keys: [year, age, count]
@@ -76,6 +90,8 @@ models:
     requires: [catch_series]
     unit:
       canonical: 用户单位          # CMSY 的 K、MSY 与渔获同单位，本身无量纲化
+      mode: asis          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 与你的渔获同单位（K、MSY 随渔获量级走；B/Bmsy 无量纲）
       note: 只要全表同一单位即可；换单位只改 K/MSY 的量级，不改 B/Bmsy。
   dbsra:
     requires: [catch_series]
@@ -86,11 +102,15 @@ models:
       区间要用户给：FishBase 只提供 M 的点估计，把点估计摊成区间就是编先验。
     unit:
       canonical: 用户单位
+      mode: asis          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 与你的渔获同单位（MSY/Bmsy 随量级走；耗竭率无量纲）
       note: 同上。MSY 与渔获同单位。
   cmsypp:
     requires: [catch_series]
     unit:
       canonical: 用户单位
+      mode: asis          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 与你的渔获同单位（B/Bmsy 无量纲）
       note: |
         CPUE 是**同一张渔获表里的一列**（脚本用 `--cpue=<列名>` 指认，认不到就
         只跑 CMSY 第一步），不接受单独的指数表。所以这里没有 abundance_index：
@@ -101,6 +121,8 @@ models:
     optional: [abundance_index]
     unit:
       canonical: 用户单位
+      mode: asis          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 与你的渔获同单位（B/Bmsy、F/Fmsy 无量纲）
       note: |
         指数可以并入渔获表（index_rel 列）或单独一张表，两种都认。
         实测踩过：`columns` 里写了 index_rel/se_input，但脚本对单独指数表的列名
@@ -111,11 +133,15 @@ models:
     requires: [catch_series, abundance_index]
     unit:
       canonical: 用户单位
+      mode: asis          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 与你的渔获同单位（B/Bmsy、F/Fmsy 无量纲）
       note: SPiCT 用 Pella-Tomlinson，B/Bmsy、F/Fmsy 无量纲；渔获与指数各自同单位即可。
   aspic:
     requires: [catch_series, abundance_index]
     unit:
       canonical: 用户单位
+      mode: asis          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 与你的渔获同单位（K、MSY 随量级；B/Bmsy 无量纲）
       note: |
         ASPIC 自己会把 K 按渔获量级定，所以单位不影响 B/Bmsy，只影响 K/MSY 的绝对值。
         真正卡它的是**对比度**：contrast index < 0.2 时它自报尺度不可识别。
@@ -124,6 +150,8 @@ models:
     requires: [catch_at_age, abundance_index]
     unit:
       canonical: 用户单位（渔获全表同一重量单位）
+      mode: asis          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 与你的渔获同单位（FLStock 内部不换算）
       note: 报告里 SSB 标「同渔获重量单位」，不做换算。
 
   # ===== 渔获 + 指数 + 年龄组成 =====
@@ -131,6 +159,8 @@ models:
     requires: [catch_series, abundance_index, age_composition]
     unit:
       canonical: 用户单位（渔获 t 最常见）
+      mode: from_file          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 由 ss.ctl 的 -1 91/95 与 dat 里的渔获单位决定
       note: |
         适配器不改单位，原样写进 SS3 的 catch 表，所以渔获与体重表必须自洽。
         少给指数时 F 与选择性参数会一起贴界——初版探针就是这么错的。
@@ -138,20 +168,28 @@ models:
     requires: [catch_series, abundance_index, age_composition]
     unit:
       canonical: t                 # ← 模型内部单位，这条是硬约束
+      mode: convert          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: t（生物量与渔获同为吨，体重 kg）
       accepted: [t, kt, kg, n]     # 脚本按 --unit 换算成吨
-      sibling: {weight: kg, ssb: kt}   # 同一份报告里另外两套单位
+      sibling: {weight: kg, ssb: t}   # 同一份报告里另外两套单位
       note: |
-        Rceattle 内部是**三套单位混用**：渔获吨、体重 kg、SSB 千吨（与官方
-        BS2017SS 一致：catch=935714、Wage1=0.0132、B0=1.027e7）。
+        Rceattle 内部是**两套单位**：渔获与生物量都按吨，体重按 kg（与官方
+        BS2017SS 一致：catch=935714、Wage1=0.0132、B0=1.027e7、SB0=1.512e6）。
+        把 B0 按千吨读会把白令海 pollock 的未捕生物量算成一百亿吨——数量级上
+        说不通，所以它是吨。2026-12-05 修正前，本层的报告把 SSB 标成 kt，
+        整体小了 1000 倍；数值本身没错，错在标签。
         把渔获按 kg 传入会大 1000 倍，模型只能把 F 顶到上界去「捕光」，
         表现为「N 年 log_F 贴界」——诊断说的是真话，但原因在换算不在数据。
     min_years: 10
+    selectivity_needs_comp: true
     alignment:
       age_composition: {years_subset_of: catch_series}
   sporc:
     requires: [catch_series, abundance_index, age_composition]
     unit:
       canonical: kt                # ← 模型内部单位，硬约束
+      mode: convert          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: kt（生物量与渔获同为千吨，体重 kg）
       accepted: [t, kt, kg, n]
       sibling: {weight: kg, ssb: kt}
       note: |
@@ -159,17 +197,24 @@ models:
         WAA 1.07–5.85 kg、admb_spbiom 131–189）。
         按 kg 传入等于放大 1e6 倍，目标函数一个方向全平 → singular convergence。
     min_years: 10
+    selectivity_needs_comp: true
 
   # ===== 体长类 =====
   lbb:
     requires: [length_composition]
     unit:
       canonical: 由 --unit 声明（cm|mm）
+      accepted: [cm, mm]   # --unit 的合法取值：体长与 Linf/L50 必须同单位
+      mode: asis          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 体长用你声明的 cm/mm；Linf/L50 必须同单位，SPR 类指标无量纲
       note: Linf/Lm50 必须与表同单位；--linf 缺省时按最大体长 ×1.05 兜底。
   lbspr:
     requires: [length_composition]
     unit:
       canonical: 由 --unit 声明（cm|mm）
+      accepted: [cm, mm]   # --unit 的合法取值：体长与 Linf/L50 必须同单位
+      mode: asis          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 体长用你声明的 cm/mm；SPR 无量纲
       note: |
         Linf/M/K/L50/L95 四项是**输入**不是输出，缺了脚本直接拒绝。
         实测踩过：探针手填 Linf=440 而表里最大体长 216.75 mm → F 顶界、SPR 归零。
@@ -178,6 +223,9 @@ models:
     requires: [length_composition]
     unit:
       canonical: 由 --unit 声明（cm|mm）
+      accepted: [cm, mm]   # --unit 的合法取值：体长与 Linf/L50 必须同单位
+      mode: asis          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 体长用你声明的 cm/mm；Z/K 为 /年
       note: |
         Linf/K/t0 是**参数**不是表：从 --linf / --k / --t0 传，或由 defaults 从
         FishBase 推。不写成可选角色——那会被当成「可以再给一张生长参数表」，
@@ -186,6 +234,9 @@ models:
     requires: [mean_length]
     unit:
       canonical: 由 --unit 声明（cm|mm）
+      accepted: [cm, mm]   # --unit 的合法取值：体长与 Linf/L50 必须同单位
+      mode: asis          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 体长用你声明的 cm/mm；Z 为 /年
       note: 除四列外还要 Linf/K/t0/Lc；Lc 缺了 JAGS 直接报 Lc length=0。
 
   # ===== 空间 / 生态 =====
@@ -193,63 +244,85 @@ models:
     requires: [geo_records]
     unit:
       canonical: 用户单位（密度或生物量）
+      mode: asis          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 与你的观测同单位（密度或生物量，建模在 log 尺度上）
       note: |
         --nx 是收敛开关不是精度旋钮：实测 36/60/80 会被 check_fit 拒收，默认 100。
   sdmtmb:
     requires: [geo_records]
     unit:
       canonical: 用户单位
+      mode: asis          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 与你的观测同单位
   rpath:
     requires: [diet_composition]
     unit:
       canonical: 由规格文件自带（B/PB/QB 与渔获同一年⁻¹量纲）
+      mode: from_file          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 由 Ecopath 规格文件自带（B/PB/QB 与渔获同一 /年 量纲）
 
   # ===== 原生格式：本契约只登记入口，不解释格式 =====
   sam:
     requires: [native]
     unit:
       canonical: 由原生格式自带（ICES .dat）
+      mode: from_file          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 由 ICES .dat 的渔获单位决定
       note: "契约层**不另外校验**单位：ICES .dat 里 cw/sw 自带 kg 与 cm，读的是包自己的解析器。单位错时包会报错或给出明显离谱的 B0（例如 B0 与总渔获差几个数量级），不会静默算错——这与 CSV 通道不同，那里单位是我们自己换算的，必须校验。"
     note: ICES .dat 文件集（cn/cw/lf/sw/mo/nm/pf/pm/vb/survey），格式由 ICES 规定。
   wham:
     requires: [native]
     unit:
       canonical: 由原生格式自带（ASAP3 .dat）
+      mode: from_file          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 由 ASAP3 .dat 的渔获单位决定
       note: "契约层**不另外校验**单位：ASAP3 .dat 的 wt 列自带 kg，读的是包自己的解析器。单位错时包会报错或给出明显离谱的 B0（例如 B0 与总渔获差几个数量级），不会静默算错——这与 CSV 通道不同，那里单位是我们自己换算的，必须校验。"
     note: ASAP3 .dat；格式由 NMFS 规定。
   asap:
     requires: [native]
     unit:
       canonical: 由原生格式自带（ASAP3 .dat）
+      mode: from_file          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 由 asap3.dat 的渔获单位决定
       note: "契约层**不另外校验**单位：ASAP3 .dat 的 wt 列自带 kg，读的是包自己的解析器。单位错时包会报错或给出明显离谱的 B0（例如 B0 与总渔获差几个数量级），不会静默算错——这与 CSV 通道不同，那里单位是我们自己换算的，必须校验。"
     note: ASAP3 .dat 或装着它的运行目录。
   amak:
     requires: [native]
     unit:
       canonical: 由原生格式自带（AMAK 控制文件）
+      mode: from_file          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 由 AMAK 控制文件决定
       note: "契约层**不另外校验**单位：控制文件里的体重/渔获字段自带单位，读的是包自己的解析器。单位错时包会报错或给出明显离谱的 B0（例如 B0 与总渔获差几个数量级），不会静默算错——这与 CSV 通道不同，那里单位是我们自己换算的，必须校验。"
     note: 输入目录（控制文件第一行写数据文件名）。
   gmacs:
     requires: [native]
     unit:
       canonical: 由原生格式自带（gmacs.dat 及其 ctl）
+      mode: from_file          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 由 gmacs.dat 及其 ctl 决定
       note: "契约层**不另外校验**单位：ctl 里的 wt/catch 字段自带单位，读的是包自己的解析器。单位错时包会报错或给出明显离谱的 B0（例如 B0 与总渔获差几个数量级），不会静默算错——这与 CSV 通道不同，那里单位是我们自己换算的，必须校验。"
     note: gmacs.dat / .ctl / .prj / 渔获与体长组成。
   casal:
     requires: [native]
     unit:
       canonical: 由原生格式自带（CASAL2 config.csl2）
+      mode: from_file          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 由 CASAL2 config.csl2 决定
       note: "契约层**不另外校验**单位：csl2 里的 units 字段自带声明，读的是包自己的解析器。单位错时包会报错或给出明显离谱的 B0（例如 B0 与总渔获差几个数量级），不会静默算错——这与 CSV 通道不同，那里单位是我们自己换算的，必须校验。"
     note: CASAL2 目录（config.csl2 + config/*.csl2）。
   r4ss:
     requires: [native]
     unit:
       canonical: 由原生格式自带（SS3 Report.sso）
+      mode: from_file          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 由 SS3 Report.sso 自带
       note: "契约层**不另外校验**单位：SS3 的 wt 用 kg、SSB 用千吨，由 Report.sso 自带，读的是包自己的解析器。单位错时包会报错或给出明显离谱的 B0（例如 B0 与总渔获差几个数量级），不会静默算错——这与 CSV 通道不同，那里单位是我们自己换算的，必须校验。"
     note: SS3 运行目录（含 Report.sso）。
   ss3diags:
     requires: [native]
     unit:
       canonical: 由原生格式自带（SS3 Report.sso）
+      mode: from_file          # convert=本层换算 / asis=不换算但输出继承 / from_file=原生格式自带
+      output: 由 SS3 Report.sso 自带
       note: "契约层**不另外校验**单位：同上，读的是同一份 Report.sso，读的是包自己的解析器。单位错时包会报错或给出明显离谱的 B0（例如 B0 与总渔获差几个数量级），不会静默算错——这与 CSV 通道不同，那里单位是我们自己换算的，必须校验。"
     note: SS3 运行目录（含 Report.ssso）——与 r4ss 同一份产物，用途不同。

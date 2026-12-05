@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -81,8 +82,13 @@ def build() -> str:
     rows.append("| 数据项 | 列 | 说明 |")
     rows.append("|---|---|---|")
     for role, rdef in (data.get("roles") or {}).items():
-        rows.append(f"| {ROLE_ZH.get(role, role)} | {_cols(role)} | "
-                    f"{(rdef.get('layout') or '—')} |")
+        # 角色上的 note 是「这个数据项的语义坑」，比 layout 重要得多
+        # （指数是相对还是绝对，就写在这里）。只取第一段，避免把整段论证塞进表格。
+        note = " ".join(str(rdef.get("note") or "").split())
+        note = note.split("。")[0].replace("**", "").strip()
+        note = re.sub(r"(?<=[，：；、])\s+", "", note)   # 换行拼回一句话时别留空格
+        desc = "；".join(x for x in [(rdef.get("layout") or ""), note] if x) or "—"
+        rows.append(f"| {ROLE_ZH.get(role, role)} | {_cols(role)} | {desc} |")
 
     # 四、表之外还要什么。这一节最容易被漏：用户以为「表齐了就能跑」，
     # 而这些模型的先验/边界不在表里，缺了要么报错、要么静默改变模型结构。
@@ -93,23 +99,42 @@ def build() -> str:
             note = " ".join(str(noted[mid]["note"]).split())
             rows.append(f"- **`{mid}`**：{note}")
 
-    # 五、单位
-    rows.append("\n## 五、单位：只有两个模型有硬性内部单位\n")
-    rows.append("其余模型的单位由用户自定，**同一次运行内前后一致**即可。"
-                "下面这两个不行——它们的脚本内部按固定单位运算：\n")
+    # 五、单位。这一节以前只写「两个模型有硬性内部单位，其余自定」——太含糊：
+    # 用户读到「单位自定」不会去确认「报告里那个数是吨还是千吨」，于是拿到
+    # 243200（其实是吨）却当成千吨用。所以现在逐个模型给三件事：
+    # 本层做不做换算、报告里的数是什么单位、声明错会怎样。
+    rows.append("\n## 五、单位：本层动不动手，报告里是什么单位\n")
+    rows.append("| 模型 | 本层怎么处理 | 报告里的数是什么单位 |")
+    rows.append("|---|---|---|")
+    MODE_ZH = {
+        "convert": "**换算**（有硬性内部单位，声明错会被拦）",
+        "asis": "不换算（输出继承你的单位）",
+        "from_file": "不碰（原生格式自带）",
+    }
     for mid in sorted(models):
         unit = models[mid].get("unit") or {}
-        if "accepted" not in unit:
+        mode = unit.get("mode") or "asis"
+        rows.append(f"| `{mid}` | {MODE_ZH.get(mode, mode)} | {unit.get('output') or '—'} |")
+
+    rows.append("\n### 真的要换算的那几个\n")
+    for mid in sorted(models):
+        unit = models[mid].get("unit") or {}
+        if unit.get("mode") != "convert":
             continue
-        note = (unit.get("note") or "").replace("\n", " ").replace("  ", " ").strip()
+        note = " ".join(str(unit.get("note") or "").split())
         sib = unit.get("sibling") or {}
-        rows.append(f"\n### `{mid}`\n")
-        rows.append(f"- 官方单位：**{unit.get('canonical')}**")
-        rows.append(f"- 接受：{'、'.join(map(str, unit['accepted']))}（脚本负责换算）")
+        rows.append(f"\n#### `{mid}`\n")
+        rows.append(f"- 内部单位：**{unit.get('canonical')}**")
+        rows.append(f"- 接受：{'、'.join(map(str, unit.get('accepted') or []))}（脚本负责换算）")
         if sib:
             rows.append(f"- 同一份报告里混用：{ '；'.join(f'{k} 用 {v}' for k, v in sib.items()) }")
         if note:
             rows.append(f"- {note}")
+
+    rows.append("\n### 体长类：不换算，但单位必须自洽\n")
+    rows.append("`--unit` 声明的是**体长**单位（cm/mm），不是渔获单位。"
+                "Linf、L50、L95 必须与体长表同单位——这一条由 C09 拦："
+                "填了 cm/mm 以外的值会直接阻断，不填则警告「将按默认理解」。")
     return "\n".join(rows) + "\n"
 
 
