@@ -114,8 +114,13 @@ class MatchMatrixTest(unittest.TestCase):
         self.assertFalse(rows["cmsy"]["ready"])
 
     def test_advisory_models_are_flagged_and_do_not_win_pick(self) -> None:
-        """rceattle/sporc 能跑但这批数据诊断不过：标记要带出，选型要让位。"""
-        rows = needs.match(needs.survey([CATCH, INDEX, COMP]))
+        """rceattle/sporc 能跑但这批数据诊断不过：标记要带出，选型要让位。
+
+        这里必须用 `year,age,catch`（真的年龄别渔获）才轮得到 xsa 竞争：
+        `year,age,n` 的 n 是采样计数，按组成用，那种情况下 rceattle 才是对的
+        答案（它要 catch_series + index + age_composition）。
+        """
+        rows = needs.match(needs.survey([CATCH, INDEX, AGE]))
         by_id = {r["model_id"]: r for r in rows}
         for mid in ("rceattle", "sporc"):
             with self.subTest(mid=mid):
@@ -124,12 +129,12 @@ class MatchMatrixTest(unittest.TestCase):
 
         # 真正的排序发生在 _pick_by_tables，而非 needs.match：
         # 同样齐三张表，先给能引用的 xsa，而不是跑得完但结论不可引用的 rceattle。
-        self.assertEqual(self._pick_comp(), "xsa")
+        self.assertEqual(self._pick_age(), "xsa")
 
     @staticmethod
-    def _pick_comp() -> str | None:
+    def _pick_age() -> str | None:
         return _turn("用这三张表看看资源状态",
-                     {"catch": CATCH, "index": INDEX, "attach": [COMP]}).ask.model_id
+                     {"catch": CATCH, "index": INDEX, "attach": [AGE]}).ask.model_id
 
     def test_native_dir_models_never_claim_csv_ready(self) -> None:
         rows = self._rows([CATCH, INDEX, AGE])

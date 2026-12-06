@@ -62,6 +62,29 @@ DIR_ITEMS = frozenset({shaper.SS3_OUTPUT, shaper.ICES_DAT, shaper.ASAP_DAT,
                        shaper.ECOPATH, shaper.NATIVE_DIR})
 
 
+def _age_items(path: str | Path) -> tuple[str, ...]:
+    """一张 `year,age,<值>` 表能充当什么，取决于**值列叫什么**。
+
+    `year,age,catch` —— 值列叫 catch，这是渔获按年龄分解，xsa 要的正是它。
+    `year,age,n`     —— n 是采样计数，是「组成」，不是渔获量。把它当年龄别渔获
+                        递进 VPA，绝对量级会差几个数量级，而且**不会报错**：
+                        模型照样收敛，只是一份与用户数据无关的评估。
+
+    按「这批里有没有总量渔获」去判会错得更隐蔽：`year,age,catch` 遇上总量表时
+    被降级成组成，xsa 明明吃得了却被判「缺 catch_at_age」。
+    """
+    try:
+        from agent import shaper
+        head, _row = shaper._read_head(Path(path))
+    except Exception:
+        return ("catch_at_age", "age_composition")
+    if shaper._hit(head, shaper.CATCH_ALIASES):
+        return ("catch_at_age", "age_composition")
+    if shaper._hit(head, shaper.COUNT_ALIASES):
+        return ("age_composition",)
+    return ("catch_at_age", "age_composition")
+
+
 def classify(path: str | Path) -> dict[str, Any]:
     """一份文件能充当哪些数据项。返回 {path, shape, items, why}。"""
     p = Path(path)
@@ -79,7 +102,8 @@ def classify(path: str | Path) -> dict[str, Any]:
     except Exception as exc:  # 读不了的文件不该让整轮崩掉
         return {"path": str(p), "shape": shaper.UNKNOWN, "items": [],
                 "why": f"打不开：{exc}"}
-    items = SHAPE_ITEMS.get(sh.kind, ())
+    items = (_age_items(p) if sh.kind == shaper.CATCH_AT_AGE
+             else SHAPE_ITEMS.get(sh.kind, ()))
     return {"path": str(p), "shape": sh.kind, "items": list(items), "dir": False,
             "why": sh.evidence or ""}
 
@@ -89,6 +113,10 @@ def survey(paths: list[str] | None) -> dict[str, dict[str, Any]]:
 
     同一数据项有两个来源时保留第一份：后面的只作为备选记录在 `also` 里，
     不让「多给了一张表」变成「模型随机吃一张」。
+
+    「一张表能不能同时算两项」由 `classify` 按值列名字决定（见 `_age_items`），
+    这里不再按「这批里有没有总量」二次判断——那个判据会把
+    `year,age,catch` 错误降级成组成。
     """
     out: dict[str, dict[str, Any]] = {}
     for path in (paths or []):

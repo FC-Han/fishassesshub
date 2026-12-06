@@ -98,5 +98,58 @@ class NeedsMatchTest(unittest.TestCase):
         self.assertNotIn("geo_records", text, "数据项 id 不该原样露给用户")
 
 
+class TotalCatchDemotesAgeTableTest(unittest.TestCase):
+    """`year,age,<值>` 能充当什么，取决于**值列叫什么**。
+
+    `year,age,catch` —— 渔获按年龄分解，xsa 吃这个（同时也能当组成）。
+    `year,age,n`     —— 采样计数，只是结构，不是渔获量。
+
+    这条判据以前是「这批里有没有总量渔获」，那会错得更隐蔽：
+    `year,age,catch` 遇上总量表时被降级成组成，xsa 明明吃得了却被判
+    「缺 catch_at_age」；而 `year,age,n` 被当成年龄别渔获递进 VPA，
+    绝对量级差几个数量级且不报错。
+    """
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = Path(self.tmp.name)
+        self.catch = _csv(self.d / "catch.csv", "year,catch",
+                          [f"{y},1000" for y in range(2001, 2011)])
+        self.caught = _csv(self.d / "caa.csv", "year,age,catch",
+                           ["2008,1,120", "2008,2,90", "2009,1,110", "2009,2,95"])
+        self.sampled = _csv(self.d / "comp.csv", "year,age,n",
+                            ["2008,1,120", "2008,2,90", "2009,1,110", "2009,2,95"])
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def test_value_column_named_catch_is_catch_at_age(self) -> None:
+        sv = needs.survey([self.catch, self.caught])
+        self.assertIn("catch_at_age", sv, "值列叫 catch 就是年龄别渔获，不该被降级")
+        self.assertIn("age_composition", sv)
+
+    def test_value_column_named_n_is_composition_only(self) -> None:
+        sv = needs.survey([self.catch, self.sampled])
+        self.assertIn("catch_series", sv)
+        self.assertIn("age_composition", sv)
+        self.assertNotIn("catch_at_age", sv, "n 是采样计数，不是渔获量")
+
+    def test_composition_table_alone_is_not_catch_at_age(self) -> None:
+        sv = needs.survey([self.sampled])
+        self.assertEqual(list(sv), ["age_composition"])
+
+    def test_demoted_table_still_completes_composition_models(self) -> None:
+        index = _csv(self.d / "index.csv", "year,index",
+                     [f"{y},1.0" for y in range(2001, 2011)])
+        sv = needs.survey([self.catch, index, self.sampled])
+        rows = {r["model_id"]: r for r in needs.match(sv)}
+        for mid in ("rceattle", "sporc"):
+            if mid in rows:
+                self.assertTrue(rows[mid]["ready"], f"{mid} 三张表齐了却没判齐")
+        if "xsa" in rows:
+            self.assertFalse(rows["xsa"]["ready"],
+                             "xsa 要年龄别渔获，采样计数顶不上")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -181,6 +181,23 @@ class Selector(Agent):
             cands = kb.search(q, shape=shape if isinstance(shape, list) else [shape], top=8)
             if state.data is not None:
                 state.data["_candidates"] = [c["model_id"] for c in cands]
+        # 输入形态不匹配的直接不进候选：检索是按「要哪些数据项」匹配的，
+        # ss3 要 age_composition、用户正好有一张，于是它会被检索到——但它要的
+        # 是一个装着 starter.ss / forecast.ss 的**目录**。放进候选里，模型看到
+        # 「形态对得上」就会选，跑到一半才发现吃不下（实测卡在 Bmark_years）。
+        # 与其事后拒绝，不如不让它出现。
+        from agent import tools
+        paths = [p for p in (state.files or {}).values() if isinstance(p, str) and p]
+        dropped = [c["model_id"] for c in cands
+                   if not tools.form_compatible(c["model_id"], paths)]
+        if dropped:
+            cands = [c for c in cands if c["model_id"] not in dropped]
+            if state.data is not None:
+                state.data["_candidates"] = [c["model_id"] for c in cands]
+        dropped_note = ""
+        if dropped:
+            dropped_note = (f"\n已排除（输入形态不合适：它们要一个装着模型输入文件的目录，"
+                            f"这一轮给的是 CSV）：{'、'.join(dropped)}\n")
         briefs = "\n\n".join(
             (kb.brief(c["model_id"]) or "") + f"\n（检索命中：{'；'.join(c.get('why_in') or [])}）"
             for c in cands[:8]
@@ -197,6 +214,7 @@ class Selector(Agent):
                 f"用户想要的问题：{state.question}\n"
                 f"数据形态：{shape}\n"
                 f"数据质量：{(state.data or {}).get('quality')}（{(state.data or {}).get('reason','')}）\n"
+                f"{dropped_note}"
                 f"候选卡片：\n{briefs}\n"
                 f"{retry}\n"
                 f"额外指令：{instruction or '无'}")

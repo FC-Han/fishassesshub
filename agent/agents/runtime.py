@@ -262,6 +262,15 @@ class AgentRuntime:
             st.risks.append("数据智能体没有给出判断")
             return
         shape = str(dec.get("shape") or "unknown")
+        # 代码纠偏：一张 `year,age,count` 表既能当「渔获年龄矩阵」也能当「年龄组成」，
+        # 单看它分不出来，数据智能体按「更高阶的能力」判成 catch_at_age。但同一批里
+        # 已经有总量渔获表时，它只能是组成——总量已经由那张表提供。
+        # 判错的代价不是一句提示：选型据此选 ss3（要逐年逐龄渔获），拿组成表去跑，
+        # 跑到一半失败；而 rceattle / sporc 正等着这张表当 age_composition。
+        # 提示词写「注意区分」挡不住这种按能力排序的偏好，所以在代码里定。
+        shape, shape_fix = _settle_shape(shape, st)
+        if shape_fix:
+            st.note("数据", "shape_fix", shape_fix, {"shape": shape})
         quality = str(dec.get("quality") or "unknown")
         probe = st.data.get("probe") or {}
         # 体检没有阻断项时，质量就是 ok。数据智能体容易因为「单位没确认」
@@ -327,6 +336,17 @@ class AgentRuntime:
             # 等于把知识库绕过去了——这里直接拒掉，并记录下来。
             st.note("选型", "reject_out_of_candidates", f"{mid} 不在候选 {sorted(cands)}")
             st.risks.append(f"选型给出了候选外的模型 {mid}，已拒绝")
+            mid = ""
+        if mid and not tools.form_compatible(
+                mid, [p for p in (st.files or {}).values() if isinstance(p, str)]):
+            # 兜底：候选中已经把形态不匹配的剔掉了（见 roles.Selector.prompt），
+            # 这里再拦一次，因为「候选之外不许选」只在候选非空时才生效。
+            ex = tools.load_exec().get(mid) or {}
+            what = ((ex.get("data_entry") or {}).get("data_zh")
+                    or "一个装着模型输入文件的目录")
+            st.note("选型", "reject_form",
+                    f"{mid} 的用户输入是「{what}」，这一轮给的是 CSV 文件")
+            st.risks.append(f"选型选了输入形态不匹配的 {mid}（要目录，给的是 CSV），已拒绝")
             mid = ""
         st.selection = {
             "model_id": mid,
@@ -740,6 +760,35 @@ def _with_swap_note(st: State, text: str) -> str:
     head = f"先说一句：{f.get('from') or '首选模型'} 先跑过，"
     head += f"{failed}，已换成 {to}。\n" if failed else f"诊断没过，已换成 {to}。\n"
     return head + text
+
+
+def _settle_shape(shape: str, st: State) -> tuple[str, str]:
+    """形态判定的代码纠偏。返回 (纠偏后的形态, 纠偏理由或空)。
+
+    只纠一种错：把「年龄组成」当成了「渔获年龄矩阵」。两者都是 `year,age,<值>`，
+    差别在**值列叫什么**——`year,age,catch` 是渔获按年龄分解（xsa 吃），
+    `year,age,n` 是采样计数，只是结构。数据智能体按「更高阶的能力」判前者，
+    于是拿一张组成表去当逐年逐龄渔获跑，跑到一半失败
+    （实测：ss3 卡在 forecast.ss 的 Bmark_years）。
+
+    判据交给 `needs.survey`，不在两处各写一份列名表。
+    """
+    try:
+        from agent import needs
+    except Exception:                     # 认不出就先不要改，别把好判断改坏
+        return shape, ""
+    if shape != "catch_at_age":
+        return shape, ""
+    paths = [p for p in (st.files or {}).values() if isinstance(p, str) and p]
+    try:
+        sv = needs.survey(paths)
+    except Exception:
+        return shape, ""
+    if "catch_at_age" in sv or "age_composition" not in sv:
+        return shape, ""
+    return "age_composition", (
+        "这份 `year,age,<值>` 表的值列是采样计数（n / count），不是渔获量，"
+        "按年龄组成用；当成年逐龄渔获会让量级差几个数量级且不报错")
 
 
 def _deterministic_critique(st: State) -> dict[str, Any]:

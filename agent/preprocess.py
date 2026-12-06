@@ -378,9 +378,19 @@ def normalize(src: str | Path, outdir: str | Path, *, role_hint: str | None = No
         acol = data_probe._match_column(headers, AGE_ALIASES)
         ccol = data_probe._match_column(headers, COUNT_ALIASES)
         if acol is None or acol < 0 or ccol is None or ccol < 0:
-            res.blocking.append(f"年龄组成表需要「年龄 + 数量」两列。表头是：{headers}")
-            return res
-        table = _age_long(headers, body, ycol, acol, ccol, res)
+            # 宽表：年份为行、年龄为列。年鉴导出的组成表多半长这样——年龄不在
+            # 某一列里，而是写在列头上。以前这里直接报「需要年龄+数量两列」，
+            # 用户手里那张表其实是完整的，只是要熔开。
+            wide = _wide_age_cols(headers, ycol)
+            if len(wide) >= 2:
+                table = _age_wide(body, ycol, wide, res)
+                if res.blocking:
+                    return res
+            else:
+                res.blocking.append(f"年龄组成表需要「年龄 + 数量」两列。表头是：{headers}")
+                return res
+        else:
+            table = _age_long(headers, body, ycol, acol, ccol, res)
     else:
         aliases = data_probe.CATCH_ALIASES if role == "catch" else data_probe.INDEX_ALIASES
         vcol = data_probe._match_column(headers, aliases)
@@ -619,6 +629,86 @@ def _age_long(headers: list[str], body: list[list[str]], ycol: int, acol: int,
     if bad:
         res.skipped_rows += bad
         res.changes.append(f"跳过 {bad} 行（年份/年龄/数量不完整）")
+    return out
+
+
+def _wide_age_cols(headers: list[str], ycol: int) -> list[tuple[int, int]]:
+    """列头是年龄数字的那几列，返回 [(列号, 年龄)]。
+
+    只认 1–2 位纯数字（可带「龄 / 岁 / age」后缀）：4 位数是年份，3 位数以上
+    更像编号或体长组。年龄组不会超过 40，超出的一律不认——认错一列，
+    整张表的年龄轴就错位了，而错位的组成表照样能跑出结果。
+    """
+    cols: list[tuple[int, int]] = []
+    for i, h in enumerate(headers):
+        if i == ycol:
+            continue
+        s = str(h or "").strip()
+        s = re.sub(r"^(?:年龄?|龄)\s*", "", s)
+        s = re.sub(r"\s*(?:龄|岁|age|yr)$", "", s, flags=re.I).strip()
+        if not re.fullmatch(r"\d{1,2}", s):
+            continue
+        age = int(s)
+        if 0 <= age <= 40:
+            cols.append((i, age))
+    cols.sort(key=lambda t: t[1])
+    return cols
+
+
+def _age_wide(body: list[list[str]], ycol: int,
+              cols: list[tuple[int, int]], res: NormResult) -> list[tuple[int, int, int]]:
+    """把「年份为行、年龄为列」的宽表熔成长表。
+
+    比例宽表不换算：行内合计约 1 说明这是组成比例，而模型拿它当**计数**用
+    （样本量决定每个年龄组的分量）。乘多少是业务口径，猜错了整条组成曲线的
+    权重都是错的——所以这里报出来，不替用户选。
+    """
+    out: list[tuple[int, int, int]] = []
+    bad = prop = counted = 0
+    for r in body:
+        if ycol >= len(r):
+            bad += 1
+            continue
+        y = _year(r[ycol])
+        if y is None:
+            bad += 1
+            continue
+        vals: list[tuple[int, float]] = []
+        for i, a in cols:
+            if i >= len(r):
+                continue
+            v = _num(r[i])
+            if v is None or v < 0:
+                continue
+            vals.append((a, v))
+        if not vals:
+            bad += 1
+            continue
+        total = sum(v for _, v in vals)
+        if total <= 1.0000001:
+            prop += 1
+            continue
+        counted += 1
+        for a, v in vals:
+            out.append((y, a, int(round(v))))
+    if prop and not counted:
+        res.blocking.append(
+            "这张组成表是**比例**（每行合计约 1），不是计数。模型用样本量算每个"
+            "年龄组的分量，比例要先乘上一个样本量，而那是业务口径——我不替你选。"
+            "请给计数表，或说明每年的样本量。")
+        return []
+    if prop:
+        res.blocking.append(
+            f"同一张表里 {prop} 行是比例、{counted} 行是计数，两种口径混在一起"
+            "没法一起换算。请统一成一种。")
+        return []
+    if bad:
+        res.skipped_rows += bad
+        res.changes.append(f"跳过 {bad} 行（年份缺失或整行无数据）")
+    if out:
+        res.changes.append(
+            f"按列头熔成「年份-年龄-数量」长表：{len(cols)} 个年龄列"
+            f"（{cols[0][1]}–{cols[-1][1]}）")
     return out
 
 

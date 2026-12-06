@@ -176,5 +176,48 @@ class CliEntryWiringTest(unittest.TestCase):
         self.assertIn("故意失败", self.last.error)
 
 
+    def test_integer_param_refuses_fraction_before_starting(self) -> None:
+        """`--agemat` 是年龄组索引，而成熟年龄 4.5 龄是常见值。
+
+        以前只能让 argparse 拒，用户看到「退出码 2」。现在在启动前就说清，
+        并给出取整后的两个可选项。
+        """
+        from agent import tools
+        msg = tools._cli_type_guard("ss3", {"agemat": 4.5})
+        self.assertIsNotNone(msg)
+        self.assertIn("--agemat", msg)
+        self.assertIn("4.5", msg)
+        self.assertIn("4 或 5", msg)
+
+    def test_integer_param_accepts_whole_numbers(self) -> None:
+        from agent import tools
+        self.assertIsNone(tools._cli_type_guard("ss3", {"agemat": 5}))
+        self.assertIsNone(tools._cli_type_guard("ss3", {"agemat": "5"}))
+        # 非整数型参数照旧放行
+        self.assertIsNone(tools._cli_type_guard("ss3", {"m": 0.2}))
+
+
+class PathKeyTest(unittest.TestCase):
+    """文件路径只从 run() 的形参进来，params 里的一律不认。
+
+    实测过的坏情况：用户说「指数是相对 CPUE」，参数智能体把这句话塞进
+    params["index"]，于是拼出 `--index=相对CPUE`，把真正的路径覆盖掉，
+    模型报 `cannot open file '相对CPUE'`——一条读起来像文件系统故障的错。
+    """
+
+    def test_paths_are_not_model_params(self) -> None:
+        from agent import tools
+        for mid in ("sporc", "rceattle", "spict"):
+            keys = tools.allowed_params(tools.load_exec().get(mid) or {})
+            for k in ("index", "comp", "catch", "data_dir"):
+                self.assertNotIn(k, keys, f"{mid} 把路径 {k} 当成了模型参数")
+
+    def test_index_still_arrives_as_a_real_argument(self) -> None:
+        """不许当参数，不等于不许传——路径由 run() 单独拼。"""
+        from agent import tools
+        ex = tools.load_exec().get("sporc") or {}
+        self.assertIn("--index", (ex.get("data_entry") or {}).get("optional_args") or [])
+
+
 if __name__ == "__main__":
     unittest.main()

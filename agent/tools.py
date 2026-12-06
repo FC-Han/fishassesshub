@@ -541,6 +541,17 @@ ASSESS_FLAGS = {
 }
 
 
+# 这些是**文件路径**，不是模型参数。它们在 optional_args 里出现，是为了让编排层
+# 知道「这个模型吃这个文件」；但用户口语里的「指数是相对 CPUE」会被参数智能体
+# 塞进 params["index"]，于是拼成 `--index=相对CPUE`，把真正的路径**覆盖**掉。
+# 症状是一条读起来像文件系统故障的错：
+#     E_RUN: sporc 以退出码 1 结束 —— cannot open file '相对CPUE'
+# 已复现（params={"index": "相对CPUE"} 直接让模型崩）。路径只从 run() 的
+# 形参进来，params 里的一律不认。
+PATH_KEYS = frozenset({"catch", "index", "comp", "csv", "data_dir", "file",
+                       "input", "attach", "out", "outdir"})
+
+
 def allowed_params(ex: dict[str, Any]) -> set[str]:
     """这个模型认哪些参数名。
 
@@ -553,15 +564,18 @@ def allowed_params(ex: dict[str, Any]) -> set[str]:
     所以脚本类的白名单以 manifest 自己声明的 data_entry.optional_args 为准
     ——那是模型自己的契约，写在登记表里，改脚本时改登记表就行，
     不需要回来改这里一份看不见的常量。
+
+    路径类（PATH_KEYS）例外：它们能出现在 optional_args 里，但不接受来自
+    params 的值——否则一句「指数是相对 CPUE」就能顶掉真正的文件路径。
     """
-    out = set(ASSESS_FLAGS)
+    out = set(ASSESS_FLAGS) - PATH_KEYS
     for a in (ex.get("data_entry") or {}).get("optional_args") or []:
         name = str(a).strip().lstrip("-").replace("-", "_")
-        if name:
+        if name and name not in PATH_KEYS:
             out.add(name)
     for item in param_ui(ex):
         name = _arg_key(item.get("arg"))
-        if name:
+        if name and name not in PATH_KEYS:
             out.add(name)
     return out
 
@@ -1082,11 +1096,66 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
                        error=f"{exc.code}: {exc.message}" + (f" —— {hint}" if hint else ""))
 
 
+def form_compatible(model_id: str, paths: list[str] | None) -> bool:
+    """这个模型的用户输入形态，能不能由这些路径满足。
+
+    ss3 / sam / wham 这类要的是「一个装着模型输入的目录」（`.dat`、`.ctl`、
+    `starter.ss`）。用户递三份 CSV 时它们根本吃不下，但检索是按 data_input
+    匹配的——ss3 要 age_composition，用户正好有一张，于是它照样出现在候选里，
+    还可能被选中，最后跑到一半才失败（实测：卡在 forecast.ss 的 Bmark_years）。
+
+    形态是硬条件，不是检索命中就能过。检索负责「可能相关」，这一层负责
+    「真的能吃」。
+    """
+    ex = load_exec().get(model_id) or {}
+    if input_form(ex) != "directory":
+        return True
+    return any(Path(p).is_dir() for p in (paths or []) if isinstance(p, str) and p)
+
+
+def _cli_type_guard(model_id: str, params: dict[str, Any]) -> str | None:
+    """走命令行的模型：按 assess.py 自己声明的类型，先把明显错的参数挡下。
+
+    `--agemat` 是 int，而成熟年龄 4.5 龄是常见值（rceattle 的 `a50_mat` 就写 4.5）。
+    这类模型没有 `param_ui`，参数智能体不知道这条约束，于是把 4.5 传进来撞
+    argparse：用户看到「退出码 2」加一段 usage，既不知道哪一项错，也不知道
+    4.5 其实是个合理的生物值、只是这里的槽位要年龄组索引。
+
+    类型从 `assess.build_parser()` 读，不在这里另抄一份——两处各写一遍，
+    迟早一边改了另一边没改，然后守门守的是不存在的约束。
+    """
+    try:
+        from assess import build_parser
+        actions = build_parser()._option_string_actions
+    except Exception:                     # 读不到类型就不拦，宁可让 argparse 拒
+        return None
+    for key, val in (params or {}).items():
+        flag = "--" + key.replace("_", "-")
+        act = actions.get(flag)
+        if act is None or act.type is not int or isinstance(val, bool) or isinstance(val, int):
+            continue
+        try:
+            num = float(val)
+        except (TypeError, ValueError):
+            return f"{model_id} 的 {flag} 要整数，你给的是「{val}」。"
+        if num == int(num):
+            continue                      # 4.0 这种能无损转成 4，不算错
+        lo, hi = int(num // 1), int(num // 1) + 1
+        return (f"{model_id} 的 {flag} 要整数，你给了 {num:g}。这个参数在模型里是"
+                f"年龄组索引，不是成熟年龄——两者差 0.5 龄会让整组选择性问题错位一格。"
+                f"如果 {num:g} 确实是成熟年龄，按年龄组取整用 {lo} 或 {hi}，"
+                f"并在报告里注明用的是哪个口径。")
+    return None
+
+
 def _run_via_cli(model_id: str, catch: str | None, index: str | None,
                  params: dict[str, Any], outdir: str | Path | None,
                  timeout_s: float, reuse: bool, comp: str | None = None) -> Outcome:
     if not catch:
         return Outcome(ok=False, model_id=model_id, error=f"{model_id} 需要渔获 CSV，但没给")
+    bad = _cli_type_guard(model_id, params)
+    if bad:
+        return Outcome(ok=False, usable=False, model_id=model_id, error=bad)
     out = Path(outdir or (ROOT / "agent" / "runs" / time.strftime("%Y%m%d-%H%M%S")))
     out.mkdir(parents=True, exist_ok=True)
     argv = [sys.executable, str(ROOT / "assess.py"), "--catch", str(catch),

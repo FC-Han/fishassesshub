@@ -261,14 +261,20 @@ class BrowserFlowTest(unittest.TestCase):
             pg.close()
 
     def test_usable_result_shows_metrics_openly(self) -> None:
+        """可引用时关键量直接摆出来，不折叠。
+
+        用 jabba 而不是 xsa：这套 fixture 的第三张表是 `year,age,n`，n 是采样
+        计数，按年龄组成用（见 needs._age_items）；xsa 要的是年龄别**渔获量**，
+        它的列值该叫 catch。拿采样计数去喂 VPA，绝对量级会差几个数量级且不报错
+        —— 这条测试原本就依赖那个错觉，所以换成只要渔获+指数的 jabba。
+        """
         pg = self._page()
         try:
             pg.set_input_files("#fileIn", FILES)
             pg.wait_for_timeout(500)
-            pg.click('.mitem[data-id="xsa"]')
+            pg.click('.mitem[data-id="jabba"]')
             pg.wait_for_timeout(300)
-            pg.fill('#pForm [data-arg="m"]', "0.2")
-            self._ask(pg, pg.input_value("#ta") or "跑一下 xsa")
+            self._ask(pg, pg.input_value("#ta") or "跑一下 jabba", timeout_s=240)
             pg.wait_for_timeout(600)
             cards = pg.eval_on_selector_all(".msg:last-child .metrics > .metric",
                                              "e => e.length")

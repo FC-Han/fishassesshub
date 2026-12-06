@@ -456,8 +456,14 @@ def execute(model_id: str, bundle: data_probe.DataBundle, opts: argparse.Namespa
 # --------------------------------------------------------------------------- #
 # 主流程
 # --------------------------------------------------------------------------- #
-def main() -> int:
-    setup_stdout()
+def build_parser() -> argparse.ArgumentParser:
+    """命令行定义单独抽出来，供两处用：这里解析，`agent/tools.py` 按类型校验。
+
+    为什么要共用一份：`--agemat` 是 int，而成熟年龄 4.5 龄是常见值
+    （rceattle 的 `a50_mat` 就写 4.5）。走命令行的模型没有 `param_ui`，
+    参数智能体不知道这条约束，只能把 4.5 传进来撞 argparse，用户拿到的是
+    「退出码 2」。类型在这里写一遍、那边再抄一遍，迟早两处说法不同。
+    """
     ap = argparse.ArgumentParser(
         description="渔获(+指数) CSV → 体检 → 选型 → 跑模型 → 报告",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -505,7 +511,12 @@ def main() -> int:
     ap.add_argument("--timeout", type=float, default=900.0, help="模型墙钟上限（秒）")
     ap.add_argument("--reuse", action="store_true", help="复用同一输入的历史运行")
     ap.add_argument("--list", choices=["questions", "data"], help="列出问题/数据项词表")
-    args = ap.parse_args()
+    return ap
+
+
+def main() -> int:
+    setup_stdout()
+    args = build_parser().parse_args()
 
     if args.list:
         sel = load_selector()

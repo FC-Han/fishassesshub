@@ -333,8 +333,12 @@ models:
       result_kind: assessment_model
       advisory: "能跑。单位修对后贴界归零（F 0.2–3.8），只剩 numbers-at-age 触地板一条，结论自动标不可引用"
       param_ui:
-        - {arg: --comp, zh: 年龄组成表路径（year/age/n；不给则选择性只能固定，报告会标不可引用）, type: text, example: comp.csv,
-           hint: "给了组成才能估选择性；不给只能固定成假设曲线。实测：没组成时 F 会整段顶在上界，模型用补充量解释一切、渔获没进结论"}
+        # 年龄组成表不在表单里填。它是**文件**，走上传区（`files` / `attach`），
+        # 由 needs 清点成 age_composition 再送进 --comp。以前这里有一个 text 框，
+        # 用户填了路径也不会生效——params 里的路径会被剔除（见 tools.PATH_KEYS），
+        # 因为一句「指数是相对 CPUE」就能顶掉真正的文件路径。
+        # 留一个填了没用的框，比没有这个框更糟。给了组成才能估选择性；
+        # 不给只能固定成假设曲线，报告会标不可引用（实测：没组成时 F 整段顶在上界）。
         - {arg: --linf, zh: 渐近体长 L∞, unit: cm, type: number, example: 60}
         - {arg: --k, zh: 生长系数 K, unit: 1/年, type: number, example: 0.25}
         - {arg: --m, zh: 自然死亡率 M, unit: 1/年, type: number, example: 0.2,
@@ -580,7 +584,7 @@ models:
       result_kind: assessment_model
       advisory: "能跑，实测判可用（末期耗竭 0.141）。convergence=1 不再等于不可用：那份模拟数据上 nlminb 走满 364 步、目标函数降 99.2%，码 1 的意思是末期 Hessian 秩亏（点估计可用、标准误不可用），报告里降级为警告"
       param_ui:
-        - {arg: --comp, zh: 年龄组成表路径（year/age/n）, type: text, example: comp.csv}
+        # 同 rceattle：组成表走上传区，不在表单里填（见 tools.PATH_KEYS）。
         # species 不是模型参数：它只用来从 FishBase 取 L∞/K/M，编排层会在跑模型
         # 之前把它摘掉，不会传给 R 脚本。放在这里是为了让用户有个地方填——
         # 这个模型有 10 个静默默认的生物学参数，不给物种名就只能用别人的鱼。

@@ -15,7 +15,9 @@ from pathlib import Path
 from unittest import mock
 
 from agent.agents.base import State
-from agent.agents.runtime import AgentRuntime, _headline_sentence, _with_swap_note
+from agent.agents.runtime import (
+    AgentRuntime, _headline_sentence, _settle_shape, _with_swap_note,
+)
 
 
 def _ran(model: str, *, usable: bool, ok: bool = True, failed: list | None = None) -> dict:
@@ -176,20 +178,71 @@ class NormalizeCompositionTest(unittest.TestCase):
         self.assertEqual(st.files["comp"], str(p))
         self.assertEqual(st.normalized, [])
 
-    def test_wide_age_table_says_what_it_needs(self) -> None:
-        """宽表（年份为行、年龄为列）没有单列「年龄」，整理不了。
+    def test_wide_age_table_is_melted(self) -> None:
+        """宽表（年份为行、年龄为列）是年鉴最常见的形状，要熔成长表。
 
-        那也要明确说缺什么，而不是留原表让它到 R 里被静默丢掉。
+        以前这里报「需要年龄+数量两列」——用户手里那张表其实完整，只是年龄
+        写在列头上。现在按列头熔开，并在 changes 里说清楚熔了几列。
         """
         p = self.tmp / "wide.csv"
-        p.write_text("year,1,2,3\n2020,1204,2133,980\n2019,1510,2020,745\n",
+        p.write_text("统计年,1龄,2龄,3龄\n2020,1204,2133,980\n2019,1510,2020,745\n",
+                     encoding="gbk")
+        st = self._state(str(p))
+        self.rt._normalize(st)
+        self.assertNotEqual(st.files["comp"], str(p))
+        lines = Path(st.files["comp"]).read_text(encoding="utf-8-sig").strip().splitlines()
+        self.assertEqual(lines[0], "year,age,count")
+        self.assertEqual(len(lines) - 1, 6)
+        self.assertIn("2019,2,2020", lines)
+        self.assertIn("2020,3,980", lines)
+
+    def test_proportional_wide_table_is_refused_with_reason(self) -> None:
+        """比例表不能悄悄乘个数当计数：乘多少是业务口径，猜错整条曲线权重都错。"""
+        p = self.tmp / "prop.csv"
+        p.write_text("year,1,2,3\n2020,0.31,0.52,0.17\n2019,0.35,0.48,0.17\n",
                      encoding="utf-8")
         st = self._state(str(p))
         self.rt._normalize(st)
         self.assertEqual(st.files["comp"], str(p))        # 不换成空表
         failed = [n for n in st.history if n.get("action") == "normalize_failed"]
-        self.assertTrue(failed, "整理失败必须留下记录")
-        self.assertIn("年龄", str(failed[0].get("reason")))
+        self.assertTrue(failed, "拒绝也要留下理由")
+        self.assertIn("比例", str(failed[0].get("reason")))
+
+
+class SettleShapeTest(unittest.TestCase):
+    """形态判定的代码纠偏：数据智能体按「更高阶的能力」把组成表判成年龄别渔获。"""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        d = Path(self.tmp.name)
+        self.catch = str(d / "catch.csv")
+        Path(self.catch).write_text(
+            "year,catch\n" + "\n".join(f"{y},1000" for y in range(2001, 2011)) + "\n",
+            encoding="utf-8")
+        self.age = str(d / "comp.csv")
+        Path(self.age).write_text("year,age,count\n2009,1,110\n2009,2,95\n",
+                                  encoding="utf-8")
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def test_composition_table_is_judged_composition(self) -> None:
+        """值列是 n / count 的表，数据智能体会按「更高阶能力」判成年龄别渔获。"""
+        st = State(user_text="x", files={"catch": self.catch, "comp": self.age})
+        shape, why = _settle_shape("catch_at_age", st)
+        self.assertEqual(shape, "age_composition")
+        self.assertIn("采样计数", why)
+
+    def test_catch_at_age_with_catch_column_is_kept(self) -> None:
+        """值列叫 catch 就是真的年龄别渔获（xsa 吃），纠偏不能把它改掉。"""
+        p = str(Path(self.tmp.name) / "caa.csv")
+        Path(p).write_text("year,age,catch\n2009,1,110\n2009,2,95\n", encoding="utf-8")
+        st = State(user_text="x", files={"catch": self.catch, "comp": p})
+        self.assertEqual(_settle_shape("catch_at_age", st), ("catch_at_age", ""))
+
+    def test_other_shapes_are_untouched(self) -> None:
+        st = State(user_text="x", files={"catch": self.catch, "comp": self.age})
+        self.assertEqual(_settle_shape("catch_series", st), ("catch_series", ""))
 
 
 if __name__ == "__main__":
