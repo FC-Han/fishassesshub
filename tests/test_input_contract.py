@@ -297,6 +297,42 @@ class MissingRoleTest(unittest.TestCase):
         self.assertIn("C14", _rules(ic.check(
             "sporc", body, {"unit": "t", "sr_model": "mean_rec"})))
 
+    def test_index_scale_must_be_declared(self):
+        """指数是绝对丰度还是相对 CPUE，决定「绝对量级能不能定」。
+
+        两头的错法相反、都不报错（实测同一份模拟数据）：
+
+        - 该选 relative 却按默认 absolute 跑：q 钉在 1，模型只能把种群缩到
+          指数那个量级去配渔获，40 年的 F 整段顶在上界（exp(10)=22030），
+          末期耗竭率被算成 0.000，而诊断只说「参数贴界」。
+        - 选对了 relative：定得住降幅、定不住绝对量级——只换「序列开始前
+          捕没捕过」，末期耗竭率在 0.172–0.376 之间，指数残差不变。
+
+        所以 C15 与 C16 说的是同一件事的两面，都不是「格式提示」。
+        """
+        body = {"catch_series": CATCH, "abundance_index": INDEX, "age_composition": COMP}
+        undeclared = ic.check("rceattle", body, {"unit": "t"})
+        self.assertIn("C15", _rules(undeclared))
+        self.assertNotIn("C16", _rules(undeclared))
+
+        rel = ic.check("rceattle", body, {"unit": "t", "index_scale": "relative"})
+        self.assertIn("C16", _rules(rel))
+        self.assertNotIn("C15", _rules(rel))
+
+        # 明确声明为绝对丰度就是「说清楚了」，两条都不响。
+        abs_ = ic.check("rceattle", body, {"unit": "t", "index_scale": "absolute"})
+        self.assertNotIn("C15", _rules(abs_))
+        self.assertNotIn("C16", _rules(abs_))
+
+        # 没有指数表时不该问这件事。
+        no_idx = ic.check("rceattle", {"catch_series": CATCH, "age_composition": COMP},
+                          {"unit": "t"})
+        self.assertNotIn("C15", _rules(no_idx))
+
+        # 警告，不阻断：指数尺度填错是「量级不对」，不是「跑不起来」。
+        self.assertEqual(ic.blocking(undeclared), [])
+        self.assertEqual(ic.blocking(rel), [])
+
 
 class DocTest(unittest.TestCase):
     """文档不能与 YAML 漂移。手写的输入说明曾经写着「渔获统一按 kg」，而脚本

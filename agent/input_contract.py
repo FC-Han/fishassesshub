@@ -340,6 +340,38 @@ def check(model_id: str, files: dict[str, str | None],
                 "请显式选 Beverton-Holt 或 Ricker 再跑一次。",
                 "sr_fun"))
 
+    # 2h) 指数是绝对丰度还是相对 CPUE。这一条不是「格式问题」，它决定的是
+    # **能不能定出绝对量级**：声明 absolute 时 q 固定为 1，指数被当作绝对尾数；
+    # 声明 relative 时 q 放开估，指数的形状能定住，但绝对量级要靠别的东西。
+    # 实测两头的错法完全相反、都不报错：
+    #   · 该选 relative 却按 absolute 跑（指数是几百到几千的 CPUE）：模型只能把
+    #     种群缩到指数那个量级去配渔获，40 年的 F 整段顶在上界（exp(10)=22030），
+    #     末期耗竭率被算成 0.000。
+    #   · 选对了 relative，耗竭率也定不住：只换「序列开始前捕没捕过」，同一份
+    #     数据末期耗竭率在 0.235–0.362 之间，指数残差不变（见
+    #     docs/2026-12-06-rceattle-identifiability.md）。所以这一条要在跑之前说，
+    #     不能等报告出来再解释。
+    if spec.get("index_scale_choice") and files.get("abundance_index"):
+        scale = str(params.get("index_scale") or "").strip().lower()
+        if not scale:
+            issues.append(_issue(
+                "C15", "warn",
+                f"{model_id} 没声明指数是**绝对丰度**还是**相对 CPUE**，"
+                "模型按默认的绝对处理、把 q 钉在 1。若这份指数其实是相对 CPUE"
+                "（几百到几千，不是与资源同量级的尾数），绝对尺度会被锁死："
+                "实测 F 整段顶到 22030、末期耗竭率被算成 0.000，而诊断只会说"
+                "「参数贴界」。指数是调查/渔业 CPUE 就请选 relative。",
+                "abundance_index"))
+        elif scale in ("relative", "rel", "cpue", "相对", "相对cpue"):
+            issues.append(_issue(
+                "C16", "warn",
+                f"{model_id} 按**相对指数**跑（q 放开估）。这样定得住「降了多少」，"
+                "却定不住「剩多少」：相对指数只约束形状，绝对量级由假设决定。"
+                "实测同一份数据只换「序列开始前捕没捕过」，末期耗竭率在 0.172–0.376 "
+                "之间而指数残差不变。要报绝对量级，需要一条绝对锚（绝对丰量指数，"
+                "或已知的 B0/SSB0）；否则引用时应当带上区间。",
+                "abundance_index"))
+
     # 3) 单位
     uspec = spec.get("unit") or {}
     accepted = uspec.get("accepted")
