@@ -792,7 +792,7 @@ def run(model_id: str, *, catch: str | None = None, index: str | None = None,
     # 体长频率表或一整个目录：拒绝话术与模型的真实输入对不上，用户照着改也改不对。
     de = ex.get("data_entry") or {}
     if ex.get("kind") == "adapter" and not de.get("script"):
-        return _run_via_cli(model_id, catch, index, params, outdir, timeout_s, reuse)
+        return _run_via_cli(model_id, catch, index, params, outdir, timeout_s, reuse, comp)
     return _run_via_script(model_id, catch, index, outdir, timeout_s, started,
                            params, data_dir, comp)
 
@@ -1084,7 +1084,7 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
 
 def _run_via_cli(model_id: str, catch: str | None, index: str | None,
                  params: dict[str, Any], outdir: str | Path | None,
-                 timeout_s: float, reuse: bool) -> Outcome:
+                 timeout_s: float, reuse: bool, comp: str | None = None) -> Outcome:
     if not catch:
         return Outcome(ok=False, model_id=model_id, error=f"{model_id} 需要渔获 CSV，但没给")
     out = Path(outdir or (ROOT / "agent" / "runs" / time.strftime("%Y%m%d-%H%M%S")))
@@ -1093,9 +1093,17 @@ def _run_via_cli(model_id: str, catch: str | None, index: str | None,
             "--model", model_id, "--out", str(out), "--timeout", str(timeout_s)]
     if index:
         argv += ["--index", str(index)]
+    # 组成表走 assess.py 的 --age-csv（它同时负责把 have["age_composition"]
+    # 置上，选型器才知道这份数据能撑年龄结构模型）。这条路径以前一个文件
+    # 参数都不带，于是 ss3 明明拿到了整理好的组成表，入口照样报「缺年龄组成」
+    # —— 用户看到的是「我给了，你说没给」。
+    if comp:
+        argv += ["--age-csv", str(comp)]
     for key, val in params.items():
         if key not in ASSESS_FLAGS:
             continue                       # 白名单外的一律不透传，理由见 ASSESS_FLAGS
+        if key == "age_csv" and comp:
+            continue                       # 上面已经用 --age-csv 传过，别拼两次
         if val is None or val == "":
             continue
         flag = "--" + key.replace("_", "-")
@@ -1118,10 +1126,18 @@ def _run_via_cli(model_id: str, catch: str | None, index: str | None,
                                           encoding="utf-8", errors="replace")
     aj = out / "assessment.json"
     if proc.returncode != 0 or not aj.exists():
-        tail = (proc.stdout or "").strip().splitlines()[-6:]
+        # 两个流都要看。argparse 的参数错误（比如把 int 型 --agemat 传成 4.5）
+        # 只写 stderr，只读 stdout 的话用户拿到的是「退出码 2: 」后面一片空白
+        # —— 一次真实的参数写错，被呈现成一次不明原因的崩溃。
+        # 再优先挑出真正报错的那一行：argparse 的错误信息在很长一段 usage 之后，
+        # 取末尾 6 行只会把 usage 的尾巴给用户看。
+        tail = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip().splitlines()
+        bad = [ln for ln in tail
+               if re.search(r"error:|invalid|unrecognized|not recognized", ln, re.I)]
+        picked = (bad or tail)[-6:]
         return Outcome(ok=False, model_id=model_id,
                        seconds=round(time.monotonic() - started, 1),
-                       error=f"退出码 {proc.returncode}: " + " | ".join(tail))
+                       error=f"退出码 {proc.returncode}: " + " | ".join(picked))
 
     payload = json.loads(aj.read_text(encoding="utf-8"))
     ex = (payload.get("executed") or {})

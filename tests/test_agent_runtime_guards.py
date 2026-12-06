@@ -8,7 +8,10 @@
 
 from __future__ import annotations
 
+import shutil
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from agent.agents.base import State
@@ -117,6 +120,76 @@ class SwapNoteTest(unittest.TestCase):
     def test_no_swap_leaves_question_alone(self) -> None:
         st = State(user_text="x")
         self.assertEqual(_with_swap_note(st, "原始问题"), "原始问题")
+
+
+class NormalizeCompositionTest(unittest.TestCase):
+    """组成表也要过整理这一道。
+
+    它以前被漏掉，理由写成「形态在不同模型间不同，整理错方向比不整理更糟」。
+    实测不成立：rceattle 与 sporc 的 `--comp` 声明同为 `year, age, n`，preprocess
+    里 role="age" 的长表解析、宽表转长表、按年龄排序也早就写好了，只有这个循环
+    没遍历到它。代价不是「少整理一份表」，而是**把用户手里最关键的证据扔了**：
+    同一份数据不给组成表 usable=False（why_not 第一条就是「没有提供年龄组成」），
+    给一份整理好的组成表 usable=True、why_not 空。
+    """
+
+    def setUp(self) -> None:
+        self.rt = AgentRuntime()
+        self.tmp = Path(tempfile.mkdtemp())
+        # 一份体检能过、列名也标准的渔获表：它必须被原样放行，
+        # 否则测出来的「组成表被整理」可能是被别的报错连带触发的。
+        clean = ["year,catch"] + [f"{y},{900 + y % 40}" for y in range(2009, 2021)]
+        (self.tmp / "catch.csv").write_text("\n".join(clean) + "\n", encoding="utf-8")
+        self.catch = str(self.tmp / "catch.csv")
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _state(self, comp: str) -> State:
+        return State(user_text="x", files={"catch": self.catch, "comp": comp})
+
+    def test_messy_age_table_is_normalized(self) -> None:
+        raw = ("# 数据来源：2023 年渔业统计年报，单位：尾\n"
+               "统计年,年龄(龄),尾数\n"
+               "2020,1,\"1,204\"\n2020,2,\"2,133\"\n2020,3,980\n"
+               "2019,1,\"1,510\"\n2019,2,\"2,020\"\n2019,3,745\n")
+        p = self.tmp / "年龄组成.csv"
+        p.write_bytes(raw.encode("gbk"))
+        st = self._state(str(p))
+        self.rt._normalize(st)
+
+        self.assertNotEqual(st.files["comp"], str(p))     # 换成整理产物
+        out = Path(st.files["comp"])
+        self.assertTrue(out.is_file())
+        lines = out.read_text(encoding="utf-8-sig").strip().splitlines()
+        self.assertEqual(lines[0], "year,age,count")
+        self.assertEqual(len(lines) - 1, 6)
+        self.assertIn("2019,3,745", lines)                # 千分位剥掉、按年份+年龄排序
+        self.assertIn("2020,1,1204", lines)
+
+    def test_standard_age_table_is_left_alone(self) -> None:
+        p = self.tmp / "comp.csv"
+        p.write_text("year,age,n\n2020,1,1204\n2020,2,2133\n", encoding="utf-8")
+        st = self._state(str(p))
+        self.rt._normalize(st)
+        # 模型认 n / count 两种，已经是标准名的表不该被重写一遍
+        self.assertEqual(st.files["comp"], str(p))
+        self.assertEqual(st.normalized, [])
+
+    def test_wide_age_table_says_what_it_needs(self) -> None:
+        """宽表（年份为行、年龄为列）没有单列「年龄」，整理不了。
+
+        那也要明确说缺什么，而不是留原表让它到 R 里被静默丢掉。
+        """
+        p = self.tmp / "wide.csv"
+        p.write_text("year,1,2,3\n2020,1204,2133,980\n2019,1510,2020,745\n",
+                     encoding="utf-8")
+        st = self._state(str(p))
+        self.rt._normalize(st)
+        self.assertEqual(st.files["comp"], str(p))        # 不换成空表
+        failed = [n for n in st.history if n.get("action") == "normalize_failed"]
+        self.assertTrue(failed, "整理失败必须留下记录")
+        self.assertIn("年龄", str(failed[0].get("reason")))
 
 
 if __name__ == "__main__":

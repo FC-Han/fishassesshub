@@ -20,6 +20,7 @@ from __future__ import annotations
 import re
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import yaml
 
@@ -101,6 +102,78 @@ class KvMapIsActuallyReadTest(unittest.TestCase):
                 if not re.search(r"(?:env_num|env_str|Sys\.getenv|def)\(\s*\"" + env + r"\"", text):
                     bad.append(f"{model_id}: .kv_map 有 {key} → {env}，但脚本从不读 {env}")
         self.assertEqual(bad, [], "这些环境变量被映射了却没人读：\n  " + "\n  ".join(bad))
+
+
+class CliEntryWiringTest(unittest.TestCase):
+    """走 assess.py 命令行的模型（ss3 / db-sra 这类），组成表也得送到。
+
+    这与 `.kv_map` 是同一类错的第三个变体：`tools.run(comp=...)` 收下了、
+    `_run_via_script` 也拼了 `--comp`，但 `_run_via_cli` 这条分支只拼
+    `--catch / --index`，一个文件参数都没带。于是 ss3 明明拿到了整理好的
+    组成表，入口照样报「缺年龄组成」——用户看到的是「我给了，你说没给」。
+    """
+
+    def setUp(self) -> None:
+        from agent import tools
+        self.tools = tools
+
+    # ss3 在跑之前会先查必填项（缺 M / agemat 就直接返回，不发起子进程），
+    # 再查输入契约（表不存在也直接返回）。这两道门都在 `_run_via_cli` 之前，
+    # 所以要给齐参数、也要给真实文件，否则测到的是「提前拒绝」而不是接线。
+    BASE = {"m": 0.2, "linf": 71.12, "k": 0.14, "agemat": 5}
+
+    def setUp(self) -> None:
+        import tempfile
+        from agent import tools
+        self.tools = tools
+        self.tmp = tempfile.TemporaryDirectory()
+        d = Path(self.tmp.name)
+        self.catch = d / "catch.csv"
+        self.catch.write_text(
+            "year,catch\n" + "\n".join(f"{y},{1000 + y % 17}" for y in range(2001, 2021)) + "\n",
+            encoding="utf-8")
+        self.comp = d / "comp.csv"
+        self.comp.write_text(
+            "year,age,n\n" + "\n".join(f"{y},{a},{200 - 5 * a}" for y in (2018, 2019, 2020)
+                                       for a in range(1, 11)) + "\n", encoding="utf-8")
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def _capture(self, **kw) -> list:
+        seen: list = []
+
+        class Done:
+            returncode = 2
+            stdout = ""
+            stderr = "assess.py: error: 故意失败"
+
+        def fake(argv, **_kw):
+            seen.append(list(argv))
+            return Done()
+
+        kw.setdefault("params", dict(self.BASE))
+        kw.setdefault("catch", str(self.catch))
+        with mock.patch.object(self.tools.subprocess, "run", fake):
+            self.last = self.tools.run("ss3", timeout_s=1, **kw)
+        return seen[0] if seen else []
+
+    def test_composition_goes_through_age_csv(self) -> None:
+        argv = self._capture(comp=str(self.comp))
+        self.assertIn("--age-csv", argv, "组成表没送到命令行入口")
+        self.assertEqual(argv[argv.index("--age-csv") + 1], str(self.comp))
+
+    def test_no_duplicate_when_param_already_has_it(self) -> None:
+        """params 里也可能带 age_csv（白名单放行），不能拼两次。"""
+        argv = self._capture(comp=str(self.comp),
+                             params=dict(self.BASE, age_csv=str(self.comp)))
+        self.assertEqual(argv.count("--age-csv"), 1)
+
+    def test_stderr_is_used_as_reason_when_stdout_empty(self) -> None:
+        """argparse 的参数错误只写 stderr，只读 stdout 会得到一句空白。"""
+        argv = self._capture(comp=None)
+        self.assertTrue(argv, "命令没发起")
+        self.assertIn("故意失败", self.last.error)
 
 
 if __name__ == "__main__":

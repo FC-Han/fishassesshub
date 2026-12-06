@@ -478,6 +478,17 @@ def model_ready(src: str | Path, role: str) -> bool:
     """
     from core import data_probe as dp
 
+    # 组成表不走体检：data_probe 的两套检查都是给「年份-数值」序列用的
+    # （缺渔获会报 E_NO_CATCH）。拿它判组成表，健康的组成表也会被判不合格，
+    # 于是每次都被重写一遍。这里只问一件模型真正在意的事：列名对不对。
+    if role == "age":
+        head = peek_header(src)
+        if head is None:
+            return False
+        names = {dp._norm_header(h) for h in head}
+        return ({"year", "age"} <= names
+                and bool(names & {dp._norm_header(c) for c in COUNT_ALIASES}))
+
     try:
         if role == "catch":
             ok = dp.probe(str(src), None).ok()

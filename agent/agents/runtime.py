@@ -198,8 +198,18 @@ class AgentRuntime:
             return
         outdir = (Path(__file__).resolve().parents[2] / "agent" / "runs"
                   / time.strftime("%Y%m%d-%H%M%S") / "normalized")
-        for role in ("catch", "index"):
-            src = st.files.get(role)
+        # 组成表也要过这一道。preprocess 早就支持 role="age"（长表解析、
+        # 宽表转长表、按年龄排序、跳过同一年多年龄的「重复」检查），但这里
+        # 的循环以前只写死 catch/index，于是**唯一一个吃组成表的入口没人管**：
+        # 带说明行或中文列名的组成表送进 R 脚本后 pick() 找不到列，脚本里
+        # `if (!nrow(comp_tab)) comp_tab <- NULL` 把它静默丢掉，最后报告写
+        # 「没有提供年龄组成」——那张表一直在用户手里，是我们自己扔了。
+        attach = [v for k, v in st.files.items()
+                  if k == "attach" or k.startswith("attach")]
+        plan = [("catch", st.files.get("catch") or st.files.get("csv"), "catch"),
+                ("index", st.files.get("index"), "index"),
+                ("comp", attach[0] if attach else st.files.get("comp"), "age")]
+        for key, src, role in plan:
             if not src:
                 continue
             # 同一份源文件只整理一次。用记录里的 source 判重，不往 st.files
@@ -212,14 +222,14 @@ class AgentRuntime:
                 continue
             try:
                 res = preprocess.normalize_with_retry(
-                    src, outdir, role_hint=role, name=f"{role}.csv")
+                    src, outdir, role_hint=role, name=f"{key}.csv")
             except Exception as exc:      # 整理本身崩了，不能连带把这一轮判死
                 st.risks.append(f"{Path(src).name} 自动整理出错：{exc}")
                 continue
             rec = res.to_dict()
             st.normalized.append(rec)
             if res.ok:
-                st.files[role] = res.path
+                st.files[key] = res.path
                 st.note("数据", "normalize",
                         f"{Path(src).name} 整理成标准表（{len(res.changes)} 处调整）"
                         f"，{res.n_rows} 行 {res.years[0]}–{res.years[1]}", rec)
@@ -410,7 +420,9 @@ class AgentRuntime:
         catch = files.get("catch") or files.get("csv")
         index = files.get("index")
         attach = [v for k, v in files.items() if k == "attach" or k.startswith("attach")]
-        comp = attach[0] if attach else files.get("comp")
+        # 整理过的 comp 优先于原始附件：_normalize 把产物写在 files["comp"]，
+        # 而原附件还挂在 attach 上。若还按 attach 优先，等于整理完又用回脏表。
+        comp = files.get("comp") or (attach[0] if attach else None)
         # 跑之前先把缺的参数补齐。这条链路原来直接把 st.params 交给 tools.run，
         # 于是参数推断（defaults.fill）只有老的单体入口才走——多智能体这条路
         # 遇到 lbspr 缺 Linf、xsa 缺 M 只会报「缺参数」，而参数智能体已经说过
