@@ -75,6 +75,9 @@ dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 .kv_map <- c(linf = "RCEATTLE_LINF", k = "RCEATTLE_K", t0 = "RCEATTLE_T0",
              wa = "RCEATTLE_WA", wb = "RCEATTLE_WB", m = "RCEATTLE_M",
              a50_mat = "RCEATTLE_A50_MAT", a50_sel = "RCEATTLE_A50_SEL",
+             srv_sel_a50 = "RCEATTLE_SRV_SEL_A50",
+             srv_sel_slope = "RCEATTLE_SRV_SEL_SLOPE",
+             init_mode = "RCEATTLE_INITMODE",
              nages = "RCEATTLE_NAGES", unit = "RCEATTLE_CATCH_UNIT",
              sigma_r = "RCEATTLE_SIGMAR", comp_n = "RCEATTLE_COMP_N",
              index_scale = "RCEATTLE_INDEX_SCALE",
@@ -170,9 +173,19 @@ P <- list(
   M = env_num("RCEATTLE_M", 0.2),
   a50_mat = env_num("RCEATTLE_A50_MAT", 0.4 * nages),
   a50_sel = env_num("RCEATTLE_A50_SEL", 0.35 * nages),
+  ## 调查选择性。没有调查年龄组成时，调查渔具的选择性只能**固定成一条假设曲线**
+  ## （Rceattle 的 data_check 不让「无组成数据」的渔具估选择性）。默认沿用渔业
+  ## 那条曲线，只是图个方便，不是数据说的。它单独就能把末期耗竭率挪 2 倍：
+  ## 同一份渔获+指数，把「真值的调查选择性 a50」从 1 改到 6，估出的耗竭率
+  ## 从 0.191 滑到 0.083，而指数对数残差全程 0.16——数据分辨不出这件事。
+  ## 反向（模型侧）也成立：--srv-sel-a50 1.5→6，耗竭率 0.143→0.221。
+  srv_sel_a50 = env_num("RCEATTLE_SRV_SEL_A50", NA),
+  srv_sel_slope = env_num("RCEATTLE_SRV_SEL_SLOPE", 1.2),
   sigmaR = env_num("RCEATTLE_SIGMAR", 0.7),
   unit = Sys.getenv("RCEATTLE_CATCH_UNIT", "t")
 )
+if (is.na(P$srv_sel_a50)) P$srv_sel_a50 <- P$a50_sel
+`%||%` <- function(a, b) if (is.null(a)) b else a
 def <- function(key, val) if (nzchar(Sys.getenv(key, ""))) "user" else "default"
 
 assumptions <- list(
@@ -184,7 +197,17 @@ assumptions <- list(
   list(key = "M", zh = "自然死亡率 M（常数）", value = P$M, source = def("RCEATTLE_M", P$M)),
   list(key = "a50_mat", zh = "50% 成熟年龄", value = P$a50_mat, source = def("RCEATTLE_A50_MAT", P$a50_mat)),
   list(key = "a50_sel", zh = "50% 选择年龄（logistic）", value = P$a50_sel, source = def("RCEATTLE_A50_SEL", P$a50_sel)),
+  list(key = "srv_sel", zh = "调查选择性（无调查组成时固定为假设曲线）",
+       value = sprintf("logistic a50=%.2f、slope=%.2f%s", P$srv_sel_a50, P$srv_sel_slope,
+                       if (isTRUE(all.equal(P$srv_sel_a50, P$a50_sel))) "（默认与渔业相同，非估计）" else ""),
+       source = if (nzchar(Sys.getenv("RCEATTLE_SRV_SEL_A50", ""))) "user" else "default"),
   list(key = "sigmaR", zh = "补充量对数标准差", value = P$sigmaR, source = def("RCEATTLE_SIGMAR", P$sigmaR)),
+  ## 初始状态是「序列开始之前发生过什么」的假设，不是数据推出来的量。
+  ## 默认 FishedNonEquilibrium＝「早就捕过了」；同一份数据换成 Equilibrium
+  ## （没捕过），末期耗竭率从 0.172 变到 0.376。它必须出现在假设表里。
+  list(key = "init", zh = "初始状态（序列开始前的捕捞史）",
+       value = Sys.getenv("RCEATTLE_INITMODE", "FishedNonEquilibrium"),
+       source = def("RCEATTLE_INITMODE", "")),
   list(key = "nages", zh = "年龄组数", value = nages, source = if (is.na(nages_u)) "default" else "user"),
   list(key = "catch_unit", zh = "渔获单位", value = P$unit, source = def("RCEATTLE_CATCH_UNIT", P$unit))
 )
@@ -258,7 +281,9 @@ assumptions <- c(assumptions, list(list(
 ## ---------------------------------------------------------------- 构造 data_list
 na_ <- sprintf("Age%d", age)
 make_dl <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf,
-                    a50_mat = P$a50_mat) {
+                    a50_mat = P$a50_mat,
+                    srv_a50 = P$srv_sel_a50, srv_slope = P$srv_sel_slope,
+                    sigma_r = P$sigmaR) {
   L <- Linf * (1 - exp(-P$K * (age - P$t0)))
   W <- P$wa * L^P$wb
 
@@ -351,10 +376,16 @@ make_dl <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf,
   }
 
   sel <- 1 / (1 + exp(-1.2 * (age - a50_sel)))
+  ## emp_sel 是「固定选择性」渔具实际使用的曲线。渔业渔具会估选择性，这张表只是
+  ## 它的起点；调查渔具（Fixed）没有组成数据、不许估，这张表就是它的**全部**。
+  ## 所以两条曲线必须分开给：早先两个渔具共用 a50_sel，等于悄悄假设「调查网和
+  ## 商业网挑同样大小的鱼」。
+  srv_sel <- 1 / (1 + exp(-srv_slope * (age - srv_a50)))
   es <- do.call(rbind, lapply(seq_along(fl), function(i) {
+    v <- if (identical(fl[i], "survey")) srv_sel else sel
     o <- data.frame(Fleet_name = fl[i], Fleet_code = i, Species = 1L, Sex = 0L,
                     Year = styr:endyr, stringsAsFactors = FALSE)
-    for (j in seq_along(age)) o[[sprintf("Comp_%d", j)]] <- sel[j]
+    for (j in seq_along(age)) o[[sprintf("Comp_%d", j)]] <- v[j]
     o
   }))
 
@@ -366,7 +397,7 @@ make_dl <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf,
     emp_sel = es, weight = wt, maturity = mt, M1_base = m1, sex_ratio = sr,
     age_error = ae, age_trans_matrix = atm,
     pop_wt_index = 1L, ssb_wt_index = 1L, pop_age_transition_index = 1L,
-    Cindex = 1L, sigma_rec = P$sigmaR,
+    Cindex = 1L, sigma_rec = sigma_r,
     ## numbers-at-age 的下限。默认 0.001 会让老龄组触底并触发 zero_n_penalty
     ## （「拟合的是被截断的模型」）；放到 1e-8 后模型不必靠地板代表「几乎没有」。
     minNByage = rep(env_num("RCEATTLE_MIN_N", 1e-8), 1L))
@@ -380,6 +411,55 @@ BS_local <- local({
 })
 BS_tpl_fleet <- function(type) {
   BS_local[BS_local$Fleet_type == type, , drop = FALSE][1, ]
+}
+
+## ------------------------------------------------------- 指数拟合诊断
+## 与 models/sporc/reference/run_sporc_from_csv.R 里的同名函数是**同一条统计量**，
+## 故意保持一致，两边的数才好放在一起比。差别只在对齐方式：sporc 返回的
+## PredSrvIdx 已经和观测同年，rceattle 的 index_hat 是裸向量，得自己按年对。
+##
+## 为什么要有它：Rceattle 的诊断（收敛、max_gradient、参数贴界、zero_n_penalty）
+## 全过，只说明「方程解出来了」，不说明「解对」。指数是唯一定标度（q 自由时
+## 连尺度都靠它），指数没拟合上时 SSB 的绝对量和耗竭率都不可引用。
+##
+## 它先回答的是「不是你」：上一轮记下「真值 0.127、估到 0.175，差 1.4 倍」，
+## 挂上这条诊断才看清残差只有 0.16（观测噪声 20%）——1.4 倍不在指数，
+## 得往结构假设里找（结论见 docs/2026-12-06-rceattle-identifiability.md）。
+index_fit_diag <- function(pred, obs) {
+  if (is.null(pred) || is.null(obs)) return(NULL)
+  n <- min(length(pred), length(obs))
+  pr <- as.numeric(pred)[seq_len(n)]; ob <- as.numeric(obs)[seq_len(n)]
+  k <- is.finite(pr) & is.finite(ob) & pr > 0 & ob > 0
+  nk <- sum(k)
+  if (nk < 3) return(NULL)
+  lr <- log(pr[k]) - log(ob[k])
+  slp <- function(y) {
+    if (length(y) < 3) return(NA_real_)
+    stats::coef(stats::lm.fit(cbind(1, seq_along(y)), y))[[2]]
+  }
+  s_pr <- slp(log(pr[k])); s_ob <- slp(log(ob[k]))
+  list(log_rmse = sqrt(mean(lr^2)),
+       log_bias = mean(lr),
+       ratio_last = utils::tail(pr[k], 1) / utils::tail(ob[k], 1),
+       trend_gap = if (is.finite(s_pr) && is.finite(s_ob)) (s_pr - s_ob) * (nk - 1) else NA_real_,
+       n = nk)
+}
+
+## 把 index_hat 对到观测年份上。index_hat 目前是 styr..endyr 的一年一格；
+## 若将来包改成覆盖投影期，或指数有缺年，都靠这个函数兜住，别整段错位。
+align_index <- function(hat, idx_tab) {
+  if (is.null(hat) || is.null(idx_tab)) return(NULL)
+  h <- as.numeric(hat)
+  ## 情形一：长度正好等于观测行数（无缺年）→ 直接对
+  if (length(h) == nrow(idx_tab)) return(list(pred = h, obs = idx_tab$index))
+  ## 情形二：覆盖 styr..endyr（含未观测年）→ 按年份取
+  if (length(h) >= endyr - styr + 1) {
+    j <- match(idx_tab$year, styr:endyr)
+    ok <- is.finite(j) & !is.na(j) & j <= length(h)
+    if (!any(ok)) return(NULL)
+    return(list(pred = h[j[ok]], obs = idx_tab$index[ok]))
+  }
+  NULL
 }
 
 fit_one <- function(d) {
@@ -430,6 +510,22 @@ fit_one <- function(d) {
   ## F 估到 0.4 上下、耗竭 0.127。两个数差 4 倍，看着像模型估错，其实是取错年份。
   i_end <- endyr - styr + 1
   if (!is.finite(i_end) || i_end < 1 || i_end > length(ssb)) i_end <- length(ssb)
+  ix_al <- align_index(f$quantities$index_hat, idx_d)
+  idx_fit <- if (is.null(ix_al)) NULL else index_fit_diag(ix_al$pred, ix_al$obs)
+  ## 末期 F 可信吗。F_spp 覆盖 styr..projyr（投影期恒为 0），只看有数据的年份。
+  ## 实测（这份模拟数据、真值 F 0.05→0.45）：默认调查选择性下 F 序列平滑升到
+  ## 0.50；把调查选择性改成 a50=2 后，2019 年 F 冲到 **2636**，而相邻年只有
+  ## 2.9/4.5，指数对数残差仍是 0.16、收敛诊断全过。那一年不是「捕得多」，
+  ## 是模型为了对上某种结构把当年群体按到近似为零——它后面的 SSB 与耗竭率
+  ## 就是从这个空群体长出来的，不能当结论。
+  Fd <- tryCatch(as.numeric(f$quantities$F_spp), error = function(e) NULL)
+  Fd <- if (is.null(Fd)) rep(NA_real_, length(ssb)) else Fd[seq_len(i_end)]
+  F_max <- suppressWarnings(max(Fd, na.rm = TRUE))
+  if (!is.finite(F_max)) F_max <- NA_real_
+  n_last <- min(5L, length(Fd))
+  F_med_last <- if (n_last >= 2) stats::median(utils::tail(Fd, n_last), na.rm = TRUE) else NA_real_
+  F_jump <- if (is.finite(F_med_last) && F_med_last > 0)
+              max(Fd, na.rm = TRUE) / F_med_last else NA_real_
   list(ok = TRUE, seconds = secs,
        objective = f$opt$objective,
        max_gradient = f$opt$max_gradient,
@@ -447,6 +543,8 @@ fit_one <- function(d) {
        status = paste(attr(f$convergence, "status"), collapse = "/"),
        checks = f$convergence$checks,
        F_end = tryCatch(as.numeric(f$quantities$F_spp)[i_end], error = function(e) NA_real_),
+       F_max = F_max, F_med_last = F_med_last, F_jump = F_jump,
+       index_fit = idx_fit,
        fit = f)
 }
 
@@ -462,6 +560,24 @@ if (nzchar(Sys.getenv("RCEATTLE_DEBUG")) && isTRUE(main$ok)) {
   cat("B0:", signif(as.numeric(main$fit$quantities$B0), 4),
       "avgR:", signif(as.numeric(main$fit$quantities$avg_R), 4),
       "SSBhead:", paste(signif(head(as.numeric(main$fit$quantities$ssb), 5), 4), collapse=","), "\n")
+  ## index_hat 的长度决定它覆盖的是 styr..endyr 还是 styr..projyr——差一年就会
+  ## 整段错位，而错位后残差看着像「模型偏了」。
+  ih <- main$fit$quantities$index_hat
+  cat("IDXHAT: len", length(as.numeric(ih)), "dim", paste(dim(ih), collapse = "x"),
+      "dn", paste(utils::head(dimnames(ih)[[1]], 3), collapse = ","),
+      "| obs_n", if (is.null(idx_d)) 0L else nrow(idx_d),
+      "| obs_head", if (is.null(idx_d)) "" else paste(utils::head(idx_d$index, 3), collapse = ","), "\n")
+  ## 耗竭率的分母到底是「未捕捞水平 B0」还是「序列内最高 SSB」，直接决定
+  ## 这个数能不能和真值（ssb/ssb0）比。两个分母在这份数据上差 13%，
+  ## 折成耗竭率就是 0.175 vs 0.152 —— 够把「偏 1.4 倍」误读成「估错了」。
+  cat("SSBDEP:", paste(signif(as.numeric(main$fit$quantities$ssb), 5), collapse = ","), "\n")
+  cat("DEPSER:", paste(signif(as.numeric(main$fit$quantities$ssb_depletion), 5), collapse = ","), "\n")
+  ## 选择性矩阵的维度不是猜的：sel_at_length 是 [fleet, sex, length, year]，
+  ## 只看非零元个数就知道这张表有没有被填上（全 0 = 该渔具的选择性来自别处）。
+  sal <- main$fit$quantities$sel_at_length
+  cat("SELDIM:", paste(dim(sal), collapse = "x"),
+      "| nonzero", sum(abs(as.numeric(sal)) > 1e-12),
+      "| F_spp dim", paste(dim(main$fit$quantities$F_spp), collapse = "x"), "\n")
 }
 
 ## ---------------------------------------------------------------- 敏感性
@@ -472,26 +588,73 @@ if (isTRUE(main$ok)) {
     list(key = "a50_sel", zh = "50% 选择年龄 ±30%",
          d = function() list(make_dl(a50_sel = P$a50_sel * 0.7),
                              make_dl(a50_sel = P$a50_sel * 1.3))),
+    ## 这一档量的是「假设值错多少，结论跟着错多少」，不是「稳健」。它大概率
+    ## 很大：没有调查组成时，调查选择性与耗竭率在似然里几乎等价（指数残差
+    ## 全程 0.16，耗竭率却从 0.083 到 0.191）。大不是坏消息，是「这个数只有
+    ## 在给定这条曲线时成立」的证据。
+    list(key = "srv_sel", zh = "调查选择性 a50 ±30%",
+         d = function() list(make_dl(srv_a50 = P$srv_sel_a50 * 0.7),
+                             make_dl(srv_a50 = P$srv_sel_a50 * 1.3))),
+    ## σR 是「补充量年际波动的幅度」，用户不给就默认 0.7。它不仅能挪耗竭率，
+    ## 还能挪一倍：实测 0.3→0.231、0.4（真值）→0.232、0.7→0.175、1.0→0.119，
+    ## 而指数残差全程 0.15–0.17。也就是说「给真值就准」这句话在这里不成立，
+    ## 数据本身对 σR 没有信息——它是一条先验，不是一个估计。
+    list(key = "sigmaR", zh = "补充量对数标准差 σR（0.5× / 2×）",
+         d = function() list(make_dl(sigma_r = P$sigmaR * 0.5),
+                             make_dl(sigma_r = P$sigmaR * 2))),
     list(key = "M", zh = "自然死亡率 ±50%",
          d = function() list(make_dl(M = P$M * 0.5),
                              make_dl(M = P$M * 1.5))),
     list(key = "Linf", zh = "渐近体长 ±10%",
          d = function() list(make_dl(Linf = P$Linf * 0.9),
-                             make_dl(Linf = P$Linf * 1.1)))
+                             make_dl(Linf = P$Linf * 1.1))),
+    ## 初始状态。它不是数据里的东西，是「序列开始之前发生过什么」的假设：
+    ## 从平衡态起（Equilibrium）意味着「没捕过」，从已捕捞的非平衡态起
+    ## （默认 FishedNonEquilibrium）意味着「早就捕过了」。同一份数据换这一项，
+    ## 末期耗竭率实测 0.376 / 0.172 / 0.239，而指数对数残差全程 0.15–0.16、
+    ## 收敛诊断全过 —— 数据分辨不出「大群体低 F」与「小群体高 F」。
+    ## 这一档是把那种分辨不出来的程度量出来，不是「稳健性检验」。
+    list(key = "init", zh = "初始状态假设（Equilibrium / OffsetEquilibrium / NonEquilibrium）",
+         run = function() {
+           ims <- c("Equilibrium", "OffsetEquilibrium", "NonEquilibrium")
+           old <- Sys.getenv("RCEATTLE_INITMODE", "")
+           out <- lapply(ims, function(im) {
+             Sys.setenv(RCEATTLE_INITMODE = im)
+             r <- fit_one(make_dl())
+             r$label <- im
+             r
+           })
+           if (nzchar(old)) Sys.setenv(RCEATTLE_INITMODE = old) else Sys.unsetenv("RCEATTLE_INITMODE")
+           out
+         })
   )
   for (v in variants) {
-    ds <- tryCatch(v$d(), error = function(e) NULL)
-    if (is.null(ds)) next
+    ## 两路：`d` 给数据表（换假设），`run` 直接给拟合结果（换拟合选项）。
+    rs <- if (!is.null(v$run)) {
+      tryCatch(v$run(), error = function(e) list())
+    } else {
+      ds <- tryCatch(v$d(), error = function(e) NULL)
+      if (is.null(ds)) list() else lapply(ds, fit_one)
+    }
     vals <- numeric(0)
-    for (d in ds) {
-      r <- fit_one(d)
-      if (isTRUE(r$ok)) vals <- c(vals, r$dep_end)
+    labs <- character(0)
+    dropped <- 0L
+    for (r in rs) {
+      if (!isTRUE(r$ok)) next
+      ## F 冲破物理上界的档不算「一个合理的替代假设」，它算「这一档没解出来」。
+      ## 把 0.239（那一档 F=105）混进区间里，区间就成了假区间。
+      if (is.finite(r$F_max) && r$F_max > 10) { dropped <- dropped + 1L; next }
+      vals <- c(vals, r$dep_end)
+      labs <- c(labs, as.character(r$label %||% ""))
     }
     if (length(vals)) {
       rel <- max(abs(vals - base_dep) / max(abs(base_dep), 1e-12))
-      sens[[length(sens) + 1]] <- list(key = v$key, zh = v$zh,
-                                       values = round(vals, 4),
-                                       max_rel_change = round(rel, 4))
+      row <- list(key = v$key, zh = v$zh,
+                  values = round(vals, 4),
+                  max_rel_change = round(rel, 4))
+      if (dropped) row$dropped <- dropped
+      if (any(nzchar(labs))) row$labels <- labs
+      sens[[length(sens) + 1]] <- row
     }
   }
 }
@@ -499,6 +662,10 @@ if (isTRUE(main$ok)) {
 ## ---------------------------------------------------------------- 可用性裁决
 usable <- TRUE
 why_not <- character(0)
+## 「能跑、诊断全过、但结论要打折」的话放这里。它与 why_not 的区别是致命与否：
+## 前者进报告后会被上层拼进答复（adapters 把 warnings 映射成 notes），
+## 后者直接把 usable 翻成 false。
+warnings <- character(0)
 if (!isTRUE(main$ok)) {
   usable <- FALSE
   why_not <- c(why_not, paste("模型没跑完：", main$error))
@@ -538,6 +705,102 @@ if (!isTRUE(main$ok)) {
     why_not <- c(why_not, paste(
       "渔获单位可能填错：", unit_note, "请用 RCEATTLE_CATCH_UNIT 指定（t/kt/kg/n）。"))
   }
+
+  ## ------------------------------------------------------------ 保留条件
+  ## 指数拟合。判据与 sporc 的同名函数一致：对数残差 > 0.5 或整段趋势差 > 0.5
+  ## 就是「丰量趋势没被这条指数约束住」，此时 SSB 与耗竭率都不能引用。
+  ## 实测这份模拟数据（20% 对数观测误差）残差 0.16、趋势差 -0.00 —— 拟合是好的，
+  ## 1.4 倍的偏差不在这里，这条判据的作用正是把这一点排除掉。
+  ix <- main$index_fit
+  if (!is.null(ix) && is.finite(ix$log_rmse)) {
+    bad_rmse <- ix$log_rmse > 0.5
+    bad_trend <- is.finite(ix$trend_gap) && abs(ix$trend_gap) > 0.5
+    if (bad_rmse || bad_trend) {
+      usable <- FALSE
+      why_not <- c(why_not, sprintf(
+        paste("指数没被拟合上（对数残差 %.2f、末点预测/观测 %.2f、整段趋势差 %s）：",
+              "丰量趋势全靠这条指数，它没对上时 SSB 的绝对量与耗竭率的升降都不能引用。",
+              "先查指数单位与标度（RCEATTLE_INDEX_SCALE / --index-scale），再看 Log_sd。"),
+        ix$log_rmse, if (is.finite(ix$ratio_last)) ix$ratio_last else NA_real_,
+        if (is.finite(ix$trend_gap)) sprintf("%.2f", ix$trend_gap) else "无法计算"))
+    } else if (ix$log_rmse > 0.25) {
+      warnings <- c(warnings, sprintf(
+        "指数拟合一般（对数残差 %.2f）：SSB 的绝对量级与耗竭率趋势请打折看。", ix$log_rmse))
+    }
+  }
+  ## 末期捕捞死亡是否可信。一年内 F=2636 等于把当年的鱼全捕光：那不是
+  ## 「捕捞强度高」，是模型用「清空当年群体」去补别的结构差，而它之后的
+  ## SSB 是从这个空群体长出来的。判据用物理上界而不是经验上界：1-exp(-F)
+  ## 在 F=10 时已到 99.995%，超过就不是渔业了。
+  if (is.finite(main$F_max)) {
+    if (main$F_max > 10) {
+      usable <- FALSE
+      why_not <- c(why_not, sprintf(
+        paste("有年份的捕捞死亡 F 冲到 %.4g（末 5 年中位 %.3g，比值 %.1f）：",
+              "F=10 时一年已捕掉 99.995%%，再高只能是模型用「清空当年群体」",
+              "去补结构差。那一年之后的 SSB 与末期耗竭率都从这个空群体长出来，不可引用。",
+              "先看是不是调查选择性/补充关系假设把模型逼到这里。"),
+        main$F_max, main$F_med_last, main$F_jump))
+    } else if (main$F_max > 5) {
+      warnings <- c(warnings, sprintf(
+        "有年份的捕捞死亡 F 达 %.3g（末 5 年中位 %.3g）：一年的捕获率已超过 99%%，末期年份的 SSB 与耗竭率请对照相邻年看。",
+        main$F_max, main$F_med_last))
+    }
+  }
+  ## 结论对哪条假设敏感。这不是「稳健性检验」，是「这个数由谁决定」：
+  ## 任何一档把末期耗竭率挪动一半以上，都说明数据没在说这个数，
+  ## 报点估计等于把假设伪装成估计。
+  ##
+  ## 实测这份模拟数据（真值 0.127）：初始状态 56–115%（按起点不同）、
+  ## 调查选择性 7–15%、σR（0.5×/2×）32%、M 6–11%、Linf 0%。所以正确答案
+  ## 不是 0.175，是「0.12–0.38，取决于先验」。σR 那档尤其扎人：单独扫
+  ## 0.3→0.231、0.4（真值）→0.232、0.7→0.175、1.0→0.119，指数残差全程
+  ## 0.15–0.17，数据对 σR 一点信息都没有——「给真值就更准」在这里不成立。
+  wide <- Filter(function(x) length(x$values) >= 2 && x$max_rel_change > 0.5, sens)
+  if (length(wide) && is.finite(main$dep_end)) {
+    usable <- FALSE
+    for (x in wide) {
+      rng <- sprintf("%.3f–%.3f", min(x$values), max(x$values))
+      who <- if (is.null(x$labels)) "" else paste0("（", paste(x$labels, collapse = " / "), "）")
+      why_not <- c(why_not, if (identical(x$key, "init")) sprintf(
+        paste("末期耗竭率与其绝对量级定不住：只换「序列开始前捕没捕过」%s，",
+              "末期耗竭率就在 %s 之间（相对变化 %.0f%%），而指数对数残差 %.2f、",
+              "收敛诊断全过。这份数据分辨不出「大群体低 F」和「小群体高 F」，",
+              "报点估计等于把假设当成估计。要收窄，需要一条绝对量级",
+              "（绝对丰量指数，或已知的 B0/SSB0 先验）——换优化器、调权重都没用。"),
+        who, rng, x$max_rel_change * 100,
+        if (is.null(main$index_fit)) NA_real_ else main$index_fit$log_rmse)
+        else sprintf(
+          paste("%s 这一条假设把末期耗竭率撬到 %s（相对变化 %.0f%%），而指数对数残差 %.2f、",
+                "收敛诊断全过：这说明数据没有约束它，结论是「给定这条假设」的值。",
+                "引用时必须同时给出区间，或补一条能定住它的数据。"),
+          x$zh, rng, x$max_rel_change * 100,
+          if (is.null(main$index_fit)) NA_real_ else main$index_fit$log_rmse))
+    }
+  }
+  mid <- Filter(function(x) length(x$values) >= 2 &&
+                  x$max_rel_change > 0.25 && x$max_rel_change <= 0.5, sens)
+  for (x in mid) {
+    warnings <- c(warnings, sprintf(
+      "%s 使末期耗竭率在 %s 之间移动（相对变化 %.0f%%）：引用时带上区间。",
+      x$zh, sprintf("%.3f–%.3f", min(x$values), max(x$values)), x$max_rel_change * 100))
+  }
+  ## 调查选择性。没有调查年龄组成时它是固定假设，而它与耗竭率在似然里几乎
+  ## 等价——实测把 a50 从 2 挪到 6，指数残差全程 0.16 不动，耗竭率却从 0.191
+  ## 滑到 0.083。所以只要这一档敏感，耗竭率就必须带着区间说，而不是报一个点。
+  sv <- Filter(function(s) identical(s$key, "srv_sel"), sens)
+  if (length(sv) && is.finite(main$dep_end)) {
+    s <- sv[[1]]
+    if (s$max_rel_change > 0.25) {
+      warnings <- c(warnings, sprintf(
+        paste("末期耗竭率 %.3f 是「调查选择性 a50=%.2f」这条假设下的值：",
+              "该假设 ±30%% 时耗竭率变到 %s（相对变化 %.0f%%），而指数拟合几乎不变——",
+              "这份数据分辨不开这两件事。要收窄，给调查渔具的年龄组成让它估，",
+              "或用绝对量级指数（--index-scale absolute）。"),
+        main$dep_end, P$srv_sel_a50,
+        paste(sprintf("%.3f", s$values), collapse = " / "), s$max_rel_change * 100))
+    }
+  }
 }
 
 headline <- list()
@@ -572,12 +835,19 @@ payload <- list(
   ok = isTRUE(main$ok),
   usable = usable,
   why_not = as.list(why_not),
+  warnings = as.list(warnings),
   seconds = round(main$seconds, 1),
   fit = list(objective = if (isTRUE(main$ok)) main$objective else NULL,
              max_gradient = if (isTRUE(main$ok)) main$max_gradient else NULL,
              n_par = if (isTRUE(main$ok)) main$n_par else NULL,
              n_catch_rows = if (isTRUE(main$ok)) main$n_catch_rows else NULL,
              catch_t_sum = if (isTRUE(main$ok)) main$catch_t_sum else NULL,
+             ## 指数拟合与末期 F：这两组数是上面几条判据的**依据**。只写结论不写
+             ## 依据，追问「为什么」时就只能重复结论。单位与定义同 sporc 的同名项。
+             index_fit = if (isTRUE(main$ok)) main$index_fit else NULL,
+             F_end = if (isTRUE(main$ok)) main$F_end else NULL,
+             F_max = if (isTRUE(main$ok)) main$F_max else NULL,
+             F_med_last = if (isTRUE(main$ok)) main$F_med_last else NULL,
              status = if (isTRUE(main$ok)) main$status else NULL),
   sensitivity = sens,
   headline = headline,
@@ -600,13 +870,23 @@ if (isTRUE(main$ok)) {
               main$seconds, main$n_par, main$objective, main$max_gradient, main$status))
   cat(sprintf("末期 SSB %.4g t ｜ 耗竭率 %.3f（历史最低 %.3f）｜ F %.3f\n",
               main$ssb_end, main$dep_end, main$dep_min, main$F_end))
+  ix <- main$index_fit
+  if (!is.null(ix)) {
+    cat(sprintf("指数拟合 对数残差 %.2f ｜ 末点预测/观测 %.2f ｜ 趋势差 %.2f（%s）\n",
+                ix$log_rmse,
+                if (is.finite(ix$ratio_last)) ix$ratio_last else NA_real_,
+                if (is.finite(ix$trend_gap)) ix$trend_gap else NA_real_,
+                if (is.finite(ix$trend_gap) && abs(ix$trend_gap) > 0.5) "趋势不一致" else "趋势一致"))
+  }
   for (s in sens) {
-    cat(sprintf("敏感性 %-22s 相对变化 %.1f%%（%s）\n", s$zh,
-                s$max_rel_change * 100, paste(s$values, collapse = " / ")))
+    cat(sprintf("敏感性 %-22s 相对变化 %.1f%%（%s）%s\n", s$zh,
+                s$max_rel_change * 100, paste(s$values, collapse = " / "),
+                if (is.null(s$dropped)) "" else sprintf("，%d 档因 F 冲破物理上界被剔除", s$dropped)))
   }
 } else {
   cat("拟合失败：", main$error, "\n")
 }
 cat(sprintf("可用性：%s\n", if (usable) "可以引用" else "不可引用"))
 for (w in why_not) cat("  -", w, "\n")
+for (w in warnings) cat("  !", w, "\n")
 cat("产物：", file.path(out_dir, "rceattle_report.json"), "\n")

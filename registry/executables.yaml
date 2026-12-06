@@ -329,7 +329,7 @@ models:
       data_input: [catch_series, abundance_index, age_composition]
       columns: [year, catch]
       data_zh: "渔获序列 CSV（year/catch）＋指数表（year/index）＋年龄组成（year/age/n；没有它选择性只能固定）"
-      optional_args: [--index, --comp, --linf, --k, --m, --a50-mat, --a50-sel, --nages, --unit, --index-scale, --sr-fun, --steepness, --wa, --wb, --t0, --sigma-r]
+      optional_args: [--index, --comp, --linf, --k, --m, --a50-mat, --a50-sel, --srv-sel-a50, --srv-sel-slope, --init-mode, --nages, --unit, --index-scale, --sr-fun, --steepness, --wa, --wb, --t0, --sigma-r]
       result_kind: assessment_model
       advisory: "能跑。单位修对后贴界归零（F 0.2–3.8），只剩 numbers-at-age 触地板一条，结论自动标不可引用"
       param_ui:
@@ -345,10 +345,17 @@ models:
            hint: "不给就用模板值 1e-5——同一份数据 SSB 会差两倍多。这一项以前在脚本里可传、在界面上没声明，等于界面上给不了"}
         - {arg: --wb, zh: 体重-体长指数 b, type: number, example: 3}
         - {arg: --t0, zh: von Bertalanffy t0, type: number, example: -0.5}
-        - {arg: --a50-sel, zh: 50% 选择年龄, type: number, example: 4}
+        - {arg: --a50-sel, zh: 50% 选择年龄（渔业渔具）, type: number, example: 4,
+           hint: "只定渔业渔具的起点——有组成时它会被估计，所以对结论影响很小（±30% → 0.0%）。调查渔具的选择性另看 --srv-sel-a50"}
+        - {arg: --srv-sel-a50, zh: 50% 选择年龄（调查渔具；无调查组成时固定为假设曲线）, type: number, example: 2,
+           hint: "这一项不是「调参」，是把一条沉默的假设说出来。没有调查年龄组成时调查渔具的选择性只能固定，而它与耗竭率在似然里几乎等价：同一份渔获+指数，a50 从 1.5 到 6 使末期耗竭率 0.143→0.221，而指数对数残差全程 0.15–0.16 不动。默认沿用渔业那条曲线，是方便，不是数据说的"}
+        - {arg: --srv-sel-slope, zh: logistic 选择性的斜率（调查渔具）, type: number, example: 1.2,
+           hint: "真值若写成 1/(1+exp(-(a-a50)/s))，这里的 slope 就是 1/s。给错不会报错，只让指数与生物量的对应关系偏一点"}
+        - {arg: --init-mode, zh: 初始状态（序列开始前的捕捞史）, type: choice, choices: [FishedNonEquilibrium, OffsetEquilibrium, Equilibrium, NonEquilibrium, FishedNonEquilibriumScaled, FreeParams], example: FishedNonEquilibrium,
+           hint: "默认 FishedNonEquilibrium＝「序列开始前早就捕过了」。这不是数据推出来的，是假设：同一份渔获+指数，换成 Equilibrium（没捕过）末期耗竭率 0.172→0.376，换成 NonEquilibrium 0.239，而指数对数残差全程 0.15–0.16、收敛诊断全过。报告会把这三档并排列出来，当成「耗竭率定不住的程度」而不是「稳健」"}
         - {arg: --nages, zh: 年龄组数, type: number, example: 12}
         - {arg: --sigma-r, zh: 补充量对数偏差的标准差 σR, type: number, example: 0.4,
-           hint: "默认 0.7。给真值（模拟/已知研究）能明显改善耗竭率的估计"}
+           hint: "默认 0.7。它是先验，不是能估出来的量：实测 σR 0.3→末期耗竭率 0.231、0.4（真值）→0.232、0.7→0.175、1.0→0.119，而指数对数残差全程 0.15–0.17——数据对 σR 没有信息。报告里「σR 0.5×/2×」那一档量的就是这件事；过半时直接判不可引用"}
         - {arg: --unit, zh: 渔获单位, type: choice, choices: [t, kt, kg, n], example: t,
            hint: "必须与体重单位一致；填错不会报错，只会把数字压到地板上"}
         - {arg: --index-scale, zh: 指数是绝对丰度还是相对 CPUE, type: choice, choices: [absolute, relative], example: absolute,
