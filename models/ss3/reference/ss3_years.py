@@ -74,6 +74,20 @@ def _split_comment(line: str) -> tuple[str, str]:
     return line, ""
 
 
+def _bmark_data_lines(lines: list[str]) -> set[int]:
+    """定位 forecast.ss 里 Bmark_years 注释行下面那行纯年份。"""
+    hold: set[int] = set()
+    for i, ln in enumerate(lines):
+        if "Bmark_years:" not in ln:
+            continue
+        j = i + 1
+        while j < len(lines) and (not lines[j].strip() or lines[j].lstrip().startswith("#")):
+            j += 1
+        if j < len(lines):
+            hold.add(j)
+    return hold
+
+
 def _remap_year_fields(line: str, old: YearWindow, new: YearWindow) -> str:
     """把数据行**行首的年份列**按 old→new 平移。
 
@@ -137,11 +151,20 @@ def retarget(
     counts: dict[str, int] = {}
     for name in ("data.ss", "control.ss", "starter.ss", "forecast.ss"):
         text = src.joinpath(name).read_text(encoding="utf-8", errors="replace")
+        lines_in = text.split("\n")
+        # Bmark_years 下面那行是「整行绝对年份」，交给 _fix_semantic_years 按对
+        # 处理。先让它过 _remap_year_fields 只会平移行首那一个值，把 2001 推到
+        # 2037；后面再想夹回窗口，就分不清「模板本来写的未来年」和「映射溢出
+        # 的年」了——保留原始值才能一次算对。
+        hold = _bmark_data_lines(lines_in) if name == "forecast.ss" else set()
         out: list[str] = []
         changed = 0
-        for idx, ln in enumerate(text.split("\n")):
+        for idx, ln in enumerate(lines_in):
             if name == "data.ss" and not retime_data and idx > 20:
                 # 只看头部两行年份，观测段交给 ss3_data
+                out.append(ln)
+                continue
+            if idx in hold:
                 out.append(ln)
                 continue
             new_ln = _remap_year_fields(ln, old, new)
@@ -243,19 +266,30 @@ def _fix_semantic_years(dst: Path, old: YearWindow, new: YearWindow) -> None:
             if re.fullmatch(r"\s*-?\d{4}\s*", head):
                 lines[i] = f"{new.end + 1} #" + ln.split("#", 1)[1]
         # Bmark_years 的下一行是 10 个年份（bio/selex/relF/recr_dist/SRparm 各一对），
-        # 整行都是年份，行首规则只改了第一个，剩下 9 个要在这里补。
+        # 整行都是年份，行首规则只改第一个，剩下 9 个要在这里补。
+        #
+        # 逐个映射后必须夹回新窗口：模板 1971–2001 搬到 2007–2020 时，按 start
+        # 偏移会把 2001 推成 2037，比窗口末端还晚 17 年。旧写法只在「落在旧窗口
+        # 内」时平移，溢出值原样留着 —— SS3 自检读到就会 fatal，而报错文本只说
+        # 「Bmark_years 含窗口外年份」，看上去像模板写死了未来年，其实是映射推出去
+        # 的。夹回窗口后每对 (beg, end) 若倒挂就把 beg 收到 end（退化成单年合法）。
         if "Bmark_years:" in ln:
             j = i + 1
             while j < len(lines) and (not lines[j].strip() or lines[j].lstrip().startswith("#")):
                 j += 1
             toks = lines[j].split("#")[0].split()
             if len(toks) >= 8 and all(re.fullmatch(r"-?\d+", t) for t in toks):
-                fixed = []
+                fixed: list[str] = []
                 for t in toks:
                     v = int(t)
-                    fixed.append(
-                        str(new.start + (v - old.start)) if old.start <= v <= old.end else t
-                    )
+                    if v <= 0:
+                        fixed.append(t)  # 0 / -n 是相对 endyr，与窗口无关
+                        continue
+                    mapped = new.start + (v - old.start)
+                    fixed.append(str(max(new.start, min(new.end, mapped))))
+                for p in range(0, len(fixed) - 1, 2):
+                    if int(fixed[p]) > int(fixed[p + 1]):
+                        fixed[p] = fixed[p + 1]
                 comment = ("#" + lines[j].split("#", 1)[1]) if "#" in lines[j] else ""
                 lines[j] = " " + " ".join(fixed) + (" " + comment if comment else "")
     fc.write_text("\n".join(lines), encoding="utf-8")

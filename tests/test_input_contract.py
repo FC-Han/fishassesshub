@@ -333,6 +333,22 @@ class MissingRoleTest(unittest.TestCase):
         self.assertEqual(ic.blocking(undeclared), [])
         self.assertEqual(ic.blocking(rel), [])
 
+    def test_index_scale_choice_also_applies_to_sporc(self):
+        """sporc 同样要选指数口径，否则「相对 CPUE」这句话在参数层被静默丢掉。
+
+        SPoRC 把指数当**生物量**（srv_idx_type="biom"，单位 kt），q 固定为 1
+        只在指数本来就是 kt 时成立。实测同一份数据（BS2017SS Pollock 39 年）：
+          absolute → SSB 3.08e6 kt、耗竭 0.210、指数对数残差 0.85（不可引用）
+          relative → SSB 2570 kt、耗竭 0.191、残差 0.35（可引用）
+        耗竭率只差 0.02，吨数差 1200 倍——「趋势看着对、吨数全错」。
+        """
+        body = {"catch_series": CATCH, "abundance_index": INDEX, "age_composition": COMP}
+        self.assertIn("C15", _rules(ic.check("sporc", body, {"unit": "t"})))
+        self.assertIn("C16", _rules(ic.check(
+            "sporc", body, {"unit": "t", "index_scale": "relative"})))
+        self.assertNotIn("C15", _rules(ic.check(
+            "sporc", body, {"unit": "t", "index_scale": "absolute"})))
+
 
 class DocTest(unittest.TestCase):
     """文档不能与 YAML 漂移。手写的输入说明曾经写着「渔获统一按 kg」，而脚本

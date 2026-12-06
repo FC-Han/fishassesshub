@@ -580,7 +580,7 @@ models:
       data_input: [catch_series, abundance_index, age_composition]
       columns: [year, catch]
       data_zh: "渔获序列 CSV（year/catch）＋指数表（year/index）＋年龄组成（year/age/n；给了才能估选择性）"
-      optional_args: [--index, --comp, --linf, --k, --m, --a50-mat, --a50-sel, --nages, --unit, --sr-model, --steepness, --wa, --wb, --t0]
+      optional_args: [--index, --comp, --linf, --k, --m, --a50-mat, --a50-sel, --nages, --unit, --index-scale, --sr-model, --steepness, --wa, --wb, --t0]
       result_kind: assessment_model
       advisory: "能跑，实测判可用（末期耗竭 0.141）。convergence=1 不再等于不可用：那份模拟数据上 nlminb 走满 364 步、目标函数降 99.2%，码 1 的意思是末期 Hessian 秩亏（点估计可用、标准误不可用），报告里降级为警告"
       param_ui:
@@ -604,6 +604,8 @@ models:
         - {arg: --a50-sel, zh: 50% 选择年龄, type: number, example: 4}
         - {arg: --nages, zh: 年龄组数, type: number, example: 12}
         - {arg: --unit, zh: 渔获单位, type: choice, choices: [t, kt, kg, n], example: t}
+        - {arg: --index-scale, zh: 指数是绝对丰度还是相对 CPUE, type: choice, choices: [absolute, relative], example: relative,
+           hint: "absolute 把 q 固定为 1，只在指数本来就是**生物量（kt）**时成立；指数是相对 CPUE 或个体数时必须选 relative（q 会估）。选错不会报错：实测同一份数据 absolute 报 SSB 3.08e6 kt、relative 报 2570 kt，差 1200 倍，而耗竭率只差 0.02——趋势看着对、吨数全错。脚本会在指数量级与渔获差 100 倍以上时判不可引用"}
         - {arg: --sr-model, zh: 补充-补充关系（mean_rec=平均补充量，bh_rec=Beverton-Holt）, type: choice, choices: [mean_rec, bh_rec], example: bh_rec,
            hint: "默认 mean_rec 不承认「亲鱼少→补充少」。同一份真值已知的模拟数据（BH h=0.7、末期耗竭 0.127）：mean_rec 报 0.357，bh_rec 报 0.278。序列长于 15 年、有明显下降段时必须显式选"}
         - {arg: --steepness, zh: 陡度初值（仅 bh_rec）, type: number, example: 0.7,

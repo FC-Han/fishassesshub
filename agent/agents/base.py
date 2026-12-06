@@ -44,6 +44,12 @@ class State:
     # 上一轮问用户的问题原文。用户回「100」「毫米」这类短答时，参数智能体
     # 光看一句话看不出在答什么，得把问题一起给它，否则它只会再问一遍。
     answer_to: str = ""
+    # 这一轮是在「补上一轮的信息」而不是开新任务。续跑要沿用上一轮的模型，
+    # 否则用户刚答完的问题会和答案一起被换掉——实测两次同一段对话，一次
+    # sporc→补参数→sporc，另一次 sporc→补参数→spict→jabba。
+    # 用独立字段而不是往 data 字典里塞私有键：data 会被数据智能体整段替换。
+    resumed: bool = False
+    resume_kind: str = ""  # "param" 答参数 / "recall" 问上一轮结果
 
     # 数据智能体的产出
     data: dict[str, Any] | None = None

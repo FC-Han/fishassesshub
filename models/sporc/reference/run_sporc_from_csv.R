@@ -68,6 +68,17 @@ comp_file <- if ("comp" %in% names(kv) && !kv[["comp"]] %in% c("none", "")) {
 } else if (length(pos) >= 4 && !pos[4] %in% c("none", "NA", "")) {
   pos[4]
 } else NULL
+
+## 指数是绝对丰度还是相对 CPUE。这一项直接决定 q 估不估，而 q 估不估就是
+## 「剩多少吨」定不定得住的分水岭：
+##   absolute → srv_q_spec="fix"，q 钉住，绝对量级可识别；
+##   relative → srv_q_spec="est_all"，q 与 R0 同乘同除都能把指数拟合同样好，
+##              于是「降了多少」有信息、「剩多少吨」定不住。
+## 实测同一份模拟数据（真值末期耗竭 0.127、SSB 200 kt）：q 自由时 SSB 报
+## 1169 kt，把 q 钉住后耗竭率落到 0.122。所以这一项不是「调参」，是数据口径。
+## 先落环境变量再判：命令行开关统一走 .kv_map，与其余参数同一条通路，
+## 免得「界面上能填、脚本收不到」那类静默丢参再犯一次。
+index_scale <- ""
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
 ## 命令行开关统一落到环境变量：后面所有 env_num()/def() 不必各写一遍，
@@ -76,11 +87,25 @@ dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
              wa = "SPORC_WA", wb = "SPORC_WB", m = "SPORC_M",
              a50_mat = "SPORC_A50_MAT", a50_sel = "SPORC_A50_SEL",
              nages = "SPORC_NAGES", unit = "SPORC_CATCH_UNIT",
+             index_scale = "SPORC_INDEX_SCALE",
              sr_model = "SPORC_SR_MODEL", steepness = "SPORC_STEEPNESS")
 for (.k in names(.kv_map)) {
   if (!is.null(kv[[.k]])) do.call(Sys.setenv, setNames(list(as.character(kv[[.k]])), .kv_map[[.k]]))
 }
 rm(.k, .kv_map)
+
+index_scale <- tolower(trimws(Sys.getenv("SPORC_INDEX_SCALE", "")))
+## 中文别名：用户在对话里说的是「相对 CPUE」「绝对丰度」，参数智能体有时会把
+## 原话透传下来。与 unit（吨/千吨/公斤/条）保持一致，别让它卡在「只接受英文」。
+if (index_scale %in% c("绝对", "绝对丰度", "绝对量", "abs")) index_scale <- "absolute"
+if (index_scale %in% c("相对", "相对cpue", "相对指数", "相对cpue指数", "cpue", "rel")) index_scale <- "relative"
+if (!index_scale %in% c("", "absolute", "relative")) {
+  cat("--index-scale 只接受 absolute 或 relative，收到：", index_scale, "\n", sep = "")
+  quit(status = 2)
+}
+## R 的顶层 if/else 不能跨行：换行处表达式会被判成完整语句，下一行的 else 就成了
+## 「意外的 else」。这里必须写成一行。
+srv_q_spec_fixed <- if (identical(index_scale, "absolute")) "fix" else if (identical(index_scale, "relative")) "est_all" else Sys.getenv("SPORC_SRV_Q", "est_all")
 
 env_num <- function(name, default) {
   v <- Sys.getenv(name, "")
@@ -197,7 +222,19 @@ assumptions <- list(
        source = if (nzchar(Sys.getenv("SPORC_SR_MODEL", ""))) "user" else "default"),
   list(key = "weighting", zh = "数据权重（渔获/指数/组成/补充）",
        value = sprintf("%g / %g / %g / %g", WT$catch, WT$idx, WT$comp, WT$rec),
-       source = "default")
+       source = "default"),
+  ## 指数口径必须登记：它不改变拟合好坏，只改变「剩多少吨」能不能读。
+  ## 同一份数据 q 自由时报 SSB 1169 kt、q 钉住后耗竭 0.122，而两次的对数残差
+  ## 都在 0.15 上下——从拟合看不出差别，所以更不能让它静悄悄默认。
+  list(key = "index_scale", zh = "指数口径（绝对丰度 / 相对 CPUE）",
+       value = if (!nzchar(index_scale))
+                 sprintf("未指定的默认：q %s（「降了多少」可用，「剩多少吨」定不住，要绝对量级请给 --index-scale absolute）",
+                         srv_q_spec_fixed)
+               else if (identical(index_scale, "absolute"))
+                 "absolute（q 固定为 1，绝对量级可识别）"
+               else
+                 "relative（q 自由估计：绝对量级不可识别，只引用相对趋势）",
+       source = if (nzchar(index_scale)) "user" else "default")
 )
 
 ## SPoRC 的单位是**千吨（kt）**，不是 kg —— 照它自己的示例数据 sgl_rg_sable_data：
@@ -384,7 +421,7 @@ build_input <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf,
     ## 指数拟合同样的好，绝对量级于是不可识别（实测 R0 估成真值 4 倍、F 估成
     ## 1/4，渔获照样逐点对上）。指数本身是绝对量级（如生物量表、或可观测率已知
     ## 为 1）时，用 SPORC_SRV_Q=fix 把它钉住，绝对量级才有意义。
-    srv_q_spec = rep(Sys.getenv("SPORC_SRV_Q", "est_all"), nsfc))
+    srv_q_spec = rep(srv_q_spec_fixed, nsfc))
   ## 组成数据的权重不能是 0：等于把它喂进去又不让它说话（实测权重 0 时
   ## 优化器报 singular convergence，且选择年龄 ±30% 对结论 0% 影响）。
   WtFishAge <- array(0, dim = c(1, ny, 1, 1))
@@ -633,6 +670,34 @@ if (!isTRUE(main$ok)) {
   if (unit_suspect) {
     why_not <- c(why_not, paste("渔获单位可能填错：", unit_note,
                                 "请用 SPORC_CATCH_UNIT 指定（t/kt/kg/n）。"))
+  }
+  ## 绝对口径的量纲护栏。
+  ## SPoRC 把指数当**生物量**（srv_idx_type="biom"），单位与 SSB 一样是 kt；
+  ## q 固定为 1 只在「指数本来就是吨」时成立。指数比年渔获大两三个数量级时，
+  ## 它多半是**尾数**，q=1 会直接把绝对量级推到 1e6。
+  ## 实测同一份数据（BS2017SS Pollock 39 年）：
+  ##   absolute → SSB 3.08e6 kt、耗竭 0.210、指数对数残差 0.85 → 不可引用
+  ##   relative → SSB 2570 kt、耗竭 0.191、残差 0.35 → 可引用
+  ## 耗竭率只差 0.02 而吨数差 1200 倍——正是「相对趋势还对、绝对量级全错」
+  ## 的样子。这一项如果只警告不拦，用户拿到的就是一个看起来很正常的错数。
+  if (identical(index_scale, "absolute") && !is.null(idx_vec)) {
+    catch_med_kt <- stats::median(catch_kt, na.rm = TRUE)
+    idx_med <- stats::median(idx_vec, na.rm = TRUE)
+    if (is.finite(catch_med_kt) && catch_med_kt > 0 && is.finite(idx_med) && idx_med > 0) {
+      ratio <- idx_med / catch_med_kt
+      if (ratio > 100 || ratio < 0.01) {
+        usable <- FALSE
+        why_not <- c(why_not, sprintf(
+          paste("选了绝对口径（--index-scale absolute，q 固定为 1），但指数的量级",
+                "与渔获差 %.0f 倍（指数中位数 %.3g vs 年渔获中位数 %.3g kt）。",
+                "SPoRC 把指数当生物量、单位是 kt；这个比值说明它更像个体数",
+                "（尾数）而不是吨。此时绝对量级会被放大到 %.0f 倍，耗竭率却",
+                "几乎不变——正是「趋势看着对、吨数全错」。若指数确实是个体数，",
+                "改用 --index-scale relative（相对 CPUE，q 会估）；若它真是生物量，",
+                "请先换算成 kt 再给。"),
+          ratio, idx_med, catch_med_kt, ratio))
+      }
+    }
   }
   ## 指数拟合：模型连「唯一带丰量趋势的序列」都没对上时，SSB 的绝对量与
   ## 耗竭率方向就没有依据。阈值取自实测：对数残差 0.5 ≈ 指数整体差 65%，

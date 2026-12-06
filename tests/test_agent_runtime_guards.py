@@ -16,7 +16,8 @@ from unittest import mock
 
 from agent.agents.base import State
 from agent.agents.runtime import (
-    AgentRuntime, _headline_sentence, _settle_shape, _with_swap_note,
+    AgentRuntime, _headline_sentence, _recall, _resume_kind, _settle_shape,
+    _with_swap_note,
 )
 
 
@@ -243,6 +244,90 @@ class SettleShapeTest(unittest.TestCase):
     def test_other_shapes_are_untouched(self) -> None:
         st = State(user_text="x", files={"catch": self.catch, "comp": self.age})
         self.assertEqual(_settle_shape("catch_series", st), ("catch_series", ""))
+
+
+class ResumeKeepsModelTest(unittest.TestCase):
+    """追问轮不许换模型。
+
+    实测症状：同一段对话跑两次，一次 sporc→补参数→sporc，另一次
+    sporc→补参数→spict→换 jabba。用户刚回答的那个参数跟着被换掉的模型
+    一起作废了。根因是「续跑」只认关键词（报告/为什么/结果），而用户答参数
+    说的是「0.3」「用 100 厘米」「M 给 0.2」，一个词都不命中。
+    """
+
+    def _prior(self, **kw) -> State:
+        base = dict(
+            user_text="用这份渔获和指数评估一下",
+            files={"catch": "c.csv", "index": "i.csv"},
+            selection={"model_id": "sporc", "candidates": ["sporc"]},
+            outcome=_ran("sporc", usable=False),
+        )
+        base.update(kw)
+        return State(**base)
+
+    def _rt(self) -> tuple[AgentRuntime, mock.Mock]:
+        rt = AgentRuntime()
+        sel = mock.Mock()
+        sel.think.return_value = {"model_id": "spict", "why": "换一个",
+                                  "evidence": [], "alternatives": []}
+        rt.selector = sel
+        return rt, sel
+
+    def test_numeric_answer_after_result_keeps_model(self) -> None:
+        """上一轮跑出了结果、同时问了参数，用户回一个数。"""
+        prior = self._prior(param_plan={"ask": [{"key": "M", "why": "缺自然死亡率"}]})
+        st = State(user_text="0.2", files={"catch": "c.csv", "index": "i.csv"})
+        _recall(st, prior)
+        self.assertTrue(st.resumed)
+        self.assertEqual(st.resume_kind, "param")
+        rt, sel = self._rt()
+        rt._select(st, "选型")
+        self.assertEqual(st.selection["model_id"], "sporc")
+        sel.think.assert_not_called()
+
+    def test_short_answer_with_unit_keeps_model(self) -> None:
+        prior = self._prior(param_plan={"ask": [{"key": "linf", "why": "缺 L∞"}]})
+        st = State(user_text="用 100 厘米", files={"catch": "c.csv", "index": "i.csv"})
+        _recall(st, prior)
+        self.assertEqual((st.resumed, st.resume_kind), (True, "param"))
+
+    def test_prior_question_alone_is_enough_to_resume(self) -> None:
+        """param_plan 没记到 ask 时，上一轮 ask 本身就是「在等人答」的信号。"""
+        prior = self._prior(ask="这份数据的渔获单位是吨还是千吨？")
+        st = State(user_text="吨", files={"catch": "c.csv", "index": "i.csv"})
+        _recall(st, prior)
+        self.assertEqual((st.resumed, st.resume_kind), (True, "param"))
+
+    def test_result_question_still_recalls(self) -> None:
+        prior = self._prior()
+        st = State(user_text="为什么这个数这么低", files={"catch": "c.csv", "index": "i.csv"})
+        _recall(st, prior)
+        self.assertEqual((st.resumed, st.resume_kind), (True, "recall"))
+
+    def test_explicit_switch_is_not_swallowed(self) -> None:
+        """用户主动说「换个模型试试」，不能被续跑守卫吃掉。"""
+        prior = self._prior(param_plan={"ask": [{"key": "M", "why": "缺 M"}]})
+        st = State(user_text="换个模型试试", files={"catch": "c.csv", "index": "i.csv"})
+        _recall(st, prior)
+        self.assertFalse(st.resumed)
+        rt, sel = self._rt()
+        rt._select(st, "选型")
+        self.assertEqual(st.selection["model_id"], "spict")
+        sel.think.assert_called_once()
+
+    def test_new_file_is_a_new_task(self) -> None:
+        """这轮换了文件就是新任务，不沿着上一轮的模型走。"""
+        prior = self._prior()
+        st = State(user_text="再看看这份", files={"catch": "other.csv"})
+        _recall(st, prior)
+        self.assertFalse(st.resumed)
+
+    def test_same_file_passed_again_is_still_resume(self) -> None:
+        """前端每轮都带上已上传的路径，同一份文件不算新任务。"""
+        prior = self._prior()
+        st = State(user_text="出个报告", files={"catch": "c.csv", "index": "i.csv"})
+        _recall(st, prior)
+        self.assertEqual((st.resumed, st.resume_kind), (True, "recall"))
 
 
 if __name__ == "__main__":

@@ -227,6 +227,10 @@ models:
     # 这个模型要选补充-补充关系（SR 函数）。声明为 true 之后，契约层会在
     # 「序列超过 15 年 + 仍用平均补充量」时给一条 C14 警告。
     sr_selection: true
+    # sporc 也要选指数口径：absolute 把 q 固定为 1（只在指数本来就是生物量 kt
+    # 时成立），relative 让 q 估。选错不会报错但会差 1200 倍——实测同一份数据
+    # absolute 报 SSB 3.08e6 kt、relative 报 2570 kt，而耗竭率只差 0.02。
+    index_scale_choice: true
 
   # ===== 体长类 =====
   lbb:

@@ -28,7 +28,9 @@ if str(ROOT) not in sys.path:
 from adapters.ss3_adapter import SS3Input, _aggregate_age, _bin_index, _describe_bins
 from models.ss3.reference.ss3_control import disable_survey_fleet, survey_fleets_in_q
 from models.ss3.reference.ss3_data import DataFile
-from models.ss3.reference.ss3_years import YearWindow, _remap_year_fields, read_window, retarget
+from models.ss3.reference.ss3_years import (
+    YearWindow, _remap_year_fields, audit, read_window, retarget,
+)
 
 TEMPLATE = ROOT / "models" / "ss3" / "examples" / "model_files" / "simple"
 BINS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20, 25]
@@ -96,6 +98,41 @@ class YearRetargetTest(unittest.TestCase):
                 break
         else:
             self.fail("没找到 Bmark_years")
+
+    def test_bmark_years_clamp_into_shorter_window(self):
+        """新窗口比模板短很多时，右端年份必须夹回窗口而不是溢出。
+
+        模板是 1971–2001（31 年）。搬到 2007–2020（14 年）后按 start 偏移，
+        2001 会被推成 2037 —— 比窗口末端晚 17 年。旧写法只在「落在旧窗口内」
+        时平移、溢出值原样保留，于是 SS3 自检报「Bmark_years 含窗口外年份」。
+        既有用例用 1990–2020（只短 1 年）刚好不溢出，等于没测到边界。
+        """
+        dst = self.tmp / "m_short"
+        window = YearWindow(2007, 2020)
+        retarget(TEMPLATE, window, dst, retime_data=False)
+        self.assertEqual(audit(dst, window), [])
+        fc = (dst / "forecast.ss").read_text(encoding="utf-8").split("\n")
+        for i, ln in enumerate(fc):
+            if "Bmark_years:" in ln:
+                body = [int(float(t)) for t in fc[i + 1].split("#")[0].split()]
+                break
+        else:
+            self.fail("没找到 Bmark_years")
+        self.assertEqual(body, [2020, 2020, 2020, 2020, 2020, 2020,
+                                2007, 2020, 2007, 2020])
+
+    def test_bmark_years_pairs_never_inverted(self):
+        """夹回窗口后每对 (beg, end) 不能倒挂。"""
+        dst = self.tmp / "m_inv"
+        window = YearWindow(2007, 2020)
+        retarget(TEMPLATE, window, dst, retime_data=False)
+        fc = (dst / "forecast.ss").read_text(encoding="utf-8").split("\n")
+        for i, ln in enumerate(fc):
+            if "Bmark_years:" in ln:
+                body = [int(float(t)) for t in fc[i + 1].split("#")[0].split()]
+                break
+        for p in range(0, len(body) - 1, 2):
+            self.assertLessEqual(body[p], body[p + 1], f"第 {p // 2} 对倒挂: {body}")
 
     def test_data_header_only_when_not_retiming(self):
         """retime_data=False 时只改 data.ss 的头两行，观测行不碰。"""

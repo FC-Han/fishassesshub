@@ -219,5 +219,76 @@ class PathKeyTest(unittest.TestCase):
         self.assertIn("--index", (ex.get("data_entry") or {}).get("optional_args") or [])
 
 
+RSCRIPT = Path("D:/R-4.6.1/bin/x64/Rscript.exe")
+SPORC_SCRIPT = ROOT / "models" / "sporc" / "reference" / "run_sporc_from_csv.R"
+ART = ROOT / "tests" / "artifacts"
+
+
+@unittest.skipUnless(RSCRIPT.exists() and SPORC_SCRIPT.exists(), "本机没有 R，跳过真跑")
+class SporcIndexScaleRunTest(unittest.TestCase):
+    """`--index-scale` 必须真的改变 q 的处理方式，而不只是被声明。
+
+    同一份数据（BS2017SS Pollock 39 年）实测：
+      absolute → SSB 3.08e6 kt、耗竭 0.210、指数对数残差 0.85
+      relative → SSB 2570 kt、耗竭 0.191、残差 0.35
+    吨数差 1200 倍而耗竭率只差 0.02。这不是「调参」，是把 q 钉住还是放开。
+    """
+
+    def _run(self, scale: str) -> dict:
+        import json
+        import os
+        import subprocess
+        import tempfile
+
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            env = dict(os.environ, FAH_ROOT=str(ROOT))
+            proc = subprocess.run(
+                [str(RSCRIPT), str(SPORC_SCRIPT),
+                 str(ART / "rceattle_catch_pollock.csv"), str(tmp),
+                 str(ART / "rceattle_index_pollock.csv"),
+                 str(ART / "rceattle_comp_pollock.csv"),
+                 f"--index-scale={scale}"],
+                env=env, capture_output=True, text=True, timeout=300,
+                encoding="utf-8", errors="replace")
+            report = tmp / "sporc_report.json"
+            self.assertTrue(report.exists(), f"没有产出报告。stdout={proc.stdout[-800:]}")
+            return json.loads(report.read_text(encoding="utf-8"))
+        finally:
+            import shutil
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def _ssb(self, r: dict) -> float:
+        return next(h["value"] for h in r["headline"] if "SSB" in str(h.get("name_zh")))
+
+    def _scale_assumption(self, r: dict) -> dict:
+        return next(a for a in r["assumptions"] if a.get("key") == "index_scale")
+
+    def test_relative_is_registered_as_user_choice(self) -> None:
+        r = self._run("relative")
+        a = self._scale_assumption(r)
+        self.assertIn("relative", str(a["value"]))
+        self.assertEqual(a["source"], "user")
+
+    def test_absolute_flags_quantity_mismatch(self) -> None:
+        """这份数据的指数是尾数不是吨：absolute 必须自己说出来，不能悄悄给个数。"""
+        r = self._run("absolute")
+        self.assertFalse(r["usable"])
+        self.assertTrue(any("量级" in str(x) for x in r["why_not"]),
+                        f"没提到量级错配：{r['why_not']}")
+
+    def test_absolute_and_relative_differ_by_orders_of_magnitude(self) -> None:
+        """钉不钉 q，吨数差三个数量级——这一项没接上就等于没做。"""
+        rel = self._ssb(self._run("relative"))
+        abs_ = self._ssb(self._run("absolute"))
+        self.assertGreater(abs_ / rel, 100,
+                           f"absolute={abs_} relative={rel}：q 没有被固定，参数没送到")
+
+    def test_chinese_alias_is_accepted(self) -> None:
+        """用户在对话里说的是「相对 CPUE」，透传下来也要能用。"""
+        r = self._run("相对CPUE")
+        self.assertIn("relative", str(self._scale_assumption(r)["value"]))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -81,7 +81,8 @@ class AgentRuntime:
                 # 再被派到时不重新选——实测踩过：答完 Linf 之后模型从 lbb
                 # 换成了 lbspr，用户完全没提，追问的参数也对不上了。
                 if (st.selection or {}).get("model_id"):
-                    st.data["_resumed"] = True
+                    st.resumed = True
+                    st.resume_kind = "param"
                 st.answer_to = str(prior.ask or "")
                 st.params.update(_answered_prior(prior.ask, text))
                 st.note("规划", "resume_ask", f"接上一轮提问：{str(prior.ask)[:60]}",
@@ -314,8 +315,9 @@ class AgentRuntime:
         if (st.selection or {}).get("forced"):
             st.note("选型", "skip", "用户点名了模型，不覆盖他的选择")
             return
-        if (st.data or {}).get("_resumed") and (st.selection or {}).get("model_id"):
-            st.note("选型", "skip", "这一轮只是在补上一轮问的参数，沿用已选模型 "
+        if st.resumed and (st.selection or {}).get("model_id"):
+            st.note("选型", "skip", "这一轮只是在补上一轮的信息"
+                                   f"（{st.resume_kind}），沿用已选模型 "
                                    + str(st.selection["model_id"]))
             return
         dec = self.selector.think(st, instr)
@@ -914,6 +916,37 @@ _FOLLOWUP_RE = re.compile(
     r"报告|存档|导出|保存|发给|打印|下载|为什么|凭什么|靠谱|可信|这个数|这些数|"
     r"结果|结论|解释|评价|怎么看|复现|再看")
 
+# 用户明确要换模型/换做法时，这一轮是真新任务，不能按续跑处理——
+# 否则「换 spict 试试」会被「沿用上一轮模型」的守卫吃掉。
+_SWITCH_RE = re.compile(r"换|改用|试试|另一个|别的模型|重新选", re.I)
+
+
+def _resume_kind(prior: State, text: str) -> str:
+    """判断这句话是「补上一轮」还是「开新任务」。
+
+    返回 "param"（在答上一轮问的参数）、"recall"（在问上一轮的结果）或 ""。
+
+    为什么不能只看关键词：用户答参数时说的是「0.3」「用 100 厘米」「M 给 0.2」，
+    没有一个字能命中 _FOLLOWUP_RE。旧实现因此直接不续跑，规划器从零开始派
+    数据+选型，模型就被悄悄换掉了——实测同一段对话两次，一次 sporc→sporc，
+    另一次 sporc→spict→jabba。
+
+    更可靠的信号是上一轮自己的记录：参数智能体把要问的项写进了
+    param_plan["ask"]，那份清单非空就说明系统在等人补参数。
+    """
+    t = str(text or "").strip()
+    if not t:
+        return ""
+    if _SWITCH_RE.search(t):
+        return ""
+    asks = (prior.param_plan or {}).get("ask") or []
+    follow = bool(_FOLLOWUP_RE.search(t))
+    if (asks or prior.ask) and not follow:
+        return "param"
+    if follow:
+        return "recall"
+    return ""
+
 # 档位词从「最具体」往「最泛」排：「很低」必须先于「低」命中，
 # 否则所有 Very low 都会被读成 Low，先验区间整体上移。
 _LEVEL_WORDS = [
@@ -943,7 +976,14 @@ def _recall(st: State, prior: State) -> None:
     """把上一轮的执行事实接进这一轮。"""
     if not (prior and prior.outcome):
         return
-    if not _FOLLOWUP_RE.search(st.user_text or ""):
+    # 这一轮带了与上一轮不同的文件 = 新数据，按新任务处理，允许重新选型。
+    # 同一个路径重复传（前端每轮都把已上传的路径带上）不算新文件。
+    mine_files = {k: str(v) for k, v in (st.files or {}).items()}
+    prior_files = {k: str(v) for k, v in (prior.files or {}).items()}
+    if mine_files and mine_files != prior_files:
+        return
+    kind = _resume_kind(prior, st.user_text)
+    if not kind:
         return
     psel = (prior.selection or {}).get("model_id")
     mine = (st.selection or {}).get("model_id")
@@ -955,8 +995,12 @@ def _recall(st: State, prior: State) -> None:
     st.outcome = prior.outcome
     st.critique = prior.critique
     st.param_plan = prior.param_plan
-    st.note("系统", "recall",
-            f"沿用上一轮 {psel or '—'} 的执行结果（这一轮没有新数据、新参数）")
+    st.resumed = True
+    st.resume_kind = kind
+    st.answer_to = str(prior.ask or "")
+    detail = ("接着补上一轮问的参数" if kind == "param"
+              else "沿用上一轮的执行结果（这一轮没有新数据）")
+    st.note("系统", "recall", f"{detail}：{psel or '—'}")
 
 
 def _as_turn(st: State, reply: str = ""):
