@@ -515,9 +515,36 @@ def _unusable_phrase(text: str, st: State) -> str:
     out = st.outcome or {}
     if not out or not out.get("ok") or out.get("usable"):
         return text
+    tail = _suggest_search(out)
     if any(w in text for w in _UNABLE_WORDS):
-        return text
-    return "这些数不能用（诊断没通过，原因见下）。" + text
+        return text + tail
+    return "这些数不能用（诊断没通过，原因见下）。" + text + tail
+
+
+def _suggest_search(out: dict[str, Any]) -> str:
+    """不可用时，如果这个模型有可比较的结构假设，提示可以搜一遍。
+
+    为什么要主动提：搜索的入口是「你自己试试」，用户不知道这句话存在，
+    功能等于没有。而「跑不通/定不住」正是该搜的时候——它不是「模型坏了」，
+    常常是「换一条结构假设就定住了」。手边就给一句话，比让他自己想怎么问有用。
+    """
+    mid = str(out.get("model_id") or "")
+    if not mid:
+        return ""
+    try:
+        from agent import hypothesis as _hyp, tools
+
+        axes = [a for a in _hyp.axes_from_spec(tools.load_exec().get(mid) or {})
+                if a.searchable]
+    except Exception:
+        return ""
+    if not axes:
+        return ""
+    names = "、".join(a.zh for a in axes[:3])
+    return (f"\n\n这个模型有 {len(axes)} 条可比较的结构假设（{names}）。"
+            "要不要我按声明的假设空间跑一遍，看有没有一组设定能经受住回顾性检验？"
+            "说一句「你自己试试参数」就行；如果一组都过不了，我会直接说定不住、"
+            "以及还缺什么。")
 
 
 # --------------------------------------------------------------------------- #

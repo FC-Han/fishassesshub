@@ -477,11 +477,16 @@ fit_one <- function(d) {
   ## srr_est_mode=1（Estimated）时 srr_prior 是 **steepness 的初值**，不是固定值。
   sr_args <- list(srr_fun = as.integer(env_num("RCEATTLE_SRR_FUN", 0)))
   if (sr_args$srr_fun %in% c(2L, 4L)) {
-    ## est_mode：1=Estimated（srr_prior 当 steepness 初值）、3=BetaPrior
-    ## （srr_prior 当 prior 均值，需要 sd < sqrt(h(1-h))）。
-    ## 实测 1 在这份数据上报 NA/NaN gradient——BH 的 alpha/beta 由 h 反解，
-    ## h 跑到边界就会出 NaN。3 把 h 约束在 (0,1) 内，梯度不会炸。
-    sr_args$srr_est_mode <- as.integer(env_num("RCEATTLE_SRR_EST_MODE", 3))
+    ## est_mode 的可用性由 srr_fun 决定，不是喜好：
+    ## 文档写明 BetaPrior(3) 是「on Beverton-Holt steepness」，对 Ricker 传给
+    ## build_srr 会直接 stop（实测报 "`srr_est_mode = 3` (\"BetaPrior\") is a
+    ## prior on Beverton-Holt"），而 Ricker 的 LognormalPrior 也已废弃。
+    ## 于是 Ricker 只剩 Estimated(1)：陡度当自由参数估。
+    ## 以前这里不分流，默认 3 对所有 SR 形式生效 —— 结果是「选 Ricker」这一个
+    ## 候选根本跑不起来，而失败发生在 build_srr 里、报告仍会生成，看起来像
+    ## 「这个结构没信息」而不是「这个组合没配置对」。
+    est_default <- if (sr_args$srr_fun == 4L) 1L else 3L
+    sr_args$srr_est_mode <- as.integer(env_num("RCEATTLE_SRR_EST_MODE", est_default))
     sr_args$srr_prior <- env_num("RCEATTLE_STEEPNESS", 0.7)
     if (sr_args$srr_est_mode == 3L) {
       sr_args$srr_prior_sd <- env_num("RCEATTLE_STEEPNESS_SD", 0.2)
@@ -538,6 +543,11 @@ fit_one <- function(d) {
        years_observed = c(styr, endyr),
        years_projected = c(endyr + 1, endyr + 10),
        dep_end = dep[i_end], dep_min = min(dep[seq_len(i_end)]),
+       ## 整条耗竭率序列（styr..endyr，不含投影期）。只报末期一个数时，
+       ## 回顾性检验（砍掉末尾 k 年重估、看同一年的估计怎么变）做不了：
+       ## 截断模型的「末期」是 endyr-k，与完整模型的 endyr 不是同一年，
+       ## 直接相减分不清「估计漂移」和「年份不同」。
+       dep_series = round(dep[seq_len(i_end)], 6),
        ssb_end = ssb[i_end],
        ssb_max = max(ssb[seq_len(i_end)]),
        status = paste(attr(f$convergence, "status"), collapse = "/"),
@@ -654,6 +664,19 @@ if (isTRUE(main$ok)) {
                   max_rel_change = round(rel, 4))
       if (dropped) row$dropped <- dropped
       if (any(nzchar(labs))) row$labels <- labs
+      ## 两种「0.0%」都不是稳健，必须分开标出来。
+      ##   · 只剩 1 档 —— 另一档没解出来（实测 Linf +10% 把 F 推破物理上界），
+      ##     没有可比较的对象。报 0.0% 等于把「没测成」说成「不影响」。
+      ##   · 两档与基准完全相同（差 < 1e-9）—— 这条参数根本没进模型：
+      ##     a50_sel 在有组成时只是选择性的**起点**，曲线本身被数据估掉，
+      ##     实测 2.8 / 4.0 给出逐个字节相同的 SSB。
+      if (length(vals) < 2) {
+        row$max_rel_change <- NA_real_
+        row$note <- "只有 1 档跑通，没有可比较的对象，判断不了敏感度"
+      } else if (rel < 1e-9) {
+        row$note <- paste("两个替代值与基准完全相同：这条参数没有进入模型",
+                          "（或它在似然里被完全约掉），不能读成「稳健」")
+      }
       sens[[length(sens) + 1]] <- row
     }
   }
@@ -756,7 +779,12 @@ if (!isTRUE(main$ok)) {
   ## 不是 0.175，是「0.12–0.38，取决于先验」。σR 那档尤其扎人：单独扫
   ## 0.3→0.231、0.4（真值）→0.232、0.7→0.175、1.0→0.119，指数残差全程
   ## 0.15–0.17，数据对 σR 一点信息都没有——「给真值就更准」在这里不成立。
-  wide <- Filter(function(x) length(x$values) >= 2 && x$max_rel_change > 0.5, sens)
+  ## max_rel_change 可能是 NA（那一档只有 1 个数、判断不了敏感度）。R 的 if
+  ## 遇到 NA 不是「条件不成立」，是直接报 missing value where TRUE/FALSE needed
+  ## 然后 execution halted —— 报告不生成、整轮算「模型跑挂了」。所以每个判断
+  ## 都要先 is.finite。
+  wide <- Filter(function(x) length(x$values) >= 2 && is.finite(x$max_rel_change) &&
+                   x$max_rel_change > 0.5, sens)
   if (length(wide) && is.finite(main$dep_end)) {
     usable <- FALSE
     for (x in wide) {
@@ -779,6 +807,7 @@ if (!isTRUE(main$ok)) {
     }
   }
   mid <- Filter(function(x) length(x$values) >= 2 &&
+                  is.finite(x$max_rel_change) &&
                   x$max_rel_change > 0.25 && x$max_rel_change <= 0.5, sens)
   for (x in mid) {
     warnings <- c(warnings, sprintf(
@@ -791,7 +820,7 @@ if (!isTRUE(main$ok)) {
   sv <- Filter(function(s) identical(s$key, "srv_sel"), sens)
   if (length(sv) && is.finite(main$dep_end)) {
     s <- sv[[1]]
-    if (s$max_rel_change > 0.25) {
+    if (is.finite(s$max_rel_change) && s$max_rel_change > 0.25) {
       warnings <- c(warnings, sprintf(
         paste("末期耗竭率 %.3f 是「调查选择性 a50=%.2f」这条假设下的值：",
               "该假设 ±30%% 时耗竭率变到 %s（相对变化 %.0f%%），而指数拟合几乎不变——",
@@ -848,6 +877,11 @@ payload <- list(
              F_end = if (isTRUE(main$ok)) main$F_end else NULL,
              F_max = if (isTRUE(main$ok)) main$F_max else NULL,
              F_med_last = if (isTRUE(main$ok)) main$F_med_last else NULL,
+             ## 耗竭率整条序列（styr..endyr）。回顾性检验要用它做同一年份比较：
+             ## 「砍掉末尾 3 年重估后，2017 年的耗竭率变成多少」——不是拿
+             ## 「截断模型的 2017」去比「完整模型的 2020」，那是两回事。
+             dep_series = if (isTRUE(main$ok)) main$dep_series else NULL,
+             years = if (isTRUE(main$ok)) main$years_observed else NULL,
              status = if (isTRUE(main$ok)) main$status else NULL),
   sensitivity = sens,
   headline = headline,
@@ -879,9 +913,12 @@ if (isTRUE(main$ok)) {
                 if (is.finite(ix$trend_gap) && abs(ix$trend_gap) > 0.5) "趋势不一致" else "趋势一致"))
   }
   for (s in sens) {
-    cat(sprintf("敏感性 %-22s 相对变化 %.1f%%（%s）%s\n", s$zh,
-                s$max_rel_change * 100, paste(s$values, collapse = " / "),
-                if (is.null(s$dropped)) "" else sprintf("，%d 档因 F 冲破物理上界被剔除", s$dropped)))
+    rel_txt <- if (is.finite(s$max_rel_change)) sprintf("相对变化 %.1f%%", s$max_rel_change * 100)
+               else "判断不了"
+    cat(sprintf("敏感性 %-22s %s（%s）%s%s\n", s$zh, rel_txt,
+                paste(s$values, collapse = " / "),
+                if (is.null(s$dropped)) "" else sprintf("，%d 档因 F 冲破物理上界被剔除", s$dropped),
+                if (is.null(s$note)) "" else paste0("，", s$note)))
   }
 } else {
   cat("拟合失败：", main$error, "\n")

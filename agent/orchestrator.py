@@ -20,6 +20,7 @@ Outcome 里找到出处，否则宁可不写。
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from pathlib import Path
@@ -67,6 +68,14 @@ _SWEEP_WORDS = re.compile(r"敏感|扫|sweep|网格", re.I)
 # 「明显是在说扫描」的词。没有它，「扫一下看看」会落到 unclear 回一句「没听明白」，
 # 而这句其实说得很清楚——只是没说扫哪个参数。
 _SWEEP_STRONG = re.compile(r"敏感性|敏感度|扫描|扫一遍|扫一下|扫下|sweep", re.I)
+# 「你自己试着选参数、看能不能定住」。与 sweep 分开认：sweep 是用户指一个参数
+# 让系统扫范围，这里是「系统自己决定试哪些假设」。两者的答案也不同——
+# 前者答「结论对这条假设有多敏感」，后者答「有没有一组设定能经受住回顾性检验」。
+_HYP_WORDS = re.compile(
+    r"自己试|试[^。，,]{0,4}假设|假设空间|假设搜索|换个假设|换(?:条|个)假设|"
+    r"超参数|先验.*(?:试|选)|定不住|能不能定住|经得住检验|经受住检验|"
+    r"超参|后评估", re.I)
+
 _SWEEP_ALIAS = {
     "耗竭率": "depletion", "耗竭": "depletion", "dep": "depletion", "d": "depletion",
     "自然死亡": "m", "自然死亡系数": "m",
@@ -1473,6 +1482,101 @@ class Orchestrator:
                                   "verdict": res["verdict"], "html": res["html"]})
         return self._finish(turn, write_report=False)
 
+    def _hypothesis_turn(self, turn: Turn) -> Turn:
+        """把「你自己试试参数、看能不能定住」跑成一次假设搜索。
+
+        与 _sweep_turn 的区别是关键的，不是风格差异：
+          · sweep 是**用户指定**扫哪一轴、扫多大范围，回答「结论有多敏感」；
+          · 这里由系统按 registry 里声明的假设空间**自己**跑，回答
+            「有没有一组设定能经受住检验」——而且检验用的是回顾性
+            （砍掉末尾几年重估、看同一年估计漂移），不是「拟合得更好」。
+        所以这里可以挑「最好的那个」，前提是它先过硬检验；挑不出来就
+        如实说定不住，报区间。挑不出来时最差的做法是报「最接近期望值」的那档，
+        那等于用结论反选输入。
+        """
+        from agent import hypothesis as _hyp
+
+        ask = turn.ask
+        assert ask is not None
+        model_id = ask.model_id
+        if not model_id and self._last_turn is not None:
+            prev = getattr(self._last_turn, "outcome", None)
+            model_id = getattr(prev, "model_id", None) or None
+        if not model_id:
+            turn.reply = ("要试假设得先定一个模型。说一句「用 rceattle 试一遍它的假设」，"
+                          "我就按它声明的假设空间跑一轮。")
+            turn.log("假设搜索", "no_model", "")
+            return self._finish(turn, write_report=False)
+
+        ex = tools.load_exec().get(model_id) or {}
+        axes = _hyp.axes_from_spec(ex)
+        if not any(a.searchable for a in axes):
+            turn.reply = (f"{model_id} 没有声明可比较的结构假设，没有可试的组合。\n"
+                          "可试的是「结构选择」——补充-亲鱼关系用哪种形式、序列开始前"
+                          "捕没捕过这类；M、σR 这些是文献先验，搜它们等于用结论反选输入。")
+            turn.log("假设搜索", "no_axes", [a.key for a in axes])
+            return self._finish(turn, write_report=False)
+
+        catch = ask.catch_path or (self._last_files or {}).get("catch")
+        index = ask.index_path or (self._last_files or {}).get("index")
+        comp = getattr(ask, "comp_path", None) or (self._last_files or {}).get("comp")
+        if not (catch or ask.data_dir):
+            turn.reply = (f"试 {model_id} 的假设需要数据。这一轮和上一轮都没有可用的输入。")
+            turn.log("假设搜索", "no_data", "")
+            return self._finish(turn, write_report=False)
+
+        base = {k: v for k, v in (ask.params or {}).items()
+                if k not in ("data_dir", "question", "model_id", "model", "dry_run")}
+        outdir = ROOT / "agent" / "runs" / time.strftime("%Y%m%d-%H%M%S") / "hypothesis"
+
+        def _progress(i: int, n: int, label: str, t: Any, retro: Any) -> None:
+            turn.log("假设搜索", "trial", {
+                "i": i, "n": n, "label": label, "ok": t.ok,
+                "dep_end": t.dep_end, "rho": t.rho, "passes": t.passes})
+
+        try:
+            rep = _hyp.run(model_id, ex, files={"catch": catch, "index": index,
+                                                "comp": comp},
+                           base=base, outdir=outdir, log=_progress)
+        except Exception as exc:              # 搜索炸了不该连累整轮对话
+            turn.reply = f"假设搜索没跑起来：{exc}"
+            turn.log("假设搜索", "failed", str(exc))
+            return self._finish(turn, write_report=False)
+
+        d = rep.to_dict()
+        Path(outdir).mkdir(parents=True, exist_ok=True)
+        (Path(outdir) / "hypothesis.json").write_text(
+            json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+
+        # 表：一行一个组合。dep 与 rho 是主干，rmse 和「过没过」是依据。
+        lines = ["组合".ljust(30) + "末期耗竭率  rho    指数残差  硬检验"]
+        for t in rep.trials:
+            dep = "—" if t.dep_end is None else f"{t.dep_end:.3f}"
+            rho = "—" if t.rho is None else f"{t.rho:+.3f}"
+            rmse = "—" if t.index_rmse is None else f"{t.index_rmse:.2f}"
+            mark = "通过" if t.passes else ("没跑通" if not t.ok else "未过")
+            lines.append(f"{t.label[:28]:30s}{dep:>9}  {rho:>7} {rmse:>8}   {mark}")
+
+        skipped = [f"  · {s['zh']}（{s['key']}）：{s['why']}" for s in d["skipped"]]
+        turn.reply = (
+            f"按 {model_id} 声明的假设空间跑了 {d['n_trials']} 组，"
+            f"{d['n_passing']} 组过硬检验，共 {d['seconds']}s。\n\n"
+            + "\n".join(lines)
+            + f"\n\n{rep.verdict()}\n"
+            + ("\n没有搜的轴（以及为什么）：\n" + "\n".join(skipped) + "\n"
+               if skipped else "")
+            + "\n「通过」的口径是回顾性检验：砍掉末尾 1/2/3 年重估，看同一年的"
+              "估计漂移多少（Mohn's rho，|rho|≤0.15 可接受）。它衡量「结论依赖"
+              "不依赖最后那两年数据」，**不衡量「估得准不准」**——两位都过"
+              "不等于两个数都对。\n\n"
+            f"明细：{Path(outdir) / 'hypothesis.json'}"
+        )
+        turn.detail = {"kind": "hypothesis", **d, "json": str(Path(outdir) / "hypothesis.json")}
+        turn.log("假设搜索", "done", {"level": d["level"], "n_trials": d["n_trials"],
+                                      "n_passing": d["n_passing"],
+                                      "spread": d["spread"]})
+        return self._finish(turn, write_report=False)
+
     @staticmethod
     def _pick_in(text: str, res: Any) -> Any | None:
         """在给定的侦察结果里，按用户说到的名字找候选。长名优先，
@@ -1998,6 +2102,12 @@ class Orchestrator:
         sweeps = _parse_sweep(text)
         if sweeps or _SWEEP_STRONG.search(text or ""):
             turn.ask.sweep = sweeps
+        # 「你自己试试参数」既可能说得像扫参（「试参数」不含扫/敏感），也可能
+        # 一句话里两种都提。同时命中时先走假设搜索：它自己会包含「哪条轴在动」
+        # 的信息，而 sweep 需要用户指轴——用户没指轴时 sweep 只能反问一句。
+        if _HYP_WORDS.search(text or ""):
+            turn.ask.hypothesis = True
+            turn.ask.sweep = []
         if forced_model:
             turn.ask.model_id = forced_model
             turn.ask.rationale += f"；指定模型 {forced_model}"
@@ -2006,6 +2116,8 @@ class Orchestrator:
             turn.ask.rationale += f"；指定问题 {forced_q}"
         # 敏感性扫描：走到这里就分叉，不占正常执行那条路。
         # 分叉点放在「模型已确定」之后，因为扫描必须先有模型才谈得上比。
+        if turn.ask.hypothesis:
+            return self._hypothesis_turn(turn)
         if turn.ask.sweep:
             return self._sweep_turn(turn)
         if inherited and turn.ask.kind in ("assess", "run_one"):

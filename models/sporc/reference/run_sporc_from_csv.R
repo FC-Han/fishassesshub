@@ -538,6 +538,13 @@ fit_one <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf, comp = comp_tab
        ssb_end = if (is.null(ssb)) NA_real_ else tail(ssb, 1),
        ssb_max = if (is.null(ssb)) NA_real_ else max(ssb),
        depletion = if (is.null(ssb)) NA_real_ else tail(ssb, 1) / max(ssb),
+       ## 整条耗竭率序列（与上面的 depletion 同一分母：历史最高 SSB）。
+       ## 回顾性检验要按同一年份比：砍掉末尾 3 年重估后，2017 年的耗竭率
+       ## 变成多少。只报末期一个数时，截断模型的「末期」是 2017、完整模型
+       ## 的是 2020，直接相减分不清「估计漂移」和「年份不同」。
+       dep_series = if (is.null(ssb) || !is.finite(max(ssb)) || max(ssb) <= 0)
+                       NULL else round(as.numeric(ssb) / max(ssb), 6),
+       years = c(min(yrs), max(yrs)),
        convergence = tryCatch(as.integer(r$optim$convergence), error = function(e) NA_integer_),
        message = tryCatch(r$optim$message, error = function(e) NULL),
        index_fit = idx_fit,
@@ -686,7 +693,11 @@ payload <- list(
              nll_start = if (isTRUE(main$ok)) main$nll_start else NULL,
              iterations = if (isTRUE(main$ok)) main$iterations else NULL,
              convergence = if (isTRUE(main$ok)) main$convergence else NULL,
-             index_fit = if (isTRUE(main$ok)) main$index_fit else NULL),
+             index_fit = if (isTRUE(main$ok)) main$index_fit else NULL,
+             ## 耗竭率整条序列（分母＝历史最高 SSB）。回顾性检验按同一年份比较，
+             ## 见 fit_one 里的说明。
+             dep_series = if (isTRUE(main$ok)) main$dep_series else NULL,
+             years = if (isTRUE(main$ok)) main$years else NULL),
   sensitivity = sens, headline = headline,
   note = paste(
     "SPoRC 的 11 个 Setup_Mod_* 里数据只能定 3 个（渔获、渔业指数、调查指数），",

@@ -46,6 +46,10 @@ class Ask:
     # 与 params 分开：params 是「按这组值跑一次」，sweep 是「把这组值挨个跑一遍」。
     # 混在一起会让「M=0.5」被当成扫描范围。
     sweep: list[str] = field(default_factory=list)
+    # 「你自己试试参数，看能不能定住」——按 registry 声明的假设空间自己跑
+    # （agent/hypothesis.py）。与 sweep 的区别不是措辞：sweep 由用户指定扫哪一轴，
+    # 这里由系统决定试哪些轴，用回顾性检验判「能不能经受住」，不是比谁拟合好。
+    hypothesis: bool = False
 
 
 @dataclass
