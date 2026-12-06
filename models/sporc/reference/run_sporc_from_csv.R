@@ -192,7 +192,7 @@ assumptions <- list(
   ## 报的是假设表里的字面量，不是实际进模型的 rec_model。改为跟着 P$sr_model 走。
   list(key = "rec", zh = "补充量-亲体关系",
        value = if (identical(P$sr_model, "bh_rec"))
-                 sprintf("bh_rec（Beverton-Holt，陡度 %g 固定：实测改 0.5 → 估出 0.5）", P$steepness)
+                 sprintf("bh_rec（Beverton-Holt；陡度初值 %g，模型会估它——实测这条数据定不住：0.5 起估到 0.54、0.9 起估到 0.71）", P$steepness)
                else "mean_rec（均值补充：不承认「亲鱼少→补充少」）",
        source = if (nzchar(Sys.getenv("SPORC_SR_MODEL", ""))) "user" else "default"),
   list(key = "weighting", zh = "数据权重（渔获/指数/组成/补充）",
@@ -228,7 +228,8 @@ unit_suspect <- (implied_n < 1e3) || (implied_n > 1e15)
 
 ## ------------------------------------------------------------------ 装配
 build_input <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf,
-                        a50_mat = P$a50_mat, comp = comp_tab, wt = WT) {
+                        a50_mat = P$a50_mat, comp = comp_tab, wt = WT,
+                        steep = P$steepness) {
   L <- Linf * (1 - exp(-P$K * (age - P$t0)))
   W <- P$wa * L^P$wb
   matv <- 1 / (1 + exp(-0.9 * (age - a50_mat)))
@@ -256,18 +257,19 @@ build_input <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf,
                       n_fish_fleets = 1, n_srv_fleets = max(1, nsf),
                       verbose = FALSE)
   ## sr_model 只接受 SPoRC 自己的两个值（mean_rec=平均补充、bh_rec=BH）。
-  ## bh_rec 时 h_spec 留 NULL —— 原先这里的注释写的是「让包估 steepness，
-  ## 用户给的只是初值」，**这是错的**：实测把 --steepness 从 0.7 改成 0.5、
-  ## 0.2，估出来的 steepness_h 就等于 0.5、0.2，一步不动。也就是说 h 是
-  ## **固定值**，它是一条用户假设，不是估计结果。因此它必须进假设表，
-  ## 而且不能写成「估计得到 0.7」。真要估，得显式给 h_spec，并接受这条
-  ## 数据大概率定不住它（只有一个区域时 h 与 R0 强相关）。
+  ## bh_rec 时 h_spec 留 NULL：SPoRC 会**估** steepness，我们给的值只是初值。
+  ## 实测这条数据定不住它 —— --steepness 0.5 与 0.9 两路起跑，最优点
+  ## 分别落在 0.54 与 0.71（内部参数 -0.29 / 0.58，按 0.2+0.8·plogis(x) 换算），
+  ## 末期 SSB 从 1443 kt 跳到 7685 kt。所以报告里这一行必须同时写「初值」
+  ## 与「它会动」，不能写成「陡度 = 0.7」这种像是设定值的措辞。
+  ## 反例记一笔：曾经用 r$par 里的 steepness_h=0.7 断言「陡度是固定值」——
+  ## r$par 是**起点**，RTMB 不回写它。要看估计值只能看 last.par.best。
   sr_rec_args <- list(
     input_list = il, do_rec_bias_ramp = 0, sigmaR_switch = 1L,
     dont_est_recdev_last = 1, ln_sigmaR = log(c(0.4, 1.2)),
     rec_model = P$sr_model, sigmaR_spec = "fix",
     init_age_strc = 1, init_F_prop = 0.1)
-  if (identical(P$sr_model, "bh_rec")) sr_rec_args$steepness_h <- P$steepness
+  if (identical(P$sr_model, "bh_rec")) sr_rec_args$steepness_h <- steep
   ## R0 的初值。SPoRC 默认 log(15)——「15 个个体」的平衡补充量，对任何真实
   ## 量级的渔获都是荒谬起点。实测后果不是「估得偏」，而是**优化器一步都不走**：
   ## 96 个参数全部停在初值（ln_global_R0=2.708=log(15)、ln_F_mean=-2.303=log(0.1)），
@@ -434,10 +436,10 @@ index_fit_diag <- function(r, obs) {
 }
 
 fit_one <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf, comp = comp_tab,
-                    wt = WT) {
+                    wt = WT, steep = P$steepness) {
   t0 <- Sys.time()
   r <- try({
-    il <- suppressWarnings(build_input(a50_sel, M, Linf, P$a50_mat, comp, wt))
+    il <- suppressWarnings(build_input(a50_sel, M, Linf, P$a50_mat, comp, wt, steep))
     suppressWarnings(fit_model(il$data, il$par, il$map, random = NULL,
                                newton_loops = 3, silent = TRUE))
   }, silent = TRUE)
@@ -516,6 +518,18 @@ fit_one <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf, comp = comp_tab
     dump[["optim_counts"]] <- tryCatch(as.list(r$optim$counts), error = function(e) NULL)
     dump[["start_par"]] <- tryCatch(as.numeric(unlist(r$env$parList))[1:5],
                                     error = function(e) NA_real_)
+    ## 上面那些 `par` / `par_values` 取的都是 **r$par**，也就是**起点**：
+    ## RTMB 优化时不回写它。差点又栽在同一个坑里——我用 r$par 里的
+    ## steepness_h=0.7 断言「陡度是固定值」，而同一个对象里 ln_global_R0=20.95
+    ## 只是我们传进去的初值，真正的估计是 rep$R0=3794（百万尾）。
+    ## 所以判「某个参数到底估没估」必须看这一份：最优点处的带名参数表。
+    dump[["best_named"]] <- tryCatch({
+      pl <- as.list(unlist(r$env$parList(r$env$last.par.best)))
+      nz <- names(pl)
+      # 只留真正进入优化的（长度 1 或与名同长），全量落盘太长
+      keep <- nz[nz %in% c("ln_global_R0", "steepness_h", "ln_srv_q", "ln_F_mean")]
+      pl[keep]
+    }, error = function(e) NULL)
     writeLines(jsonlite::toJSON(dump, auto_unbox = TRUE, digits = 8, na = "null"),
                Sys.getenv("SPORC_DUMP_PAR"))
   }
@@ -555,7 +569,12 @@ if (isTRUE(main$ok) && is.finite(main$depletion)) {
     list(key = "weights", zh = "数据权重（指数 ×10 / ÷10）",
          f = function() list(
            fit_one(wt = modifyList(WT, list(idx = WT$idx * 10))),
-           fit_one(wt = modifyList(WT, list(idx = WT$idx / 10)))))
+           fit_one(wt = modifyList(WT, list(idx = WT$idx / 10))))),
+    ## 补充量关系的陡度由模型估，起点不同落到不同地方 → 这条数据定不住它。
+    ## 这里给的是「初值 0.5 与 0.9 两路起跑」，不是「h=0.5 与 h=0.9 两种假设」。
+    ## 实测末期 SSB 从 1443 kt 跳到 7685 kt，最优点陡度 0.54 / 0.71。
+    list(key = "steepness", zh = "补充量陡度初值 0.5 / 0.9（模型会估）",
+         f = function() list(fit_one(steep = 0.5), fit_one(steep = 0.9)))
   )
   for (v in variants) {
     rs <- tryCatch(v$f(), error = function(e) NULL)
