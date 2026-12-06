@@ -329,7 +329,7 @@ models:
       data_input: [catch_series, abundance_index, age_composition]
       columns: [year, catch]
       data_zh: "渔获序列 CSV（year/catch）＋指数表（year/index）＋年龄组成（year/age/n；没有它选择性只能固定）"
-      optional_args: [--index, --comp, --linf, --k, --m, --a50-mat, --a50-sel, --srv-sel-a50, --srv-sel-slope, --init-mode, --nages, --unit, --index-scale, --sr-fun, --steepness, --wa, --wb, --t0, --sigma-r]
+      optional_args: [--index, --comp, --linf, --k, --m, --a50-mat, --a50-sel, --srv-sel-a50, --srv-sel-slope, --init-mode, --nages, --unit, --index-scale, --sr-fun, --steepness, --wa, --wb, --t0, --sigma-r, --selftest]
       result_kind: assessment_model
       advisory: "能跑。单位修对后贴界归零（F 0.2–3.8），只剩 numbers-at-age 触地板一条，结论自动标不可引用"
       param_ui:

@@ -81,7 +81,32 @@ _SWEEP_ALIAS = {
     "自然死亡": "m", "自然死亡系数": "m",
     "恢复力": "resilience", "成熟年龄": "agemat", "成熟年": "agemat",
 }
+
+# 「结论不对，是我们的问题还是模型的问题」。与假设搜索分开认：
+#   · 假设搜索回答「有没有一组设定能经受住检验」——它试、它挑；
+#   · 这里回答「这次差距该记在谁账上」——它不试、不挑，只分层取证。
+# 两句话的重叠处是「定不住」，但那是搜索的入口；判责必须另认，
+# 否则用户问「是不是模型本身不行」会得到一张「我们试了七组」的表，答非所问。
+_ATTR_WORDS = re.compile(
+    r"是我们的问题|我们的问题|模型(?:本身)?的问题|该怪|怪谁|归因|"
+    r"谁的问题|是模型还是|还是模型|模型能不能|模型行不行", re.I)
 _LEVELS = ("Very low", "Low", "Medium", "High")
+
+
+# 「真值 0.127」这类说法只在模拟数据场景里出现。解析出来**只用于算差距有多大**，
+# 绝不回灌进参数或搜索——真值参与选择是红线（见 agent/hypothesis.py）。
+# 它答的是「差了多少」，不是「该调成多少」。
+_TRUTH_RE = re.compile(r"真值[^\d\-]{0,8}([0-9]+(?:\.[0-9]+)?)")
+
+
+def _parse_truth(text: str) -> dict[str, Any] | None:
+    m = _TRUTH_RE.search(text or "")
+    if not m:
+        return None
+    try:
+        return {"dep": float(m.group(1))}
+    except ValueError:
+        return None
 
 
 def _parse_sweep(text: str) -> list[str]:
@@ -240,7 +265,15 @@ class Intake:
         # 「有数据」不能只认渔获主表：体长表、年龄组成表也是数据，只是它们
         # 走的不是渔获体检那条路。以前这里写 bool(catch)，用户单给一张体长表
         # 会被判成「没给数据」，然后倒回去问他「渔获 CSV 在哪」。
-        attach = files.get("attach") or []
+        attach = list(files.get("attach") or [])
+        # 内部约定（`_last_files` 与 _attribution_turn/_hypothesis_turn 都用它存
+        # 年龄组成）与「按角色直接给」是同一条路的两头。以前这里只认 attach，
+        # 于是按角色传的组成表在选型阶段看不见——报告会说「没有提供年龄组成，
+        # 选择性只能固定」，而那张表明明就在手上。两条路必须都能走通。
+        for _k in ("comp", "length"):
+            _v = files.get(_k)
+            if _v and _v not in attach:
+                attach.append(_v)
         has_data = bool(catch or index or attach)
         # 除主表与指数之外的表。多表模型（xsa/sam 要年龄组成，rceattle 要年龄
         # 矩阵）只能靠它才选得到：只看主表的话，带了三张表的用户和只带一张的
@@ -1387,6 +1420,124 @@ class Orchestrator:
         # 用户说完「恢复力低」跑完一轮，再问「换成 spict 呢」会被重新问一遍档位——
         # 那不是谨慎，是失忆。
         self._last_params: dict[str, Any] = {}
+        # 上一轮**实际传给模型**的参数（不过白名单）。只给「复现上一轮」这一种
+        # 用途，比如归因要重跑一次带自洽闭环的同参数版本。
+        self._last_run_params: dict[str, Any] = {}
+
+    def _attribution_turn(self, turn: Turn) -> Turn:
+        """把「是我们的问题还是模型的问题」跑成一次分层归因。
+
+        为什么不复用假设搜索的答案：搜索回答「换一条假设会不会变」，那是
+        **结构不确定性**；这里问的是「这次差距该记在谁账上」。前者全过也
+        回答不了后者——每条假设都很稳、同时系统性地估偏，完全可能。
+        归因要的是另一类证据：口径对不对、数据进没进去、模型能不能复原自己、
+        这份数据的分辨率有多大。四层顺序不能换：前面两层不成立时，
+        「模型不准」这句话本身没有意义（见 agent/attribution.py）。
+        """
+        from agent import attribution as _att
+
+        ask = turn.ask
+        assert ask is not None
+        prev = getattr(self._last_turn, "outcome", None)
+        model_id = ask.model_id or (getattr(prev, "model_id", None) or None)
+        if not model_id:
+            turn.reply = ("判责得先有一个模型和一次结果。先说「用 rceattle 跑一下这份数据」，"
+                          "再说「这是我们的问题还是模型的问题」，我就按四层去查。")
+            turn.log("归因", "no_model", "")
+            return self._finish(turn, write_report=False)
+
+        files = {
+            "catch": ask.catch_path or (self._last_files or {}).get("catch"),
+            "index": ask.index_path or (self._last_files or {}).get("index"),
+            "comp": (getattr(ask, "comp_path", None)
+                     or (self._last_files or {}).get("comp")),
+        }
+        ## 参数以「产出那份报告的那一轮」为准，不是当前轮。当前轮就算带了参数，
+        ## 也是「想先改再判」，那属于重跑，不属于归因——用当前轮去判上一轮的
+        ## 结果，等于把两份不同的运行放在一起比。`_last_params` 不能用：它按
+        ## 白名单过滤过，实测漏掉 index_scale 后重跑退回 absolute，
+        ## 末期耗竭率从 0.232 变成 0.0002，整套归因就此对错了对象。
+        base = dict(getattr(self, "_last_run_params", None) or {})
+        if not base:
+            base = {k: v for k, v in (ask.params or {}).items()
+                    if k not in ("data_dir", "question", "model_id", "model", "dry_run")}
+        raw = getattr(prev, "raw", None) or {}
+        if not isinstance(raw, dict):
+            raw = {}
+        ## 上一轮的报告若没有自洽闭环，就得重跑一次——这一层的证据只能从
+        ## 模型那里拿，读旧报告读不出来。重跑与「再跑一次看结果」不同：
+        ## 它跑的是同一个参数、同一份数据，唯一多出来的是 N 次 OM=EM 复原。
+        rerun = not raw.get("selftest")
+        ex = tools.load_exec().get(model_id) or {}
+        supports = "selftest" in tools.allowed_params(ex)
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        outdir = ROOT / "agent" / "runs" / stamp / "attribution"
+        note = ""
+        if rerun and supports and files.get("catch"):
+            try:
+                out = _att.run_with_selftest(
+                    model_id, files=files, params=base, outdir=str(outdir), nsim=8)
+            except Exception as exc:          # 归因跑挂不该连累整轮对话
+                turn.reply = f"归因要的那次带自洽闭环的重跑没成功：{exc}"
+                turn.log("归因", "rerun_failed", str(exc))
+                return self._finish(turn, write_report=False)
+            if getattr(out, "ok", False):
+                raw = getattr(out, "raw", None) or raw
+                note = "（为拿自洽闭环证据，按上一轮的参数重跑了一次，结果仍取自同一次运行）"
+            else:
+                note = f"（重跑失败，沿用上一轮的报告：{str(getattr(out, 'error', ''))[:120]}）"
+        elif rerun and not supports:
+            note = f"（{model_id} 没有自洽闭环能力，第三层只能说「测不了」）"
+        elif rerun:
+            note = "（没有可用的数据文件，只能读旧报告）"
+
+        if not raw:
+            turn.reply = "还没有这个模型的结果可查。先跑一次，再谈该怪谁。"
+            turn.log("归因", "no_report", "")
+            return self._finish(turn, write_report=False)
+
+        truth = _parse_truth(getattr(turn, "user_text", "") or "")
+        files_meta = {"n_index": (raw.get("data") or {}).get("n_index"),
+                      "n_comp_rows": (raw.get("data") or {}).get("n_comp_rows"),
+                      "params": list(base)}
+        search = None
+        prev_detail = getattr(self._last_turn, "detail", None)
+        if isinstance(prev_detail, dict) and prev_detail.get("kind") == "hypothesis":
+            search = prev_detail
+        att = _att.assess(raw, truth=truth, files=files_meta, search=search)
+        d = att.to_dict()
+
+        blame_zh = {"ours": "我们的问题（先修这个，别谈模型）",
+                    "model": "模型本身的问题",
+                    "data": "数据的问题（不是 bug，也不是模型缺陷）",
+                    "mixed": "没有归属：各层都干净，差距却超出分辨率",
+                    "unknown": "归不出来"}[att.blame]
+        state_zh = {"ok": "通过", "suspect": "有疑点", "bad": "未通过",
+                    "unknown": "没测", "not_applicable": "不适用"}
+
+        lines = [f"归因：{model_id}，四层从「我们」查到「模型」，最后到「数据」。" + note, ""]
+        for i, L in enumerate(att.layers, 1):
+            lines.append(f"{i}. {L.zh}　[{state_zh.get(L.state, L.state)}]")
+            lines.append(f"   {L.evidence}")
+            lines.append("")
+        lines.append(f"判决：{blame_zh}")
+        lines.append(f"　{att.verdict}")
+        if att.gap is not None:
+            st = raw.get("selftest") or {}
+            sp = st.get("spread")
+            tail = f"估计 {att.est_dep:.3f} vs 真值 {att.truth_dep:.3f}，差 {att.gap:+.0%}"
+            if isinstance(sp, (int, float)) and sp > 0:
+                tail += f"；这份数据自身的分辨率（重抽跨度）是 ±{sp:.0%}"
+            lines.append(f"　{tail}。")
+        turn.reply = "\n".join(lines)
+
+        Path(outdir).mkdir(parents=True, exist_ok=True)
+        (Path(outdir) / "attribution.json").write_text(
+            json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+        turn.detail = {"kind": "attribution", **d,
+                       "json": str(Path(outdir) / "attribution.json")}
+        turn.log("归因", "done", {"blame": att.blame, "gap": d.get("gap")})
+        return self._finish(turn, write_report=False)
 
     def _sweep_turn(self, turn: Turn) -> Turn:
         """把「扫一遍这个参数」跑成一张表 + 一张图 + 一句话。
@@ -1954,6 +2105,15 @@ class Orchestrator:
         if substantive:
             self._last_turn = turn
             self._last_user_text = turn.user_text
+            # 归因要「严格照上一轮的参数复现一次」，而 `_last_params` 会按白名单
+            # 过滤——那对「下一轮继承」是对的，对「复现上一轮」是错的。
+            # 实测漏掉 index_scale 之后，重跑退回默认 absolute，把相对 CPUE
+            # 当成绝对丰量，末期耗竭率从 0.232 变成 0.0002，于是归因对着一个
+            # 完全不同的模型判责，四层证据全都对不上。
+            if turn.outcome is not None and turn.ask is not None:
+                self._last_run_params = {
+                    k: v for k, v in (turn.ask.params or {}).items()
+                    if k not in ("data_dir", "question", "model_id", "model", "dry_run")}
         # 只口述参数的轮次也要把参数记下来，但不覆盖上一轮的结果——
         # 用户在给下一轮备料，不是产生了一个新结论。
         if (turn.ask is not None and turn.ask.params
@@ -2096,6 +2256,10 @@ class Orchestrator:
             self._last_files = dict(files)
 
         turn.ask = self.intake.interpret(text, files, p)
+        # 组成表如果是从 attach 里认出来的，也收进会话记忆：下一轮「再跑一次」
+        # 或归因要复现时，缺它就等于换了一个模型（选择性从「估」变「固定」）。
+        if getattr(turn.ask, "comp_path", None):
+            self._last_files["comp"] = turn.ask.comp_path
         # 扫描请求单独挂上去：它不是「再跑一次」，是「把一组值挨个跑」。
         # 关键词命中但没说扫哪个参数时也要进来——让扫描分支去问一句
         # 「扫哪个、范围多少」，比回一句「没太听明白」有用。
@@ -2105,8 +2269,15 @@ class Orchestrator:
         # 「你自己试试参数」既可能说得像扫参（「试参数」不含扫/敏感），也可能
         # 一句话里两种都提。同时命中时先走假设搜索：它自己会包含「哪条轴在动」
         # 的信息，而 sweep 需要用户指轴——用户没指轴时 sweep 只能反问一句。
-        if _HYP_WORDS.search(text or ""):
+        if _HYP_WORDS.search(text or "") and not _ATTR_WORDS.search(text or ""):
             turn.ask.hypothesis = True
+            turn.ask.sweep = []
+        # 判责优先于「试假设」：用户问「是不是模型本身不行」时，他要的是归因，
+        # 不是又一张「我们试了七组」的表。两句话都命中时按判责走，
+        # 因为「定不住」在归因里只是一个待解释的现象，不是要执行的搜索。
+        if _ATTR_WORDS.search(text or ""):
+            turn.ask.attribution = True
+            turn.ask.hypothesis = False
             turn.ask.sweep = []
         if forced_model:
             turn.ask.model_id = forced_model
@@ -2116,6 +2287,8 @@ class Orchestrator:
             turn.ask.rationale += f"；指定问题 {forced_q}"
         # 敏感性扫描：走到这里就分叉，不占正常执行那条路。
         # 分叉点放在「模型已确定」之后，因为扫描必须先有模型才谈得上比。
+        if turn.ask.attribution:
+            return self._attribution_turn(turn)
         if turn.ask.hypothesis:
             return self._hypothesis_turn(turn)
         if turn.ask.sweep:

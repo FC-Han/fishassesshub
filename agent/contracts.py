@@ -50,6 +50,11 @@ class Ask:
     # （agent/hypothesis.py）。与 sweep 的区别不是措辞：sweep 由用户指定扫哪一轴，
     # 这里由系统决定试哪些轴，用回顾性检验判「能不能经受住」，不是比谁拟合好。
     hypothesis: bool = False
+    # 「结论不对，是我们的问题还是模型的问题」——分层归因（agent/attribution.py）。
+    # 与上面两个都不同：sweep 量敏感度、hypothesis 试假设，这里**不试也不挑**，
+    # 只按「口径 → 传导 → 自洽 → 分辨率」四层取证，给一个责任归属。
+    # 单独一个字段是因为它可能一句话都不含「参数/假设」，却明确要判责。
+    attribution: bool = False
 
 
 @dataclass

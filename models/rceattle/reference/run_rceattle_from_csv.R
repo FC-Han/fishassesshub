@@ -81,7 +81,8 @@ dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
              nages = "RCEATTLE_NAGES", unit = "RCEATTLE_CATCH_UNIT",
              sigma_r = "RCEATTLE_SIGMAR", comp_n = "RCEATTLE_COMP_N",
              index_scale = "RCEATTLE_INDEX_SCALE",
-             sr_fun = "RCEATTLE_SRR_FUN", steepness = "RCEATTLE_STEEPNESS")
+             sr_fun = "RCEATTLE_SRR_FUN", steepness = "RCEATTLE_STEEPNESS",
+             selftest = "RCEATTLE_SELFTEST")
 for (.k in names(.kv_map)) {
   if (!is.null(kv[[.k]])) do.call(Sys.setenv, setNames(list(as.character(kv[[.k]])), .kv_map[[.k]]))
 }
@@ -658,10 +659,25 @@ if (isTRUE(main$ok)) {
       labs <- c(labs, as.character(r$label %||% ""))
     }
     if (length(vals)) {
-      rel <- max(abs(vals - base_dep) / max(abs(base_dep), 1e-12))
+      ## 判据用「跨档跨度」，不是「单档对基准的偏离」。
+      ## 三档敏感性（初始状态）上两者差一倍：0.362 / 0.2355 / 0.3072 对基准
+      ## 的最大偏离是 23%（中间那一档几乎贴着基准），而跨度是
+      ## (0.362 − 0.2355) / 0.2355 = 54%。规则说的是「任一档把结论挪过半」，
+      ## 量的是**跨档跨度**——用单档偏离会把一个真实的宽区间判成可用。
+      ## 实测踩到过：同一份数据，文档里按跨度判 54% 不可引用，脚本按单档偏离
+      ## 报 23% 判「可以引用」，两边结论相反。
+      ## 分母取两端的较小值：区间是「最悲观的那一档被低估了多少」，
+      ## 除以较大的端会系统性地把跨度报小。
+      rel <- if (min(signif(vals, 12)) > 1e-12) {
+        (max(vals) - min(vals)) / min(vals)
+      } else {
+        max(vals) - min(vals)
+      }
+      rel_base <- max(abs(vals - base_dep) / max(abs(base_dep), 1e-12))
       row <- list(key = v$key, zh = v$zh,
                   values = round(vals, 4),
-                  max_rel_change = round(rel, 4))
+                  max_rel_change = round(rel, 4),
+                  rel_vs_base = round(rel_base, 4))
       if (dropped) row$dropped <- dropped
       if (any(nzchar(labs))) row$labels <- labs
       ## 两种「0.0%」都不是稳健，必须分开标出来。
@@ -679,6 +695,52 @@ if (isTRUE(main$ok)) {
       }
       sens[[length(sens) + 1]] <- row
     }
+  }
+}
+
+## ------------------------------------------------------- 自洽闭环（归因）
+## 「结论不对」有三种来源，必须分开：我们写错了 / 数据没进去、模型估计器
+## 有系统偏、这份数据根本没有那么多信息。前两种是 bug，第三种是数据的性质。
+## 分清它们的办法不是再跑几次、再换几个假设，而是让模型估一份**它自己生成的
+## 数据**（OM = EM）：估不回自己 → 估计器有偏；估得回、但反复重抽的离散度
+## 与「偏了多少」同量级 → 数据能给的精度就这么大。
+##
+## 按需开启（--selftest=N）：它要重复 N 次拟合，代价是 N × 单次时间，
+## 默认 0 表示不做。结果写进报告，由上层 agent/attribution.py 读。
+selftest <- NULL
+st_n <- as.integer(env_num("RCEATTLE_SELFTEST", 0))
+if (isTRUE(main$ok) && !is.na(st_n) && st_n > 0) {
+  st_t0 <- Sys.time()
+  st <- try(Rceattle::self_test(main$fit, nsim = st_n, simulate = TRUE,
+                                seed = 123L, cores = 1L, start = "initial"),
+            silent = TRUE)
+  if (inherits(st, "try-error")) {
+    selftest <- list(nsim = st_n, error = substr(as.character(st)[1], 1, 300))
+  } else {
+    ## 取「末期」必须用与主结果同一个下标：ssb_depletion 覆盖 styr..projyr，
+    ## 直接 tail() 拿到的是 10 年投影后的那一格（F=0、SSB 回升），差 4 倍。
+    i_st <- length(main$dep_series)
+    dep_of <- function(m) {
+      v <- try(as.numeric(m$quantities$ssb_depletion), silent = TRUE)
+      if (inherits(v, "try-error") || !length(v)) return(NA_real_)
+      v[min(i_st, length(v))]
+    }
+    sims <- vapply(st, dep_of, numeric(1))
+    sims <- sims[is.finite(sims)]
+    selftest <- list(
+      nsim = as.integer(st_n), n_ok = length(sims),
+      om_dep = round(main$dep_end, 6),
+      sim_dep = round(sims, 6),
+      mean_dep = if (length(sims)) round(mean(sims), 6) else NULL,
+      ## 系统偏：均值对 OM 的相对偏离 —— 「模型有没有把自己的结论估偏」。
+      bias = if (length(sims) && abs(main$dep_end) > 1e-12)
+        round((mean(sims) - main$dep_end) / main$dep_end, 4) else NULL,
+      ## 离散度：同一结构、同一数据设计，只因补充量重抽一次就摆多少。
+      ## 这个数才是「这份数据的分辨率」；它与「和真值差多少」之比，
+      ## 决定那次差距该叫「估错」还是「数据只到这个精度」。
+      spread = if (length(sims) >= 2 && mean(sims) > 1e-12)
+        round((max(sims) - min(sims)) / mean(sims), 4) else NULL,
+      seconds = round(as.numeric(difftime(Sys.time(), st_t0, units = "secs")), 1))
   }
 }
 
@@ -884,6 +946,10 @@ payload <- list(
              years = if (isTRUE(main$ok)) main$years_observed else NULL,
              status = if (isTRUE(main$ok)) main$status else NULL),
   sensitivity = sens,
+  ## 自洽闭环的结果（--selftest=N 时才有）。它是「结论不对该怪谁」这条链上
+  ## 唯一能区分「模型有偏」与「数据不够」的证据，所以单独占一个字段，
+  ## 不塞进 fit 里——它不是这次拟合的一部分，是一次额外的检验。
+  selftest = selftest,
   headline = headline,
   note = paste(
     "Rceattle 是评估模型，这份结果没有真值可对，所以能查的只有「收敛 + 量级 + 可解释」。",
