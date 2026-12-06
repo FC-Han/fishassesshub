@@ -164,6 +164,16 @@ P <- list(
 )
 def <- function(k) if (nzchar(Sys.getenv(k, ""))) "user" else "default"
 
+## 三个数据权重是**自由参数**，它们决定「让哪份数据说话」。包自带的示例里
+## 是 50 / 0.448 / 1 / 1.5，这组数不是按数据质量推出来的 —— 实测同一份模拟
+## 数据（真值末期耗竭 0.127、SSB 200 kt），只改指数权重，末期耗竭率就在
+## 0.12–0.36 之间移动，SSB 在 656–2437 kt 之间移动。所以这个结论不能只报
+## 一个数，必须把它对权重的敏感性一起报出来（见 sensitivity 的 weights 档）。
+WT <- list(catch = env_num("SPORC_WT_CATCH", 50),
+           idx = env_num("SPORC_WT_IDX", 0.448),
+           comp = env_num("SPORC_WT_COMP", 1),
+           rec = env_num("SPORC_WT_REC", 1.5))
+
 assumptions <- list(
   list(key = "Linf", zh = "渐近体长 L∞（cm）", value = P$Linf, source = def("SPORC_LINF")),
   list(key = "K", zh = "生长系数 K（/年）", value = P$K, source = def("SPORC_K")),
@@ -178,8 +188,16 @@ assumptions <- list(
   list(key = "nages", zh = "年龄组数", value = nages,
        source = if (is.na(nages_u)) "default" else "user"),
   list(key = "catch_unit", zh = "渔获单位", value = P$unit, source = def("SPORC_CATCH_UNIT")),
-  list(key = "rec", zh = "补充量-亲体关系", value = "mean_rec（均值补充）", source = "default"),
-  list(key = "weighting", zh = "数据权重（渔获/指数/补充）", value = "50 / 0.448 / 1.5", source = "default")
+  ## 这一行以前写死成 "mean_rec（均值补充）"，跑 bh_rec 时也照样这么报 ——
+  ## 报的是假设表里的字面量，不是实际进模型的 rec_model。改为跟着 P$sr_model 走。
+  list(key = "rec", zh = "补充量-亲体关系",
+       value = if (identical(P$sr_model, "bh_rec"))
+                 sprintf("bh_rec（Beverton-Holt，陡度 %g 固定：实测改 0.5 → 估出 0.5）", P$steepness)
+               else "mean_rec（均值补充：不承认「亲鱼少→补充少」）",
+       source = if (nzchar(Sys.getenv("SPORC_SR_MODEL", ""))) "user" else "default"),
+  list(key = "weighting", zh = "数据权重（渔获/指数/组成/补充）",
+       value = sprintf("%g / %g / %g / %g", WT$catch, WT$idx, WT$comp, WT$rec),
+       source = "default")
 )
 
 ## SPoRC 的单位是**千吨（kt）**，不是 kg —— 照它自己的示例数据 sgl_rg_sable_data：
@@ -210,7 +228,7 @@ unit_suspect <- (implied_n < 1e3) || (implied_n > 1e15)
 
 ## ------------------------------------------------------------------ 装配
 build_input <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf,
-                        a50_mat = P$a50_mat, comp = comp_tab) {
+                        a50_mat = P$a50_mat, comp = comp_tab, wt = WT) {
   L <- Linf * (1 - exp(-P$K * (age - P$t0)))
   W <- P$wa * L^P$wb
   matv <- 1 / (1 + exp(-0.9 * (age - a50_mat)))
@@ -238,8 +256,12 @@ build_input <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf,
                       n_fish_fleets = 1, n_srv_fleets = max(1, nsf),
                       verbose = FALSE)
   ## sr_model 只接受 SPoRC 自己的两个值（mean_rec=平均补充、bh_rec=BH）。
-  ## bh_rec 时 h_spec 留 NULL 让包**估** steepness（只有一个区域时它就是标量），
-  ## 并把用户给的 steepness 当**初值**——注意是初值，不是固定值。
+  ## bh_rec 时 h_spec 留 NULL —— 原先这里的注释写的是「让包估 steepness，
+  ## 用户给的只是初值」，**这是错的**：实测把 --steepness 从 0.7 改成 0.5、
+  ## 0.2，估出来的 steepness_h 就等于 0.5、0.2，一步不动。也就是说 h 是
+  ## **固定值**，它是一条用户假设，不是估计结果。因此它必须进假设表，
+  ## 而且不能写成「估计得到 0.7」。真要估，得显式给 h_spec，并接受这条
+  ## 数据大概率定不住它（只有一个区域时 h 与 R0 强相关）。
   sr_rec_args <- list(
     input_list = il, do_rec_bias_ramp = 0, sigmaR_switch = 1L,
     dont_est_recdev_last = 1, ln_sigmaR = log(c(0.4, 1.2)),
@@ -356,16 +378,20 @@ build_input <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf,
     srv_sel_model = rep("logist1_Fleet_1", nsfc),
     srv_q_blocks = rep("none_Fleet_1", nsfc),
     srv_fixed_sel_pars_spec = rep(if (has_comp) "est_all" else "fix", nsfc),
-    srv_q_spec = rep("est_all", nsfc))
+    ## q 是否估计。自由估时 q 与 R0 之间存在一条平坦方向——两者同乘同除都能把
+    ## 指数拟合同样的好，绝对量级于是不可识别（实测 R0 估成真值 4 倍、F 估成
+    ## 1/4，渔获照样逐点对上）。指数本身是绝对量级（如生物量表、或可观测率已知
+    ## 为 1）时，用 SPORC_SRV_Q=fix 把它钉住，绝对量级才有意义。
+    srv_q_spec = rep(Sys.getenv("SPORC_SRV_Q", "est_all"), nsfc))
   ## 组成数据的权重不能是 0：等于把它喂进去又不让它说话（实测权重 0 时
   ## 优化器报 singular convergence，且选择年龄 ±30% 对结论 0% 影响）。
   WtFishAge <- array(0, dim = c(1, ny, 1, 1))
-  if (has_comp) WtFishAge[1, , 1, 1] <- 1
+  if (has_comp) WtFishAge[1, , 1, 1] <- wt$comp
   il <- Setup_Mod_Weighting(
-    input_list = il, Wt_Catch = env_num("SPORC_WT_CATCH", 50),
-    Wt_FishIdx = env_num("SPORC_WT_IDX", 0.448),
-    Wt_SrvIdx = env_num("SPORC_WT_IDX", 0.448),
-    Wt_Rec = 1.5, Wt_F = 0.1, Wt_Tagging = 0,
+    input_list = il, Wt_Catch = wt$catch,
+    Wt_FishIdx = wt$idx,
+    Wt_SrvIdx = wt$idx,
+    Wt_Rec = wt$rec, Wt_F = 0.1, Wt_Tagging = 0,
     Wt_FishAgeComps = WtFishAge,
     Wt_FishLenComps = array(0, dim = c(1, ny, 1, 1)),
     Wt_SrvAgeComps = array(0, dim = c(1, ny, 1, nsfc)),
@@ -373,10 +399,45 @@ build_input <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf,
   il
 }
 
-fit_one <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf, comp = comp_tab) {
+## 指数拟合诊断。指数是这份数据里唯一带「丰量随时间怎么变」的信息源：
+## 渔获定的是「拿走多少」，年龄组成定的是「拿的是哪些龄」，都不直接说
+## 资源剩多少。所以当模型把指数拟歪了，SSB 的绝对量级与耗竭率的趋势
+## 就失去依据——这时报一个「可以引用」比不报更糟。
+## 实测（自检模拟数据：真值末期 SSB 200 kt、耗竭率 0.127）：
+##   · 指数权重 0.448 / 组成权重 1 时，模型预测指数从 6565 升到 8511，
+##     观测却一直在 4000 上下 —— 趋势完全相反，末期 SSB 报成 1169 kt。
+##   · 单看 nll、收敛码、渔获逐点拟合，全部「正常」。
+index_fit_diag <- function(r, obs) {
+  pred <- tryCatch(as.numeric(r$rep$PredSrvIdx), error = function(e) NULL)
+  if (is.null(pred) || is.null(obs)) return(NULL)
+  n <- min(length(pred), length(obs))
+  pr <- pred[seq_len(n)]; ob <- obs[seq_len(n)]
+  k <- is.finite(pr) & is.finite(ob) & pr > 0 & ob > 0
+  if (sum(k) < 3) return(NULL)
+  lr <- log(pr[k]) - log(ob[k])
+  nk <- sum(k)
+  ## 逐年差分的相关系数在真实调查数据上本来就接近 0（观测噪声占主导），
+  ## 拿它当判据会误伤。改用**整段累计对数差**：预测与观测各自对年份回归，
+  ## 斜率差 × 年数 = 两者在整段上「一共差了几个对数单位」。
+  slp <- function(y) {
+    if (nk < 3) return(NA_real_)
+    stats::coef(stats::lm.fit(cbind(1, seq_len(nk)), y))[[2]]
+  }
+  s_pr <- slp(log(pr[k])); s_ob <- slp(log(ob[k]))
+  trend_gap <- if (is.finite(s_pr) && is.finite(s_ob)) (s_pr - s_ob) * (nk - 1) else NA_real_
+  list(log_rmse = sqrt(mean(lr^2)),
+       log_bias = mean(lr),
+       ratio_last = utils::tail(pr[k], 1) / utils::tail(ob[k], 1),
+       trend_gap = trend_gap,
+       trend_cor = if (nk >= 4) suppressWarnings(stats::cor(diff(log(pr[k])), diff(log(ob[k])))) else NA_real_,
+       n = nk)
+}
+
+fit_one <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf, comp = comp_tab,
+                    wt = WT) {
   t0 <- Sys.time()
   r <- try({
-    il <- suppressWarnings(build_input(a50_sel, M, Linf, P$a50_mat, comp))
+    il <- suppressWarnings(build_input(a50_sel, M, Linf, P$a50_mat, comp, wt))
     suppressWarnings(fit_model(il$data, il$par, il$map, random = NULL,
                                newton_loops = 3, silent = TRUE))
   }, silent = TRUE)
@@ -385,6 +446,7 @@ fit_one <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf, comp = comp_tab
     return(list(ok = FALSE, error = substr(as.character(r)[1], 1, 400), seconds = secs))
   }
   ssb <- tryCatch(as.numeric(r$rep$SSB), error = function(e) NULL)
+  idx_fit <- index_fit_diag(r, idx_vec)
   ## nll 必须取**最优点**的值。r$par 是 AD 对象的**起始参数**（优化过程中
   ## RTMB 不会回写它），r$fn(r$par) 算的是起点的目标函数——两者能差两个
   ## 数量级（这份模拟数据：起点 4.16e5，最优点 3500.7）。报告里写错这个数，
@@ -420,6 +482,33 @@ fit_one <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf, comp = comp_tab
     dump[["optim_names"]] <- tryCatch(names(unlist(r$optim$par)), error = function(e) character(0))
     dump[["optim_fields"]] <- tryCatch(names(r$optim), error = function(e) character(0))
     dump[["optim_objective"]] <- tryCatch(as.numeric(r$optim$objective), error = function(e) NA_real_)
+    ## SSB 系列：`as.numeric(r$rep$SSB)` 一旦维数不是 [1, ny, 1]，
+    ## 拍平顺序会把别的维度混进来（比如投影年、区域、性别），
+    ## 「末期」与「历史最高」就不再取在同一个量上。把它摊开看。
+    dump[["ssb_dim"]] <- tryCatch(as.integer(dim(r$rep$SSB)), error = function(e) NA_integer_)
+    dump[["ssb_len"]] <- tryCatch(length(as.numeric(r$rep$SSB)), error = function(e) NA_integer_)
+    dump[["ssb_series"]] <- tryCatch(round(as.numeric(r$rep$SSB), 3), error = function(e) NA_real_)
+    dump[["ssb_names"]] <- tryCatch(names(attributes(r$rep$SSB)), error = function(e) NA_character_)
+    ## rep 里还有什么：想核对「模型的 N/F/补充量」与真值差在哪一段，
+    ## 得先知道这些量怎么取。
+    dump[["rep_names"]] <- tryCatch(names(r$rep), error = function(e) NA_character_)
+    dump[["rep_dims"]] <- tryCatch(
+      vapply(r$rep, function(x) paste(dim(x) %||% length(x), collapse = "x"), character(1)),
+      error = function(e) NA_character_)
+    ## 绝对量级要对账，就得把「模型认为的未捕捞产卵量」「补充量」「F」摊开，
+    ## 跟真值逐段比。只报 SSB 一个数，只能说「偏了 5 倍」，说不清偏在哪。
+    for (nm in c("SSB", "Dynamic_SSB0", "Total_Biom", "Rec", "Fmort",
+                 "PredCatch", "fish_sel", "R0", "init_F",
+                 "srv_q", "fish_q", "srv_sel", "PredSrvIdx", "natmort")) {
+      dump[[nm]] <- tryCatch(round(as.numeric(r$rep[[nm]]), 4), error = function(e) NA_real_)
+    }
+    ## 各数据源的 nll 分量：哪一块被拟合、哪一块被放弃，看这个比看总 nll 清楚。
+    dump[["nll_parts"]] <- tryCatch({
+      p <- c("Catch_nLL", "FishIdx_nLL", "SrvIdx_nLL", "FishAgeComps_nLL",
+             "SrvAgeComps_nLL", "Rec_nLL", "Fmort_nLL", "Init_Rec_nLL", "jnLL")
+      v <- vapply(p, function(k) sum(as.numeric(r$rep[[k]]), na.rm = TRUE), numeric(1))
+      as.list(round(v, 2))
+    }, error = function(e) NULL)
     dump[["optim_iterations"]] <- tryCatch(as.integer(r$optim$iterations), error = function(e) NA_integer_)
     dump[["optim_evaluations"]] <- tryCatch(as.integer(r$optim$evaluations), error = function(e) NA_integer_)
     dump[["best_par_5"]] <- tryCatch(as.numeric(r$env$last.par.best)[1:5], error = function(e) NA_real_)
@@ -437,6 +526,7 @@ fit_one <- function(a50_sel = P$a50_sel, M = P$M, Linf = P$Linf, comp = comp_tab
        depletion = if (is.null(ssb)) NA_real_ else tail(ssb, 1) / max(ssb),
        convergence = tryCatch(as.integer(r$optim$convergence), error = function(e) NA_integer_),
        message = tryCatch(r$optim$message, error = function(e) NULL),
+       index_fit = idx_fit,
        fit = r)
 }
 
@@ -456,7 +546,16 @@ if (isTRUE(main$ok) && is.finite(main$depletion)) {
     ## Linf ±10% 的 0.0% 是真结论，留着：耗竭率是比值，体重尺度在分子分母约掉，
     ## 只有绝对吨位跟着变。这一条要保留，它不是 bug。
     list(key = "Linf", zh = "渐近体长 ±10%",
-         f = function() list(fit_one(Linf = P$Linf * 0.9), fit_one(Linf = P$Linf * 1.1)))
+         f = function() list(fit_one(Linf = P$Linf * 0.9), fit_one(Linf = P$Linf * 1.1))),
+    ## 数据权重不是「设定的噪声」，它是**模型选择**：谁权重大，谁的趋势就当
+    ## 结论。这一档把它摆到台面上——指数权重 ×10 与 ÷10，看耗竭率移多少。
+    ## 实测这份数据：指数权重从 0.448 一路提到 1e4，末期耗竭率在 0.12–0.36
+    ## 之间单调不单调地走（真值 0.127）。移得越多，说明「这个数」越是权重
+    ## 的产物，越不该单报一个值。
+    list(key = "weights", zh = "数据权重（指数 ×10 / ÷10）",
+         f = function() list(
+           fit_one(wt = modifyList(WT, list(idx = WT$idx * 10))),
+           fit_one(wt = modifyList(WT, list(idx = WT$idx / 10)))))
   )
   for (v in variants) {
     rs <- tryCatch(v$f(), error = function(e) NULL)
@@ -509,6 +608,31 @@ if (!isTRUE(main$ok)) {
     why_not <- c(why_not, paste("渔获单位可能填错：", unit_note,
                                 "请用 SPORC_CATCH_UNIT 指定（t/kt/kg/n）。"))
   }
+  ## 指数拟合：模型连「唯一带丰量趋势的序列」都没对上时，SSB 的绝对量与
+  ## 耗竭率方向就没有依据。阈值取自实测：对数残差 0.5 ≈ 指数整体差 65%，
+  ## 已经足以把耗竭率带偏一倍以上；趋势相关系数 < 0 表示升/降方向相反。
+  ix <- main$index_fit
+  if (!is.null(ix) && is.finite(ix$log_rmse)) {
+    bad_rmse <- ix$log_rmse > 0.5
+    bad_trend <- is.finite(ix$trend_gap) && abs(ix$trend_gap) > 0.5
+    if (bad_rmse || bad_trend) {
+      usable <- FALSE
+      why_not <- c(why_not, sprintf(
+        paste("指数没被拟合上（对数残差 %.2f、整段趋势差 %.2f 个对数单位、",
+              "末点预测/观测 %.2f）：渔获定「拿走多少」、组成定「拿哪些龄」，",
+              "都不直接说「剩多少」，丰量趋势全靠这条指数。它没对上，",
+              "SSB 的绝对量与耗竭率的升降方向都不能引用。先检查指数单位与",
+              "标度（SPORC_SRV_Q=fix 可把可观测率钉住），再看数据权重",
+              "（SPORC_WT_IDX / SPORC_WT_COMP）。"),
+        ix$log_rmse,
+        if (is.finite(ix$trend_gap)) ix$trend_gap else NA_real_,
+        if (is.finite(ix$ratio_last)) ix$ratio_last else NA_real_))
+    } else if (ix$log_rmse > 0.25) {
+      warnings <- c(warnings, sprintf(
+        "指数拟合一般（对数残差 %.2f）：SSB 的绝对量级与耗竭率趋势请打折看。",
+        ix$log_rmse))
+    }
+  }
 }
 
 headline <- list()
@@ -542,7 +666,8 @@ payload <- list(
   fit = list(nll = if (isTRUE(main$ok)) main$nll else NULL,
              nll_start = if (isTRUE(main$ok)) main$nll_start else NULL,
              iterations = if (isTRUE(main$ok)) main$iterations else NULL,
-             convergence = if (isTRUE(main$ok)) main$convergence else NULL),
+             convergence = if (isTRUE(main$ok)) main$convergence else NULL,
+             index_fit = if (isTRUE(main$ok)) main$index_fit else NULL),
   sensitivity = sens, headline = headline,
   note = paste(
     "SPoRC 的 11 个 Setup_Mod_* 里数据只能定 3 个（渔获、渔业指数、调查指数），",
@@ -562,6 +687,13 @@ if (isTRUE(main$ok)) {
   cat(sprintf("用时 %.1f s ｜ nll %.4g ｜ convergence %s\n",
               main$seconds, main$nll, main$convergence))
   cat(sprintf("末期 SSB %.4g kt ｜ 耗竭率 %.3f\n", main$ssb_end, main$depletion))
+  if (!is.null(main$index_fit) && is.finite(main$index_fit$log_rmse)) {
+    ix <- main$index_fit
+    cat(sprintf("指数拟合 对数残差 %.2f ｜ 整段趋势差 %.2f ｜ 末点预测/观测 %.2f\n",
+                ix$log_rmse,
+                if (is.finite(ix$trend_gap)) ix$trend_gap else NA_real_,
+                if (is.finite(ix$ratio_last)) ix$ratio_last else NA_real_))
+  }
   for (s in sens) cat(sprintf("敏感性 %-22s 相对变化 %.1f%%（%s）\n", s$zh,
                               s$max_rel_change * 100, paste(s$values, collapse = " / ")))
 } else {

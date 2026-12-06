@@ -1,15 +1,17 @@
-"""脚本报告里的数字，必须取自**估计结果**，不是起点。
+"""脚本报告里的数字，必须取自**估计结果**与**实际传进去的设置**，不是起点、也不是字面量。
 
-这一类错已经犯过两次，两次都不报错、只是数字不对：
+这一类错已经犯过三次，三次都不报错、只是数字不对：
 
 1. `rceattle` 用 `tail(ssb, 1)` 取「末期」——而那条序列覆盖到 endyr+10 的
    投影年，拿到的是「不捕鱼」的第十年：F=0、耗竭率从 0.383 变成 0.904。
 2. `sporc` 用 `r$fn(r$par)` 当 nll——`r$par` 是 AD 对象的**起始参数**，
    RTMB 优化时不会回写它。于是报告写着「nll 4.16e5」，而最优点是 3500.7，
    差两个数量级。读的人会以为「模型根本没拟合上」，其实它拟合得极好。
+3. `sporc` 的假设表里，「补充量-亲体关系」写死成字面量 `"mean_rec（均值补充）"`，
+   而 `--sr-model bh_rec` 跑的是 Beverton-Holt。报告说的和模型做的不是一回事。
 
-两次的共同点：报告取了一个**语法上通得过、语义上不是它**的对象。
-静态检查抓不住全部，但抓得住这两种写法。测试失败时不要改测试。
+三次的共同点：报告取了一个**语法上通得过、语义上不是它**的对象。
+静态检查抓不住全部，但抓得住这几种写法。测试失败时不要改测试。
 """
 
 from __future__ import annotations
@@ -71,6 +73,32 @@ class NllSourceTest(unittest.TestCase):
                    if not _OPT_OBJ.search(p.read_text(encoding="utf-8", errors="ignore"))]
         self.assertEqual(missing, [],
                          "这些脚本算 nll 却没读 optim$objective：" + "、".join(missing))
+
+
+class AssumptionMirrorTest(unittest.TestCase):
+    """假设表里的值，必须跟着**实际传进模型的参数**走，不能写死字面量。
+
+    起因：`--sr-model bh_rec` 跑的是 BH，假设表却报「mean_rec（均值补充）」。
+    用户看的是假设表，读到的是一件没发生过的事。
+    """
+
+    # 开关名 → 它在假设表里必须被引用的变量
+    SWITCHED = {
+        "SPORC_SR_MODEL": "P$sr_model",
+    }
+
+    def test_sr_model_assumption_is_wired_to_the_switch(self):
+        path = ROOT / "models/sporc/reference/run_sporc_from_csv.R"
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        for switch, var in self.SWITCHED.items():
+            self.assertIn(switch, text, f"{switch} 在脚本里没被读过？")
+            # 找到 assumptions 列表里那一行的 value = ... 表达式
+            m = re.search(r'key = "rec".*?source =', text, re.S)
+            self.assertIsNotNone(m, '假设表里找不到 key = "rec" 这一行')
+            block = m.group(0)
+            self.assertIn(var, block,
+                          f'假设表里「补充量-亲体关系」没有引用 {var}：'
+                          f"跑 {switch} 时报告会继续说另一件事")
 
 
 if __name__ == "__main__":
