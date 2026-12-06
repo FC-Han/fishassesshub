@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
+import time
 from typing import Any
 
 from agent import critic as critic_mod
@@ -98,6 +99,12 @@ class AgentRuntime:
             st.done = True
             return st
 
+        # 每一轮开头都过一遍「这张表模型能不能直接吃」，而不是等规划器派 data。
+        # 追问轮（用户答参数）会跳过 data 省一次调用——预处理跟着一起被跳过，
+        # 于是模型又拿到原始那份「统计年、渔获量」的表报缺列，用户上一轮明明
+        # 已经整理过了。这一步只读表头、不写文件，已经标准的表分文不动。
+        self._normalize(st)
+
         counts: dict[str, int] = {}
         for _ in range(MAX_STEPS):
             plan = self.planner.think(st, "决定下一步")
@@ -110,7 +117,7 @@ class AgentRuntime:
                 # 就算顺手填了 ask 字段，也必须先让汇报智能体把结论说完——
                 # 否则用户拿到一句追问，却看不到已经跑出来的结果。
                 if nxt == "ask_user":
-                    st.ask = str(plan.get("ask") or "").strip()
+                    st.ask = _with_swap_note(st, str(plan.get("ask") or "").strip())
                     st.done = True
                     st.note("规划", "ask_user", st.ask)
                     break
@@ -147,6 +154,10 @@ class AgentRuntime:
                 self._execute(st, instr)
             elif nxt == "critic":
                 self._critique(st, instr)
+                # 诊断不过且候选里还有别的模型：换一个再跑，别把「不可引用」
+                # 当最终答复。这一跳不走规划器，避免它又派一次 critic。
+                if self._maybe_retry(st):
+                    continue
             elif nxt == "report":
                 self._write_report(st, instr)
             else:
@@ -165,7 +176,74 @@ class AgentRuntime:
         return st
 
     # ------------------------------------------------------------------ #
+    def _normalize(self, st: State) -> None:
+        """过不了体检的表，先自动整理一遍，再交给数据智能体判断。
+
+        为什么要放在 `_data` 之前：legacy 路径（orchestrator._clean）早就在做
+        这件事，但这条路径没接。于是数据智能体把病因说得非常准——
+        「文件开头有标题/说明行，需先跳过说明行、重新识别表头」——
+        说完没有人执行，转头判 blocked 并让用户自己去改表。用户手里那张
+        从统计年鉴导出的表本来系统能修，却被退回成「你的数据有问题」。
+
+        触发条件与 legacy 一致：**这份文件自己过不了体检**。能过的一律不动，
+        不额外造一份产物让用户分不清该用哪份。
+
+        整理失败也照样记录：失败原因要跟着结论走，不能静默回到原表上跑。
+        """
+        from pathlib import Path
+
+        from agent import preprocess
+
+        if not st.files:
+            return
+        outdir = (Path(__file__).resolve().parents[2] / "agent" / "runs"
+                  / time.strftime("%Y%m%d-%H%M%S") / "normalized")
+        for role in ("catch", "index"):
+            src = st.files.get(role)
+            if not src:
+                continue
+            # 同一份源文件只整理一次。用记录里的 source 判重，不往 st.files
+            # 里塞标记——下游会把 files 的值当路径用，塞个 "1" 进去，
+            # 形态识别就会去 open("1")。
+            if any(r.get("source") == src for r in st.normalized):
+                continue
+            # 已经能过体检就一点都别动。判据与 _clean 同源：体检说 ok 就算 ok。
+            if self._file_ok(src, role):
+                continue
+            try:
+                res = preprocess.normalize_with_retry(
+                    src, outdir, role_hint=role, name=f"{role}.csv")
+            except Exception as exc:      # 整理本身崩了，不能连带把这一轮判死
+                st.risks.append(f"{Path(src).name} 自动整理出错：{exc}")
+                continue
+            rec = res.to_dict()
+            st.normalized.append(rec)
+            if res.ok:
+                st.files[role] = res.path
+                st.note("数据", "normalize",
+                        f"{Path(src).name} 整理成标准表（{len(res.changes)} 处调整）"
+                        f"，{res.n_rows} 行 {res.years[0]}–{res.years[1]}", rec)
+            else:
+                st.note("数据", "normalize_failed",
+                        "；".join(rec.get("blocking") or [])[:300], rec)
+                st.risks.append(f"{Path(src).name} 自动整理没成功")
+
+    def _file_ok(self, path: str, role: str) -> bool:
+        """这份文件能不能直接交给模型：体检通过 **且** 列名已是标准名。
+
+        只判体检是不够的。体检认「统计年」「年份」这类中文列名；模型适配器
+        只认 `year, catch`。补上中文别名之后体检放行，整理被跳过，模型拿到
+        一份列名是「统计年、渔获量」的表照旧报「找不到年份列」——用户看到
+        的是「系统刚检查过说没问题，跑起来又说缺列」。
+        """
+        from agent import preprocess
+
+        return preprocess.model_ready(path, role)
+
     def _data(self, st: State, instr: str) -> None:
+        # 整理已经在 run() 开头做过（追问轮会跳过 data，绑在这里就会漏）。
+        # 这里再调一次是幂等的：同一份源文件只整理一次，见 _normalize 的判重。
+        self._normalize(st)
         obs = self.data_agent.observe(st)
         st.data = dict(obs)
         dec = self.data_agent.think(st, instr)
@@ -228,6 +306,12 @@ class AgentRuntime:
             return
         cands = set((st.data or {}).get("_candidates") or [])
         mid = str(dec.get("model_id") or "").strip()
+        # 已经试过且诊断没过的模型不许再选。规划器按形态最贴的那个再选一次
+        # 是最自然的反应，但那样只是把同一条死路走第二遍。
+        if mid and mid in (st.tried_models or []):
+            st.note("选型", "reject_tried", f"{mid} 这一轮已经试过且诊断没过，不再选它")
+            st.risks.append(f"选型又选了已试过的 {mid}，已拒绝")
+            mid = ""
         if mid and cands and mid not in cands:
             # 模型只能在检索到的候选里选。它自己发明一个没被检索到的 id，
             # 等于把知识库绕过去了——这里直接拒掉，并记录下来。
@@ -386,12 +470,20 @@ class AgentRuntime:
             st.risks.append("执行失败且无法自动恢复")
 
     def _critique(self, st: State, instr: str) -> None:
+        # 同一份执行结果只审一次。规划器看到 usable=False 会以为「还没审」，
+        # 于是反复派 critic（实测连派 4 次，最后靠 loop_guard 收场），
+        # 四次模型调用写下的结论一字不差。这里按结果标识挡掉。
+        key = str((st.outcome or {}).get("trace_id") or id(st.outcome))
+        if st.critique and st.critiqued == key:
+            st.note("审核", "skip", "这份执行结果已经审过，不重复审")
+            return
         crit = _deterministic_critique(st)
         st.critique = crit
         dec = self.critic.think(st, instr)
         if dec.get("_error"):
             st.note("审核", "error", dec["_error"])
             st.risks.append("审核智能体没有给出判断，只保留确定性核查")
+            st.critiqued = key
             return
         st.critique.update({
             "agent_usable": dec.get("usable"),
@@ -400,8 +492,54 @@ class AgentRuntime:
             "caveats": [str(x) for x in (dec.get("caveats") or [])][:5],
             "answer": str(dec.get("answer") or ""),
         })
+        st.critiqued = key
         st.note("审核", "verdict", st.critique["agent_why"],
                 {"verdict": st.critique["agent_verdict"]})
+
+    def _maybe_retry(self, st: State) -> bool:
+        """诊断不过时，换一个候选模型再试一次。
+
+        用户要的是「能跑通、能出结论」，不是「按最精确的匹配硬跑到底」。
+        首选模型形态最贴（spict：唯一同时吃渔获+指数的候选）却诊断不过
+        （收敛、生产曲线、标准误都没过），这时把「这个数不能引用」当最终
+        答复交出去，等于用户给了数据什么也没得到——而候选里就有能吃同类
+        数据、结论可用的模型。
+
+        边界全部写死，不交给模型判断：
+          · 只在「跑完了、但诊断没过」时降级。崩了、缺参数的，换模型不是解法。
+          · 只降一次。降两次就等于「试到某个能出数为止」，那是 p-hacking。
+          · 已试过的模型从候选里剔除，选型器看得见（Selector.prompt 会列出来）。
+          · 换过谁、为什么换，写进 history——最后必须告诉用户。
+        """
+        o = st.outcome or {}
+        if not o.get("ok") or o.get("usable"):
+            return False
+        if st.alt_tries >= 1:
+            return False
+        cur = str((st.selection or {}).get("model_id") or "")
+        alts = [str(a.get("model_id")) for a in ((st.selection or {}).get("alternatives") or [])
+                if isinstance(a, dict) and a.get("model_id")]
+        tried = list(st.tried_models) + ([cur] if cur else [])
+        alts = [a for a in dict.fromkeys(alts) if a not in tried]
+        if not alts:
+            st.note("选型", "no_alternative", "诊断没过，但候选里没有可换的模型")
+            return False
+        st.tried_models = tried
+        st.alt_tries += 1
+        cands = list((st.data or {}).get("_candidates") or [])
+        st.selection = {
+            "model_id": "", "why": "", "evidence": [], "alternatives": [], "missing": [],
+            "candidates": cands, "_retry_from": cur, "_retry_to": alts,
+        }
+        st.param_plan = None
+        st.outcome = None
+        st.critique = None
+        st.critiqued = ""
+        st.note("选型", "retry_alternative",
+                f"{cur} 诊断没过，改用候选 {'/'.join(alts[:3])} 再试一次",
+                {"from": cur, "to": alts[:3],
+                 "failed": [c.get("check") for c in (o.get("failed_checks") or [])][:4]})
+        return True
 
     def _write_report(self, st: State, instr: str) -> None:
         """报告智能体：先定这份报告的口径，再由程序把事实渲染成 HTML。
@@ -558,6 +696,40 @@ def _outcome_dict(out: Outcome) -> dict[str, Any]:
     return d
 
 
+# 诊断项英文名 → 用户能懂的说法。只在交代「为什么换模型」时用，不参与判定。
+_CHECK_ZH = {
+    "convergence": "没正常收敛", "sd_finite": "标准误非有限",
+    "production_curve": "生产曲线形状不合格", "osa_residuals": "残差诊断没过",
+    "retrospective": "回顾性偏差超标", "uncertainty": "不确定性区间不合格",
+    "initial_values": "结果对初值敏感", "boundary": "参数贴在边界上",
+    "fit": "拟合质量不够", "contrast": "数据对比度不足",
+}
+
+
+def _with_swap_note(st: State, text: str) -> str:
+    """换过模型又转去问用户时，把来历补在最前面。
+
+    用户上一句还在等结论，这一句直接问参数，读起来像换了话题。交代一句
+    「谁先跑过、哪项没过、换成了谁」，他才明白为什么现在要补这个先验。
+    这段是代码拼的，不走模型——模型写这段时会把「诊断没过」写成
+    「进行了一些调整」。
+    """
+    if not text or not st.alt_tries:
+        return text
+    swap = next((h for h in reversed(st.history)
+                 if h.get("action") == "retry_alternative"
+                 and isinstance(h.get("facts"), dict)), None)
+    if not swap:
+        return text
+    f = swap["facts"]
+    failed = "、".join(_CHECK_ZH.get(str(x), str(x))
+                      for x in (f.get("failed") or [])[:3])
+    to = (f.get("to") or [""])[0]
+    head = f"先说一句：{f.get('from') or '首选模型'} 先跑过，"
+    head += f"{failed}，已换成 {to}。\n" if failed else f"诊断没过，已换成 {to}。\n"
+    return head + text
+
+
 def _deterministic_critique(st: State) -> dict[str, Any]:
     """复用既有核查规则，保证「跑通≠可用」不依赖模型心情。"""
     mid = (st.selection or {}).get("model_id") or ""
@@ -619,6 +791,32 @@ def _numbers_not_in(text: str, allowed: set[str]) -> list[str]:
     return bad
 
 
+def _headline_sentence(out: dict[str, Any]) -> str:
+    """把关键量直接说出来，而不是「见报表」。
+
+    兜底答复以前写「具体数值见报表」——可用户问的就是「我的资源怎么样」，
+    把答案藏进网页等于没答。位数统一取 3 位有效数字：与卡片同屏时不会出现
+    1.2499 和 1.24990827 两个数看着像打架。
+    """
+    rows: list[str] = []
+    for h in (out.get("headline") or [])[:3]:
+        if not isinstance(h, dict):
+            continue
+        name = h.get("name_zh") or h.get("name") or h.get("label")
+        v = h.get("value")
+        if not name or v is None:
+            continue
+        try:
+            s = f"{name}={float(v):.3g}"
+            lo, hi = h.get("lo"), h.get("hi")
+            if lo is not None and hi is not None:
+                s += f"（{float(lo):.3g}–{float(hi):.3g}）"
+        except (TypeError, ValueError):
+            continue
+        rows.append(s)
+    return ("关键量：" + "、".join(rows) + "。") if rows else ""
+
+
 def _safe_reply(st: State) -> str:
     """汇报智能体不可用时的保守答复：只陈述状态，不复述任何数字。"""
     mid = (st.selection or {}).get("model_id") or "—"
@@ -633,8 +831,8 @@ def _safe_reply(st: State) -> str:
     if not out.get("usable"):
         return (f"{mid} 跑完了，但诊断没通过，这些数不能用。"
                 f"{crit.get('summary') or ''}")
-    return (f"{mid} 跑完了，诊断通过。具体数值见报表；"
-            f"{crit.get('summary') or ''}")
+    return (f"{mid} 跑完了，诊断通过。"
+            f"{_headline_sentence(out)}{crit.get('summary') or ''}")
 
 
 # --------------------------------------------------------------------------- #

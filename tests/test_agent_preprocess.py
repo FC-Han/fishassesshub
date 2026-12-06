@@ -121,6 +121,48 @@ class PreprocessTest(unittest.TestCase):
         self.assertEqual(res.role, "index")
         self.assertEqual(Path(res.path).read_text(encoding="utf-8-sig").splitlines()[0], "year,index")
 
+    def test_comment_line_containing_统计年_is_not_header(self) -> None:
+        """注释里的「统计年鉴」不能把真表头顶掉。
+
+        这是「统计年鉴」这个词的经典陷阱：`_looks_like_header` 认「统计年」
+        三个字做年份列名，而注释行「# 数据来源：2023 年统计年鉴」恰好含它。
+        真表头在下一行，单看内容是认不出来的——只能靠「注释行不是表头」
+        和「表头至少两列」两条格式事实。
+        """
+        raw = ("# 黄海某渔业资源调查  内部资料\n"
+               "# 数据来源：2023 年统计年鉴（表 3-2）\n"
+               "统计年,渔获量,备注\n"
+               "（年）,（吨）,\n"
+               "2020,\"12,400\",\n"
+               "2019,\"11,900\",\n"
+               "合计,\"24,300\",\n")
+        src = self.tmp / "年鉴.csv"
+        src.write_bytes(raw.encode("gbk"))
+
+        res = preprocess.normalize_with_retry(src, self.out, role_hint="catch")
+
+        self.assertTrue(res.ok, res.blocking)
+        self.assertEqual(res.n_rows, 2)          # 单位行与合计行都不算
+        self.assertEqual(res.years, (2019, 2020))
+        text = Path(res.path).read_text(encoding="utf-8-sig")
+        self.assertIn("2020,12400", text)
+
+    def test_header_candidates_take_last_one(self) -> None:
+        """说明行在前、真表头在后：取最后一条候选，不取第一个。
+
+        两行都像表头（都含「年份」），取第一个会拿到「表 1 年份：2020」，
+        后面整张表按一行表头解析，数据区全军覆没。
+        """
+        raw = ("表 1 年份与鱼类组成,单位,备注\n"
+               "年份,渔获量\n"
+               "2019,100\n"
+               "2020,120\n")
+        src = self.tmp / "两行像表头.csv"
+        src.write_text(raw, encoding="utf-8")
+        res = preprocess.normalize(src, self.out, role_hint="catch")
+        self.assertTrue(res.ok, res.blocking)
+        self.assertEqual(res.n_rows, 2)
+
     def test_missing_year_column_says_what_it_saw(self) -> None:
         src = self.tmp / "无年份.csv"
         src.write_text("站点,数量\nA,10\n", encoding="utf-8")

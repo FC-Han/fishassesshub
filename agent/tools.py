@@ -1026,6 +1026,14 @@ def _run_via_script(model_id: str, catch: str | None, index: str | None,
                     row[k] = v
             if row:
                 merged_checks[name] = row
+        # 脚本判了「不可用」，却可能没在报告体里列清是哪几项没过。spict 就是
+        # 这样：报告体的 diagnostics 只有 usable=false，逐项明细在它自己写的
+        # diagnostics.json 里。于是 why_not 为空、failed_checks 也跟着空，
+        # RS02 那条阻断项只能写成「模型的诊断判定为不合格」，用户追问
+        # 「到底哪一项没过」时拿不出任何东西——结论有、依据没有。
+        # merged_checks 已经把两路合并好且带 pass，用它兜底。
+        if not why_not:
+            why_not = [k for k, v in merged_checks.items() if v.get("pass") is False]
         self_fail = [{"check": w, "passed": False,
                       "criterion": merged_checks.get(w, {}).get("criterion"),
                       "value": merged_checks.get(w, {}).get("value")}

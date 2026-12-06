@@ -185,11 +185,20 @@ class Selector(Agent):
             (kb.brief(c["model_id"]) or "") + f"\n（检索命中：{'；'.join(c.get('why_in') or [])}）"
             for c in cands[:8]
         )
+        # 这一轮已经试过、诊断没过的模型。不告诉它，它会把同一个模型再选一次
+        # ——候选里它本来就是「形态最贴」的那个，模型没有理由自己避开。
+        tried = [m for m in (state.tried_models or []) if m]
+        retry = ""
+        if tried:
+            retry = (f"\n已试过且诊断未过的模型（不要再选）：{'、'.join(tried)}"
+                     f"\n这次请换另一个能吃同一份数据的候选，并在 why 里说明"
+                     f"为什么它更可能有可用结论（更少的假设、更稳的估计）。")
         return (f"用户要求：{state.user_text}\n"
                 f"用户想要的问题：{state.question}\n"
                 f"数据形态：{shape}\n"
                 f"数据质量：{(state.data or {}).get('quality')}（{(state.data or {}).get('reason','')}）\n"
                 f"候选卡片：\n{briefs}\n"
+                f"{retry}\n"
                 f"额外指令：{instruction or '无'}")
 
 
@@ -344,14 +353,24 @@ class Reporter(Agent):
   · 数字只能引用上下文里工具给出的值，一个都不许自己补；
   · 不写文件路径（报表入口由界面提供），最多说一句「完整报表已经生成」；
   · 不可引用时不要摆关键量，说清楚哪项诊断没过；
+  · 可用时必须给 1–2 个关键数（有区间就把区间一起给），不能只写「见报表」——
+    用户问的是「我的资源怎么样」，让他去点开网页才看到 B/Bmsy 等于把答案藏起来；
+  · 如果这一轮换过模型（步骤里有 retry_alternative），必须说明：先选了谁、
+    哪项诊断没过、换成了谁、为什么现在这个能用。用户有权知道结论来自哪个
+    模型、以及为什么不是第一个——不说清楚，他会以为系统一开始就选的这个。
   · 这一轮没有真的跑模型时（沿用上一轮结果），不要写成「刚跑完」「重跑了」，
     说「按上一轮的结果」；
   · 如果参数里有系统补齐的（参数补齐那一段非空），用一句话交代来源：
     从你的表里推的，还是按物种从 FishBase 取的。不要写成一串参数值。
     注意：「参数决定」那段说某项缺，而「参数补齐」里有这一项，就是**已经补上了**，
     不要再跟用户说缺——实际送进模型的是补齐后的值。
+  · 如果系统整理过用户的表（数据整理那一段非空），必须用一句话说清改了几处、
+    最要紧的是哪几处（编码、表头、单位行、排序、千分位），并说明原文件没动、
+    模型用的是整理后的那份。用户上传的是一张乱表，却只看到「数据够用」，
+    会以为系统没看清他的数据——这一句是让他能复核的唯一入口。
+    整理失败时同样要说，别让用户以为数据被悄悄改过。
   · 不要解释调度过程（为什么停在这一步、为什么没再跑一遍），用户问的是结果；
-  · 不超过 180 字，不堆术语，不列内部字段名。"""
+  · 不超过 240 字，不堆术语，不列内部字段名。"""
     schema = """{"reply":"给用户的答复，180 字以内"}"""
 
     def prompt(self, state: State, instruction: str = "") -> str:
@@ -361,6 +380,10 @@ class Reporter(Agent):
         # 不传给汇报，答复里就会把它们当「用户给的参数」——用户改天复核时
         # 找不到自己什么时候填过 Linf=148。
         filled = [h for h in state.history if h.get("action") == "param_defaults"]
+        # 换模型的记录：步骤名只写得出「retry_alternative」，写不出「谁换成了谁、
+        # 前面那个为什么没过」。汇报要交代这件事，就得把 detail 给它。
+        swaps = [h for h in state.history
+                 if h.get("action") in ("retry_alternative", "no_alternative")]
         return (f"用户这句话：{state.user_text}\n"
                 f"这一轮有没有真的跑模型：{'跑了' if ran else '没有（沿用上一轮结果）'}\n"
                 f"知识库概览（事实）：{self.facts_only(state.catalog, 2500)}\n"
@@ -370,6 +393,10 @@ class Reporter(Agent):
                 f"参数决定：{self.facts_only(state.param_plan, 1200)}\n"
                 f"参数补齐（用户没给、系统推的）："
                 f"{self.facts_only(filled[-1].get('detail') if filled else None, 1500)}\n"
+                f"数据整理（系统改过用户的表）："
+                f"{self.facts_only([{k: r.get(k) for k in ('source', 'role', 'ok', 'n_rows', 'changes', 'blocking')} for r in (state.normalized or [])], 1500)}\n"
+                f"换模型记录："
+                f"{self.facts_only([{'换下': h['facts'].get('from'), '换上': h['facts'].get('to'), '没过的项': h['facts'].get('failed'), '说明': h['reason']} for h in swaps if isinstance(h.get('facts'), dict)], 1200) if swaps else '这一轮没有换模型'}\n"
                 f"这一轮步骤：{[h['agent'] + ':' + h['action'] for h in state.history]}\n"
                 f"额外指令：{instruction or '无'}")
 

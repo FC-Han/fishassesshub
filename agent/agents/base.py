@@ -47,6 +47,9 @@ class State:
 
     # 数据智能体的产出
     data: dict[str, Any] | None = None
+    # 自动整理过哪些表：[{source, role, path, changes, ...}]。改过就要说，
+    # 这是唯一能让用户复核「系统到底动了什么」的地方。
+    normalized: list[dict[str, Any]] = field(default_factory=list)
     # 选型智能体的产出
     selection: dict[str, Any] | None = None
     # 参数智能体的产出
@@ -62,6 +65,13 @@ class State:
 
     # 智能体协作记录：[{agent, action, reason, facts}]
     history: list[dict[str, Any]] = field(default_factory=list)
+    # 已经审过的执行结果标识（trace_id）。同一份结果不重复审：规划器看到
+    # outcome.usable=False 会以为「还没审」，实测连派 4 次 critic 直到
+    # 触发 loop_guard——四次模型调用换来的结论和第一次一模一样。
+    critiqued: str = ""
+    # 换模型重试的账：试过哪几个、试了几次。上限写死在代码里，不给模型决定。
+    tried_models: list[str] = field(default_factory=list)
+    alt_tries: int = 0
     # 规划智能体当前认定的待办与风险
     todo: list[str] = field(default_factory=list)
     risks: list[str] = field(default_factory=list)

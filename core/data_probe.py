@@ -33,6 +33,10 @@ from typing import Any, Iterable
 # "catch_rate" 认成 "catch"，而这两者的量纲完全不同）。
 YEAR_ALIASES = {
     "year", "yr", "years", "年份", "年", "年度", "time", "t", "date",
+    # 「统计年」是国家统计年鉴的标准列名。它一直出现在 preprocess 的表头
+    # 正则里（所以注释行里含它就会被误判成表头），却没进别名表——于是同一
+    # 份年鉴表，表头认出来了、年份列却找不到，最后仍判「没有年份列」。
+    "统计年", "统计年度",
 }
 CATCH_ALIASES = {
     "catch", "catches", "landings", "landing", "yield", "removals", "obsc",

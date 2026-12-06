@@ -2134,17 +2134,16 @@ class Orchestrator:
 
     @staticmethod
     def _file_ok(path: str, role: str) -> bool:
-        """这份文件单看能不能过体检。用来决定「要不要预处理」——
-        能过的文件不该被重写一遍，否则用户拿到一份内容相同但 mtime 变了的副本。"""
-        from core import data_probe as dp
+        """这份文件能不能直接交给模型。用来决定「要不要预处理」。
 
-        try:
-            if role == "catch":
-                return dp.probe(path, None).ok()
-            b = dp.probe(None, path)
-            return not [f for f in b.blocking() if f.code != "E_NO_CATCH"]
-        except Exception:
-            return False
+        判据有两条，缺一不可：体检通过、列名已是 year/catch。只判体检会漏掉
+        一类很常见的表——列名写「统计年、渔获量」，体检认（它认得中文别名），
+        模型适配器不认（它只读 year/catch），于是一份「检查过没问题」的表
+        送进执行就报「找不到年份列」。
+        """
+        from agent import preprocess as _pp
+
+        return _pp.model_ready(path, role)
 
     def _normalize_inputs(self, turn: Turn, *, force: bool = False) -> list[dict[str, Any]]:
         """把格式不规整的输入整理成标准 CSV。原文件不动，产物另存。

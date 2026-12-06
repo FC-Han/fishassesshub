@@ -205,10 +205,35 @@ def _looks_like_header(cells: list[str]) -> bool:
 
 
 def _find_header(rows: list[list[str]]) -> int | None:
+    """在文件头部找真正的表头行，返回最后一个合格候选。
+
+    判据三条，都是「格式事实」，任一条都不需要猜业务口径：
+
+      1. **注释行不是表头**。`# ; % //` 开头的是说明。`_HEADER_NOISE` 一直
+         定义在本文件顶部却没被用——于是「# 数据来源：2023 年统计年鉴」
+         因为含「统计年」三个字被当成表头，整张表判死：
+         「找不到渔获数值列：表头是 ['# 数据来源：…']」。而统计年鉴恰恰是
+         渔获数据最常见的来源，这条几乎必踩。
+
+      2. **单列不是表头**。认得出的表头至少要有两列（year + 一个数值列），
+         只有一列的行必定是说明文字。实测那份表第 2 行就是单列。
+
+      3. **命中多条时取最后一条**。说明行在前、真表头紧挨数据；取第一个
+         会选中最上面那句说明。
+
+    这三条都不改变「找不到就如实报」：三条都不满足时仍然返回 None，
+    由调用方说清楚它看到了什么。
+    """
+    cands: list[int] = []
     for i, r in enumerate(rows[:50]):
+        cells = [c for c in r if c.strip()]
+        if len(cells) < 2:                       # 说明行/空行
+            continue
+        if _HEADER_NOISE.search(" ".join(cells).strip()):
+            continue
         if _looks_like_header(r):
-            return i
-    return None
+            cands.append(i)
+    return cands[-1] if cands else None
 
 
 # --------------------------------------------------------------------------- #
@@ -410,6 +435,64 @@ def normalize(src: str | Path, outdir: str | Path, *, role_hint: str | None = No
         return res
     res.ok = True
     return res
+
+
+def peek_header(src: str | Path) -> list[str] | None:
+    """只读表头，不写任何文件。读不到就返回 None。
+
+    用来回答一个体检答不了的问题：**这份表模型能不能直接吃**。
+    体检（core.data_probe）认「统计年」「年份」这类中文列名，判它 ok；
+    而模型适配器只认 `year, catch`。两边口径不同时，体检放行会把一份
+    「体检通过、模型缺列」的表直接送进执行，最后报「找不到年份列」——
+    用户会以为系统连自己刚检查过的东西都没看清。
+    """
+    p = Path(src)
+    if not p.is_file() or p.suffix.lower() not in SUPPORTED:
+        return None
+    try:
+        if p.suffix.lower() == ".xlsx":
+            rows = _read_xlsx(p)
+        else:
+            text, _enc = _read_text(p)
+            rows, _sep = _split_rows(text)
+    except (OSError, ValueError, zipfile.BadZipFile, ET.ParseError):
+        return None
+    h = _find_header(rows)
+    return [c.strip() for c in rows[h]] if h is not None else None
+
+
+# normalize 写出来的列名。模型适配器认的就是这两个，所以「要不要整理」
+# 的判据是「表头是不是已经长这样」，而不是「体检过不过」。
+STANDARD_COLS = {"catch": ("year", "catch"), "index": ("year", "index"),
+                 "age": ("year", "age", "count")}
+
+
+def model_ready(src: str | Path, role: str) -> bool:
+    """这份文件能不能**直接**交给模型：体检通过 + 列名已是标准名。
+
+    两个条件缺一不可：
+      · 体检不过 → 年份缺、有重复、数值读不出，必须先整理；
+      · 体检过但列名不是 year/catch → 模型适配器读不到，照样报缺列。
+    只判第一个是这次实测踩到的坑：补上「统计年」别名后体检就通过了，
+    于是整理被跳过，模型拿着一份列名是「统计年、渔获量」的表报缺年份列。
+    """
+    from core import data_probe as dp
+
+    try:
+        if role == "catch":
+            ok = dp.probe(str(src), None).ok()
+        else:
+            b = dp.probe(None, str(src))
+            ok = not [f for f in b.blocking() if f.code != "E_NO_CATCH"]
+    except Exception:
+        return False
+    if not ok:
+        return False
+    head = peek_header(src)
+    if head is None:
+        return False
+    names = {dp._norm_header(h) for h in head}
+    return set(STANDARD_COLS.get(role, ())).issubset(names)
 
 
 def normalize_with_retry(src: str | Path, outdir: str | Path, *, role_hint: str | None = None,

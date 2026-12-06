@@ -294,6 +294,12 @@ class ChatSession:
         # 「用 M 为 0.5」时不该再把恢复力问一遍——那是同一份数据、同一个模型，
         # 先验已经定过了。只记模型接受的参数，data_dir 这类入口不进来。
         self.params.update({k: v for k, v in (st.params or {}).items() if k != "dir"})
+        # 整理过的表要接上：下一轮若还用原路径，同一份表会被从头再整理一遍，
+        # runs/ 下堆出一串同名 catch.csv，而用户以为「上一轮已经弄好了」。
+        for _k in ("catch", "index"):
+            _v = (st.files or {}).get(_k)
+            if _v:
+                self.files[_k] = _v
         if st.answer or st.ask:
             self.memory.append({
                 "user": text,
