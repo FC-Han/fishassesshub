@@ -32,6 +32,70 @@ MAX_STEPS = 12
 MAX_PER_ROLE = 3
 
 
+def _attach_paths(files: dict[str, Any]) -> list[str]:
+    """`attach` 在两条入口上的形状不一样，这里统一成路径列表。
+
+    命令行只挂单张附件（`files["attach"] = "路径"`），网页上传把拖进来的每一张
+    都挂上去（`files["attach"] = ["路径1", "路径2"]`）。下游一直只按前一种写，
+    于是 `attach[0]` 在上传路径上拿到整个列表，`Path(list)` 直接抛 TypeError，
+    用户看到「内部异常，已中止」。两边都能跑才算接上了，所以在这里摊平。
+    """
+    out: list[str] = []
+    for key, val in files.items():
+        if key != "attach" and not key.startswith("attach"):
+            continue
+        if isinstance(val, (list, tuple)):
+            out.extend(str(v) for v in val if v)
+        elif val:
+            out.append(str(val))
+    return out
+
+
+def _comp_path(files: dict[str, Any]) -> str | None:
+    """哪份文件该当年龄组成表：显式给的 comp，或者附件里**没被认成主表**的那张。
+
+    `attach` 装的是全部附件，主表也在里头。若直接取第一张，同一份 `year,catch`
+    会被当成年龄表再整理一遍，报「年龄组成表需要年龄+数量两列」，报告里就多出
+    一条 `normalize_failed`——用户看着自己的干净表被说成整理失败，而系统接着
+    按「数据有问题」往下走。
+    """
+    explicit = files.get("comp")
+    if explicit:
+        return str(explicit)
+    taken = {files.get("catch"), files.get("csv"), files.get("index")}
+    for p in _attach_paths(files):
+        if p not in taken:
+            return p
+    return None
+
+
+def _same_data(mine: dict[str, Any], prior: dict[str, Any]) -> bool:
+    """这一轮带的数据和上一轮是不是同一份。
+
+    追问轮能不能接上上一轮，全看这个判断。判错的代价是双向的：说「都换了」
+    等于每句追问都从头来一遍（用户已经答过的先验再问一次）；说「没换」则会
+    把旧数据的结果按在新数据上。
+
+    不能直接比 dict。`attach` 在两条入口上形状不同（网页传列表、命令行传单值），
+    而且会话存上一轮时只留角色键，两边永远不等。所以只比角色键，附件单独按
+    集合比：两边都有附件才算「换了附件」，一边没有是入口差异，不是新数据。
+    """
+    def roles(d: dict[str, Any]) -> dict[str, str]:
+        return {str(k): str(v) for k, v in (d or {}).items()
+                if k != "attach" and not str(k).startswith("attach")
+                and not isinstance(v, (list, tuple, dict))}
+
+    m_role, p_role = roles(mine), roles(prior)
+    if not m_role or not p_role:
+        return True
+    if m_role != p_role:
+        return False
+    m_at, p_at = set(_attach_paths(mine)), set(_attach_paths(prior))
+    if m_at and p_at and m_at != p_at:
+        return False
+    return True
+
+
 class AgentRuntime:
     """一条任务的多智能体协作。"""
 
@@ -205,11 +269,9 @@ class AgentRuntime:
         # 带说明行或中文列名的组成表送进 R 脚本后 pick() 找不到列，脚本里
         # `if (!nrow(comp_tab)) comp_tab <- NULL` 把它静默丢掉，最后报告写
         # 「没有提供年龄组成」——那张表一直在用户手里，是我们自己扔了。
-        attach = [v for k, v in st.files.items()
-                  if k == "attach" or k.startswith("attach")]
         plan = [("catch", st.files.get("catch") or st.files.get("csv"), "catch"),
                 ("index", st.files.get("index"), "index"),
-                ("comp", attach[0] if attach else st.files.get("comp"), "age")]
+                ("comp", _comp_path(st.files), "age")]
         for key, src, role in plan:
             if not src:
                 continue
@@ -441,10 +503,11 @@ class AgentRuntime:
         files = st.files
         catch = files.get("catch") or files.get("csv")
         index = files.get("index")
-        attach = [v for k, v in files.items() if k == "attach" or k.startswith("attach")]
         # 整理过的 comp 优先于原始附件：_normalize 把产物写在 files["comp"]，
         # 而原附件还挂在 attach 上。若还按 attach 优先，等于整理完又用回脏表。
-        comp = files.get("comp") or (attach[0] if attach else None)
+        # 附件里的主表本身不算 comp——同一份 `year,catch` 再当年龄表递给模型，
+        # 就是「拿渔获当年龄组成」，模型只会报缺列。
+        comp = _comp_path(files)
         # 跑之前先把缺的参数补齐。这条链路原来直接把 st.params 交给 tools.run，
         # 于是参数推断（defaults.fill）只有老的单体入口才走——多智能体这条路
         # 遇到 lbspr 缺 Linf、xsa 缺 M 只会报「缺参数」，而参数智能体已经说过
@@ -452,6 +515,17 @@ class AgentRuntime:
         # 顺带把 species 摘出来：它不是模型参数，是「去 FishBase 取 L∞/K/M」
         # 的查询串，传给适配器会被当成非法参数。
         params = dict(st.params)
+        # 参数先进一道闸门：写法归一（`l_inf` → `linf`）、丢掉「用默认值」这类
+        # 说明文字。这条链路上原来没有这一步——它只有老的单体入口有，于是
+        # 智能体重试时把 `startbio` 传成 `"defaulted"`，脚本收到字面量，
+        # 退出码 5，重试一次还是 5，用户看到的是「连续两次跑不出来」。
+        from agent import repair as _repair
+        params, _fixes = _repair.normalize_params(mid, params)
+        if _fixes:
+            st.params = dict(params)
+            st.note("参数", "param_normalize",
+                    "改了 %d 处参数：%s" % (len(_fixes), "、".join(
+                        f.get("from", "") for f in _fixes)), {"fixes": _fixes})
         species = str(params.pop("species", "") or "").strip() or None
         try:
             from agent import defaults as _defaults
@@ -978,9 +1052,7 @@ def _recall(st: State, prior: State) -> None:
         return
     # 这一轮带了与上一轮不同的文件 = 新数据，按新任务处理，允许重新选型。
     # 同一个路径重复传（前端每轮都把已上传的路径带上）不算新文件。
-    mine_files = {k: str(v) for k, v in (st.files or {}).items()}
-    prior_files = {k: str(v) for k, v in (prior.files or {}).items()}
-    if mine_files and mine_files != prior_files:
+    if not _same_data(st.files, prior.files):
         return
     kind = _resume_kind(prior, st.user_text)
     if not kind:

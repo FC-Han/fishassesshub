@@ -102,6 +102,32 @@ Linux/macOS 上能跑多少，**没有测过，不做承诺**。
 **为什么没做**：22 个脚本各写一套推导容易漂，值得单独抽一个 `models/_shared/root.R`，
 但那要改所有 `source()` 的相对路径，风险大于收益，等有第二个使用者时再做。
 
+### C5. 网页服务里 `assess.py` 子进程以退出码 5、零输出、0.03 秒结束（未定位）
+
+同一份数据、同一条命令、同一个解释器：
+
+- 在终端里跑 `python assess.py --catch … --model cmsy --resilience Low` → 80 秒，正常出结果；
+- 在 `python -m agent.chat --serve` 的请求线程里由 `tools._run_via_cli` 起同一个进程
+  → **0.03 秒**、退出码 5、stdout/stderr 全空、没有 `assessment.json`。
+
+已排除的怀疑（逐条实测，都不是它）：
+`attach` 列表形状（已修）、参数占位词 `defaulted`（已拦）、`PYTHONPATH` 里的
+`sitecustomize.py` shim（已从子进程环境剥掉，仍复现）、线程环境（另起
+`ThreadingHTTPServer` 在请求线程里调 `tools.run`，79 秒成功）、`--out` 落在项目目录内
+（终端里写同一目录正常）。
+
+已落地的取证：每轮写 `cli_argv.txt`（实际命令）与 `cli_env.txt`（executable / cwd / pid /
+线程名 / returncode / 耗时）；失败时错误信息不再留空。样例见 `agent/runs/20261207-130449/`。
+
+**影响**：网页上传这条路跑 cmsy 会失败，命令行不受影响。执行智能体拿不到错误原文，
+只能重试两次再让用户选别的模型——用户看到的是「跑不出来」，不是「环境不允许起进程」。
+
+**要做的**：在服务进程里做一个最小复现（只跑
+`subprocess.run([sys.executable, "-c", "print(1)"])`），确认是不是「该进程创建任何子进程都失败」。
+若是，问题在宿主一侧的进程创建限制，应在文档里写明服务模式的这个前提，并让
+`_run_via_cli` 的失败提示指向它；若不是，把 `os.environ` 全量差异记进 `cli_env.txt` 再比对
+（现在只记了白名单几项）。
+
 ---
 
 ## D. 工程卫生

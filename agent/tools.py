@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
@@ -1148,6 +1149,24 @@ def _cli_type_guard(model_id: str, params: dict[str, Any]) -> str | None:
     return None
 
 
+def _child_env() -> dict[str, str]:
+    """给子进程一份干净环境。
+
+    服务进程会从宿主那里继承 `PYTHONPATH`，里面往往挂着一个 `sitecustomize.py`
+    （IDE、沙箱、各类运行时垫片都爱用这招），它会在解释器启动时 monkeypatch
+    掉 `os.remove` / `shutil.rmtree` 之类。跑用户的数据和用户的模型，不该被
+    宿主的钩子改变行为，所以显式剥掉这几个变量。PATH 必须留着：Rscript 靠它找。
+
+    注意：这一条**没有**解决「网页路径上 cmsy 以退出码 5、零输出、0.03 秒结束」
+    那个问题（剥掉 PYTHONPATH 后仍复现，见 docs/TODO.md）。剥掉它是因为它本就不该
+    传下去，不是因为它是那个问题的原因。
+    """
+    env = dict(os.environ)
+    for key in ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "PYTHONUSERBASE"):
+        env.pop(key, None)
+    return env
+
+
 def _run_via_cli(model_id: str, catch: str | None, index: str | None,
                  params: dict[str, Any], outdir: str | Path | None,
                  timeout_s: float, reuse: bool, comp: str | None = None) -> Outcome:
@@ -1185,9 +1204,13 @@ def _run_via_cli(model_id: str, catch: str | None, index: str | None,
         argv.append("--reuse")
 
     started = time.monotonic()
+    # 把实际跑的命令留下来。子进程一个字都不吐的时候（实测过：网页上传跑
+    # cmsy 三轮，每轮都是「退出码 5: 」后面空白，stdout.log 也是空的），
+    # 用户手上什么都没有：不知道跑的是哪条命令，也就无法自己复现一次。
+    (out / "cli_argv.txt").write_text(" ".join(argv), encoding="utf-8", errors="replace")
     try:
         proc = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=timeout_s + 60)
+                              errors="replace", timeout=timeout_s + 60, env=_child_env())
     except subprocess.TimeoutExpired:
         return Outcome(ok=False, model_id=model_id, error=f"超过 {timeout_s:.0f} 秒未结束")
 
@@ -1204,6 +1227,35 @@ def _run_via_cli(model_id: str, catch: str | None, index: str | None,
         bad = [ln for ln in tail
                if re.search(r"error:|invalid|unrecognized|not recognized", ln, re.I)]
         picked = (bad or tail)[-6:]
+        if not picked:
+            # 空错误最没用：用户没法判断是启动失败还是跑挂了，执行智能体拿着
+            # 这句话也只能说「我判断不了」。至少把「什么都没输出」说出来，
+            # 再指出命令记在哪，并把调用时的现场快照留下——同样的命令在终端
+            # 里能跑 80 秒，在服务进程里 0 秒就退出码 5，这种事只能靠现场比对。
+            picked = [f"子进程没有任何输出（退出码 {proc.returncode}）；"
+                      f"它执行的命令记在 {out / 'cli_argv.txt'}"
+                      + ("" if aj.exists() else "，且没有产出 assessment.json")]
+            try:
+                import os
+                import threading
+                snap = [
+                    f"executable={sys.executable}",
+                    f"cwd={os.getcwd()}",
+                    f"pid={os.getpid()}",
+                    f"thread={threading.current_thread().name}"
+                    f" daemon={threading.current_thread().daemon}",
+                    f"argv={' '.join(argv)}",
+                    f"returncode={proc.returncode}",
+                    f"elapsed={round(time.monotonic() - started, 2)}s",
+                ]
+                for k in ("PATH", "PYTHONPATH", "PYTHONHOME", "PYTHONIOENCODING",
+                          "R_HOME", "R_LIBS", "FAH_ROOT"):
+                    if os.environ.get(k):
+                        snap.append(f"{k}={os.environ[k][:400]}")
+                (out / "cli_env.txt").write_text("\n".join(snap), encoding="utf-8",
+                                                 errors="replace")
+            except Exception:              # 快照本身不能把错误路径搞崩
+                pass
         return Outcome(ok=False, model_id=model_id,
                        seconds=round(time.monotonic() - started, 1),
                        error=f"退出码 {proc.returncode}: " + " | ".join(picked))

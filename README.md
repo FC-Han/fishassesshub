@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![平台](https://img.shields.io/badge/平台-Windows%20x64-0078D6)
-![测试](https://img.shields.io/badge/测试-1175%20passing-2ea043)
+![测试](https://img.shields.io/badge/测试-1194%20passing-2ea043)
 ![模型台账](https://img.shields.io/badge/模型台账-32%20条-6f42c1)
 ![CSV 入口](https://img.shields.io/badge/CSV%20入口-5%20条-0ea5e9)
 
@@ -531,7 +531,7 @@ Rscript tools/install_r_deps.R --with-ss3   # 要跑 ss3 再加 r4ss（从 GitHu
 ## 测试
 
 ```bash
-python -m unittest discover -s tests -p "test_*.py"     # 1176 条，约 9 分钟
+python -m unittest discover -s tests -p "test_*.py"     # 1194 条，约 9 分钟
 ```
 
 含真跑 R/ADMB 的集成测试；只跑纯逻辑部分用 `-k` 挑子模块会快很多。九类各守一边
@@ -557,4 +557,4 @@ python -m unittest discover -s tests -p "test_*.py"     # 1176 条，约 9 分�
 | [`docs/2026-12-04-model-coverage.md`](docs/2026-12-04-model-coverage.md) | 25 个能吃用户数据的模型逐个真跑的清单：谁跑通、谁判不可用、修了哪 18 处断点 |
 | [`docs/2026-12-04-autonomy.md`](docs/2026-12-04-autonomy.md) | 自动修复的边界（哪些错能修、哪些绝不修）、敏感性扫描怎么用、诊断追问为什么能说到具体哪一条 |
 | [`docs/2026-12-04-param-inference.md`](docs/2026-12-04-param-inference.md) | 缺的 Linf/M/L50 怎么从数据里推、凭什么、什么时候坚决不推 |
-| [`docs/article/wechat-param-inference.md`](docs/article/wechat-param-inference.md) | 公众号推文：认表、挑模型、推参数、判能不能用（配图由 `docs/article/make_figs.py` 生成） |
+| [`docs/article/wechat.md`](docs/article/wechat.md) | 公众号推文：一句话跑完资源评估，然后它告诉你这数能不能用（配图全是真跑截图；[排版预览](docs/article/wechat.html)） |

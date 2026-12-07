@@ -330,5 +330,35 @@ class ResumeKeepsModelTest(unittest.TestCase):
         self.assertEqual((st.resumed, st.resume_kind), (True, "recall"))
 
 
+class ParamGateBeforeRunTest(unittest.TestCase):
+    """送进模型之前的那道参数闸门，智能体这条路也得有。
+
+    实测：网页上传跑 cmsy，第一次退出码 5。执行智能体重试时把
+    `startbio/intbio/endbio` 显式传成 `"defaulted"`——它想表达「走脚本内置
+    默认」，脚本收到的却是字面量，argparse 再拒一次，退出码还是 5。用户看到
+    「连续两次跑不出来」，会去怀疑数据和模型。
+    """
+
+    def test_placeholder_never_reaches_the_model(self) -> None:
+        from agent.contracts import Outcome
+
+        rt = AgentRuntime()
+        rt._critique = lambda *a, **k: None      # 不测核查，只看参数
+        st = State(user_text="跑", files={"catch": "c.csv"})
+        st.selection = {"model_id": "cmsy", "why": ""}
+        st.params = {"resilience": "Low", "startbio": "defaulted"}
+        seen: dict = {}
+
+        def fake_run(mid, **kw):
+            seen.update(kw.get("params") or {})
+            return Outcome(ok=True, usable=True, model_id=mid, seconds=0)
+
+        with mock.patch("agent.tools.run", fake_run):
+            rt._execute(st, "跑一下")
+        self.assertNotIn("startbio", seen, "占位词被当成值送进了模型")
+        self.assertEqual(seen.get("resilience"), "Low")
+        self.assertTrue(any(h.get("action") == "param_normalize" for h in st.history))
+
+
 if __name__ == "__main__":
     unittest.main()

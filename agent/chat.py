@@ -492,27 +492,37 @@ class Handler(BaseHTTPRequestHandler):
         self._json(404, {"error": "not found"})
 
     def _save_one(self, f: dict[str, Any], stamp: str, idx: int) -> str | None:
-        """落一个附件。只取 basename，防目录穿越。"""
+        """落一个附件。只取 basename，防目录穿越。
+
+        目录用**内容哈希**，不用上传时间戳。加时间戳的好处是绝不重名，坏处是
+        同一份表拖两次会变成两条路径，于是追问轮判定「你换了数据」，上一轮
+        选好的模型和已定的先验全丢——实测第二轮回一个「低」，它没有接着 cmsy
+        跑，而是重新选到 dbsra，再要五个先验。文件身份该由内容决定：内容没变
+        就复用同一个文件，内容变了自然落到另一个目录，两份都留着。
+        """
         if not isinstance(f, dict) or not (f.get("content") or f.get("b64")):
             return None
         name = Path(str(f.get("name") or f"file{idx}.csv")).name
-        # 按轮次建子目录、保留原文件名：加时间戳前缀虽然能防重名，但这个名字
-        # 会一路显示到界面上（「20261202-134557-0-catch.csv」），用户认不出那是
-        # 自己刚拖进去的文件，会怀疑系统拿错了数据。
-        sub = UPLOADS / stamp
-        sub.mkdir(parents=True, exist_ok=True)
-        dest = sub / name
-        if dest.exists():
-            dest = sub / f"{dest.stem}-{idx}{dest.suffix}"
         if f.get("b64"):
             # Excel 是二进制，按文本传会坏。前端用 base64，这里解回字节。
             import base64
             try:
-                dest.write_bytes(base64.b64decode(str(f["b64"])))
+                data = base64.b64decode(str(f["b64"]))
             except (ValueError, TypeError) as exc:
                 raise ValueError(f"{name} 的 base64 解不开：{exc}") from exc
         else:
-            dest.write_text(str(f.get("content")), encoding="utf-8")
+            data = str(f.get("content")).encode("utf-8")
+        import hashlib
+        sub = UPLOADS / hashlib.sha1(data).hexdigest()[:12]
+        sub.mkdir(parents=True, exist_ok=True)
+        # 保留原文件名：这个名字会一路显示到界面上（「20261202-134557-0-catch.csv」
+        # 用户认不出那是自己刚拖进去的文件，会怀疑系统拿错了数据）。
+        dest = sub / name
+        if dest.exists():
+            if dest.read_bytes() == data:
+                return str(dest)                    # 同一份表，就地复用
+            dest = sub / f"{dest.stem}-{idx}{dest.suffix}"
+        dest.write_bytes(data)
         return str(dest)
 
     def _upload(self, body: dict[str, Any], stamp: str) -> dict[str, Any]:

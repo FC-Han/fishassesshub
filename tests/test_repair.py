@@ -141,5 +141,43 @@ class ParamSpellingTest(unittest.TestCase):
         self.assertEqual([f["kind"] for f in fixes], ["param_spelling"])
 
 
+class ParamPlaceholderTest(unittest.TestCase):
+    """「用内置默认值」不能真的当值传下去。
+
+    网页上传那条路实测过：cmsy 第一次退出码 5，执行智能体重试时把
+    `startbio/intbio/endbio` 显式传成 `"defaulted"`——它的意思是「走脚本内置
+    默认」，但脚本收到的是字面量 `defaulted`，argparse 解析失败又退出码 5，
+    第二次也白跑。用户看到的是「连续两次退出码 5」，数据和方法都没问题。
+
+    这类占位词必须拦在送进模型之前：宁可让脚本自己用默认值，也不能递一串
+    它读不懂的说明文字。
+    """
+
+    def test_defaulted_placeholder_is_dropped(self) -> None:
+        got, fixes = repair.normalize_params(
+            "cmsy", {"resilience": "Low", "startbio": "defaulted",
+                     "intbio": "defaulted", "endbio": "defaulted"})
+        self.assertEqual(got, {"resilience": "Low"})
+        self.assertEqual(sorted(f["to"] for f in fixes),
+                         ["endbio", "intbio", "startbio"])
+        self.assertTrue(all(f["kind"] == "param_placeholder" for f in fixes))
+
+    def test_chinese_placeholder_is_dropped(self) -> None:
+        got, _ = repair.normalize_params(
+            "cmsy", {"startbio": "内置默认值（显式传入，结果中标记 defaulted）"})
+        self.assertEqual(got, {})
+
+    def test_real_values_are_untouched(self) -> None:
+        got, fixes = repair.normalize_params(
+            "cmsy", {"startbio": "0.2,0.6", "resilience": "Low", "nsims": 1000})
+        self.assertEqual(got, {"startbio": "0.2,0.6", "resilience": "Low", "nsims": 1000})
+        self.assertEqual(fixes, [])
+
+    def test_enum_words_are_not_placeholders(self) -> None:
+        """中文枚举（绝对/相对）是合法取值，不能被当成占位词丢掉。"""
+        got, _ = repair.normalize_params("sporc", {"index_scale": "绝对"})
+        self.assertEqual(got, {"index_scale": "绝对"})
+
+
 if __name__ == "__main__":
     unittest.main()

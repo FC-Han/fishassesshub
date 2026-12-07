@@ -6,7 +6,7 @@
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-1176 条，约 9 分钟（含真跑 R/ADMB 模型的集成测试；只跑纯逻辑部分用 `-k` 挑子模块会快很多）。
+1194 条，约 9 分钟（含真跑 R/ADMB 模型的集成测试；只跑纯逻辑部分用 `-k` 挑子模块会快很多）。
 其中 1 条是 `AGENT_E2E`，需要真 LLM 才跑，平时计为 skipped——所以 `pytest` 看到的是
 `1175 passed / 1 skipped`。九类各守一边：
 

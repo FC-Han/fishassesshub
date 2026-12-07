@@ -199,6 +199,26 @@ def _norm(key: str) -> str:
     return re.sub(r"[^a-z0-9]", "", str(key or "").lower())
 
 
+# 「用默认值」是一种意愿，不是一个取值。
+#
+# 执行智能体重试时想让脚本走内置默认，于是把 `startbio` 这类参数显式传成
+# `"defaulted"`——本意是对的（别让脚本自己推断），落到命令行上却是字面量
+# `--startbio defaulted`，argparse 解析失败，退出码 5，重试也白重试。用户看到
+# 「连续两次退出码 5」，会去怀疑数据和模型，而错在一串说明文字被当成了数值。
+#
+# 只认「整串就是个占位词」这一种形状：`0.2,0.6`、`Low`、`绝对` 都不受影响。
+_PLACEHOLDER = re.compile(
+    r"^(?:defaulted?|defaults?|auto|automatic|builtin|built-in|inferred|n/?a|none|null)$"
+    r"|^(?:内置)?默认(?:值)?(?:[（(][^）)]*[）)])?$"
+    r"|^显式传入", re.I)
+
+
+def _is_placeholder(val: Any) -> bool:
+    if not isinstance(val, str):
+        return False
+    return bool(_PLACEHOLDER.match(val.strip()))
+
+
 def normalize_params(model_id: str, params: dict[str, Any] | None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """把参数名按入口声明的写法归一。返回 (新参数, 改动记录)。
 
@@ -222,6 +242,14 @@ def normalize_params(model_id: str, params: dict[str, Any] | None) -> tuple[dict
     out: dict[str, Any] = {}
     fixes: list[dict[str, Any]] = []
     for key, val in given.items():
+        if _is_placeholder(val):
+            # 不传，让脚本自己用默认值。这里丢掉比传下去安全：传下去是保证失败。
+            fixes.append({
+                "kind": "param_placeholder", "from": key, "to": key, "value": val,
+                "note": f"「{key}」的值是一句说明（{val}），不是它能读的数；"
+                        f"这一项不传，交给脚本内置默认",
+            })
+            continue
         if key in allowed:
             out[key] = val
             continue
