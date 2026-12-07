@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![平台](https://img.shields.io/badge/平台-Windows%20x64-0078D6)
-![测试](https://img.shields.io/badge/测试-1194%20passing-2ea043)
+![测试](https://img.shields.io/badge/测试-1197%20passing-2ea043)
 ![模型台账](https://img.shields.io/badge/模型台账-32%20条-6f42c1)
 ![CSV 入口](https://img.shields.io/badge/CSV%20入口-5%20条-0ea5e9)
 
@@ -531,7 +531,7 @@ Rscript tools/install_r_deps.R --with-ss3   # 要跑 ss3 再加 r4ss（从 GitHu
 ## 测试
 
 ```bash
-python -m unittest discover -s tests -p "test_*.py"     # 1194 条，约 9 分钟
+python -m unittest discover -s tests -p "test_*.py"     # 1197 条，约 9 分钟
 ```
 
 含真跑 R/ADMB 的集成测试；只跑纯逻辑部分用 `-k` 挑子模块会快很多。九类各守一边

@@ -35,6 +35,21 @@ from core import data_probe  # noqa: E402
 REGISTRY = ROOT / "registry" / "models.yaml"
 EXECUTABLES = ROOT / "registry" / "executables.yaml"
 
+# 子进程「起不来」时重试一次。
+#
+# 实测到的形态：同一份渔获、同一条命令、同一个解释器，在服务进程的请求线程里
+# 0.02 秒就以退出码 5 结束、stdout/stderr 全空；把那条命令原样贴进终端，80 秒
+# 正常出结果。能在 0.02 秒里结束，说明它连 Python 都没加载完——这是一次瞬时的
+# 进程创建受阻（刚写过的 .py 正被安全软件扫描、文件被独占、进程/句柄配额占满，
+# 都会这样），通常几十毫秒后就过去了。
+#
+# 对这类失败，重试的价值远大于报错：用户在网页上点一下，不该因为一次几十毫秒的
+# 拦截就被建议「换个模型」。
+_SPAWN_FAST_FAIL_S = 2.0   # 快到这个程度，不可能已经跑过模型
+_SPAWN_RETRY = 1
+_SPAWN_RETRY_DELAY = 0.8
+
+
 # 「能吃用户数据」的口径，以 assess.py 的白名单为真相源，不在这里另写一份。
 #
 # 为什么不用手写常量：本轮就踩过。一开始把 jabba / cmsypp 也写进来（它们确实
@@ -1167,6 +1182,25 @@ def _child_env() -> dict[str, str]:
     return env
 
 
+def _looks_like_spawn_block(rc: int, out: str, err: str, elapsed: float,
+                            has_artifact: bool) -> bool:
+    """这次失败是「进程没起来」还是「模型跑挂了」。
+
+    判据用**耗时**，不用退出码：跑挂了要几十秒，而起不来是 0.0x 秒——比一次空跑
+    `python -c print(1)`（本机 0.2 秒）还快，说明它连解释器都没加载完。再配上
+    零输出、没有 assessment.json，这三条同时成立才认。
+
+    为什么不看退出码：实测到的退出码是 5，但 assess.py 自己在「模型执行失败」时
+    也返回 5（`return 5 if status == "failed"`）。同一个数字对应两种完全不同的
+    事故，拿它当判据会把「真跑了但失败」误当成「没起来」而去重试，让用户白等。
+    """
+    if has_artifact or rc == 0:
+        return False
+    if (out or "").strip() or (err or "").strip():
+        return False
+    return elapsed < _SPAWN_FAST_FAIL_S
+
+
 def _run_via_cli(model_id: str, catch: str | None, index: str | None,
                  params: dict[str, Any], outdir: str | Path | None,
                  timeout_s: float, reuse: bool, comp: str | None = None) -> Outcome:
@@ -1203,20 +1237,33 @@ def _run_via_cli(model_id: str, catch: str | None, index: str | None,
     if reuse:
         argv.append("--reuse")
 
-    started = time.monotonic()
     # 把实际跑的命令留下来。子进程一个字都不吐的时候（实测过：网页上传跑
     # cmsy 三轮，每轮都是「退出码 5: 」后面空白，stdout.log 也是空的），
     # 用户手上什么都没有：不知道跑的是哪条命令，也就无法自己复现一次。
     (out / "cli_argv.txt").write_text(" ".join(argv), encoding="utf-8", errors="replace")
-    try:
-        proc = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=timeout_s + 60, env=_child_env())
-    except subprocess.TimeoutExpired:
-        return Outcome(ok=False, model_id=model_id, error=f"超过 {timeout_s:.0f} 秒未结束")
+
+    # 起不来就再试一次。判据见 _looks_like_spawn_block：0 秒级、零输出、无产物
+    # 才是「没起来」，跑了几十秒才失败的一律不重试（那才叫让用户白等）。
+    retries = 0
+    while True:
+        started = time.monotonic()
+        try:
+            proc = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8",
+                                  errors="replace", timeout=timeout_s + 60, env=_child_env())
+        except subprocess.TimeoutExpired:
+            return Outcome(ok=False, model_id=model_id, error=f"超过 {timeout_s:.0f} 秒未结束")
+        elapsed = time.monotonic() - started
+        aj = out / "assessment.json"
+        blocked = _looks_like_spawn_block(proc.returncode, proc.stdout, proc.stderr,
+                                          elapsed, aj.exists())
+        if blocked and retries < _SPAWN_RETRY:
+            retries += 1
+            time.sleep(_SPAWN_RETRY_DELAY)
+            continue
+        break
 
     (out / "agent_stdout.log").write_text((proc.stdout or "") + "\n" + (proc.stderr or ""),
                                           encoding="utf-8", errors="replace")
-    aj = out / "assessment.json"
     if proc.returncode != 0 or not aj.exists():
         # 两个流都要看。argparse 的参数错误（比如把 int 型 --agemat 传成 4.5）
         # 只写 stderr，只读 stdout 的话用户拿到的是「退出码 2: 」后面一片空白
@@ -1232,9 +1279,21 @@ def _run_via_cli(model_id: str, catch: str | None, index: str | None,
             # 这句话也只能说「我判断不了」。至少把「什么都没输出」说出来，
             # 再指出命令记在哪，并把调用时的现场快照留下——同样的命令在终端
             # 里能跑 80 秒，在服务进程里 0 秒就退出码 5，这种事只能靠现场比对。
-            picked = [f"子进程没有任何输出（退出码 {proc.returncode}）；"
-                      f"它执行的命令记在 {out / 'cli_argv.txt'}"
-                      + ("" if aj.exists() else "，且没有产出 assessment.json")]
+            if blocked:
+                # 认得出是「进程没起来」时，要说清方向。光说「没有输出」，用户
+                # 会去怀疑数据；而真正的原因在进程创建那一刻，与数据无关。
+                picked = [f"子进程没有任何输出（退出码 {proc.returncode}，耗时 {elapsed:.2f}s），"
+                          f"是在启动阶段就被终止"
+                          + (f"，重试 {retries} 次后仍未起来" if retries else "")
+                          + f"；它执行的命令记在 {out / 'cli_argv.txt'}"
+                          + ("" if aj.exists() else "，且没有产出 assessment.json")
+                          + "。能在这么短的时间里结束，说明它连解释器都没加载完——同一条"
+                            "命令在终端里通常能正常跑；这种形状多见于安全软件正在扫描刚写过的"
+                            "文件、文件被独占，或进程/句柄配额占满，换个时间点重跑往往就好了"]
+            else:
+                picked = [f"子进程没有任何输出（退出码 {proc.returncode}）；"
+                          f"它执行的命令记在 {out / 'cli_argv.txt'}"
+                          + ("" if aj.exists() else "，且没有产出 assessment.json")]
             try:
                 import os
                 import threading
@@ -1252,6 +1311,15 @@ def _run_via_cli(model_id: str, catch: str | None, index: str | None,
                           "R_HOME", "R_LIBS", "FAH_ROOT"):
                     if os.environ.get(k):
                         snap.append(f"{k}={os.environ[k][:400]}")
+                # 只记白名单几项，回答不了「当时跟终端差在哪」——上一轮排查就是
+                # 卡在这里：知道失败，但拿不出可比对的全貌。键名能看出多/少了
+                # 什么，指纹能在不落凭据的前提下判断两次调用是不是同一套环境。
+                import hashlib
+                keys = sorted(os.environ)
+                snap.append(f"env_keys={len(keys)}:" + ",".join(keys))
+                snap.append("env_fingerprint=" + hashlib.sha1(
+                    "\n".join(f"{k}={os.environ[k]}" for k in keys)
+                    .encode("utf-8", "replace")).hexdigest()[:16])
                 (out / "cli_env.txt").write_text("\n".join(snap), encoding="utf-8",
                                                  errors="replace")
             except Exception:              # 快照本身不能把错误路径搞崩
