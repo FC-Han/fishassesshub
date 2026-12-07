@@ -27,6 +27,9 @@ python tools/new_model.py mymodel --name "My Model" --name-zh "我的模型" \
 
 # 能吃用户渔获 CSV
 python tools/new_model.py mymodel --kind csv --needs catch_series,abundance_index
+
+# 官方文档入口已实测可达，一步写进台账（不给 --docs-verified 会被拒）
+python tools/new_model.py mymodel --docs "https://…/manual" --docs-verified
 ```
 
 它会：
@@ -41,10 +44,14 @@ python tools/new_model.py mymodel --kind csv --needs catch_series,abundance_inde
 `--dry-run` 只看它打算写什么。`--family` 决定档案进哪一册（对应关系见
 `tools/new_model.py` 的 `FAMILY_PROFILE`）。
 
-**关于「占位」的两个选择，都是有意的：**
+**关于「占位」的三个选择，都是有意的：**
 
 - 状态一律写「没跑过」：`execution_status: not_tested`、`license_status: unknown`、
   `source_status: unverified`。脚手架不知道的事就不写。
+- 唯一的例外是文档入口：`--docs` 必须配 `--docs-verified` 才收（纪律一：
+  `unverified` 的条目不许带任何 URL）。给了这一对就同时写 `source_status: verified`
+  与 `version_pin.accessed_on`，并落 `docs_read: false`——**入口找到不等于正文读过**。
+  真读完、能引用了，删掉那一行才算「读过」。
 - csv 插件 `ready=False`。它不进 `CSV_MODELS`，选型器不会推荐它。
   一个只会返回「尚未实现」的入口如果能被选中，用户看到的是**「这个模型坏了」**，
   而不是「还没接完」——这两句话对信任的伤害完全不同。

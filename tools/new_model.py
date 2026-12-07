@@ -172,6 +172,18 @@ def insert_in_list(path: Path, top_key: str, block: str) -> None:
     print(f"  插入: {_rel(path)}#{top_key}（第 {ins + 1} 行）")
 
 
+def docs_read_line(a: argparse.Namespace, indent: str) -> str:
+    """给过 --docs 但没声明读过时，落一行 docs_read: false。
+
+    默认「没读」是这个脚手架的一贯取向：source_status 默认 unverified、
+    license_status 默认 unknown——新条目一律从「还没核」起步，谁核过谁改。
+    给个网址就说「读过」，那和凭印象填 source_status 是同一个毛病。
+    """
+    if a.docs and not a.docs_read:
+        return f"{indent}docs_read: false\n"
+    return ""
+
+
 def model_yaml(a: argparse.Namespace) -> str:
     """models/<id>/model.yaml —— 独立文档，从第 0 列开始。
 
@@ -189,7 +201,9 @@ engine: {q(a.engine)}
 batch: {a.batch}
 # 下面四个状态是脚手架能诚实给出的全部：源码没核过、许可没读到、文档没写、
 # 一次没跑过。逐项改它们的过程本身就是「接入一个模型」的进度条。
-source_status: unverified
+# 例外只有一个：给了 --docs 并声明 --docs-verified，说明入口是实测到的，
+# 此时记 verified 与 accessed_on（纪律二、三要求这两样同时到位）。
+source_status: {'verified' if a.docs_verified else 'unverified'}
 license_status: unknown
 documentation_status: not_started
 execution_status: not_tested
@@ -198,14 +212,14 @@ agent_ready: false
 
 sources:
   repo: null
-  docs: null
-  website: null
+  docs: {q(a.docs) if a.docs else 'null'}
+{docs_read_line(a, '  ')}  website: null
   license_evidence: null
 
 version_pin:
   package_version: null
   commit: null
-  accessed_on: null
+  accessed_on: {q(a.today) if a.docs_verified else 'null'}
 
 data_requirements:
   required: {json.dumps(needs, ensure_ascii=False)}
@@ -234,7 +248,7 @@ environment:
   r_version: null
   package_version: null
   commit: null
-  locked_at: "{a.today}T00:00:00"
+  locked_at: "{a.now}"
   lockfile: "requirements.txt"
 
 checks:
@@ -353,7 +367,7 @@ def registry_block(a: argparse.Namespace) -> str:
     family: {a.family}
     engine: {q(a.engine)}
     batch: {a.batch}
-    source_status: unverified
+    source_status: {'verified' if a.docs_verified else 'unverified'}
     license_status: unknown
     documentation_status: not_started
     execution_status: not_tested
@@ -361,13 +375,13 @@ def registry_block(a: argparse.Namespace) -> str:
     agent_ready: false
     sources:
       repo: null
-      docs: null
-      website: null
+      docs: {q(a.docs) if a.docs else 'null'}
+{docs_read_line(a, '      ')}      website: null
       license_evidence: null
     version_pin:
       package_version: null
       commit: null
-      accessed_on: null
+      accessed_on: {q(a.today) if a.docs_verified else 'null'}
     data_requirements:
       required: {json.dumps([x.strip() for x in (a.needs or '').split(',') if x.strip()], ensure_ascii=False)}
       optional: []
@@ -459,14 +473,33 @@ def main() -> int:
     ap.add_argument("--kind", default="repro", choices=["repro", "csv"],
                     help="repro = 只跑官方示例；csv = 能吃用户渔获 CSV")
     ap.add_argument("--needs", default="", help="逗号分隔的数据项 id（选型词表里的）")
+    ap.add_argument("--docs", default=None,
+                    help="官方文档入口：URL 或仓库内相对路径（随包 PDF 就写相对路径）")
+    ap.add_argument("--docs-verified", action="store_true",
+                    help="声明该入口已实测可达：会写 source_status: verified 与 accessed_on")
+    ap.add_argument("--docs-read", action="store_true",
+                    help="声明文档正文已读。默认视为没读，会写 docs_read: false")
     ap.add_argument("--profile-file", default=None,
                     help="选型档案文件名，默认按 family 推断")
     ap.add_argument("--dry-run", action="store_true", help="只打印将要写什么，不落盘")
     a = ap.parse_args()
 
+    # 纪律一：source_status=unverified 的条目不许携带任何仓库/文档 URL。
+    # 所以「写个网址」和「实测过这个网址」必须是同一次声明——否则脚手架
+    # 就成了猜地址的地方，而猜的地址会被下游照着 clone。
+    if a.docs and not a.docs_verified:
+        ap.error("--docs 还必须给 --docs-verified：纪律一规定 source_status=unverified "
+                 "的条目不许携带文档 URL。若你确实打开过这个入口，加上 --docs-verified"
+                 "（会同时写 source_status: verified 与 version_pin.accessed_on）。")
+    if a.docs_verified and not a.docs:
+        ap.error("--docs-verified 需要同时给 --docs：没有入口，核实的是什么？")
+    if a.docs_read and not a.docs:
+        ap.error("--docs-read 需要同时给 --docs：没有入口就谈不上「读过」。")
+
     import datetime
 
     a.today = datetime.date.today().isoformat()
+    a.now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
     a.name = a.name or a.id
     if not ID_RE.match(a.id):
         print(f"model_id 不合法: {a.id!r}（要求 ^[a-z][a-z0-9_]{{2,30}}$）")
@@ -523,10 +556,20 @@ def main() -> int:
               "按 docs/extend.md 的清单走，不要为了让检查闭嘴而改判据。")
         return rc
 
+    if a.docs_verified:
+        step1 = (f"  1. 补齐来源：source_status 已按 --docs-verified 记成 verified，\n"
+                 f"     version_pin.accessed_on 记的是 {a.today}（实际核验更早就改掉）。\n"
+                 f"     repo/website 还是 null：核到再填，核不到留 null。\n"
+                 f"     docs 已落 docs_read: false——真把正文读完、能引用了，再删那一行。")
+    else:
+        step1 = (f"  1. 核来源：把 models/{a.id}/model.yaml 的 sources 填成真实地址，\n"
+                 f"     source_status 从 unverified 改成 verified（核不到就写 null，别猜）。\n"
+                 f"     填 docs 的同一次也要补 docs_read: false（纪律一要求 URL 与\n"
+                 f"     verified 同时到位），读完再删那一行——删它才算「读过」。")
+
     print(f"""
 下一步（按顺序，每一步都能单独交付）:
-  1. 核来源：把 models/{a.id}/model.yaml 的 sources 填成真实地址，
-     source_status 从 unverified 改成 verified（核不到就写 null，别猜）。
+{step1}
   2. 核许可：在 library/licenses.yaml 加一条，license_status 才有依据可挂。
   3. {'写适配器: adapters/' + a.id + '_adapter.py，再把 csv_model.py 的 ready 改成 True，\n     然后在 registry/executables.yaml 里加执行契约（kind: adapter / data_input / pool: auto）' if a.kind == 'csv' else '写复现脚本: models/' + a.id + '/reference/run_' + a.id + '_example.py'}
   4. 真跑一次，把实测值填进 validation.yaml 的 reference_example.expected。

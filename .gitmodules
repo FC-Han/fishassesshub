@@ -1,0 +1,17 @@
+# 仓库里有两个 gitlink（mode 160000），但一直没有在这里登记。
+# 后果不是「submodule 没更新」这么轻：`git submodule status` 直接
+# fatal（no submodule mapping found for path ...），新克隆拿到的是两个空目录，
+# 而且没有任何线索说它们该从哪来。
+#
+# 两个目录都是承重的，不是参考资料：
+#   - models/cmsy/src：cmsy 适配器的函数副本（models/cmsy/reference/
+#     cmsy_functions.R 开头写着「本地副本见 models/cmsy/src/CMSY_2019_9f.R」）、
+#     evidence 里的行号引用（`CMSY_2019_9f.R:636-646`）都落在它上面。
+#   - models/ss3/examples：ss3 适配器的模板来源（model_files/simple 下的
+#     starter.ss / forecast.ss / data.ss）；缺了它，年份重标定与自检无对象。
+[submodule "models/cmsy/src"]
+	path = models/cmsy/src
+	url = https://github.com/SISTA16/cmsy.git
+[submodule "models/ss3/examples"]
+	path = models/ss3/examples
+	url = https://github.com/nmfs-ost/ss3-user-examples.git

@@ -31,6 +31,7 @@ import glob
 import io
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -464,6 +465,92 @@ def check_selection_profiles(errors: list[str], registry: dict) -> int:
     return checked
 
 
+# ---------------- 仓库资产：gitlink 与随包文档 ----------------
+#
+# 这两类问题的共同形态是「台账全绿，资产不在」：
+#   models/cmsy/src 与 models/ss3/examples 以 gitlink（mode 160000）躺在索引里，
+#   却一直没有 .gitmodules 映射。`git submodule status` 直接 fatal，新克隆拿到
+#   两个空目录，而 cmsy 的函数副本与行号 evidence、ss3 的模板目录全都指过去。
+#   空目录不会让任何既有检查变红——它们查的都是台账里的字符串。
+#
+# 所以这里查的是「字符串背后的东西还在不在」。
+
+_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+
+
+def _git(*args: str) -> str | None:
+    """在仓库根跑一条 git 命令；不是 git 仓库或 git 不可用时返回 None。
+
+    None 表示「这个问题在这里不成立」，调用方跳过而不是报错：
+    校验器会被拷到没有 .git 的目录里单独跑（测试就这么用）。
+    """
+    try:
+        out = subprocess.run(["git", "-C", str(ROOT), *args],
+                             capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout if out.returncode == 0 else None
+
+
+def gitlinks() -> dict[str, str]:
+    """索引里的 gitlink：{path: commit}。"""
+    out = _git("ls-files", "-s")
+    if out is None:
+        return {}
+    found: dict[str, str] = {}
+    for ln in out.splitlines():
+        parts = ln.split()
+        if len(parts) >= 4 and parts[0] == "160000":
+            found[parts[3]] = parts[1]
+    return found
+
+
+def submodule_paths() -> dict[str, str]:
+    """.gitmodules 里登记的 {path: name}。"""
+    out = _git("config", "-f", ".gitmodules", "--get-regexp", r"^submodule\..*\.path$")
+    if not out:
+        return {}
+    mapping: dict[str, str] = {}
+    for ln in out.splitlines():
+        key, _, path = ln.partition(" ")
+        mapping[path.strip()] = key[len("submodule."):-len(".path")]
+    return mapping
+
+
+def check_repo_assets(errors: list[str]) -> None:
+    """gitlink 必须有 .gitmodules 映射且已检出；随包文档的相对路径必须落盘。"""
+    links = gitlinks()
+    mapped = submodule_paths()
+
+    for path, commit in sorted(links.items()):
+        if path not in mapped:
+            errors.append(
+                f"[git] {path} 是 gitlink（{commit[:12]}）但 .gitmodules 里没有映射："
+                f'新克隆只会得到一个空目录，也无从知道该从哪恢复。补 [submodule "{path}"]。')
+            continue
+        target = ROOT / path
+        if not target.is_dir() or not any(target.iterdir()):
+            errors.append(f"[git] submodule {path} 未检出（目录为空）："
+                          f"git submodule update --init {path}")
+
+    if not MODELS_DIR.is_dir():
+        return
+    for pkg in sorted(p for p in MODELS_DIR.iterdir() if p.is_dir()):
+        model_yaml = pkg / "model.yaml"
+        if not model_yaml.exists():
+            continue
+        docs = (load_yaml(model_yaml).get("sources") or {}).get("docs")
+        if not isinstance(docs, str) or _SCHEME_RE.match(docs):
+            continue  # 网址无从查盘；null 由 schema 负责
+        if (ROOT / docs).exists():
+            continue
+        owner = next((g for g in links if docs.startswith(g.rstrip("/") + "/")), None)
+        hint = (f"它在 submodule {owner} 里，先 git submodule update --init {owner}"
+                if owner else "台账说它有文档，盘上没有")
+        errors.append(f"[models/{pkg.name}] sources.docs 指向 {docs}，文件不存在。{hint}")
+
+
 def main() -> int:
     errors: list[str] = []
 
@@ -479,6 +566,7 @@ def main() -> int:
     pkg_count = check_model_packages(errors, registry)
     check_package_coverage(errors, registry)
     prof_count = check_selection_profiles(errors, registry)
+    check_repo_assets(errors)
 
     from collections import Counter
 
