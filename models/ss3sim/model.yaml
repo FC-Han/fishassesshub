@@ -21,7 +21,8 @@ agent_ready: false
 
 sources:
   repo: "https://github.com/ss3sim/ss3sim"
-  docs: "https://ss3sim.github.io/ss3sim/（未通读）"
+  docs: "https://ss3sim.github.io/ss3sim/"
+  docs_read: false
   website: null
   license_evidence: "library/licenses.yaml#ss3sim"
 

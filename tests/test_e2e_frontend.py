@@ -29,6 +29,24 @@ FILES = [str(A / "rceattle_catch_pollock.csv"),
 FAST = os.environ.get("E2E_FAST") == "1"
 
 
+def _has_playwright() -> bool:
+    """缺依赖要报「跳过」，不能报「错误」。
+
+    这条用例集合此前在没装 playwright 的机器上会以 7 个 ERROR 的形式出现：
+    setUpClass 里一句 import 就炸，看起来像代码坏了，实际是环境没备。
+    与本仓其它用例（缺 R、缺 ASPIC、缺示例数据）一致，环境不到位就跳过并写清
+    怎么补，否则「红灯」会失去含义——真有 bug 时没人分得清它与缺包。
+    """
+    try:
+        import playwright.sync_api  # noqa: F401
+    except Exception:
+        return False
+    return True
+
+
+HAVE_PLAYWRIGHT = _has_playwright()
+
+
 def _free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -106,6 +124,7 @@ class temp_js:
 
 
 @unittest.skipIf(FAST, "E2E_FAST=1：跳过浏览器测试")
+@unittest.skipUnless(HAVE_PLAYWRIGHT, "缺 playwright：pip install playwright && playwright install chromium")
 class BrowserFlowTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -124,7 +143,14 @@ class BrowserFlowTest(unittest.TestCase):
             cls.proc.terminate()
             raise RuntimeError("工作台服务没起来")
         cls.pw = sync_playwright().start()
-        cls.browser = cls.pw.chromium.launch()
+        try:
+            cls.browser = cls.pw.chromium.launch()
+        except Exception as exc:  # 包在、浏览器没下
+            cls.pw.stop()
+            cls.proc.terminate()
+            raise unittest.SkipTest(
+                f"playwright 在，但 Chromium 起不来（{type(exc).__name__}）："
+                "先跑 playwright install chromium") from exc
 
     @classmethod
     def tearDownClass(cls) -> None:

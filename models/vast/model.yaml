@@ -14,7 +14,8 @@ agent_ready: false
 
 sources:
   repo: "https://github.com/James-Thorson-NOAA/VAST"
-  docs: "https://github.com/James-Thorson-NOAA/VAST/wiki（未通读）"
+  docs: "https://github.com/James-Thorson-NOAA/VAST/wiki"
+  docs_read: false
   website: null
   license_evidence: "library/licenses.yaml#vast"
 

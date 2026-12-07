@@ -5,3 +5,9 @@
 # 换机器若装不上，这两个包向上兼容的范围都很宽，可放宽到 >=。
 pyyaml==6.0.4
 jsonschema==4.26.0
+
+# 可选：浏览器端回归（tests/test_e2e_frontend.py，真开 Chromium）。
+# 不装也能跑测试——那组用例会自动跳过并写明怎么补；装了才真跑。
+#   pip install playwright && playwright install chromium
+# （playwright 会顺带把 greenlet 拉上来，本机实测 3.0.1 -> 3.5.6，全套测试无影响）
+# playwright==1.65.3

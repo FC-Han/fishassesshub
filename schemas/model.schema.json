@@ -184,7 +184,12 @@
             "string",
             "null"
           ],
-          "format": "uri"
+          "format": "uri-reference",
+          "description": "官方文档入口。可以是 URL，也可以是仓库内（或本机随包）的相对路径——后者是本库的常态：cmsy、cmsypp 的用户手册就是随包分发的 PDF，不是网址。这里只放定位，不放状态：写过「未通读」这类说明会被 uri-reference 拒绝，状态写在 docs_read。"
+        },
+        "docs_read": {
+          "type": "boolean",
+          "description": "docs 指向的正文是否真读过。只写 false（= 入口确认存在，但正文没读），不写视为已读。写 false 的后果是可执行的：任何「文档里说…」的引用都不成立，只能写「入口在此，内容待核」。之所以要单列，是因为把「未通读」塞进 docs 字符串里，机器读不懂、人却会当成已核。"
         },
         "website": {
           "type": [
@@ -200,7 +205,25 @@
           ],
           "description": "许可证结论的证据定位，例如 repo 内 LICENSE 文件路径、DESCRIPTION 字段或官方页面段落。没有证据就不允许 license_status=clear。"
         }
-      }
+      },
+      "if": {
+        "properties": {
+          "docs": {
+            "const": null
+          }
+        },
+        "required": [
+          "docs"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "docs_read"
+          ]
+        }
+      },
+      "description": "if/then：docs 为 null 时不许出现 docs_read——「连入口都没有」和「有入口但没读」是两件事，混在一起会让 docs_read=false 变成万能挡箭牌。"
     },
     "version_pin": {
       "type": "object",

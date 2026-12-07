@@ -62,7 +62,8 @@ python tools/new_model.py mymodel --kind csv --needs catch_series,abundance_inde
 ```yaml
 sources:
   repo: "https://github.com/xxx/yyy"        # 官方组织或作者本人名下
-  docs: "https://..."                        # 官方文档或手册
+  docs: "https://..."                        # 官方文档；随包分发的就写相对路径
+  docs_read: false                           # 只在「有入口但正文没读」时写
   website: null
   license_evidence: "library/licenses.yaml#mymodel"
 
@@ -75,6 +76,18 @@ version_pin:
 `source_status` 从 `unverified` 改成 `verified` 的条件只有一个：**你实际访问过那个地址，
 且它确实是官方入口**。核不到就留 `null`、保持 `unverified`——写一个猜的 URL 比留空坏得多，
 因为下一个人会以为有人核过。
+
+`docs` 这一格只放**定位**，不放**状态**：
+
+- 手册是随包分发的（PDF、R 包里的 vignette），直接写仓库内相对路径，例如
+  `models/cmsypp/reference/CMSYUserGuideMarch2021.pdf`。别为了凑成 URI 编一个
+  `file:` 前缀，也别指 `external/`——那目录在 `.gitignore` 里，换台机器路径就断，
+  而台账照样绿灯。
+- 入口找到了、正文没读，另写 `docs_read: false`。**省略即视为读过。** 标了 false 之后，
+  任何「文档里说…」的引用都不成立，只能写「入口在此，内容待核」。
+- 不要把状态混进 `docs` 字符串（`https://…（未通读）`、`xxx.pdf（随包分发）`）：
+  `format: uri-reference` 会直接拒绝。这不是格式洁癖——机器读不懂那句中文，
+  人扫一眼却会当成「已核」，两种读者得到两个结论。
 
 许可要单独在 `library/licenses.yaml` 里加一条，`license_status` 才有依据可挂。
 `license_status: clear` 必须有 `license_evidence`，否则 `check_registry` 直接报错。

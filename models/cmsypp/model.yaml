@@ -22,7 +22,9 @@ agent_ready: false
 
 sources:
   repo: "https://github.com/SISTA16/cmsyPlusPlus"
-  docs: "external/cmsyPlusPlus/CMSYUserGuideMarch2021.pdf（随仓库分发的官方用户手册）"
+  # 手册随仓库分发（models/cmsypp/reference/ 下的已跟踪副本），不是网址。
+  # 原先指 external/cmsyPlusPlus/ —— 那目录被 .gitignore 排除，换台机器就断。
+  docs: "models/cmsypp/reference/CMSYUserGuideMarch2021.pdf"
   website: null
   license_evidence: "library/licenses.yaml#cmsypp"
 

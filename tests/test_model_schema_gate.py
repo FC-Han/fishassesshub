@@ -140,5 +140,69 @@ class TestModelSchemaGate(unittest.TestCase):
         self.assertTrue(errors(doc), "限制陈述少于 20 字说明它没写清楚")
 
 
+# 真闸门（tools/check_registry.make_validator）是 Draft2020-12 + FormatChecker。
+# 上面那组测试用的 Draft7Validator 不带格式校验，所以 format: uri-reference
+# 那几条规则在它眼里等于不存在——必须用同一个校验器，否则测的是另一套规则。
+GATE = jsonschema.Draft202012Validator(MODEL_SCHEMA, format_checker=jsonschema.FormatChecker())
+
+
+def gate_errors(doc: dict) -> list[str]:
+    return [f"{list(e.path)}: {e.message}" for e in GATE.iter_errors(doc)]
+
+
+class TestDocsProvenance(unittest.TestCase):
+    """sources.docs 只放定位，不放状态。
+
+    起因：四条台账违规卡了很久，根子是把两种东西塞进了同一个字段——
+    cmsy/cmsypp 的用户手册是**随包分发的 PDF**（不是网址），vast/ss3sim 的
+    网址后面跟着**「（未通读）」三个字**。前者被 format: uri 判成「不是 URI」，
+    后者更糟：它看起来像 URI、其实是「网址 + 一句人话」，机器读不懂，
+    人扫一眼却会当成「文档已核」。
+    """
+
+    def test_repo_relative_docs_pass(self) -> None:
+        """随包 PDF 用相对路径，这是常态，不该逼着人编一个 file: 前缀。"""
+        doc = load("cmsypp")
+        self.assertEqual(gate_errors(doc), [])
+        self.assertFalse(doc["sources"]["docs"].startswith("http"), doc["sources"]["docs"])
+
+    def test_bundled_pdf_pointed_at_must_exist(self) -> None:
+        """相对路径必须真的落到文件上，否则「有文档」只是一句话。
+
+        cmsypp 原先指 external/cmsyPlusPlus/ ——那目录被 .gitignore 排除，
+        换台机器路径就断，而台账照样绿灯。这里钉住的是**仓库内那份已跟踪副本**。
+        """
+        docs = load("cmsypp")["sources"]["docs"]
+        self.assertTrue((ROOT / docs).exists(), f"台账里的手册不在仓库里: {docs}")
+        self.assertFalse(docs.startswith("external/"), "不许再指 .gitignore 里的目录")
+
+    def test_status_annotation_inside_docs_rejected(self) -> None:
+        """把「未通读」写回 docs 字符串必须被拒——它该在 docs_read 里。"""
+        doc = copy.deepcopy(load("ss3sim"))
+        doc["sources"]["docs"] = "https://ss3sim.github.io/ss3sim/（未通读）"
+        errs = gate_errors(doc)
+        self.assertTrue(errs, "网址后面跟中文标注不可能被当成 URI，必须报错")
+        self.assertIn("uri", " ".join(errs).lower(), f"报错没说清是格式问题: {errs}")
+
+    def test_docs_read_must_be_boolean(self) -> None:
+        doc = copy.deepcopy(load("vast"))
+        doc["sources"]["docs_read"] = "no"
+        self.assertTrue(gate_errors(doc), "docs_read 写成字符串时必须被拒")
+
+    def test_unread_declared_without_entry_rejected(self) -> None:
+        """没有入口却说「没读过」是空话，二者必须成对出现。"""
+        doc = copy.deepcopy(load("vast"))
+        doc["sources"]["docs"] = None
+        self.assertTrue(gate_errors(doc), "docs=null 时不许留 docs_read")
+
+    def test_real_ledger_declares_read_status_explicitly(self) -> None:
+        """反证：真实台账里没读过的两份必须写明，且网址本身是干净的。"""
+        for mid in ("vast", "ss3sim"):
+            src = load(mid)["sources"]
+            self.assertIs(src.get("docs_read"), False, f"{mid} 未通读却没标 docs_read=false")
+            self.assertNotIn("（", src["docs"], f"{mid} 的 docs 里还混着说明文字")
+        self.assertNotIn("docs_read", load("spict")["sources"], "读过的不要写 docs_read，省略即已读")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

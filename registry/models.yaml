@@ -176,7 +176,7 @@ models:
     agent_ready: false
     sources:
       repo: "https://github.com/SISTA16/cmsyPlusPlus"
-      docs: "external/cmsyPlusPlus/CMSYUserGuideMarch2021.pdf"
+      docs: "models/cmsypp/reference/CMSYUserGuideMarch2021.pdf"
       website: null
       license_evidence: "library/licenses.yaml#cmsypp"
     version_pin:
@@ -787,7 +787,8 @@ models:
     agent_ready: false
     sources:
       repo: "https://github.com/James-Thorson-NOAA/VAST"
-      docs: "https://github.com/James-Thorson-NOAA/VAST/wiki（未通读）"
+      docs: "https://github.com/James-Thorson-NOAA/VAST/wiki"
+      docs_read: false
       website: null
       license_evidence: "library/licenses.yaml#vast"
     version_pin:
@@ -1040,7 +1041,8 @@ models:
     agent_ready: false
     sources:
       repo: "https://github.com/ss3sim/ss3sim"
-      docs: "https://ss3sim.github.io/ss3sim/（未通读）"
+      docs: "https://ss3sim.github.io/ss3sim/"
+      docs_read: false
       website: null
       license_evidence: "library/licenses.yaml#ss3sim"
     version_pin:
