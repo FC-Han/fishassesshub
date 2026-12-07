@@ -12,7 +12,7 @@
 | 层 | 数字 | 含义 |
 |---|---|---|
 | 执行 | **32 条全部跑通**（11 条已移入 `registry/archive/dropped.yaml`） | 「还能不能多跑一个」这件事已经到头了 |
-| 验证 | 224 项检查 = **174 通过 / 32 待办 / 18 未通过** | 真正的欠账在这里 |
+| 验证 | 228 项检查 = **176 通过 / 31 待办 / 21 未通过**（其中 4 项是结论） | 真正的欠账在这里 |
 | 深度 | 32 条跑通的里 **31 条只到 L1、1 条到 L2**（`lbspr`） | 「跑通」不等于「估得准」 |
 
 两条补充，避免误读：
@@ -20,7 +20,7 @@
 - **活跃台账里不存在「悬着」的条目**——32 条全部 `runs_example`，每条都至少有 L1。
   2026-12-01 把 11 条永远跑不了的条目整块移入 `registry/archive/dropped.yaml`
   （含 `blocked` 的两条），它们不再进选型、也不再出现在「支持哪些模型」里。
-- **18 项 `fail` 里有 4 项是已完成的科学结论，不是没做完**。`cmsy / dbsra / jabba / spict`
+- **21 项 `fail` 里有 4 项是已完成的科学结论，不是没做完**（真正欠账 17 项）。`cmsy / dbsra / jabba / spict`
   的 `external_truth_recovery` 已按 `models/ss3sim/reference/RECOVERY_PROTOCOL.md`
   跑满 n=5、事前写过预判、事后对得上账（`cmsy` 的 `Bmsy/B0` 实测 +44.0%、sd 0.0%，
   与协议第 98 行预判逐字吻合）。它们是「剩余产量假设 vs 年龄结构真值」的结构性错配证据。
@@ -34,7 +34,7 @@
 
 ### 为什么排第一
 
-`truth_recovery` 一类有 **11 条待办**，占全部 32 项待办的三分之一，是单块最大的缺口。
+`truth_recovery` 一类有 **11 条待办**，占全部 31 项待办的三分之一，是单块最大的缺口。
 而台架已经跑通并锁死了判据：`run_truth_scenario.R`（正演）+ `run_sp_recovery.py`（接线，447 行）
 + `RECOVERY_PROTOCOL.md`（判据，跑前写下、事后不可改）。
 
@@ -131,7 +131,7 @@ B3 的四个模型**本身也是年龄结构模型**。如果直接套 50% 的�
 
 | 项 | 现状 | 完成标准 |
 |---|---|---|
-| CI | 665 项测试只能手动跑 | GitHub Actions 一个 job 跑三条校验 + unittest；缺 `.rlib` 的 R 测试 skip 不 fail |
+| CI | 1197 项测试只能手动跑 | GitHub Actions 一个 job 跑三条校验 + unittest；缺 `.rlib` 的 R 测试 skip 不 fail |
 | `external/manifest.yaml` | 1.97 GB 二进制，来源只散落在 notes 里 | 名字/URL/sha256/布局四项齐全，`tools/fetch_external.py` 能重建 |
 | R 依赖分档 | 9 个包有脚本，另 29 个手工装的 | `install_r_deps.R --tier {core,models,all}`，或按模型声明 `requirements` |
 | 产物清理 | `out/` 1.9 GB 无策略 | `tools/prune.py --keep-days N` |
@@ -183,5 +183,5 @@ print(dict(v), sum(v.values()))
 EOF
 ```
 
-基线（2026-12-01）：`runs_example 32 / dropped 9 / blocked 2`；
-检查项 `pass 174 / pending 32 / fail 18`。
+基线（2026-12-07 重算）：`runs_example 32 / dropped 11 / blocked 0`；
+检查项 `pass 176 / pending 31 / fail 21`（其中 4 项 `fail` 是已完成结论）。

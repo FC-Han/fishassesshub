@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![平台](https://img.shields.io/badge/平台-Windows%20x64-0078D6)
-![测试](https://img.shields.io/badge/测试-1197%20passing-2ea043)
+![测试](https://img.shields.io/badge/测试-1204%20passing-2ea043)
 ![模型台账](https://img.shields.io/badge/模型台账-32%20条-6f42c1)
 ![CSV 入口](https://img.shields.io/badge/CSV%20入口-5%20条-0ea5e9)
 
@@ -531,10 +531,10 @@ Rscript tools/install_r_deps.R --with-ss3   # 要跑 ss3 再加 r4ss（从 GitHu
 ## 测试
 
 ```bash
-python -m unittest discover -s tests -p "test_*.py"     # 1197 条，约 9 分钟
+python -m unittest discover -s tests -p "test_*.py"     # 1204 条，约 9 分钟
 ```
 
-含真跑 R/ADMB 的集成测试；只跑纯逻辑部分用 `-k` 挑子模块会快很多。九类各守一边
+含真跑 R/ADMB 的集成测试；只跑纯逻辑部分用 `-k` 挑子模块会快很多。每个文件守一边
 （链路 / 解释 / 模型复现 / 编排 / 计划 / 预处理 / 追问 / 纠错 / 台账）分别盯哪种静默走偏，
 见 [`docs/testing.md`](docs/testing.md)。
 
@@ -548,9 +548,9 @@ python -m unittest discover -s tests -p "test_*.py"     # 1197 条，约 9 分�
 | 本文件 | 它是什么、吃什么数据、怎么起步、不做什么、退出码 |
 | [`docs/models-supported.md`](docs/models-supported.md) | 32 个入口逐个：吃什么、适用什么、从哪进，以及用之前必须知道的坑 |
 | [`docs/cli.md`](docs/cli.md) | 两条命令行的全部参数：什么时候该动哪一个 |
-| [`docs/testing.md`](docs/testing.md) | 测试怎么跑，九类各守哪种静默走偏 |
+| [`docs/testing.md`](docs/testing.md) | 测试怎么跑，每个文件守哪种静默走偏 |
 | [`docs/extend.md`](docs/extend.md) | 想加一个模型：两条路径、三条契约、五本账怎么对齐 |
-| [`docs/TODO.md`](docs/TODO.md) | 哪些事还没做完、为什么、做到什么算完成 |
+| [`docs/TODO.md`](docs/TODO.md) | 哪些事还没做完、为什么、做到什么算完成；每条带「自己用 / 论文 / 开源」用途标签 |
 | [`docs/model-matrix.md`](docs/model-matrix.md) | 32 个模型 × 能力/数据要求的对照表（`tools/select_model.py --markdown` 生成） |
 | [`docs/download-checklist.md`](docs/download-checklist.md) | 想复现某个模型的官方示例，还差什么要你自己下 |
 | [`docs/2026-11-30-model-coverage.md`](docs/2026-11-30-model-coverage.md) | 模型覆盖率的来龙去脉：跑通、卡住、以及为什么主动放弃 11 条 |
