@@ -86,6 +86,63 @@ class TestCatalogContract(unittest.TestCase):
     def test_unknown_model_returns_none(self) -> None:
         self.assertIsNone(self.cat.model("no_such_model"))
 
+    def test_state_enums_never_leak_as_raw_values(self) -> None:
+        """状态字段要在页面上说人话。
+
+        source_status 与 documentation_status 此前只活在台账里，界面一个字都没有：
+        来源空着时，读者分不清「本库没登记」和「页面漏了」。
+        """
+        for m in self.models:
+            self.assertTrue(m.get("source_status_zh"),
+                            f"{m['id']} 的 source_status={m.get('source_status')} 没有中文，页面会露裸值")
+            self.assertTrue(m.get("documentation_status_zh"),
+                            f"{m['id']} 的 documentation_status 没有中文，页面会露裸值")
+        self.assertEqual(catalog._sources_view(None), [])
+        self.assertEqual(catalog._sources_view({}), [])
+
+    def test_sources_are_a_list_the_page_can_iterate(self) -> None:
+        """sources 曾是字典，页面却对它调 .map()。
+
+        字典没有 length，`(m.sources || []).length` 恒为 undefined，整段
+        「来源」于是从来没渲染过——不报错、不空白，只是安静地不出现。
+        """
+        import yaml
+        reg = {m["model_id"]: m for m in
+               yaml.safe_load((ROOT / "registry" / "models.yaml").read_text(encoding="utf-8"))["models"]}
+        for mid, m in reg.items():
+            got = self.cat.model(mid)["sources"]
+            self.assertIsInstance(got, list, f"{mid} 的 sources 不是列表，前端 .map() 会静默失效")
+            want = [k for k in ("repo", "docs", "website", "license_evidence")
+                    if (m.get("sources") or {}).get(k)]
+            self.assertEqual([s["key"] for s in got], want,
+                             f"{mid} 的来源条目与台账不一致（漏了或凭空多了）")
+            for s in got:
+                self.assertTrue(s["label"] and s["value"], f"{mid} 的来源条目缺 label/value")
+                self.assertEqual(bool(s["href"]), s["value"].startswith("http"),
+                                 f"{mid} 的 {s['key']} 把本地路径当成了可点链接")
+
+    def test_docs_read_is_visible_where_a_human_reads(self) -> None:
+        """未读标记只活在 yaml 里等于不存在。
+
+        docs 从字符串改成「URL + docs_read」之后，网页上只剩一个干净的网址，
+        读者会当成核过——这正是当初拆字段要解决的那个「两个读者两个结论」。
+        所以它必须在返回体里落成一句人话。
+        """
+        import yaml
+        reg = {m["model_id"]: m for m in
+               yaml.safe_load((ROOT / "registry" / "models.yaml").read_text(encoding="utf-8"))["models"]}
+        unread = [mid for mid, m in reg.items()
+                  if (m.get("sources") or {}).get("docs") and m["sources"].get("docs_read") is False]
+        self.assertTrue(unread, "没有任何一条标了 docs_read: false，这条用例就失去意义")
+        for mid in unread:
+            docs = next(s for s in self.cat.model(mid)["sources"] if s["key"] == "docs")
+            self.assertIn("未读", docs["note"], f"{mid} 的文档未读状态没传到界面")
+        for mid, m in reg.items():
+            src = m.get("sources") or {}
+            if src.get("docs") and "docs_read" not in src:
+                docs = next(s for s in self.cat.model(mid)["sources"] if s["key"] == "docs")
+                self.assertNotIn("未读", docs["note"], f"{mid} 读过了却被标成未读")
+
     def test_overview_counts_agree_with_list(self) -> None:
         ov = self.cat.overview()
         c = ov["counts"]

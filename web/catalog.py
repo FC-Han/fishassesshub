@@ -69,6 +69,20 @@ VALID_ZH = {
     "not_tested": "未实测",
     "failed": "未通过",
 }
+# 这两个状态以前只在台账里，页面上一个字都没有。不显示不是「简洁」：
+# 来源空着时，读者分不清「本库没登记入口」和「页面漏了」；文档状态同理，
+# 看到没有文档，会被读成「这个模型没有官方文档」。
+SOURCE_STATUS_ZH = {
+    "verified": "官方入口已实测可达",
+    "partial": "主源待定（同名仓库或入口分裂）",
+    "unverified": "未核实 URL（只确认了名称/文献）",
+    "deprecated": "入口已废弃",
+}
+DOC_STATUS_ZH = {
+    "not_started": "本站文档未开始",
+    "in_progress": "本站文档进行中",
+    "complete": "本站文档已完成",
+}
 
 # assess.py 这条确定性流水线能直接吃的模型。以前这里是硬编码的复述，
 # 靠一条单测和 assess.py 的 CSV_MODELS 比对防漂移；2026-12-01 起 CSV 入口
@@ -85,6 +99,44 @@ except Exception:  # 网页层不该因为插件目录暂时不可读就整个�
 def _read_yaml(path: Path) -> Any:
     with path.open(encoding="utf-8") as fh:
         return yaml.safe_load(fh)
+
+
+# sources 是字典（repo/docs/website/license_evidence），不是列表。前端却对它
+# 调 .map()——字典上没有 length，整段「来源」于是从来没渲染过，包括我上一轮
+# 刚加进去的 docs_read。这里摊成列表，只重排字段名、不判断内容。
+SOURCE_FIELDS: tuple[tuple[str, str], ...] = (
+    ("repo", "代码仓库"),
+    ("docs", "官方文档"),
+    ("website", "项目主页"),
+    ("license_evidence", "许可依据"),
+)
+
+_SOURCE_NOTE = {
+    "license_evidence": "指向 library/licenses.yaml 里的条目（# 后是模型 id）",
+}
+
+
+def _sources_view(src: Any) -> list[dict[str, Any]]:
+    """把 sources 摊成逐条可渲染的列表；空值不占位。
+
+    docs_read=false 必须落到一条可见的话上：schema 要求「未读」显式标注，
+    若这个标记只活在 yaml 里，网页上就只剩一个干净的网址——读者会当成核过。
+    """
+    if not isinstance(src, dict):
+        return []
+    out: list[dict[str, Any]] = []
+    for key, label in SOURCE_FIELDS:
+        val = src.get(key)
+        if not val:
+            continue
+        text = str(val)
+        href = text if text.startswith(("http://", "https://")) else None
+        if key == "docs" and src.get("docs_read") is False:
+            note = "入口已核，正文未读：能引用「文档在这」，不能引用「文档这么说」"
+        else:
+            note = _SOURCE_NOTE.get(key) or ("" if href else "仓库内路径，随代码一同检出")
+        out.append({"key": key, "label": label, "value": text, "href": href, "note": note})
+    return out
 
 
 def _mtime(*paths: Path) -> tuple:
@@ -168,7 +220,11 @@ class Catalog:
                     "license_status": m.get("license_status"),
                     "license_zh": LICENSE_ZH.get(m.get("license_status"), m.get("license_status")),
                     "source_status": m.get("source_status"),
+                    "source_status_zh": SOURCE_STATUS_ZH.get(m.get("source_status"),
+                                                              m.get("source_status")),
                     "documentation_status": m.get("documentation_status"),
+                    "documentation_status_zh": DOC_STATUS_ZH.get(m.get("documentation_status"),
+                                                                 m.get("documentation_status")),
                     "execution_status": m.get("execution_status"),
                     "execution_zh": EXEC_ZH.get(m.get("execution_status"), m.get("execution_status")),
                     "validation_status": m.get("validation_status"),
@@ -179,7 +235,7 @@ class Catalog:
                     # 有没有适配器（决定是不是「本库已接入」）
                     "has_adapter": adapter_exists,
                     "notes": m.get("notes"),
-                    "sources": m.get("sources") or [],
+                    "sources": _sources_view(m.get("sources")),
                     "docs": docs_by_model.get(mid, []),
                     "validation": vsum,
                     "profile": _profile_digest(prof, dims),

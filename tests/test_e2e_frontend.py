@@ -312,5 +312,82 @@ class BrowserFlowTest(unittest.TestCase):
             pg.close()
 
 
+@unittest.skipIf(FAST, "E2E_FAST=1：跳过浏览器测试")
+@unittest.skipUnless(HAVE_PLAYWRIGHT, "缺 playwright：pip install playwright && playwright install chromium")
+class CatalogPageFlowTest(unittest.TestCase):
+    """模型库页面（web.server），与上面的聊天页（agent.chat）是两个服务。
+
+    「来源」段只存在于这一页。曾经 catalog 返回字典、页面却对它调 .map()，
+    两边各自看都正常：接口没报错，页面没空白，只是那一段永远不出现。
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        from playwright.sync_api import sync_playwright
+
+        cls.port = _free_port()
+        cls.base = f"http://127.0.0.1:{cls.port}/"
+        cls.proc = subprocess.Popen(
+            [sys.executable, "-m", "web.server", "--port", str(cls.port)],
+            cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if not _wait_ready(cls.base):
+            cls.proc.terminate()
+            raise RuntimeError("模型库服务没起来")
+        cls.pw = sync_playwright().start()
+        try:
+            cls.browser = cls.pw.chromium.launch()
+        except Exception as exc:  # 包在、浏览器没下
+            cls.pw.stop()
+            cls.proc.terminate()
+            raise unittest.SkipTest(
+                f"playwright 在，但 Chromium 起不来（{type(exc).__name__}）："
+                "先跑 playwright install chromium") from exc
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.browser.close()
+        cls.pw.stop()
+        cls.proc.terminate()
+        try:
+            cls.proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            cls.proc.kill()
+
+    def _open(self, model_id: str):
+        pg = self.browser.new_page(viewport={"width": 1440, "height": 900})
+        pg.goto(self.base + "#/models", wait_until="networkidle")
+        pg.wait_for_selector(f'.mcard[data-id="{model_id}"]', timeout=10000)
+        pg.click(f'.mcard[data-id="{model_id}"]')
+        pg.wait_for_selector("#drawerBody .d-sec", timeout=8000)
+        pg.wait_for_timeout(400)
+        return pg
+
+    def test_drawer_shows_where_the_model_came_from(self) -> None:
+        pg = self._open("spict")
+        try:
+            txt = pg.inner_text("#drawerBody")
+            self.assertIn("来源", txt)
+            self.assertIn("代码仓库", txt)
+            self.assertIn("项目主页", txt)
+            self.assertIn("github.com/DTUAqua/spict", txt)
+            self.assertIn("来源状态", txt)
+            self.assertIn("本站文档", txt)
+            # 本地路径不能渲染成可点链接——点了会 404。
+            hrefs = pg.eval_on_selector_all(
+                "#drawerBody a", "e => e.map(x => x.getAttribute('href'))")
+            self.assertTrue(all(h and h.startswith("http") for h in hrefs), hrefs)
+        finally:
+            pg.close()
+
+    def test_unread_docs_say_so_on_screen(self) -> None:
+        pg = self._open("vast")
+        try:
+            txt = pg.inner_text("#drawerBody")
+            self.assertIn("正文未读", txt,
+                          "docs_read: false 没在界面上说出来，读者会把入口当成已核")
+        finally:
+            pg.close()
+
+
 if __name__ == "__main__":
     unittest.main()

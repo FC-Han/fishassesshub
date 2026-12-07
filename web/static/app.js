@@ -437,6 +437,12 @@ async function openModel(id) {
       <div class="code">${esc(c.cmd)}<button class="copy-btn" data-copy="${esc(c.cmd)}">复制</button></div>
     </div>`).join("");
 
+  const sources = (m.sources || []).map((s) => `
+    <li class="small"><span class="dim">${esc(s.label)}</span>
+      ${s.href ? `<a href="${esc(s.href)}" target="_blank" rel="noopener" style="color:var(--accent)">${esc(s.value)}</a>`
+               : `<span class="mono">${esc(s.value)}</span>`}
+      ${s.note ? `<div class="dim" style="margin-top:2px">${esc(s.note)}</div>` : ""}</li>`).join("");
+
   const execBadge = m.web_runnable
     ? `<span class="badge accent"><span class="d"></span>网页可直接跑</span>`
     : m.execution_status === "runs_example"
@@ -463,6 +469,8 @@ async function openModel(id) {
       <dt>执行</dt><dd>${esc(m.execution_zh)}</dd>
       <dt>验证</dt><dd>${esc(m.validation_zh)}${v.n ? ` <span class="dim small">（${v.pass} 通过 / ${v.fail} 未过，共 ${v.n} 项）</span>` : ""}</dd>
       <dt>证据等级</dt><dd>${esc(p.confidence || "—")} <span class="dim small">· ${esc(p.provenance || "")}</span></dd>
+      <dt>来源状态</dt><dd>${esc(m.source_status_zh || "未登记")}</dd>
+      <dt>本站文档</dt><dd>${esc(m.documentation_status_zh || "未登记")}</dd>
     </dl>
 
     ${p.scope?.statement ? `<div class="d-sec"><h4>适用范围</h4>
@@ -498,9 +506,11 @@ async function openModel(id) {
 
     ${docs ? `<div class="d-sec"><h4>文档</h4><ul class="list">${docs}</ul></div>` : ""}
 
-    ${(m.sources || []).length ? `<div class="d-sec"><h4>来源</h4><ul class="list">
-      ${m.sources.map((s) => `<li class="small">${esc(s.url || s.path || s)}
-        ${s.note ? `<span class="dim"> — ${esc(s.note)}</span>` : ""}</li>`).join("")}</ul></div>` : ""}
+    <div class="d-sec"><h4>来源</h4>
+      ${sources ? `<ul class="list">${sources}</ul>`
+                : `<div class="dim small">台账没有登记仓库或文档入口。这不是「没有来源」，
+                     是本库还没核到——状态：${esc(m.source_status_zh || "未登记")}。</div>`}
+    </div>
 
     ${m.notes ? `<div class="d-sec"><h4>备注</h4>
       <div class="small" style="color:var(--fg-2);line-height:1.65;white-space:pre-wrap">${esc(m.notes)}</div></div>` : ""}
