@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![平台](https://img.shields.io/badge/平台-Windows%20x64-0078D6)
-![测试](https://img.shields.io/badge/测试-1208%20passing-2ea043)
+![测试](https://img.shields.io/badge/测试-1209%20passing-2ea043)
 ![模型台账](https://img.shields.io/badge/模型台账-32%20条-6f42c1)
 ![CSV 入口](https://img.shields.io/badge/CSV%20入口-5%20条-0ea5e9)
 
@@ -100,6 +100,9 @@ flowchart LR
 ---
 
 ## 30 秒上手
+
+> 机器上还没装过？先看 [docs/setup.md](docs/setup.md) 开头那四条命令（`git clone` → `pip install`
+> → `install_r_deps.R` → 跑一条示例），装完再回来。下面这些命令假定 `python` 能 `import yaml`。
 
 **先体检**（3 秒，不跑模型，也不需要 R）：
 
@@ -486,7 +489,7 @@ dbsra 的 `depletion=0.46` 会额外汇出一个**标明为推导值**的 `B/Bms
 装 `spict` 时还要 Rtools45。**目前只在 Windows 上验证过**，Linux/macOS 未测，不承诺。
 
 ```bash
-python -m pip install -r requirements.txt   # pyyaml + jsonschema，就这两个
+python -m pip install -r requirements.txt   # pyyaml + jsonschema + rfc3986-validator，三个小包
 Rscript tools/install_r_deps.R              # R 包装进 .rlib/，不污染系统环境
 Rscript tools/install_r_deps.R --with-ss3   # 要跑 ss3 再加 r4ss（从 GitHub 装）
 ```
@@ -541,7 +544,7 @@ Rscript tools/install_r_deps.R --with-ss3   # 要跑 ss3 再加 r4ss（从 GitHu
 ## 测试
 
 ```bash
-python -m unittest discover -s tests -p "test_*.py"     # 1208 条，约 10 分钟（实测 9.6–12 分钟，看机器负载）
+python -m unittest discover -s tests -p "test_*.py"     # 1209 条，约 10 分钟（实测 9.6–12 分钟，看机器负载）
 ```
 
 含真跑 R/ADMB 的集成测试；只跑纯逻辑部分用 `-k` 挑子模块会快很多。每个文件守一边

@@ -131,7 +131,7 @@ B3 的四个模型**本身也是年龄结构模型**。如果直接套 50% 的�
 
 | 项 | 现状 | 完成标准 |
 |---|---|---|
-| CI | 1197 项测试只能手动跑 | GitHub Actions 一个 job 跑三条校验 + unittest；缺 `.rlib` 的 R 测试 skip 不 fail |
+| CI | 1209 项测试只能手动跑 | GitHub Actions 一个 job 跑三条校验 + unittest；缺 `.rlib` 的 R 测试 skip 不 fail |
 | `external/manifest.yaml` | 1.97 GB 二进制，来源只散落在 notes 里 | 名字/URL/sha256/布局四项齐全，`tools/fetch_external.py` 能重建 |
 | R 依赖分档 | 9 个包有脚本，另 29 个手工装的 | `install_r_deps.R --tier {core,models,all}`，或按模型声明 `requirements` |
 | 产物清理 | `out/` 1.9 GB 无策略 | `tools/prune.py --keep-days N` |

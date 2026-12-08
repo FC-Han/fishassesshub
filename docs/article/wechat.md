@@ -80,7 +80,9 @@ dbsra 也被排了：同样吃渔获，但除了渔获还要耗竭率分布、M 
 
 B/Bmsy 末年 0.6014，区间 0.357–0.8902。
 F/Fmsy 末年 0.9501，区间 0.5045–2.4097。
-MSY 15.5 万吨，Bmsy 406 万吨。cmsypp 跑了 59.9 秒。
+MSY 154,630，Bmsy 4,058,744。cmsypp 跑了 59.9 秒。
+
+这两个绝对量得补一句单位，我自己第一遍就读错了：报告里 MSY 只写 `154,630`，没标单位。翻 CMSY++ 的官方脚本才知道它内部把吨折成千吨（`CMSY++16.R` 第 449 行除以 1000），所以这是千吨——一亿五千万出头。按吨读会小一千倍，而报告不会因此报错，数字长得一样老实。这条我也记在自己账上了：绝对量该在卡片上带单位。
 
 数后面都跟着区间。0.6014 和"0.357 到 0.8902"是两回事，后面那个才是能拿去汇报的东西，它决定了这句话能说多狠。
 
@@ -114,6 +116,22 @@ MSY 15.5 万吨，Bmsy 406 万吨。cmsypp 跑了 59.9 秒。
 
 ## 七、怎么用
 
+Windows 上，先装三条命令：
+
+```bash
+git clone https://github.com/FC-Han/fishassesshub.git assess && cd assess
+python -m pip install -r requirements.txt
+Rscript tools/install_r_deps.R
+```
+
+最后一条会编译 SPiCT，是全程最慢的一步。装完先验一下，退出码 0、打出 `B/Bmsy at last year = 0.794` 就算齐了：
+
+```bash
+python assess.py --catch data/catch_ices.csv --resilience Low --out out/demo
+```
+
+然后就是开头那句——给它一张表，说一句话：
+
 ```bash
 # 一句话
 python -m agent.chat --catch 你的渔获.csv "看看状态"
@@ -121,8 +139,11 @@ python -m agent.chat --catch 你的渔获.csv "看看状态"
 # 边看边问的网页工作台
 python -m agent.chat --serve
 
-# 没有模型凭据也能用，走确定性规则
+# 一个模型凭据都没有也能用，走确定性规则
 python -m agent.chat --serve --rules
+
+# 只要报告不要对话
+python assess.py --catch 你的渔获.csv --resilience Low --out out/demo
 
 # 敏感性扫描，看结论在哪儿翻面
 python -m agent.chat --model cmsy --catch 你的渔获.csv --sweep resilience=High,Low
@@ -130,10 +151,14 @@ python -m agent.chat --model cmsy --catch 你的渔获.csv --sweep resilience=Hi
 
 跑完自动出一份 HTML 报表，数字和诊断项都是程序填的，写报告那一层不许自己写数。每一轮落一份 JSON，`--trace` 能查：你说了什么、它怎么理解、看了哪些文件、选了谁排除了谁、算了多久、哪一步是自动修的。
 
-装起来有点麻烦，R 包和 Python 依赖都得齐，`docs/setup.md` 里写了。项目在这儿：
+环境我得说实话：比 `pip install` 一个包麻烦。要 Python 3.10+、R 4.2+，装 spict 还得有 Rtools——它不在 CRAN，只能源码编译。**卡点就这三个**，其余一路回车。每一步该出现什么输出、对不上怎么办、多解释器装串了怎么认，`docs/setup.md` 里都写了，包括一张故障表。
+
+不想装也能先看：`docs/article/wechat.html` 是这篇的排版版，配图都在；`agent/reports/demo-success.html` 是 11 月 30 日留下的一轮真实对话记录（格式比现在的报表旧，看个意思）。
+
+项目在这儿：
 
 https://github.com/FC-Han/fishassesshub
 
 ---
 
-配图说明：界面与报表都是真跑出来的截图，数据是 `data/catch.csv`（1926–2000，75 年渔获），报表 `agent/reports/20261207-113329-cmsypp.html` 由那一轮生成，模型库统计读的是 `registry/` 下的台账。
+配图说明：界面与报表都是真跑出来的截图，数据是 `data/catch.csv`（1926–2000，75 年渔获），报表 `agent/reports/20261207-113329-cmsypp.html` 由那一轮生成，模型库统计读的是 `registry/` 下的台账。那一轮的报表不入库（`agent/reports/` 在 `.gitignore` 里，仓库只带了 11-30 的两份旧格式 demo），想复现就按第七节跑一遍，几十秒的事。

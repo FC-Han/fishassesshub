@@ -6,6 +6,19 @@
 pyyaml==6.0.4
 jsonschema==4.26.0
 
+# rfc3986-validator：`format: uri` 的校验靠它，不装就等于没写这条规则。
+#
+# 2026-12-08 实测：jsonschema 4.26.0 的 uri checker 先找 rfc3987、再找
+# rfc3986-validator，两个都没有时**不报错，只是少一个 checker**。于是
+# `format: uri` 退回成纯注解，台账的链接纪律与
+# tests/test_model_schema_gate.py 的一条用例一起静默失效（那条用例会变红，
+# 因为它造的就是「网址后面跟中文标注」）。
+#
+# 症状很容易误判成「测试写错了」：报错是 `[] is not true`，看着像校验器没跑，
+# 实际是校验器少了一项。tools/check_registry.py 用的是同一个 FormatChecker，
+# 所以台账那侧也在同一条船上。
+rfc3986-validator==0.1.1
+
 # 可选：浏览器端回归（tests/test_e2e_frontend.py，真开 Chromium）。
 # 不装也能跑测试——那组用例会自动跳过并写明怎么补；装了才真跑。
 #   pip install playwright && playwright install chromium

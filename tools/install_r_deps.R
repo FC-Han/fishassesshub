@@ -3,7 +3,12 @@
 # FishAssessHub —— 把 R 依赖装进项目私有库，不触碰 R 的系统 library
 #
 # 用法:
-#   Rscript tools/install_r_deps.R [项目根目录] [--source]
+#   Rscript tools/install_r_deps.R [项目根目录] [--source] [--with-ss3]
+#
+#   --source    强制源码安装（默认优先 CRAN 二进制，快得多）
+#   --with-ss3  额外装 r4ss（从 GitHub），只有跑 ss3 的结果提取才需要
+#
+# 说明文档: docs/setup.md 第 4 节
 #
 # 设计约束（与 docs/v0.1-status.md 第 5 节一致）:
 #   1. 所有包装进 <root>/.rlib，绝不写入 R_HOME/library；

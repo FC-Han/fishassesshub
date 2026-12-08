@@ -184,6 +184,24 @@ class TestDocsProvenance(unittest.TestCase):
         self.assertTrue(errs, "网址后面跟中文标注不可能被当成 URI，必须报错")
         self.assertIn("uri", " ".join(errs).lower(), f"报错没说清是格式问题: {errs}")
 
+    def test_format_checker_actually_has_uri(self) -> None:
+        """`FormatChecker` 必须真的带 uri 检查，否则上面那条测试在测空气。
+
+        2026-12-08 实测：jsonschema 4.26.0 把 uri 校验交给 rfc3987 或
+        rfc3986-validator，两个都没装时它**不报错，只是少一个 checker**。
+        后果是 `format: uri` 退回成纯注解——`tools/check_registry.py` 的链接
+        纪律与上面那条用例会一起失效，而报错看起来只是「断言没通过」。
+
+        这条守的不是某条规则，是「校验器在场」这件事本身。
+        """
+        checkers = jsonschema.FormatChecker().checkers
+        for name in ("uri", "uri-reference"):
+            self.assertIn(
+                name, checkers,
+                f"FormatChecker 缺 {name}：装 requirements.txt 里的 rfc3986-validator，"
+                "否则 format 校验静默失效",
+            )
+
     def test_docs_read_must_be_boolean(self) -> None:
         doc = copy.deepcopy(load("vast"))
         doc["sources"]["docs_read"] = "no"
