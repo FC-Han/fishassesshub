@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![平台](https://img.shields.io/badge/平台-Windows%20x64-0078D6)
-![测试](https://img.shields.io/badge/测试-1204%20passing-2ea043)
+![测试](https://img.shields.io/badge/测试-1208%20passing-2ea043)
 ![模型台账](https://img.shields.io/badge/模型台账-32%20条-6f42c1)
 ![CSV 入口](https://img.shields.io/badge/CSV%20入口-5%20条-0ea5e9)
 
@@ -119,6 +119,16 @@ python assess.py --catch data/catch_ices.csv --resilience Low --out out/demo
 
 用真实数据是有意的：换成 `data/catch.csv`（合成数据）也跑得通，但那份数据的区间是
 `[0.049 – 0.793]`——宽到几乎不能用，第一次上手容易被它劝退。
+
+**改完代码，想确认这台机器还能不能跑**（约 50 秒，真跑 4 个模型）：
+
+```bash
+python tools/probe_models.py --fast
+```
+
+四个数据族各跑一条（渔获序列 / 体长频率 / 年龄结构 / 食物网）。四条都 `跑通`、
+退出码 0，说明解释器、R、`external/` 里的可执行文件、数据读写都还齐。
+这比跑全量测试（9 分钟）快一个数量级，也比「凭上次的印象」可靠。
 
 > [!IMPORTANT]
 > **为什么必须给这个先验**：纯渔获能跑的方法都得有先验，区别只在于先验是什么。
@@ -531,7 +541,7 @@ Rscript tools/install_r_deps.R --with-ss3   # 要跑 ss3 再加 r4ss（从 GitHu
 ## 测试
 
 ```bash
-python -m unittest discover -s tests -p "test_*.py"     # 1204 条，约 9 分钟
+python -m unittest discover -s tests -p "test_*.py"     # 1208 条，约 10 分钟（实测 9.6–12 分钟，看机器负载）
 ```
 
 含真跑 R/ADMB 的集成测试；只跑纯逻辑部分用 `-k` 挑子模块会快很多。每个文件守一边

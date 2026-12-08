@@ -14,13 +14,16 @@
 不是为了让模型跑通而给特制输入——那样测出来的「能跑」不算数。
 
 用法：
-    python tools/probe_models.py [组名 ...]      # 不给组就跑全部
+    python tools/probe_models.py --fast          # 每族一条，约 50 秒（改完代码用这个）
+    python tools/probe_models.py [组名 ...]      # 不给组就跑全部（约 20 分钟）
+    python tools/probe_models.py --help          # 组名与条数
 结果写到 out/probe_result.json（out/ 不进仓库），同时打一份可读摘要。
 """
 
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 import time
 import traceback
@@ -111,6 +114,37 @@ CASES: dict[str, list[dict]] = {
 TIMEOUT = 900.0
 
 
+# 「这台机器还能不能跑」的最短答案：每个数据族挑一条，且都挑快的。
+# cmsy 是唯一慢的（约 80 秒），但渔获序列是最主流的入口，不能省。
+# 四条合计约 50 秒——够短，才有人愿意在改动之后真的跑一遍。
+FAST_MIDS = ("cmsy", "lbspr", "asap", "rpath")
+
+USAGE = """把能吃用户数据的模型挨个真跑一遍，记录成败。
+
+用法：
+    python tools/probe_models.py                  # 跑全部（约 20 分钟，慢）
+    python tools/probe_models.py series length    # 只跑指定组
+    python tools/probe_models.py --fast           # 每族一条，约 50 秒
+    python tools/probe_models.py --list           # 只列用例，不跑
+    python tools/probe_models.py --help
+
+组名与条数：
+    series   渔获序列（cmsy dbsra cmsypp aspic spict jabba）
+    length   体长频率（lbb lbspr tropfishr mlz）
+    age      年龄结构（amak asap casal gmacs r4ss ss3 ss3diags sam wham xsa rceattle sporc）
+    geo      经纬度记录（sdmtmb vast）
+    diet     食物网（rpath）
+
+`--fast` 选的是：cmsy（渔获序列）+ lbspr（体长）+ asap（年龄）+ rpath（食物网），
+覆盖四个「用户数据」族。要判断「改完之后还能不能跑」，用这个，别跑全量。
+geo 族刻意不在里面：sdmtmb 实测 87 秒、vast 276 秒，塞进来就变成 6 分钟，
+没人会在改完代码后跑一遍——那样这个开关等于没有。
+
+结果写到 out/probe_result.json（out/ 不进仓库），文件里保留历史，
+终端摘要只报本次跑过的那些。
+"""
+
+
 def one(case: dict) -> dict:
     from agent import defaults, tools
 
@@ -161,26 +195,80 @@ def one(case: dict) -> dict:
     print(f"[{'OK ' if rec.get('ok') else 'FAIL'}] {mid:10s} u={int(bool(rec.get('usable')))} "
           f"{rec.get('seconds'):>6}s  {rec.get('error') or rec.get('headline', '')[:100]}",
           flush=True)
+    # 成功的运行不留产物：探针只回答「跑不跑得通」，不需要那几十兆中间文件。
+    # 实测 `out/probe_runs` 长到 1.4 GB，因为每跑一次就多 4 个时间戳目录，
+    # 从来没人清。加上 --fast 之后会跑得更勤，不清就成了「用一次少一点磁盘」。
+    # 失败的**保留**：那里面是 log 与 stderr，是唯一能复盘的现场。
+    if rec.get("ok"):
+        shutil.rmtree(outdir, ignore_errors=True)
     return rec
 
 
+def _all_cases() -> list[dict]:
+    return [case for group in CASES.values() for case in group]
+
+
 def main(argv: list[str]) -> int:
-    groups = [g for g in argv if g in CASES] or list(CASES)
+    args = list(argv)
+    if any(a in ("-h", "--help") for a in args):
+        print(USAGE)
+        return 0
+    if "--list" in args:
+        for group, cases in CASES.items():
+            print(f"{group}（{len(cases)} 条）")
+            for case in cases:
+                print(f"    {case['mid']}")
+        return 0
+
+    fast = "--fast" in args
+    # 不认识的组名与不认识的开关都必须报错。原先的写法是
+    # 「过滤掉不认识的，剩下为空就跑全部」，于是 `--hlep` 这种手误会让它静默启动
+    # 20 分钟的全量探测——问「怎么用」反而触发最长的任务。
+    # 注意 `--hlep` 以短横线开头，如果只检查「不以 - 开头的那些」，它会被当成
+    # 开关过滤掉、names 为空、照样跑全部。两个方向都要堵。
+    known_flags = {"-h", "--help", "--list", "--fast"}
+    bad_flags = [a for a in args if a.startswith("-") and a not in known_flags]
+    names = [a for a in args if not a.startswith("-")]
+    unknown = bad_flags + [a for a in names if a not in CASES]
+    if unknown:
+        print(f"不认识的参数：{' '.join(unknown)}", file=sys.stderr)
+        print(f"可选组名：{' '.join(CASES)}；开关：{', '.join(sorted(known_flags))}。",
+              file=sys.stderr)
+        print("不给组名跑全部（约 20 分钟）；只想知道能不能跑用 --fast（约 50 秒）。",
+              file=sys.stderr)
+        return 2
+
+    if fast:
+        selected = [case for case in _all_cases() if case["mid"] in FAST_MIDS]
+        missing = set(FAST_MIDS) - {c["mid"] for c in selected}
+        if missing:
+            print(f"--fast 里的用例在 CASES 里找不到：{sorted(missing)}", file=sys.stderr)
+            return 2
+        plan = [(case["mid"], [case]) for case in selected]
+    else:
+        groups = [g for g in names if g in CASES] or list(CASES)
+        plan = [(g, CASES[g]) for g in groups]
+
     out = ROOT / "out" / "probe_result.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
     prev = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
-    for g in groups:
-        print(f"\n===== {g} =====", flush=True)
-        for case in CASES[g]:
-            prev[case["mid"]] = one(case)
+    ran: dict[str, dict] = {}
+    for label, cases in plan:
+        print(f"\n===== {label} =====", flush=True)
+        for case in cases:
+            ran[case["mid"]] = one(case)
+            prev[case["mid"]] = ran[case["mid"]]
             out.write_text(json.dumps(prev, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    print("\n=== 汇总 ===")
-    ok = [m for m, r in sorted(prev.items()) if r.get("ok")]
-    print(f"跑通 {len(ok)} / {len(prev)}")
-    for mid, r in sorted(prev.items()):
+    # 摘要只报本次跑过的。原先报的是整个 json（含历史），于是 --fast 的摘要里
+    # 会混进几十条上次的结果，「这次到底有没有跑通」反而看不出来。
+    print("\n=== 本次汇总 ===")
+    ok = [m for m, r in sorted(ran.items()) if r.get("ok")]
+    print(f"跑通 {len(ok)} / {len(ran)}")
+    for mid, r in sorted(ran.items()):
         flag = "跑通" if r.get("ok") else "失败"
         print(f"{flag}  {mid:10s} usable={int(bool(r.get('usable')))}  {r.get('seconds')}s")
-    return 0
+    return 0 if len(ok) == len(ran) else 1
 
 
 if __name__ == "__main__":
