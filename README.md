@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![平台](https://img.shields.io/badge/平台-Windows%20x64-0078D6)
-![测试](https://img.shields.io/badge/测试-1209%20passing-2ea043)
+![测试](https://img.shields.io/badge/测试-1212%20passing-2ea043)
 ![模型台账](https://img.shields.io/badge/模型台账-32%20条-6f42c1)
 ![CSV 入口](https://img.shields.io/badge/CSV%20入口-5%20条-0ea5e9)
 
@@ -244,7 +244,7 @@ python -m agent.chat --data-dir "D:\项目\蓝鳕" "看看这片渔业的状态"
 
 | 位置 | 能做什么 |
 |---|---|
-| 左栏 · 模型库 | 25 个模型（全部能吃你的数据，2026-12 逐个实测跑通；这批样本下有 3 个诊断不通过，会自己标「结论不可引用」、列出是哪一项、并说这条数据缺什么）+ 7 件工具箱（框架 / 数据源 / MSE，单独一档挂在下面，点一下也能跑示例，但会标「不产资源结论」）；点模型＝选中它（参数与输入框就位，按 Enter 才跑），点工具箱＝直接跑示例，按 `?` 看它要什么数据 |
+| 左栏 · 模型库 | 25 个模型（全部能吃你的数据，2026-12 逐个实测跑通；这批样本下有 2 个诊断不通过，会自己标「结论不可引用」、列出是哪一项、并说这条数据缺什么）+ 7 件工具箱（框架 / 数据源 / MSE，单独一档挂在下面，点一下也能跑示例，但会标「不产资源结论」）；点模型＝选中它（参数与输入框就位，按 Enter 才跑），点工具箱＝直接跑示例，按 `?` 看它要什么数据 |
 | 中栏 · 对话 | 说人话、拖 CSV/Excel、填路径；回答带计划、关键量、诊断、产物、追溯 |
 | 中栏 · 参数折叠区 | 指定模型后，**按该模型的 `param_ui` 现画必填项**（lbspr 的 Linf/MK/L50/L95、mlz 的 Linf/K/t0/Lc、fishbase 的物种名）。缺哪项、什么单位、示例值都给在标签上 |
 | 右栏 · 本轮 | 计划每一步的真实状态、模型与耗时、产物文件清单 |
@@ -544,7 +544,7 @@ Rscript tools/install_r_deps.R --with-ss3   # 要跑 ss3 再加 r4ss（从 GitHu
 ## 测试
 
 ```bash
-python -m unittest discover -s tests -p "test_*.py"     # 1209 条，约 10 分钟（实测 9.6–12 分钟，看机器负载）
+python -m unittest discover -s tests -p "test_*.py"     # 1212 条，约 10 分钟（实测 9.6–12 分钟，看机器负载）
 ```
 
 含真跑 R/ADMB 的集成测试；只跑纯逻辑部分用 `-k` 挑子模块会快很多。每个文件守一边
@@ -570,4 +570,4 @@ python -m unittest discover -s tests -p "test_*.py"     # 1209 条，约 10 分�
 | [`docs/2026-12-04-model-coverage.md`](docs/2026-12-04-model-coverage.md) | 25 个能吃用户数据的模型逐个真跑的清单：谁跑通、谁判不可用、修了哪 18 处断点 |
 | [`docs/2026-12-04-autonomy.md`](docs/2026-12-04-autonomy.md) | 自动修复的边界（哪些错能修、哪些绝不修）、敏感性扫描怎么用、诊断追问为什么能说到具体哪一条 |
 | [`docs/2026-12-04-param-inference.md`](docs/2026-12-04-param-inference.md) | 缺的 Linf/M/L50 怎么从数据里推、凭什么、什么时候坚决不推 |
-| [`docs/article/wechat.md`](docs/article/wechat.md) | 公众号推文：一句话跑完资源评估，然后它告诉你这数能不能用（配图全是真跑截图；[排版预览](docs/article/wechat.html)） |
+| [`docs/article/wechat.md`](docs/article/wechat.md) | 公众号推文：32 个模型、8 个智能体，和一张没整理过的渔获表（讲能力边界与多智能体分工，配图全是真跑截图；[排版预览](docs/article/wechat.html)） |

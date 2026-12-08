@@ -476,7 +476,7 @@ def build_parser() -> argparse.ArgumentParser:
             "  python assess.py --catch data/catch.csv --out out/ --dry-run\n"
         ),
     )
-    ap.add_argument("--catch", required=True, help="渔获序列 CSV")
+    ap.add_argument("--catch", help="渔获序列 CSV（--list 时可不给）")
     ap.add_argument("--index", help="丰度指数 CSV（可选；有它才能用 spict / aspic 这类剩余产量模型）")
     ap.add_argument("--agemat", type=int, help="成熟年龄，DB-SRA 必填")
     ap.add_argument("--depletion", help="末端耗竭率先验区间，如 0.2,0.7（DB-SRA）")
@@ -516,7 +516,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     setup_stdout()
-    args = build_parser().parse_args()
+    ap = build_parser()
+    args = ap.parse_args()
 
     if args.list:
         sel = load_selector()
@@ -525,6 +526,11 @@ def main() -> int:
         for item in dims[key]:
             log(f"  {item['id']:<26} {item['label']}")
         return 0
+
+    # --catch 从 argparse 的 required 改成这里判：词表查询不需要数据，
+    # 但真要评估时必须给。两种失败都退 2、都打 usage，与原来一致。
+    if not args.catch:
+        ap.error("the following arguments are required: --catch")
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)

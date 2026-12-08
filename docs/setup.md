@@ -491,7 +491,7 @@ python assess.py --catch data/catch_ices.csv --resilience Low --out out/demo
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-实测 **1209 条通过、1 条跳过**（2026-12-08；9.6–12 分钟，看机器负载）。
+实测 **1212 条通过、1 条跳过**（2026-12-08；9.6–12 分钟，看机器负载）。
 依赖外部二进制或浏览器的用例在缺失时**跳过而不是失败**——所以它绿不代表
 模型能跑，只代表逻辑层没坏。跳过的原因会打在输出里，想补就按提示装。
 

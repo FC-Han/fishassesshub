@@ -276,7 +276,7 @@ Linux/macOS 上能跑多少，**没有测过，不做承诺**。
 
 `用途标签：开源`　`不做会怎样：四条自检只能手动跑，别人提交的改动没人兜底`
 
-1209 项测试只能手动跑。四条自检（`check_registry` / `license_audit` / `kb --audit` / `unittest`）
+1212 项测试只能手动跑。四条自检（`check_registry` / `license_audit` / `kb --audit` / `unittest`）
 很适合做成 push 时自动跑。
 
 **要做的**：GitHub Actions，一个 job 装 Python 依赖跑测试与三条校验；
